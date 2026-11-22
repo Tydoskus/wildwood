@@ -11,6 +11,7 @@ import type { WeaponSchool } from "../../shared/weapon-mastery";
 import type { PlayerCraftSkill } from "../../shared/crafting";
 import type { RewardKillCounts } from "../../shared/soul-dimension";
 import { profileSkillRows, renderProfileSkills, renderProfileSoulTier } from "./profile-skills";
+import { closeProfileSkillGuide } from "./profile-skill-guide";
 import type { ItemInspectionController, ItemInspectionAction } from "./item-inspection-controller";
 import { profileActiveCardIds, slotUpgradeLevelFor } from "./profile";
 import { setText } from "./settings";
@@ -234,7 +235,7 @@ export function createProfileWindowController(elements: {
     const prestigeLevel = own ? api.prestigeLevel?.() ?? profile.prestigeLevel ?? 0 : profile.prestigeLevel ?? 0;
     elements.prestigeRow.hidden = prestigeLevel <= 0;
     elements.prestige.textContent = `${prestigeLevel} (${formatPercentMultiplier(Math.round(prestigeLevel * PRESTIGE_STAT_GAIN_PER_LEVEL * 100))} stat gain)`;
-    if (elements.skillsPanel) renderProfileSkills(elements.skillsPanel, profileSkillRows(profile, own ? { mastery: api.weaponMastery?.(), crafts: api.craftExperience?.(), fishing: api.fishingExperience?.() } : undefined));
+    if (elements.skillsPanel) renderProfileSkills(elements.skillsPanel, profileSkillRows(profile, own ? { mastery: api.weaponMastery?.(), crafts: api.craftExperience?.(), fishing: api.fishingExperience?.() } : undefined), { ownerName: own ? undefined : profile.name });
     if (elements.soulTier) renderProfileSoulTier(elements.soulTier, own ? api.rewardKills?.() ?? {} : undefined);
     api.renderStats(profile, elements.statGrid);
     loading.hide();
@@ -244,6 +245,7 @@ export function createProfileWindowController(elements: {
 
   async function open(nextIdentity: string, fallbackName = "PLAYER") {
     if (!nextIdentity) return;
+    if (identity && identity !== nextIdentity) closeProfileSkillGuide();
     const scroll = elements.window.querySelector<HTMLElement>(".player-profile-scroll");
     if (scroll) scroll.scrollTop = 0;
     const hearts = elements.window.querySelector<HTMLElement>("#playerProfileHearts");
@@ -263,7 +265,7 @@ export function createProfileWindowController(elements: {
   }
 
   function close() {
-    closeNameEditor(); actionsMenu.close(); elements.window.hidden = true; guildShown = null; elements.guest.hidden = true; identity = ""; profileData = null; renderEquipment(null); loading.hide(); api.releaseProfile();
+    closeProfileSkillGuide(); closeNameEditor(); actionsMenu.close(); elements.window.hidden = true; guildShown = null; elements.guest.hidden = true; identity = ""; profileData = null; renderEquipment(null); loading.hide(); api.releaseProfile();
   }
 
   function openNameEditor() {

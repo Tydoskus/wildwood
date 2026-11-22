@@ -3420,18 +3420,89 @@
   #profileInfoPanel .profile-grid > div { background: transparent; border-color: transparent; }
   .profile-grid dt { color: var(--muted); font-size: 8px; letter-spacing: .07em; }
   .profile-grid dd { margin: 5px 0 0; color: #fff; font-size: 12px; overflow-wrap: anywhere; }
-  /* The profile's Skills tab (profile-skills.ts): a heading a group, a card a skill, a thin bar on your own. */
-  .profile-skills-panel { display: grid; gap: 12px; padding: 8px 2px 4px; }
-  .profile-skill-group { display: grid; gap: 6px; }
+  /* The profile's Skills tab (profile-skills.ts): 2-column skill grid + clickable Skill Guide dialog. */
+  .profile-skills-panel { display: grid; gap: 8px; padding: 6px 2px 4px; }
+  .profile-skills-summary { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px; }
+  .profile-skills-total { color: #f2f5f7; font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+  .profile-skills-hint { color: #8f98a6; font-size: 11px; font-weight: 600; }
+  .profile-skill-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .profile-skill { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 8px 9px; border: 0; border-radius: 9px; background: rgba(0,0,0,.32); color: inherit; text-align: left; text-transform: none; box-shadow: inset 0 1px 0 rgba(255,255,255,.05); cursor: pointer; transition: background-color 120ms ease, transform 120ms ease, box-shadow 120ms ease; }
+  .profile-skill:hover { background: rgba(255,255,255,.09); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--skill-accent, #cfd6df) 45%, transparent); }
+  .profile-skill:active { transform: translateY(1px); }
+  .profile-skill:focus-visible { outline: 2px solid var(--skill-accent, #69e56f); outline-offset: -2px; }
+  .profile-skill.is-unstarted { opacity: .78; }
+  .profile-skill-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: color-mix(in srgb, var(--skill-accent, #cfd6df) 16%, rgba(0,0,0,.45)); color: var(--skill-accent, #cfd6df); flex: none; }
+  .profile-skill-icon svg { width: 17px; height: 17px; display: block; }
+  .profile-skill-body { display: grid; gap: 3px; min-width: 0; }
+  .profile-skill-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+  .profile-skill-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f5f7fa; font-size: 12px; font-weight: 800; line-height: 1.15; }
+  .profile-skill-level { flex: none; color: #fff; font-size: 12px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .profile-skill.is-unstarted .profile-skill-level { color: #8f98a6; font-size: 10px; font-weight: 700; }
+  .profile-skill-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: #9aa3b2; font-size: 10px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .profile-skill-meta > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .profile-skill-meta > span:last-child { flex: none; color: #c7d0dc; }
+  .profile-skill-bar { display: block; height: 4px; margin-top: 1px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.12); }
+  .profile-skill-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--skill-accent, #e6e6e6); }
   .profile-skill-heading { margin: 0; color: #a9b0ba; font-size: 13px; font-weight: 800; }
-  .profile-skill { display: grid; gap: 5px; padding: 8px 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; background: rgba(0,0,0,.28); }
-  .profile-skill-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .profile-skill-name, .profile-skill-level { color: #fff; font-size: 14px; }
-  .profile-skill-name { font-weight: 700; }
-  .profile-skill-bar { display: block; height: 4px; overflow: hidden; border-radius: 2px; background: rgba(255,255,255,.14); }
-  .profile-skill-bar > span { display: block; height: 100%; background: #e6e6e6; }
-  .profile-skill-detail { display: flex; justify-content: space-between; gap: 8px; color: #a9b0ba; font-size: 13px; }
-  .profile-skill-detail > span:last-child { text-align: right; }
+
+  /* Skill Guide dialog (profile-skill-guide.ts): detailed XP, bonuses, category filters, and unlock milestones. */
+  .skill-guide-dialog { padding: 0; -webkit-text-stroke: 0; text-shadow: none; font-family: var(--font-rounded); font-weight: 600; line-height: 1.35; }
+  .skill-guide-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 14px 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--skill-accent, #cfd6df) 14%, rgba(0,0,0,.2)), rgba(0,0,0,0)); }
+  .skill-guide-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .skill-guide-icon { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 10px; background: color-mix(in srgb, var(--skill-accent, #cfd6df) 20%, rgba(0,0,0,.5)); color: var(--skill-accent, #cfd6df); }
+  .skill-guide-icon svg { width: 22px; height: 22px; display: block; }
+  .skill-guide-title-wrap { min-width: 0; }
+  .skill-guide-title { margin: 0; color: #fff; font-size: 18px; font-weight: 900; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .skill-guide-subtitle { margin-top: 2px; color: #9aa3b2; font-size: 11px; font-weight: 700; }
+  .skill-guide-header-right { display: flex; align-items: center; gap: 8px; flex: none; }
+  .skill-guide-level-pill { padding: 4px 9px; border-radius: 99px; background: color-mix(in srgb, var(--skill-accent, #cfd6df) 18%, rgba(0,0,0,.45)); color: #fff; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .skill-guide-close { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: rgba(255,255,255,.08); color: #d5dce6; font-size: 20px; font-weight: 700; line-height: 1; cursor: pointer; }
+  .skill-guide-close:hover { background: rgba(255,255,255,.16); color: #fff; }
+  .skill-guide-body { display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; min-height: 0; padding: 0 14px 10px; overflow: hidden; }
+  .skill-guide-xp-card { display: grid; gap: 8px; padding: 10px; border-radius: 10px; background: rgba(0,0,0,.32); flex: none; }
+  .skill-guide-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; }
+  .skill-guide-metric { display: grid; gap: 2px; padding: 6px 8px; border-radius: 7px; background: rgba(255,255,255,.04); min-width: 0; }
+  .skill-guide-metric-label { color: #8f98a6; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .skill-guide-metric-value { color: #fff; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .skill-guide-progress { display: grid; gap: 5px; }
+  .skill-guide-bar { height: 7px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.12); }
+  .skill-guide-bar-fill { display: block; height: 100%; border-radius: 99px; background: var(--skill-accent, #6be088); }
+  .skill-guide-progress-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: #b7c0ce; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .skill-guide-progress-caption > span:last-child { color: #e2e8f0; text-align: right; }
+  .skill-guide-next-note { color: #c7d0dc; font-size: 11px; font-weight: 700; }
+  .skill-guide-overview { display: grid; gap: 7px; flex: none; }
+  .skill-guide-summary { margin: 0; color: #b7c0ce; font-size: 12px; line-height: 1.38; }
+  .skill-guide-bonuses { display: flex; flex-wrap: wrap; gap: 5px; }
+  .skill-guide-bonus-chip { padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,.06); color: #e4ebf5; font-size: 11px; font-weight: 700; }
+  .skill-guide-tabs { display: flex; flex-wrap: wrap; gap: 5px; flex: none; }
+  .skill-guide-tabs[hidden] { display: none; }
+  .skill-guide-tab { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 0; border-radius: 99px; background: rgba(255,255,255,.07); color: #b7c0ce; font-size: 11px; font-weight: 800; cursor: pointer; text-transform: none; }
+  .skill-guide-tab:hover { background: rgba(255,255,255,.13); color: #fff; }
+  .skill-guide-tab.is-active { background: color-mix(in srgb, var(--skill-accent, #6be088) 26%, rgba(0,0,0,.45)); color: #fff; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--skill-accent, #6be088) 55%, transparent); }
+  .skill-guide-tab-count { padding: 0 5px; border-radius: 99px; background: rgba(0,0,0,.35); color: inherit; font-size: 10px; font-weight: 800; opacity: .88; }
+  .skill-guide-list { display: grid; align-content: start; gap: 5px; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 2px; }
+  .skill-guide-unlock { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; background: rgba(0,0,0,.28); }
+  .skill-guide-unlock.is-unlocked { background: rgba(114,239,88,.07); }
+  .skill-guide-unlock.is-next { background: color-mix(in srgb, var(--skill-accent, #f5c258) 14%, rgba(0,0,0,.36)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--skill-accent, #f5c258) 42%, transparent); }
+  .skill-guide-unlock.is-locked { opacity: .66; }
+  .skill-guide-unlock-lvl { flex: 0 0 46px; padding: 3px 5px; border-radius: 6px; background: rgba(255,255,255,.08); color: #d5dce6; font-size: 11px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+  .skill-guide-unlock.is-unlocked .skill-guide-unlock-lvl { background: rgba(114,239,88,.18); color: #8ef27a; }
+  .skill-guide-unlock.is-next .skill-guide-unlock-lvl { background: color-mix(in srgb, var(--skill-accent, #f5c258) 28%, rgba(0,0,0,.4)); color: #fff; }
+  .skill-guide-unlock-img { width: 26px; height: 26px; flex: none; object-fit: contain; image-rendering: auto; }
+  .skill-guide-unlock-copy { display: grid; gap: 1px; flex: 1 1 auto; min-width: 0; }
+  .skill-guide-unlock-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .skill-guide-unlock-name { color: #f6f8fb; font-size: 12px; font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .skill-guide-unlock-tag { flex: none; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,.07); color: #9aa3b2; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+  .skill-guide-unlock-detail { color: #9aa3b2; font-size: 11px; line-height: 1.28; }
+  .skill-guide-unlock-status { flex: none; font-size: 11px; font-weight: 900; color: #72ef58; }
+  .skill-guide-unlock.is-next .skill-guide-unlock-status { padding: 2px 6px; border-radius: 99px; background: rgba(255,255,255,.12); color: #fff; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+  .skill-guide-footer { flex: none; padding: 8px 14px 12px; }
+  @media (max-width: 375px) {
+    .profile-skill { grid-template-columns: 24px minmax(0, 1fr); gap: 6px; padding: 7px 7px; }
+    .profile-skill-icon { width: 24px; height: 24px; }
+    .profile-skill-icon svg { width: 15px; height: 15px; }
+    .profile-skill-name, .profile-skill-level { font-size: 11px; }
+  }
   /* Your own soul tier kills under Info, as the Soul Portal lists them. */
   .profile-soul-tier { display: grid; gap: 6px; margin-top: 12px; }
   .profile-soul-tier[hidden] { display: none; }

@@ -1,4 +1,8 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.4": [
+    "Player Profile Skills tab redesigned into a compact 2-column MMO skill grid with themed skill icons, Total Level, XP progress bars, and clickable Skill Guide dialogs showing exact XP, live passive bonuses, category filters, and full unlock milestones for all 10 skills.",
+    "Cleared leftover Loot Filter entries from accounts that were silently blocking fishing treasure drops (Reedward Cap, Drowned Court Mail, Crown of the Wishing Deep), sent a 100-gem apology mailbox gift, and activated a 24-hour 2x fishing treasure drop boost.",
+  ],
   "0.922.3": [
     "Removed the light-grey outer outlines on game windows and cleaned up noisy inner card borders across Cooking Fire and shared sheets.",
     "Town torches and braziers are no longer treated as Cooking Fires — only the 3 real stone-ring campfires open the Cooking Fire.",
@@ -4189,6 +4193,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.4": "2026-11-22",
   "0.922.3": "2026-11-19",
   "0.922.2": "2026-11-19",
   "0.922.1": "2026-11-19",
