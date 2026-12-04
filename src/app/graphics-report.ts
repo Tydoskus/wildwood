@@ -80,7 +80,9 @@ function worldDrawingNote() {
   const sprites = view.__worldSprites, textures = view.__worldSpriteTextures;
   const layer = document.documentElement.dataset.worldRenderer ?? "unknown";
   const webgpuCap = typeof navigator !== "undefined" && Boolean(navigator.gpu) ? "yes" : "no";
-  const head = `world ${layer} (webgpu=${webgpuCap})`;
+  const gpuFallback = document.documentElement.dataset.webgpuFallback;
+  const gpuReason = gpuFallback ? ` [gpu: ${gpuFallback.slice(0, 60)}]` : "";
+  const head = `world ${layer} (webgpu=${webgpuCap})${gpuReason}`;
   if (!sprites) return head;
   const frames = sprites.recorded + sprites.canvas;
   const share = frames ? Math.round(100 * sprites.recorded / frames) : 0;

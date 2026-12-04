@@ -561,6 +561,9 @@ export async function initializeWebGPUWorldLayer(
     if (lost) return;
     lost = true;
     console.warn("WildStat WebGPU fallback:", reason);
+    if (!isolated && typeof document !== "undefined") {
+      document.documentElement.dataset.webgpuFallback = reason.slice(0, 120);
+    }
     disable();
     reset("lost");
   };

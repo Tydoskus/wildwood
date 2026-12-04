@@ -1,4 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.10": [
+    "Fixed Water Reach (Map 6) WebGPU shader falling back to WebGL on Android by replacing its fragment storage buffer with a uniform buffer and optimizing shoreline foam math; Diagnostics now shows the fallback reason if WebGPU ever drops.",
+  ],
   "0.922.9": [
     "Added an explicit WebGPU option to the Graphics Renderer setting (Auto, WebGPU, WebGL, Canvas 2D) so WebGPU can be selected directly on any supported device, including iOS/iPadOS.",
   ],
@@ -4217,6 +4220,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.10": "2026-12-04",
   "0.922.9": "2026-12-04",
   "0.922.8": "2026-12-03",
   "0.922.7": "2026-12-03",

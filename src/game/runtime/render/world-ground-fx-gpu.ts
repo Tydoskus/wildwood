@@ -4,7 +4,7 @@ import { guildHallShown } from "../../guild-hall";
 import type { Camera } from "./camera";
 import type { WebGPUGroundOverlay, WebGPUGroundOverlayContext } from "./world-gpu-types";
 
-const MAX_FX_RECTS = 128;
+const MAX_FX_RECTS = 64;
 
 const GROUND_FX_WGSL = /* wgsl */ `
 struct GroundFxUniform {
@@ -16,12 +16,12 @@ struct GroundFxUniform {
   rect_count: u32,
 };
 
-struct FxRect {
-  rect: vec4<f32>, // screen x, y, w, h (for mode 0/2) OR world x, y, w, h (for mode 1 sand path mask)
+struct FxRectBlock {
+  rects: array<vec4<f32>, ${MAX_FX_RECTS}>,
 };
 
 @group(0) @binding(0) var<uniform> u: GroundFxUniform;
-@group(0) @binding(1) var<storage, read> rects: array<FxRect>;
+@group(0) @binding(1) var<uniform> fx_rects: FxRectBlock;
 
 struct VsOut {
   @builtin(position) pos: vec4<f32>,
@@ -45,7 +45,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   if (u.mode == 1u) {
     screen = c * u.resolution;
   } else {
-    let r = rects[ii].rect;
+    let r = fx_rects.rects[ii];
     screen = r.xy + c * r.zw;
   }
   let clip = screen / u.resolution * 2.0 - 1.0;
@@ -106,19 +106,23 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 
   if (u.mode == 1u) {
     // Water Reach ocean sunlit caustics + gentle shoreline foam along sand paths.
-    var min_dist = 9999.0;
+    var min_dist_sq = 999999.0;
     for (var i = 0u; i < u.rect_count; i = i + 1u) {
-      let r = rects[i].rect;
+      let r = fx_rects.rects[i];
       if (in.world.x >= r.x && in.world.x <= r.x + r.z && in.world.y >= r.y && in.world.y <= r.y + r.w) {
         discard;
       }
       let dx = max(max(r.x - in.world.x, 0.0), in.world.x - (r.x + r.z));
       let dy = max(max(r.y - in.world.y, 0.0), in.world.y - (r.y + r.w));
-      min_dist = min(min_dist, length(vec2<f32>(dx, dy)));
+      min_dist_sq = min(min_dist_sq, dx * dx + dy * dy);
     }
     let caustics = caustic_pattern(in.world, t);
-    let wave = 0.5 + 0.5 * sin(min_dist * 0.38 - t * 2.4 + noise2(in.world * 0.03) * 3.0);
-    let foam = smoothstep(14.0, 1.0, min_dist) * (0.35 + wave * 0.45);
+    var foam = 0.0;
+    if (min_dist_sq < 256.0) {
+      let min_dist = sqrt(min_dist_sq);
+      let wave = 0.5 + 0.5 * sin(min_dist * 0.38 - t * 2.4 + noise2(in.world * 0.03) * 3.0);
+      foam = smoothstep(14.0, 1.0, min_dist) * (0.35 + wave * 0.45);
+    }
     let shimmer = caustics * 0.24 + foam * 0.30;
     if (shimmer < 0.01) { discard; }
     let color = mix(vec3<f32>(0.62, 0.96, 1.0), vec3<f32>(0.96, 1.0, 1.0), clamp(foam * 1.4, 0.0, 1.0));
@@ -151,7 +155,9 @@ function createResources(device: GPUDevice, format: GPUTextureFormat, stencilFor
     label: "world-ground-fx-bgl",
     entries: [
       { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
-      { binding: 1, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: "read-only-storage" } },
+      // Use a uniform buffer (1024 bytes) instead of read-only-storage so fragment-stage lookups
+      // work on every Android/mobile WebGPU adapter regardless of maxStorageBuffersInFragmentStage.
+      { binding: 1, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
     ],
   });
   const pipeline = device.createRenderPipeline({
@@ -179,7 +185,7 @@ function createResources(device: GPUDevice, format: GPUTextureFormat, stencilFor
   const rectBuffer = device.createBuffer({
     label: "world-ground-fx-rects",
     size: MAX_FX_RECTS * 16,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const bindGroup = device.createBindGroup({
     label: "world-ground-fx-bg",
@@ -288,8 +294,10 @@ export function createWorldGroundFxWebGPU(options: {
       instances = 1;
     }
 
-    uniformFloats[0] = frame.width;
-    uniformFloats[1] = frame.height;
+    const backingW = Math.max(1, Math.round(frame.width * frame.dpr));
+    const backingH = Math.max(1, Math.round(frame.height * frame.dpr));
+    uniformFloats[0] = frame.dpr > 0 ? backingW / frame.dpr : frame.width;
+    uniformFloats[1] = frame.dpr > 0 ? backingH / frame.dpr : frame.height;
     uniformFloats[2] = camera.x;
     uniformFloats[3] = camera.y;
     uniformFloats[4] = zoom;
