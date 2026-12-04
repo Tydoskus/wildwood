@@ -8,7 +8,7 @@ import { actorShadowDimensions } from "../../src/game/runtime/render/actor-shado
 import { createGameBootstrap, createGameBootstrapAssets } from "../../src/game/runtime/game-bootstrap";
 import { createWorldRendering } from "../../src/game/runtime/render/world-render-wiring";
 import { createCanvasRuntime } from "../../src/game/runtime/render/canvas-runtime";
-import { createWebGLStaticWorldLayer } from "../../src/game/runtime/render/webgl-static-world-layer";
+import { createWorldGpuLayer } from "../../src/game/runtime/render/world-gpu-layer";
 import { snapCameraToPlayer, type Camera } from "../../src/game/runtime/render/camera";
 import { resetCameraZoomPreference, stepCameraZoom } from "../../src/game/runtime/render/camera-zoom-preference";
 import { createMapController } from "../../src/game/runtime/map-controller";
@@ -97,8 +97,9 @@ export async function mapView(options: MapViewOptions) {
   stage.append(canvas);
   host.append(stage);
   const bootstrapAssets = sharedAssets();
-  const staticWorldLayer = options.gameRuntime ? createWebGLStaticWorldLayer(canvas) : null;
+  const staticWorldLayer = options.gameRuntime ? createWorldGpuLayer(canvas) : null;
   staticWorldLayer?.prepare();
+  await staticWorldLayer?.ready?.();
   const gameCanvas = options.gameRuntime ? createCanvasRuntime({
     canvas, transparent: Boolean(staticWorldLayer), getActorShadowSprite: () => bootstrapAssets.actorShadowSprite,
   }) : null;
@@ -204,7 +205,7 @@ export async function mapView(options: MapViewOptions) {
       snapCameraToPlayer(camera, player, viewport);
       frame.render();
     },
-    renderer: () => staticWorldLayer?.active() ? "webgl" : "canvas2d",
-    dispose() { canvas.remove(); document.getElementById("gameGpu")?.remove(); host.remove(); },
+    renderer: () => staticWorldLayer?.activeRenderer?.() ?? (staticWorldLayer?.active() ? staticWorldLayer.renderer : "canvas2d"),
+    dispose() { staticWorldLayer?.setWanted?.(false); canvas.remove(); document.getElementById("gameGpu")?.remove(); host.remove(); },
   };
 }

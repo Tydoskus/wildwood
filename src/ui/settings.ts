@@ -11,6 +11,11 @@ export function renderBooleanSetting(button: HTMLElement, enabled: boolean) {
   button.classList.toggle("is-off", !enabled);
 }
 
+export function renderChoiceSetting(button: HTMLElement, label: string, off = false) {
+  if (button.textContent !== label) button.textContent = label;
+  button.classList.toggle("is-off", off);
+}
+
 export function renderLatencyStatus(
   element: HTMLElement,
   visible: boolean,

@@ -106,7 +106,7 @@ function goldChip(amount: bigint, className = "exchange-gold") {
 }
 
 /**
- * The Trade Chrysanthemum's window, laid out like a grand exchange. Each screen has its own shape: the offer slots
+ * The Trade Chrysanthemum's window, laid out as a player exchange. Each screen has its own shape: the offer slots
  * as cards, Buy as a search with the market in grids and results in rows, Sell as the bag's tradeable things, and
  * an offer as one item with its price. Few words; figures in monospace; the HUD's gold coin.
  */

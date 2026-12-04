@@ -1,6 +1,6 @@
 import type { GraphicsClass, GraphicsDiagnostic } from "../../shared/connection-diagnostics";
 
-export type GraphicsProbe = Pick<GraphicsDiagnostic, "rendererClass" | "renderer" | "vendor" | "masked" | "caveat" | "webgl" | "webgl2">;
+export type GraphicsProbe = Pick<GraphicsDiagnostic, "rendererClass" | "renderer" | "vendor" | "masked" | "caveat" | "webgl" | "webgl2"> & { webgpu?: boolean };
 
 const SOFTWARE = /llvmpipe|lavapipe|softpipe|swiftshader|swrast|software|basic render driver|microsoft basic|gdi generic/i;
 // Firefox's resistFingerprinting and browsers without the debug extension report these.
@@ -21,8 +21,11 @@ function context(create: CanvasFactory, kind: "webgl2" | "webgl", attributes: We
   try { return create().getContext(kind, attributes) as GL | null; } catch { return null; }
 }
 
-/** Reads the WebGL renderer once on throwaway contexts, which are released after. */
-export function probeGraphics(create: CanvasFactory = () => document.createElement("canvas")): GraphicsProbe {
+/** Reads the WebGL renderer once on throwaway contexts, which are released after, plus WebGPU presence. */
+export function probeGraphics(
+  create: CanvasFactory = () => document.createElement("canvas"),
+  hasWebGPU: boolean = typeof navigator !== "undefined" && Boolean(navigator.gpu),
+): GraphicsProbe {
   const gl2 = context(create, "webgl2");
   const gl = gl2 ?? context(create, "webgl");
   let renderer = ""; let vendor = "";
@@ -48,7 +51,7 @@ export function probeGraphics(create: CanvasFactory = () => document.createEleme
   release(gl);
   renderer = renderer.trim(); vendor = vendor.trim();
   return { rendererClass: classifyRenderer(renderer, vendor, caveat), renderer, vendor, masked: Boolean(gl) && isGenericRenderer(renderer),
-    caveat, webgl: Boolean(gl), webgl2: Boolean(gl2) };
+    caveat, webgl: Boolean(gl), webgl2: Boolean(gl2), webgpu: hasWebGPU };
 }
 
 const CHIP_NAMES: Record<string, string> = { vangogh: "Van Gogh", rembrandt: "Rembrandt", phoenix: "Phoenix", renoir: "Renoir", raphael: "Raphael" };
@@ -82,9 +85,15 @@ export type GraphicsSettingsText = { card: string; drawing: string; tip: string;
 export const SOFTWARE_TIP = "Your browser isn't using your graphics card. In Firefox: about:support → Compositing; on Steam Deck run flatpak update.";
 
 /** The Settings readout. Null probe means it has not run yet. */
-export function graphicsSettingsText(probe: GraphicsProbe | null, fps: { avg: number; low: number; samples: number }): GraphicsSettingsText {
-  const card = !probe ? "Checking…" : !probe.webgl ? "Unavailable" : probe.masked ? "Hidden by Browser" : friendlyGpuName(probe.renderer) || "Unknown";
-  const drawing = !probe ? "Checking…" : probe.rendererClass === "GPU" ? "Graphics Card" : probe.rendererClass === "Software" ? "CPU (Slow)" : "Unknown";
+export function graphicsSettingsText(
+  probe: GraphicsProbe | null,
+  fps: { avg: number; low: number; samples: number },
+  worldRenderer?: string,
+): GraphicsSettingsText {
+  const card = !probe ? "Checking…" : !probe.webgl && !probe.webgpu ? "Unavailable" : probe.masked ? "Hidden by Browser" : friendlyGpuName(probe.renderer) || "Unknown";
+  const baseDrawing = !probe ? "Checking…" : probe.rendererClass === "GPU" ? "Graphics Card" : probe.rendererClass === "Software" ? "CPU (Slow)" : "Unknown";
+  const backendTag = worldRenderer === "webgpu" ? " (WebGPU)" : worldRenderer === "webgl" ? " (WebGL)" : worldRenderer === "canvas2d" ? " (Canvas 2D)" : "";
+  const drawing = probe ? `${baseDrawing}${backendTag}` : baseDrawing;
   return {
     card: `Graphics Card: ${card}`, drawing: `Drawing: ${drawing}`,
     tip: probe?.rendererClass === "Software" ? SOFTWARE_TIP : "",

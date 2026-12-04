@@ -1,4 +1,9 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.5": [
+    "Upgraded the world renderer to WebGPU (single-pass ground tile array, instanced rocks/projectiles/particles, multi-texture sprite batching, and native WGSL Town river) with automatic WebGL and Canvas 2D fallbacks.",
+    "New Graphics Renderer setting under Device & Performance to switch explicitly between Auto (WebGPU), WebGL, and Canvas 2D, with the active renderer shown in Diagnostics.",
+    "High Resolution (3x DPR cap) is now enabled by default for sharper rendering on high-DPI displays; turn High Resolution off in Settings to drop back to 2x.",
+  ],
   "0.922.4": [
     "Player Profile Skills tab redesigned into a compact 2-column MMO skill grid with themed skill icons, Total Level, XP progress bars, and clickable Skill Guide dialogs showing exact XP, live passive bonuses, category filters, and full unlock milestones for all 10 skills.",
     "Cleared leftover Loot Filter entries from accounts that were silently blocking fishing treasure drops (Reedward Cap, Drowned Court Mail, Crown of the Wishing Deep), sent a 100-gem apology mailbox gift, and activated a 24-hour 2x fishing treasure drop boost.",
@@ -4193,6 +4198,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.5": "2026-12-03",
   "0.922.4": "2026-11-22",
   "0.922.3": "2026-11-19",
   "0.922.2": "2026-11-19",

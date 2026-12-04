@@ -1,0 +1,166 @@
+import type { StaticWorldTileFrame } from "./world-gpu-types";
+import { sourceDimensions } from "./webgpu-image-source";
+
+type TileSlot = {
+  layer: number;
+  source: HTMLCanvasElement | ImageBitmap;
+  lastUsed: number;
+};
+
+/**
+ * Reusable texture_2d_array pool for fixed-size static ground tiles (640x640).
+ * Replaces per-tile GPU texture allocation/destruction while walking with a
+ * free-list of array layers so all visible ground tiles draw in 1 instanced call.
+ */
+export function createWebGPUTilePool(device: GPUDevice, maxArrayLayers = 128) {
+  let texture: GPUTexture | null = null;
+  let view: GPUTextureView | null = null;
+  let tileWidth = 0;
+  let tileHeight = 0;
+  let capacity = 0;
+  let frame = 0;
+  const slots = new Map<string, TileSlot>();
+  const freeLayers: number[] = [];
+
+const TILE_TEXTURE_USAGE = typeof GPUTextureUsage !== "undefined"
+  ? GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT
+  : 0x04 | 0x02 | 0x10;
+
+  function createBacking(width: number, height: number, layers: number) {
+    texture?.destroy();
+    texture = device.createTexture({
+      label: "world-ground-tile-array",
+      size: { width, height, depthOrArrayLayers: layers },
+      format: "rgba8unorm",
+      usage: TILE_TEXTURE_USAGE,
+    });
+    view = texture.createView({ dimension: "2d-array", baseArrayLayer: 0, arrayLayerCount: layers });
+    tileWidth = width;
+    tileHeight = height;
+    capacity = layers;
+    slots.clear();
+    freeLayers.length = 0;
+    for (let layer = layers - 1; layer >= 0; layer -= 1) freeLayers.push(layer);
+  }
+
+  function ensureCapacity(width: number, height: number, needed: number) {
+    const capLimit = Math.max(1, Math.min(maxArrayLayers, device.limits.maxTextureArrayLayers || 256));
+    const target = Math.min(capLimit, Math.max(24, Math.ceil(needed * 1.5)));
+    if (texture && tileWidth === width && tileHeight === height && capacity >= needed) return false;
+    createBacking(width, height, Math.max(target, Math.min(capLimit, needed)));
+    return true;
+  }
+
+  /**
+   * Synchronizes the visible tiles for one frame. Returns the instance data
+   * count and whether the underlying texture view changed (requiring a bind group rebuild).
+   */
+  function sync(
+    tiles: readonly StaticWorldTileFrame[],
+    width: number,
+    height: number,
+    zoom: number,
+    outInstances: Float32Array,
+    outLayers: Uint32Array,
+  ): { count: number; viewChanged: boolean; view: GPUTextureView | null } {
+    frame += 1;
+    // Filter visible real tiles; 1x1 ground placeholders match the pass clear color and need no upload.
+    const visible: { tile: StaticWorldTileFrame; left: number; top: number; w: number; h: number }[] = [];
+    let expectedW = 0;
+    let expectedH = 0;
+    for (const tile of tiles) {
+      const left = tile.left * zoom;
+      const top = tile.top * zoom;
+      const w = tile.width * zoom;
+      const h = tile.height * zoom;
+      if (left + w <= 0 || top + h <= 0 || left >= width || top >= height) continue;
+      const [sw, sh] = sourceDimensions(tile.source);
+      if (sw <= 1 || sh <= 1) continue;
+      if (expectedW === 0) { expectedW = sw; expectedH = sh; }
+      if (sw !== expectedW || sh !== expectedH) continue;
+      visible.push({ tile, left, top, w, h });
+    }
+    if (!visible.length) return { count: 0, viewChanged: false, view };
+
+    const viewChanged = ensureCapacity(expectedW, expectedH, visible.length);
+    if (!texture || !view) return { count: 0, viewChanged: false, view: null };
+
+    const visibleKeys = new Set<string>();
+    for (const entry of visible) visibleKeys.add(entry.tile.key);
+
+    // Reclaim layers for tiles that scrolled off-screen before uploading new ones.
+    for (const [key, slot] of slots) {
+      if (visibleKeys.has(key)) continue;
+      freeLayers.push(slot.layer);
+      slots.delete(key);
+    }
+
+    let count = 0;
+    for (const entry of visible) {
+      const { tile, left, top, w, h } = entry;
+      let slot = slots.get(tile.key);
+      if (!slot) {
+        let layer = freeLayers.pop();
+        if (layer === undefined) {
+          // Capacity hit the hardware layer cap; evict least recently used non-current slot.
+          let oldestKey: string | null = null;
+          let oldestUsed = Infinity;
+          for (const [candidateKey, candidate] of slots) {
+            if (candidate.lastUsed < frame && candidate.lastUsed < oldestUsed) {
+              oldestUsed = candidate.lastUsed;
+              oldestKey = candidateKey;
+            }
+          }
+          if (oldestKey === null) break;
+          layer = slots.get(oldestKey)!.layer;
+          slots.delete(oldestKey);
+        }
+        slot = { layer, source: tile.source, lastUsed: frame };
+        slots.set(tile.key, slot);
+        device.queue.copyExternalImageToTexture(
+          { source: tile.source },
+          { texture, origin: { x: 0, y: 0, z: layer } },
+          { width: expectedW, height: expectedH },
+        );
+      } else if (slot.source !== tile.source) {
+        slot.source = tile.source;
+        device.queue.copyExternalImageToTexture(
+          { source: tile.source },
+          { texture, origin: { x: 0, y: 0, z: slot.layer } },
+          { width: expectedW, height: expectedH },
+        );
+      }
+      slot.lastUsed = frame;
+      // TileInstance layout: 8 x 4 bytes (32 bytes): rect(4f), layer(1u), pad(3u)
+      const base = count * 8;
+      outInstances[base] = left;
+      outInstances[base + 1] = top;
+      outInstances[base + 2] = w;
+      outInstances[base + 3] = h;
+      outLayers[base + 4] = slot.layer;
+      outLayers[base + 5] = 0;
+      outLayers[base + 6] = 0;
+      outLayers[base + 7] = 0;
+      count += 1;
+    }
+
+    return { count, viewChanged, view };
+  }
+
+  function clear() {
+    slots.clear();
+    freeLayers.length = 0;
+    for (let layer = capacity - 1; layer >= 0; layer -= 1) freeLayers.push(layer);
+  }
+
+  function destroy() {
+    slots.clear();
+    freeLayers.length = 0;
+    texture?.destroy();
+    texture = null;
+    view = null;
+    capacity = 0;
+  }
+
+  return { sync, clear, destroy, view: () => view, layerCount: () => slots.size };
+}

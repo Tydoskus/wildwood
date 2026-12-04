@@ -16,10 +16,10 @@ export function nextPresentationDeadline(now: number, _previousDeadline: number,
   return now + (1_000 / Math.min(MAX_RENDER_FPS, Math.max(1, fps))) * PRESENTATION_SLACK;
 }
 
-/** 2× keeps canvas detail while bounding fill cost on 3×/4× phone displays.
- * The High Resolution setting lifts it to 3× on screens that have it.
+/** 3× renders crisp detail on modern high-DPI / Retina displays while still bounding 4× screens.
+ * Turning the High Resolution setting OFF lowers the cap to 2× for battery or fill-rate constrained phones.
  * DOM text and controls still use the screen's native resolution. */
-let renderPixelRatioCap = 2;
+let renderPixelRatioCap = 3;
 export function setHighResolutionCanvas(on: boolean) { renderPixelRatioCap = on ? 3 : 2; }
 export function canvasRenderPixelRatio(pixelRatio: number) {
   return Math.min(renderPixelRatioCap, Math.max(1, Number.isFinite(pixelRatio) ? pixelRatio : 1));

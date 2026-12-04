@@ -1,5 +1,12 @@
 import { installKeepScreenOnSettings } from "./keep-screen-on-settings";
-import { DEDICATED_GPU_KEY, WEBGL_WORLD_KEY } from "../game/runtime/render/gpu-power-preference";
+import {
+  DEDICATED_GPU_KEY,
+  nextWorldRendererSetting,
+  worldRendererSetting,
+  worldRendererSettingLabel,
+  writeWorldRendererSetting,
+  type WorldRendererSetting,
+} from "../game/runtime/render/gpu-power-preference";
 import { setLightStaffEffects } from "../game/staff-look";
 import { installFeedbackSettings } from "./feedback-settings";
 import type { MapMusicController } from "../game/runtime/audio";
@@ -14,6 +21,7 @@ import {
   accountButtonAction,
   renderAccountStatus,
   renderBooleanSetting,
+  renderChoiceSetting,
   renderConnectionStatus,
   renderFullscreenSetting,
   renderLatencyStatus,
@@ -45,10 +53,12 @@ type AppShellDependencies = {
   signOut: () => void;
   canPlayMusic: () => boolean;
   onLowPerformanceChanged: () => void;
-  /** The Dedicated GPU setting changed: the WebGL world is made again on the card it asks for. */
+  /** The Dedicated GPU setting changed: the GPU world is made again on the card it asks for. */
   onGpuChanged?: () => void;
-  /** The WebGL Drawing setting changed: off, the 2D canvas draws the whole world. */
+  /** Legacy callback when WebGL Drawing changed; prefer onRendererModeChanged. */
   onWebGLChanged?: (on: boolean) => void;
+  /** The explicit Graphics Renderer setting changed: "auto" (WebGPU -> WebGL -> Canvas 2D), "webgl", or "canvas". */
+  onRendererModeChanged?: (mode: WorldRendererSetting) => void;
   showMessage: (message: string, color: string) => void;
 };
 
@@ -101,8 +111,8 @@ export function createAppShellController(dependencies: AppShellDependencies) {
   let showBaseStatRewards = readBoolean("wildstat-show-base-stat-rewards-v1", false);
   let remoteGhostsEnabled = readBoolean("wildstat-show-remote-ghosts-v1", true);
   let cameraZoomVisible = readBoolean("wildstat-show-camera-zoom-v1", true);
-  // Off by default: 3x canvas pixels cost fill rate on phones.
-  let highResolution = readBoolean("wildstat-high-resolution-v1", false);
+  // On by default (3x DPR cap); turning it off caps canvas backing stores at 2x to save fill rate on older phones.
+  let highResolution = readBoolean("wildstat-high-resolution-v1", true);
   setHighResolutionCanvas(highResolution);
   let lowPerformanceMode = readBoolean(dependencies.storageKeys.lowPerformance, false);
   setLightStaffEffects(lowPerformanceMode);
@@ -110,8 +120,8 @@ export function createAppShellController(dependencies: AppShellDependencies) {
   let idleThrottle = readBoolean("wildstat-idle-throttle-v1", true);
   // Off by default: a dedicated card heats a laptop by being awake.
   let dedicatedGpu = readBoolean(DEDICATED_GPU_KEY, false);
-  // On by default; off is for a machine WebGL lags on.
-  let webglWorld = readBoolean(WEBGL_WORLD_KEY, true);
+  // Auto by default (WebGPU -> WebGL -> Canvas 2D); players can explicitly lock WebGL or Canvas 2D.
+  let rendererMode: WorldRendererSetting = worldRendererSetting();
   let fpsVisible = readBoolean(dependencies.storageKeys.fps, false);
   let latencyVisible = readBoolean(dependencies.storageKeys.latency, false);
   let dpsVisible = readBoolean(DPS_DISPLAY_KEY, false);
@@ -136,7 +146,7 @@ export function createAppShellController(dependencies: AppShellDependencies) {
     renderBooleanSetting(lowPerformanceToggle, lowPerformanceMode);
     renderBooleanSetting(idleThrottleToggle, idleThrottle);
     renderBooleanSetting(dedicatedGpuToggle, dedicatedGpu);
-    renderBooleanSetting(webglWorldToggle, webglWorld);
+    renderChoiceSetting(webglWorldToggle, worldRendererSettingLabel(rendererMode), rendererMode === "canvas");
     renderBooleanSetting(fpsToggle, fpsVisible);
     gameFpsStatus.hidden = !fpsVisible;
     renderBooleanSetting(latencyToggle, latencyVisible);
@@ -235,9 +245,10 @@ export function createAppShellController(dependencies: AppShellDependencies) {
     refreshSettings();
   });
   webglWorldToggle.addEventListener("click", () => {
-    webglWorld = !webglWorld;
-    writeBoolean(WEBGL_WORLD_KEY, webglWorld);
-    dependencies.onWebGLChanged?.(webglWorld);
+    rendererMode = nextWorldRendererSetting(rendererMode);
+    writeWorldRendererSetting(rendererMode);
+    dependencies.onRendererModeChanged?.(rendererMode);
+    dependencies.onWebGLChanged?.(rendererMode !== "canvas");
     refreshSettings();
   });
   dedicatedGpuToggle.addEventListener("click", () => {

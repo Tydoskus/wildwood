@@ -186,11 +186,11 @@ describe("the renderer survives failures", () => {
     expect(tab.playing()).toBe(true);
   }, 60_000);
 
-  it("a draw that throws is cleared and the next frames draw at the screen's scale; High Resolution lifts a 3x phone from 2x to 3x pixels", async () => {
+  it("a draw that throws is cleared and the next frames draw at the screen's scale; High Resolution defaults to 3x and toggles down to 2x", async () => {
     const tab = await playWithGpu(gameWorld(), "Ann", { devicePixelRatio: 3 });
     await tab.play(300);
-    expect(tab.canvas().element.width).toBe(390 * 2);
-    expect(tab.canvas().transform).toEqual([2, 0, 0, 2, 0, 0]);
+    expect(tab.canvas().element.width).toBe(390 * 3);
+    expect(tab.canvas().transform).toEqual([3, 0, 0, 3, 0, 0]);
     expect(tab.canvas().depth).toBe(0);
     // Mid-frame, inside the world's saved and scaled drawing: nothing it set may leak into the next frame.
     tab.failNextDraw();
@@ -198,18 +198,18 @@ describe("the renderer survives failures", () => {
     const drawn = tab.canvas().draws;
     await tab.play(500);
     expect(tab.canvas().draws).toBeGreaterThan(drawn);
-    expect(tab.canvas().transform).toEqual([2, 0, 0, 2, 0, 0]);
+    expect(tab.canvas().transform).toEqual([3, 0, 0, 3, 0, 0]);
     expect(tab.canvas().depth).toBe(0);
     // A canvas whose context the browser restored draws at the screen's scale again, at the same size.
     tab.canvas().element.dispatchEvent(new (tab.window as unknown as { Event: typeof Event }).Event("contextrestored"));
     await tab.play(100);
-    expect(tab.canvas().transform).toEqual([2, 0, 0, 2, 0, 0]);
-    tab.tap("highResolutionToggle");
-    await tab.play(200);
-    expect(tab.canvas().element.width).toBe(390 * 3);
     expect(tab.canvas().transform).toEqual([3, 0, 0, 3, 0, 0]);
     tab.tap("highResolutionToggle");
     await tab.play(200);
     expect(tab.canvas().element.width).toBe(390 * 2);
+    expect(tab.canvas().transform).toEqual([2, 0, 0, 2, 0, 0]);
+    tab.tap("highResolutionToggle");
+    await tab.play(200);
+    expect(tab.canvas().element.width).toBe(390 * 3);
   }, 60_000);
 });

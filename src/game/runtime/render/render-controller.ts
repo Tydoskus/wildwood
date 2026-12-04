@@ -71,8 +71,10 @@ export function createRenderController(options: {
   enemyShots: EnemyShot[];
   webGLProjectileBatch: () => { frames: readonly StaticWorldSpriteFrame[]; complete: boolean };
   webGLParticleBatch: () => { frames: readonly StaticWorldColorQuadFrame[]; complete: boolean };
-  /** Sends the world's decor, actors, bosses, portals, effects and minimap to the WebGL layer when it is drawing. */
+  /** Sends the world's decor, actors, bosses, portals, effects and minimap to the GPU layer when it is drawing. */
   worldSprites?: WorldSpriteCapture | null;
+  /** Submits a staged single-pass GPU frame when worldSprites did not submit it (e.g. sprites off or fallback). */
+  endGpuFrame?: () => void;
   /** Drawing calls that have reached the canvas so far (switchable-context.ts); -1 when it cannot tell. */
   canvasDraws?: () => number;
 }): RenderController {
@@ -352,6 +354,7 @@ export function createRenderController(options: {
       catch (error) {
         recorded = false;
         if (!sprites.abort(error)) throw error;
+        options.endGpuFrame?.();
         drawWorld();
       }
       if (recorded && !sprites.commit()) {
@@ -360,9 +363,13 @@ export function createRenderController(options: {
         ctx.scale(camera.zoom, camera.zoom);
         drawStaticWorld(projectileBatch.complete ? projectileBatch.frames : [], particleBatch.complete ? particleBatch.frames : []);
         ctx.restore();
+        options.endGpuFrame?.();
         drawWorld();
       }
-    } else drawWorld();
+    } else {
+      if (staticWorldRenderedByWebGL) options.endGpuFrame?.();
+      drawWorld();
+    }
     drawVignette();
     drawWellInterior(ctx, width, height, options.drawWellPlayer);
     if (cutscene) {

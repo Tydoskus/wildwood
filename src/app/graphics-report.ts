@@ -23,8 +23,10 @@ type Dependencies = {
   storage: Pick<Storage, "getItem" | "setItem"> | null;
   userAgent: string;
   dpr: () => number;
-  /** How the world is drawing (WebGL sprites, falls back to the canvas, texture memory), for the report's detail. */
+  /** How the world is drawing (WebGPU/WebGL sprites, falls back to the canvas, texture memory), for the report's detail. */
   drawing?: () => string;
+  /** The active world renderer ("webgpu" | "webgl" | "canvas2d") for the Settings readout. */
+  worldRenderer?: () => string | undefined;
 };
 
 export function createGraphicsReport(dependencies: Dependencies) {
@@ -39,12 +41,12 @@ export function createGraphicsReport(dependencies: Dependencies) {
   function send() {
     reported = true;
     try { dependencies.storage?.setItem(REPORTED_KEY, "1"); } catch { /* storage blocked */ }
-    const found = ensureProbe();
+    const { webgpu: _webgpu, ...diagnosticProbe } = ensureProbe();
     const summary = fps.summary();
     const canvas = dependencies.canvas();
     dependencies.report("graphics", {
-      detail: [`${found.rendererClass}; ${friendlyGpuName(found.renderer) || "unknown"}; ${summary.avg}/${summary.low} fps`, dependencies.drawing?.()].filter(Boolean).join("; "),
-      graphics: { ...found, dpr: dependencies.dpr(), canvasWidth: canvas.width, canvasHeight: canvas.height,
+      detail: [`${diagnosticProbe.rendererClass}; ${friendlyGpuName(diagnosticProbe.renderer) || "unknown"}; ${summary.avg}/${summary.low} fps`, dependencies.drawing?.()].filter(Boolean).join("; "),
+      graphics: { ...diagnosticProbe, dpr: dependencies.dpr(), canvasWidth: canvas.width, canvasHeight: canvas.height,
         fpsAvg: summary.avg, fpsLow: summary.low, fpsSamples: summary.samples,
         workFps: workSamples ? Math.round(workTotal / workSamples) : 0,
         browser: browserName(dependencies.userAgent), os: osName(dependencies.userAgent) },
@@ -65,7 +67,7 @@ export function createGraphicsReport(dependencies: Dependencies) {
       }
       if (!reported && playedMs >= GRAPHICS_REPORT_AFTER_MS && (fps.summary().samples >= GRAPHICS_REPORT_SAMPLES || playedMs >= GRAPHICS_REPORT_LONGEST_MS)) send();
     },
-    text: (): GraphicsSettingsText => graphicsSettingsText(ensureProbe(), fps.summary()),
+    text: (): GraphicsSettingsText => graphicsSettingsText(ensureProbe(), fps.summary(), dependencies.worldRenderer?.()),
   };
 }
 
@@ -100,7 +102,7 @@ export function installGraphicsReport(options: Pick<Dependencies, "canvas" | "sn
   try { storage = sessionStorage; } catch { /* storage blocked */ }
   const report = createGraphicsReport({ ...options, hidden: () => document.hidden, probe: () => probeGraphics(),
     report: (kind, data) => recordConnectionDiagnostic(kind, data), storage, userAgent: navigator.userAgent, dpr: () => window.devicePixelRatio || 1,
-    drawing: worldDrawingNote });
+    drawing: worldDrawingNote, worldRenderer: () => document.documentElement.dataset.worldRenderer });
   const refresh = () => {
     const element = document.getElementById("graphicsInfo");
     if (element && !element.closest("[hidden]")) renderReadout(element, report.text());

@@ -48,7 +48,7 @@ function fakeCanvas(options: { renderer?: string; vendor?: string; webgl2?: bool
 describe("probe", () => {
   it("reads the unmasked renderer and releases both contexts", () => {
     const canvas = fakeCanvas({ renderer: DECK, vendor: "AMD" });
-    expect(probeGraphics(canvas.create)).toEqual({ rendererClass: "GPU", renderer: DECK, vendor: "AMD", masked: false, caveat: "pass", webgl: true, webgl2: true });
+    expect(probeGraphics(canvas.create, true)).toEqual({ rendererClass: "GPU", renderer: DECK, vendor: "AMD", masked: false, caveat: "pass", webgl: true, webgl2: true, webgpu: true });
     expect(canvas.lost.sort()).toEqual(["main", "strict"]);
   });
   it("a failed caveat context classifies as Software", () => {
@@ -82,6 +82,9 @@ describe("Settings text", () => {
   const fps = { avg: 58, low: 41, samples: 30 };
   it("GPU", () => {
     expect(graphicsSettingsText(base, fps)).toEqual({ card: "Graphics Card: AMD Custom GPU 0405 (Van Gogh)", drawing: "Drawing: Graphics Card", tip: "", fps: "FPS: avg 58 · low 41" });
+    expect(graphicsSettingsText(base, fps, "webgpu").drawing).toBe("Drawing: Graphics Card (WebGPU)");
+    expect(graphicsSettingsText(base, fps, "webgl").drawing).toBe("Drawing: Graphics Card (WebGL)");
+    expect(graphicsSettingsText(base, fps, "canvas2d").drawing).toBe("Drawing: Graphics Card (Canvas 2D)");
   });
   it("CPU shows the tip", () => {
     const text = graphicsSettingsText({ ...base, rendererClass: "Software", renderer: "llvmpipe (LLVM 15.0.7, 256 bits)" }, fps);

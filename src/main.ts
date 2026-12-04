@@ -76,7 +76,7 @@ import { createRegularEnemyRespawn, REGULAR_ENEMY_RESPAWN_SECONDS } from "./game
 import { createRespawnMemory } from "./game/runtime/respawn-memory";
 import { createBossFightMemory } from "./game/runtime/boss/boss-fight-memory";
 import { createResearchController } from "./game/runtime/research-controller";
-import { createWebGLStaticWorldLayer } from "./game/runtime/render/webgl-static-world-layer";
+import { createWorldGpuLayer } from "./game/runtime/render/world-gpu-layer";
 import { PLAYER_SKIN_TONES, PLAYER_SKIN_TONE_NAMES, warmPlayerAppearanceCache } from "./game/player-appearance";
 import type { DuelScene } from "./game/runtime/types";
 import {
@@ -112,7 +112,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     joystickEl, stickEl, duelResultEl, watchDuelReplayBtn, cutsceneOverlayEl,
     playerProfileEl, playerProfileIcon, profileCharacterCanvas, closeProfileIconPickerBtn,
   } = gameElements;
-  const staticWorldLayer = createWebGLStaticWorldLayer(canvas);
+  const staticWorldLayer = createWorldGpuLayer(canvas);
   const canvasRuntime = createCanvasRuntime({
     canvas,
     transparent: Boolean(staticWorldLayer),
@@ -285,7 +285,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     canPlayMusic: () => !gameplayPauseReasons.has("rewarded-ad"),
     onLowPerformanceChanged: () => { session.resetFrameSchedule(); },
     onGpuChanged: () => { staticWorldLayer?.rebuild?.(); },
-    onWebGLChanged: on => { staticWorldLayer?.setWanted?.(on); },
+    onRendererModeChanged: mode => { staticWorldLayer?.setRendererMode?.(mode); },
     showMessage,
   });
 

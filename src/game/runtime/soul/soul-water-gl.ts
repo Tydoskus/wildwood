@@ -3,7 +3,7 @@ import { TOWN_VILLAGE_GROUND } from "../../town-village";
 import { SOUL_WATER_CELLS } from "./soul-water-cells";
 import { EAST_BRIDGE_DECK, foamStrength, GLINT_DRIFT, GLINT_STRENGTH, GLINT_TILE, glintStrength, glintTile, waterCellsFromBits, waterRectInView, type WaterCells } from "./soul-water";
 import type { Camera } from "../render/camera";
-import type { StaticWorldGroundOverlay, StaticWorldLayer, StaticWorldLayerFrame } from "../render/webgl-static-world-layer";
+import type { StaticWorldGroundOverlay, StaticWorldLayer, StaticWorldLayerFrame, WebGPUGroundOverlay } from "../render/world-gpu-types";
 
 /** The glint tiles' size on the GPU: a power of two, so they can repeat. */
 const GLINT_TEXTURE = 256;
@@ -202,12 +202,24 @@ export function createSoulWaterGL(options: {
 }
 
 /**
- * Hands the river to the WebGL world layer, and returns the canvas's draw for it: that draws only when the layer did
- * not draw the river this frame (no WebGL, the layer off, or the river's set-up failed).
+ * Hands the river to the GPU world layer (WebGPU and/or WebGL), and returns the canvas's draw for it:
+ * that draws only when the layer did not draw the river this frame (no GPU layer, off, or set-up failed).
  */
-export function routeRiver(layer: StaticWorldLayer | null | undefined, onGPU: StaticWorldGroundOverlay, onCanvas: () => void) {
+export function routeRiver(
+  layer: StaticWorldLayer | null | undefined,
+  onGPU: StaticWorldGroundOverlay,
+  onCanvas: () => void,
+  onWebGPU?: WebGPUGroundOverlay,
+) {
   let drawn = false;
-  layer?.setGroundOverlay?.((gl, frame) => (drawn = onGPU(gl, frame)));
+  if (layer?.setWorldGroundOverlay) {
+    layer.setWorldGroundOverlay({
+      webgl: (gl, frame) => (drawn = onGPU(gl, frame)),
+      webgpu: onWebGPU ? (context) => (drawn = onWebGPU(context)) : null,
+    });
+  } else {
+    layer?.setGroundOverlay?.((gl, frame) => (drawn = onGPU(gl, frame)));
+  }
   return function drawRiver() {
     if (!drawn || !layer?.active()) onCanvas();
     drawn = false;

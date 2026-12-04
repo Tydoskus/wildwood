@@ -2,79 +2,29 @@ import { createWebGLSpritePass } from "./webgl-sprite-pass";
 import { worldSpritesWanted } from "./world-sprites-wanted";
 import { webGLWorldWanted, worldPowerPreference } from "./gpu-power-preference";
 import type { SpriteRecording } from "./sprite-recorder";
+import {
+  STATIC_WORLD_LAYER_RESET_EVENT,
+  type StaticWorldColorQuadFrame,
+  type StaticWorldGroundOverlay,
+  type StaticWorldLayer,
+  type StaticWorldLayerFrame,
+  type StaticWorldSpriteFrame,
+  type StaticWorldSpriteSource,
+  type StaticWorldTileFrame,
+} from "./world-gpu-types";
 
-export type StaticWorldTileFrame = {
-  key: string;
-  source: HTMLCanvasElement | ImageBitmap;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
+export {
+  STATIC_WORLD_LAYER_RESET_EVENT,
+  type StaticWorldColorQuadFrame,
+  type StaticWorldGroundOverlay,
+  type StaticWorldLayer,
+  type StaticWorldLayerFrame,
+  type StaticWorldSpriteFrame,
+  type StaticWorldSpriteSource,
+  type StaticWorldTileFrame,
 };
 
-export type StaticWorldSpriteSource = HTMLImageElement | HTMLCanvasElement;
-
-export type StaticWorldSpriteFrame = {
-  source: StaticWorldSpriteSource;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  rotation?: number;
-};
-
-export type StaticWorldColorQuadFrame = {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  color: readonly [number, number, number];
-  opacity: number;
-};
-
-export type StaticWorldLayerFrame = {
-  backgroundColor: string;
-  width: number;
-  height: number;
-  dpr: number;
-  zoom: number;
-  tiles: StaticWorldTileFrame[];
-  sprites?: readonly StaticWorldSpriteFrame[];
-  colorQuads?: readonly StaticWorldColorQuadFrame[];
-};
-
-/** Drawn right after the ground's tiles, under everything else; false when it could not draw, so the canvas does. */
-export type StaticWorldGroundOverlay = (gl: WebGLRenderingContext, frame: StaticWorldLayerFrame) => boolean;
-
-export type StaticWorldLayer = {
-  /** Sets what is drawn over the ground's tiles each frame; kept across a lost context's rebuild. */
-  setGroundOverlay?: (overlay: StaticWorldGroundOverlay | null) => void;
-  prepare: () => boolean;
-  active: () => boolean;
-  hide: () => void;
-  invalidate: () => void;
-  render: (frame: StaticWorldLayerFrame) => boolean;
-  /** Draws recorded world sprites over this frame's render(); false when it could not, so the canvas does. */
-  drawSprites?: (recording: SpriteRecording) => boolean;
-  /** Whether drawSprites can draw paths, which needs a stencil buffer. */
-  spritePaths?: () => boolean;
-  renderer: "webgl";
-  /** Rebuilds a layer whose GPU context was lost, on a fresh canvas; true when WebGL is drawing again. */
-  recover?: () => boolean;
-  /** Makes the layer again on a fresh context (the Dedicated GPU setting changed); true when WebGL is drawing. */
-  rebuild?: () => boolean;
-  /** The WebGL Drawing setting: off hands the whole world to the 2D canvas, on makes the layer again. */
-  setWanted?: (on: boolean) => void;
-};
 type WebGLWorldLayer = StaticWorldLayer & { lost: () => boolean; destroy: () => void; overlay: { draw: StaticWorldGroundOverlay | null } };
-
-/**
- * Sent on window when the world layer's GPU context is lost ("lost") or comes
- * back ("restored"), so the renderer redraws every ground tile: a phone that
- * backgrounds the game can drop both, and nothing redrew them, leaving most
- * of the screen black on return.
- */
-export const STATIC_WORLD_LAYER_RESET_EVENT = "wildstat:static-world-layer-reset";
 
 type TileTexture = {
   source: HTMLCanvasElement | ImageBitmap;

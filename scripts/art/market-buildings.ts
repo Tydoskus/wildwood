@@ -227,7 +227,7 @@ function hallStair(c: CanvasRenderingContext2D) {
   }
 }
 
-/** The Grand Exchange: a two-storey pavilion with a great crest on its ridge, low wings either side, a stair down. */
+/** The Trade Chrysanthemum: a two-storey pavilion with a great crest on its ridge, low wings either side, a stair down. */
 export function drawHall(c: CanvasRenderingContext2D) {
   c.lineCap = "round";
   groundShadow(c, 0, -4, 396, 10);

@@ -1,6 +1,8 @@
 /**
- * Which graphics card the WebGL world asks for: the integrated one unless the Dedicated GPU setting is on. A
- * dedicated card costs power just by being awake, which on a laptop is heat and battery whatever the game draws.
+ * Which graphics card and rendering backend the world asks for:
+ * - Dedicated GPU is off by default (a dedicated card costs heat/battery on laptops).
+ * - Graphics Renderer defaults to "auto" (WebGPU -> WebGL -> Canvas 2D), with explicit
+ *   "webgl" and "canvas" overrides in Settings.
  */
 export const DEDICATED_GPU_KEY = "wildstat-dedicated-gpu-v1";
 
@@ -8,13 +10,64 @@ export function dedicatedGpuWanted() {
   try { return localStorage.getItem(DEDICATED_GPU_KEY) === "true"; } catch { return false; }
 }
 
-/** The WebGL Drawing setting: off draws the whole world on the 2D canvas, for a machine WebGL lags on. */
+/** Legacy boolean key from before the explicit Graphics Renderer setting. */
 export const WEBGL_WORLD_KEY = "wildstat-webgl-world-v1";
+/** Explicit Graphics Renderer setting: "auto" (WebGPU -> WebGL -> Canvas), "webgl", or "canvas". */
+export const WORLD_RENDERER_KEY = "wildstat-world-renderer-v1";
+
+export type WorldRendererSetting = "auto" | "webgl" | "canvas";
+export type RequestedWorldRenderer = "webgpu" | "webgl" | "canvas" | null;
+
+const RENDERER_ORDER: readonly WorldRendererSetting[] = ["auto", "webgl", "canvas"];
+
+export function parseWorldRendererSetting(raw: string | null | undefined): WorldRendererSetting | null {
+  if (raw === "auto" || raw === "webgl" || raw === "canvas") return raw;
+  return null;
+}
+
+export function worldRendererSetting(): WorldRendererSetting {
+  try {
+    const explicit = parseWorldRendererSetting(localStorage.getItem(WORLD_RENDERER_KEY));
+    if (explicit) return explicit;
+    return localStorage.getItem(WEBGL_WORLD_KEY) === "false" ? "canvas" : "auto";
+  } catch {
+    return "auto";
+  }
+}
+
+export function writeWorldRendererSetting(mode: WorldRendererSetting) {
+  try {
+    localStorage.setItem(WORLD_RENDERER_KEY, mode);
+    localStorage.setItem(WEBGL_WORLD_KEY, String(mode !== "canvas"));
+  } catch { /* storage blocked */ }
+}
+
+export function nextWorldRendererSetting(mode: WorldRendererSetting): WorldRendererSetting {
+  const index = RENDERER_ORDER.indexOf(mode);
+  return RENDERER_ORDER[(index + 1) % RENDERER_ORDER.length];
+}
+
+export function worldRendererSettingLabel(mode: WorldRendererSetting): string {
+  if (mode === "webgl") return "WebGL";
+  if (mode === "canvas") return "Canvas 2D";
+  return "Auto";
+}
 
 export function webGLWorldWanted() {
-  try { return localStorage.getItem(WEBGL_WORLD_KEY) !== "false"; } catch { return true; }
+  return worldRendererSetting() !== "canvas";
+}
+
+/** Query override (?renderer=webgpu|webgl|canvas), or null when not specified. */
+export function requestedWorldRenderer(search: string): RequestedWorldRenderer {
+  const value = new URLSearchParams(search).get("renderer")?.toLowerCase();
+  if (value === "webgpu" || value === "webgl" || value === "canvas") return value;
+  return null;
 }
 
 export function worldPowerPreference(): WebGLPowerPreference {
   return dedicatedGpuWanted() ? "high-performance" : "default";
+}
+
+export function webGPUPowerPreference(): "high-performance" | undefined {
+  return dedicatedGpuWanted() ? "high-performance" : undefined;
 }

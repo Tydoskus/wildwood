@@ -9,13 +9,14 @@ import { join, resolve } from "node:path";
 import { buildHarness, cleanup, cleanupAsync, connect, launchChrome, portFree, repo, startServer, waitFor } from "./chrome-runner.mjs";
 
 function parseArgs(argv) {
-  const args = { build: true, maps: null, frames: 150, phone: false, json: null, port: 4518, cdpPort: 9352 };
+  const args = { build: true, maps: null, frames: 150, phone: false, renderer: null, json: null, port: 4518, cdpPort: 9352 };
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
     const value = () => argv[++index] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === "--maps") args.maps = value();
     else if (flag === "--frames") args.frames = Number(value());
     else if (flag === "--phone") args.phone = true;
+    else if (flag === "--renderer") args.renderer = value();
     else if (flag === "--json") args.json = resolve(value());
     else if (flag === "--no-build") args.build = false;
     else if (flag === "--shot") args.shot = resolve(value());
@@ -39,7 +40,12 @@ async function main() {
   await cdp.send("Runtime.enable");
   const screen = args.phone ? { width: 390, height: 844, mobile: true } : { width: 1280, height: 800, mobile: false };
   await cdp.send("Emulation.setDeviceMetricsOverride", { ...screen, deviceScaleFactor: 2 });
-  const query = new URLSearchParams({ frames: String(args.frames), ...(args.maps ? { maps: args.maps } : {}), ...(args.shot ? { keep: "1" } : {}) });
+  const query = new URLSearchParams({
+    frames: String(args.frames),
+    ...(args.maps ? { maps: args.maps } : {}),
+    ...(args.renderer ? { renderer: args.renderer } : {}),
+    ...(args.shot ? { keep: "1" } : {}),
+  });
   await cdp.send("Page.navigate", { url: `http://127.0.0.1:${args.port}/visual-check.html?${query}#perf` });
   const evaluate = async expression => (await cdp.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result.value;
   await waitFor(() => evaluate("window.__visualReady === true"), 600_000, "the perf scene to finish");

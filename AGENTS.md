@@ -8,6 +8,10 @@
 
 - After pushing a requested release, do not wait for hosted builds to go live; the user will report deployment issues. Relevant pre-push checks still apply.
 
+## Naming & references
+
+- Never reference other games in commit messages, code, comments, tests, or docs.
+
 ## File manageability
 
 - Keep the 1,000-line browser-facing facade guard: it limits agent context/token usage and keeps the composition layer manageable. Prefer extracting focused modules over compressing formatting or deleting useful comments to meet it.
