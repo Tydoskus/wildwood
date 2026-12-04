@@ -16,7 +16,7 @@ import { requiredElement } from "../game/runtime/dom";
 import { playerDps } from "../game/runtime/dps-meter";
 import { installDpsBreakdown } from "./dps-breakdown";
 import { formatCompactNumber } from "../../shared/compact-number";
-import { setHighResolutionCanvas } from "../game/runtime/render/render-budget";
+import { defaultHighResolutionCanvas, setHighResolutionCanvas } from "../game/runtime/render/render-budget";
 import {
   accountButtonAction,
   renderAccountStatus,
@@ -111,8 +111,8 @@ export function createAppShellController(dependencies: AppShellDependencies) {
   let showBaseStatRewards = readBoolean("wildstat-show-base-stat-rewards-v1", false);
   let remoteGhostsEnabled = readBoolean("wildstat-show-remote-ghosts-v1", true);
   let cameraZoomVisible = readBoolean("wildstat-show-camera-zoom-v1", true);
-  // On by default (3x DPR cap); turning it off caps canvas backing stores at 2x to save fill rate on older phones.
-  let highResolution = readBoolean("wildstat-high-resolution-v1", true);
+  // On by default on desktop (3x DPR cap); off on phones/tablets (2x cap) to prevent mobile GPU memory pressure.
+  let highResolution = readBoolean("wildstat-high-resolution-v1", defaultHighResolutionCanvas());
   setHighResolutionCanvas(highResolution);
   let lowPerformanceMode = readBoolean(dependencies.storageKeys.lowPerformance, false);
   setLightStaffEffects(lowPerformanceMode);

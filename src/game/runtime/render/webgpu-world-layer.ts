@@ -33,6 +33,7 @@ type PendingFrame = {
 };
 
 type CachedSpriteTex = {
+  id: number;
   texture: GPUTexture;
   view: GPUTextureView;
 };
@@ -204,7 +205,7 @@ export async function initializeWebGPUWorldLayer(
   }
 
   overlayCanvas.before(canvas);
-  context.configure({ device, format, alphaMode: "opaque" });
+  context.configure({ device, format, alphaMode: "premultiplied" });
 
   const nearestSampler = device.createSampler({
     magFilter: "nearest",
@@ -252,10 +253,12 @@ export async function initializeWebGPUWorldLayer(
   });
   let colorQuadFloats = new Float32Array(256 * COLOR_QUAD_FLOATS);
 
-  const tilePool = createWebGPUTilePool(device);
+  const touchDevice = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  const tilePool = createWebGPUTilePool(device, touchDevice ? 32 : 64);
   const bridge = createExternalSourceBridge();
   const spriteTextures = new Map<StaticWorldSpriteSource, CachedSpriteTex>();
   const spriteBindGroups = new Map<string, GPUBindGroup>();
+  let nextInstancedTexId = 1;
 
   let groundBindGroup: GPUBindGroup | null = null;
   let instancedSpritePassBG = buildInstancedSpritePassBG();
@@ -392,7 +395,7 @@ export async function initializeWebGPUWorldLayer(
       { texture, premultipliedAlpha: true },
       { width, height },
     );
-    const entry = { texture, view: texture.createView() };
+    const entry = { id: nextInstancedTexId++, texture, view: texture.createView() };
     spriteTextures.set(source, entry);
     return entry;
   }
@@ -432,6 +435,7 @@ export async function initializeWebGPUWorldLayer(
     // Pack instanced sprites into multi-texture runs of up to 8 textures per draw call.
     const runs: { first: number; count: number; views: GPUTextureView[]; key: string }[] = [];
     let currentViews: GPUTextureView[] = [];
+    let currentIds: number[] = [];
     let currentSlots = new Map<StaticWorldSpriteSource, number>();
     let currentFirst = 0;
     let currentCount = 0;
@@ -443,8 +447,9 @@ export async function initializeWebGPUWorldLayer(
       for (let i = 0; i < WEBGPU_SPRITE_TEXTURE_SLOTS; i += 1) {
         padded[i] = i < currentViews.length ? currentViews[i] : emptyView;
       }
-      runs.push({ first: currentFirst, count: currentCount, views: padded, key: `${currentFirst}:${currentViews.length}` });
+      runs.push({ first: currentFirst, count: currentCount, views: padded, key: currentIds.join(",") });
       currentViews = [];
+      currentIds = [];
       currentSlots = new Map();
       currentFirst = instanceIndex;
       currentCount = 0;
@@ -458,6 +463,7 @@ export async function initializeWebGPUWorldLayer(
         if (!entry) throw new Error("Could not upload instanced world sprite texture");
         slot = currentViews.length;
         currentViews.push(entry.view);
+        currentIds.push(entry.id);
         currentSlots.set(sprite.source, slot);
       }
       const base = instanceIndex * SPRITE_INSTANCE_WORDS;
@@ -479,11 +485,16 @@ export async function initializeWebGPUWorldLayer(
     pass.setPipeline(instancedSpritePipeline);
     pass.setBindGroup(0, instancedSpritePassBG);
     for (const run of runs) {
-      const texGroup = device.createBindGroup({
-        label: "instanced-sprite-tex-bg",
-        layout: instancedSpriteTexLayout,
-        entries: run.views.map((resource, binding) => ({ binding, resource })),
-      });
+      let texGroup = spriteBindGroups.get(run.key);
+      if (!texGroup) {
+        if (spriteBindGroups.size >= 64) spriteBindGroups.clear();
+        texGroup = device.createBindGroup({
+          label: "instanced-sprite-tex-bg",
+          layout: instancedSpriteTexLayout,
+          entries: run.views.map((resource, binding) => ({ binding, resource })),
+        });
+        spriteBindGroups.set(run.key, texGroup);
+      }
       pass.setBindGroup(1, texGroup);
       pass.draw(6, run.count, 0, run.first);
     }
@@ -532,13 +543,20 @@ export async function initializeWebGPUWorldLayer(
   }
 
   const reset = (detail: "lost" | "restored") => window.dispatchEvent(new CustomEvent(STATIC_WORLD_LAYER_RESET_EVENT, { detail }));
-  void device.lost.then((info) => {
-    if (info.reason === "destroyed") return;
+  const failWebGPU = (reason: string) => {
     if (lost) return;
     lost = true;
-    console.warn("WildStat WebGPU device lost:", info.message);
+    console.warn("WildStat WebGPU fallback:", reason);
     disable();
     reset("lost");
+  };
+  (device as unknown as { addEventListener?: (type: string, cb: (event: { error?: { message?: string } }) => void) => void })
+    .addEventListener?.("uncapturederror", (event) => {
+      failWebGPU(event?.error?.message ?? "uncaptured GPU error");
+    });
+  void device.lost.then((info) => {
+    if (info.reason === "destroyed") return;
+    failWebGPU(info.message || "device lost");
   });
 
   function render(frame: StaticWorldLayerFrame) {

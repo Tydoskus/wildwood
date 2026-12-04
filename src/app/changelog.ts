@@ -1,4 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.7": [
+    "Fixed iOS Safari repeatedly crashing and Back buttons turning black under WebGPU by defaulting iOS/iPadOS to WebGL in Auto mode, preventing WebGPU device-loss retry loops, lowering WebGPU texture/tile memory usage, keeping mobile High Resolution off (2x DPR cap) by default, and adding a solid red fallback behind Back button gradients.",
+  ],
   "0.922.6": [
     "WebGPU visual upgrades: smooth 60 FPS procedural portal vortexes with grounded pillar shadows and floor light spill, animated lava flow in Lava Wastes, sunlit ocean caustics and shoreline foam in Water Reach, live cosmic parallax Galaxy and Diamond Galaxy gear shaders, subtle biome lighting, and wind-swaying foliage.",
     "Fixed fullscreen chat flashing black during Auto Farm portal transitions and stopped stat gain popups from appearing on top of fullscreen chat.",
@@ -4202,6 +4205,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.7": "2026-12-03",
   "0.922.6": "2026-12-03",
   "0.922.5": "2026-12-03",
   "0.922.4": "2026-11-22",

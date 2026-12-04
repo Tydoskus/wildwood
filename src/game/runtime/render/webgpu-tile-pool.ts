@@ -45,7 +45,7 @@ const TILE_TEXTURE_USAGE = typeof GPUTextureUsage !== "undefined"
 
   function ensureCapacity(width: number, height: number, needed: number) {
     const capLimit = Math.max(1, Math.min(maxArrayLayers, device.limits.maxTextureArrayLayers || 256));
-    const target = Math.min(capLimit, Math.max(24, Math.ceil(needed * 1.5)));
+    const target = Math.min(capLimit, Math.max(8, Math.ceil(needed * 1.25)));
     if (texture && tileWidth === width && tileHeight === height && capacity >= needed) return false;
     createBacking(width, height, Math.max(target, Math.min(capLimit, needed)));
     return true;

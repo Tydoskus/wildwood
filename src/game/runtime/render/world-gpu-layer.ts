@@ -21,22 +21,38 @@ export type WorldGpuLayerDeps = {
   createWebGL?: typeof createWebGLStaticWorldLayer;
   search?: () => string;
   readSetting?: () => WorldRendererSetting;
+  isAppleMobile?: () => boolean;
 };
+
+/**
+ * Detects iOS / iPadOS browsers (all WebKit under the hood), where WebGPU
+ * currently triggers WebKit GPUProcess crashes and black composited layers.
+ */
+export function isAppleMobileBrowser(
+  browser: Pick<Navigator, "userAgent" | "maxTouchPoints"> & { platform?: string } | undefined = typeof navigator !== "undefined" ? navigator : undefined,
+): boolean {
+  if (!browser) return false;
+  const agent = browser.userAgent ?? "";
+  return /iPad|iPhone|iPod/.test(agent) || (browser.platform === "MacIntel" && (browser.maxTouchPoints ?? 0) > 1);
+}
 
 /**
  * Resolves the effective tier plan from the URL override (?renderer=...) and
  * the explicit in-game Graphics Renderer setting ("auto" | "webgl" | "canvas").
+ * Auto mode skips WebGPU on iOS/iPadOS WebKit to avoid GPUProcess crashes;
+ * ?renderer=webgpu still forces WebGPU for explicit testing.
  */
 export function resolveWorldRendererPlan(
   queryOverride: RequestedWorldRenderer,
   setting: WorldRendererSetting,
+  appleMobile = false,
 ): { tryWebGPU: boolean; tryWebGL: boolean } {
   if (queryOverride === "canvas") return { tryWebGPU: false, tryWebGL: false };
   if (queryOverride === "webgl") return { tryWebGPU: false, tryWebGL: true };
   if (queryOverride === "webgpu") return { tryWebGPU: true, tryWebGL: true };
   if (setting === "canvas") return { tryWebGPU: false, tryWebGL: false };
   if (setting === "webgl") return { tryWebGPU: false, tryWebGL: true };
-  return { tryWebGPU: true, tryWebGL: true };
+  return { tryWebGPU: !appleMobile, tryWebGL: true };
 }
 
 /**
@@ -55,6 +71,7 @@ export function createWorldGpuLayer(
   const readSetting = deps.readSetting ?? worldRendererSetting;
   const initWebGPU = deps.initWebGPU ?? initializeWebGPUWorldLayer;
   const createWebGL = deps.createWebGL ?? createWebGLStaticWorldLayer;
+  const appleMobile = (deps.isAppleMobile ?? (() => isAppleMobileBrowser()))();
 
   const queryOverride = requestedWorldRenderer(getSearch());
   if (queryOverride === "canvas") {
@@ -123,7 +140,7 @@ export function createWorldGpuLayer(
   }
 
   function activateWebGLFallback(): boolean {
-    const plan = resolveWorldRendererPlan(queryOverride, setting);
+    const plan = resolveWorldRendererPlan(queryOverride, setting, appleMobile);
     if (!plan.tryWebGL) {
       finishReady("canvas2d");
       return false;
@@ -138,16 +155,16 @@ export function createWorldGpuLayer(
     return ok;
   }
 
-  function startCurrentPlan(): boolean {
-    webgpuFailed = false;
-    const plan = resolveWorldRendererPlan(queryOverride, setting);
+  function startCurrentPlan(allowWebGPU = true): boolean {
+    webgpuFailed = !allowWebGPU;
+    const plan = resolveWorldRendererPlan(queryOverride, setting, appleMobile);
     beginReadyCycle();
     if (!plan.tryWebGPU && !plan.tryWebGL) {
       if (typeof document !== "undefined") document.documentElement.dataset.worldRenderer = "canvas2d";
       finishReady("canvas2d");
       return false;
     }
-    if (plan.tryWebGPU) {
+    if (allowWebGPU && plan.tryWebGPU) {
       const currentGen = ++generation;
       void initWebGPU(overlayCanvas, groundOverlay.webgpu, { isCancelled: () => currentGen !== generation })
         .then((created) => {
@@ -227,6 +244,13 @@ export function createWorldGpuLayer(
         if (activateWebGLFallback()) return webglLayer?.render(frame) ?? false;
         return false;
       }
+      if (webgpuLayer?.lost()) {
+        webgpuLayer.destroy();
+        webgpuLayer = null;
+        webgpuFailed = true;
+        if (activateWebGLFallback()) return webglLayer?.render(frame) ?? false;
+        return false;
+      }
       return webglLayer?.render(frame) ?? false;
     },
     drawSprites(recording: SpriteRecording) {
@@ -247,15 +271,17 @@ export function createWorldGpuLayer(
     recover() {
       if (!prepared) return false;
       if (webgpuLayer?.lost()) {
+        // Never crash-loop WebGPU after a runtime device loss: drop cleanly to WebGL for this session.
         tearDownAll();
-        return startCurrentPlan();
+        webgpuFailed = true;
+        return activateWebGLFallback();
       }
       return webglLayer?.recover?.() ?? false;
     },
     rebuild() {
       if (!prepared) return false;
       tearDownAll();
-      const ok = startCurrentPlan();
+      const ok = startCurrentPlan(!webgpuFailed);
       redraw("lost");
       return ok;
     },

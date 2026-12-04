@@ -7,7 +7,7 @@ import { createExternalSourceBridge } from "./webgpu-image-source";
 const TEXTURE_IDLE_FRAMES = 180;
 /** Texture memory kept past one frame: phones and tablets close a page that holds too much. */
 const touchDevice = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-const TEXTURE_BUDGET_BYTES = (touchDevice ? 96 : 384) * 1024 * 1024;
+const TEXTURE_BUDGET_BYTES = (touchDevice ? 48 : 256) * 1024 * 1024;
 /** QuadMeta struct size in bytes: flags(u32), inner(f32), feather(f32), pad(f32). */
 const QUAD_META_WORDS = 4;
 const QUAD_META_BYTES = QUAD_META_WORDS * 4;

@@ -132,6 +132,8 @@ describe("WebGPU ground tile array pool", () => {
 describe("world renderer selection & fallback chain", () => {
   it("resolves query override and explicit Graphics Renderer settings", () => {
     expect(resolveWorldRendererPlan(null, "auto")).toEqual({ tryWebGPU: true, tryWebGL: true });
+    expect(resolveWorldRendererPlan(null, "auto", true)).toEqual({ tryWebGPU: false, tryWebGL: true });
+    expect(resolveWorldRendererPlan("webgpu", "auto", true)).toEqual({ tryWebGPU: true, tryWebGL: true });
     expect(resolveWorldRendererPlan(null, "webgl")).toEqual({ tryWebGPU: false, tryWebGL: true });
     expect(resolveWorldRendererPlan(null, "canvas")).toEqual({ tryWebGPU: false, tryWebGL: false });
     expect(resolveWorldRendererPlan("webgl", "auto")).toEqual({ tryWebGPU: false, tryWebGL: true });
@@ -214,7 +216,29 @@ describe("world renderer selection & fallback chain", () => {
     expect(layer.activeRenderer?.()).toBe("webgl");
     expect(glRender).toHaveBeenCalled();
 
-    // Case 3: Explicit setting switch to Canvas 2D disables GPU layers cleanly.
+    // Case 3: Device loss drops permanently to WebGL on recover() without crash-looping WebGPU.
+    let deviceLost = false;
+    const initSpy = vi.fn(async () => ({
+      ...fakeWebGPU,
+      prepare: () => !deviceLost,
+      active: () => !deviceLost,
+      lost: () => deviceLost,
+      destroy: vi.fn(),
+    }));
+    const lostLayer = createWorldGpuLayer(fakeCanvas, {
+      search: () => "",
+      readSetting: () => "auto",
+      isAppleMobile: () => false,
+      initWebGPU: initSpy,
+      createWebGL: fakeWebGL,
+    })!;
+    expect(await lostLayer.ready!()).toBe("webgpu");
+    deviceLost = true;
+    expect(lostLayer.recover?.()).toBe(true);
+    expect(lostLayer.activeRenderer?.()).toBe("webgl");
+    expect(initSpy).toHaveBeenCalledTimes(1);
+
+    // Case 4: Explicit setting switch to Canvas 2D disables GPU layers cleanly.
     layer.setRendererMode?.("canvas");
     expect(layer.active()).toBe(false);
     expect(layer.activeRenderer?.()).toBe("canvas2d");
