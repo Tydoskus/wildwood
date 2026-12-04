@@ -8,6 +8,8 @@ const TEXTURE_IDLE_FRAMES = 180;
 /** Texture memory kept past one frame: phones and tablets close a page that holds too much. */
 const touchDevice = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 const TEXTURE_BUDGET_BYTES = (touchDevice ? 48 : 256) * 1024 * 1024;
+/** Hard cap on live sprite GPUTextures so continuous zooming/vector rastering never accumulates thousands of dead textures. */
+const MAX_TEXTURE_COUNT = touchDevice ? 192 : 384;
 /** QuadMeta struct size in bytes: flags(u32), inner(f32), feather(f32), pad(f32). */
 const QUAD_META_WORDS = 4;
 const QUAD_META_BYTES = QUAD_META_WORDS * 4;
@@ -299,11 +301,11 @@ export async function createWebGPUSpritePass(
     budget: TEXTURE_BUDGET_BYTES,
   };
 
-  function forget(source: SpriteSource, entry: SpriteTextureEntry) {
+  function forget(source: SpriteSource, entry: SpriteTextureEntry, clearGroups = true) {
     entry.texture.destroy();
     textures.delete(source);
     textureBytes -= entry.bytes;
-    bindGroupCache.clear();
+    if (clearGroups) bindGroupCache.clear();
   }
 
   function textureFor(source: SpriteSource): SpriteTextureEntry {
@@ -340,17 +342,28 @@ export async function createWebGPUSpritePass(
     return entry;
   }
 
+  function isDeadCanvas(source: SpriteSource) {
+    return typeof HTMLCanvasElement !== "undefined" && source instanceof HTMLCanvasElement && (source.width === 0 || source.height === 0);
+  }
+
   function releaseIdle(idleFrames: number) {
+    let evicted = false;
     for (const [source, entry] of textures) {
-      if (frame - entry.usedAt >= idleFrames) forget(source, entry);
+      if (entry.usedAt < frame && (frame - entry.usedAt >= idleFrames || isDeadCanvas(source))) {
+        forget(source, entry, false);
+        evicted = true;
+      }
     }
-    if (textureBytes <= TEXTURE_BUDGET_BYTES) return;
-    const idle = [...textures].filter(([, entry]) => entry.usedAt < frame).sort((a, b) => a[1].usedAt - b[1].usedAt);
-    for (const [source, entry] of idle) {
-      if (textureBytes <= TEXTURE_BUDGET_BYTES) break;
-      forget(source, entry);
-      stats.evictions += 1;
+    if (textureBytes > TEXTURE_BUDGET_BYTES || textures.size > MAX_TEXTURE_COUNT) {
+      const idle = [...textures].filter(([, entry]) => entry.usedAt < frame).sort((a, b) => a[1].usedAt - b[1].usedAt);
+      for (const [source, entry] of idle) {
+        if (textureBytes <= TEXTURE_BUDGET_BYTES && textures.size <= MAX_TEXTURE_COUNT) break;
+        forget(source, entry, false);
+        stats.evictions += 1;
+        evicted = true;
+      }
     }
+    if (evicted) bindGroupCache.clear();
   }
 
   function bindGroupFor(sources: readonly (SpriteSource | null)[]) {
@@ -482,7 +495,7 @@ export async function createWebGPUSpritePass(
     }
 
     if (scissorClipped) pass.setScissorRect(0, 0, backingWidth, backingHeight);
-    if (frame % 30 === 0 || textureBytes > TEXTURE_BUDGET_BYTES) releaseIdle(TEXTURE_IDLE_FRAMES);
+    if (frame % 30 === 0 || textureBytes > TEXTURE_BUDGET_BYTES || textures.size > MAX_TEXTURE_COUNT) releaseIdle(TEXTURE_IDLE_FRAMES);
   }
 
   function clear() {

@@ -346,20 +346,27 @@ fn star_layer(p: vec2<f32>, t: f32, diamond: bool) -> f32 {
 }
 
 fn portal_vortex_color(uv: vec2<f32>, tint: vec4<f32>, is_void: bool, phase: f32) -> vec4<f32> {
-  let p = (uv - vec2<f32>(0.5, 0.49)) * vec2<f32>(2.0, 2.0);
-  let r = length(p * vec2<f32>(1.06, 0.94));
+  let p = (uv - vec2<f32>(0.5, 0.52)) * vec2<f32>(2.0, 2.0);
+  let r = length(p * vec2<f32>(1.04, 0.92));
   let angle = atan2(p.y, p.x);
   let t = u_pass.time;
-  let twist = angle + 4.3 / (r + 0.28) - t * 2.15 + phase;
-  let wobble = value_noise(vec2<f32>(r * 4.5 - t * 1.4, angle * 1.5 + phase)) * 0.55;
-  let arm1 = 0.5 + 0.5 * sin(twist * 3.0 + wobble * 3.2);
-  let arm2 = 0.5 + 0.5 * sin(twist * 5.0 - r * 5.2 + t * 1.7);
+  // Sample wobble noise in rotated Cartesian coordinates (never raw atan2) so there is zero
+  // branch-cut seam along the negative X-axis.
+  let spin = t * 0.36 + phase;
+  let cs = cos(spin);
+  let sn = sin(spin);
+  let rp = vec2<f32>(p.x * cs - p.y * sn, p.x * sn + p.y * cs);
+  let wobble = value_noise(rp * 2.5 + vec2<f32>(phase, -t * 0.45)) * 0.52;
+  let twist = angle + 4.2 / (r + 0.30) - t * 0.85 + phase;
+  let arm1 = 0.5 + 0.5 * sin(twist * 3.0 + wobble * 3.0);
+  let arm2 = 0.5 + 0.5 * sin(twist * 5.0 - r * 5.0 + t * 0.62);
   let wisp = pow(clamp(arm1 * 0.65 + arm2 * 0.35, 0.0, 1.0), 1.55);
   let core = smoothstep(0.08, 0.54, r);
   let rim = smoothstep(0.60, 0.98, r) * 0.55;
-  let bottom_fade = smoothstep(1.0, 0.84, uv.y);
-  let side_fade = smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.92, uv.x);
-  let top_arch = select(1.0, smoothstep(1.05, 0.86, length((uv - vec2<f32>(0.5, 0.5)) * vec2<f32>(2.05, 2.0))), uv.y < 0.5);
+  let bottom_fade = smoothstep(1.0, 0.88, uv.y);
+  let side_fade = smoothstep(0.0, 0.03, uv.x) * smoothstep(1.0, 0.97, uv.x);
+  // Keep 100% opaque across the entire inner arch opening while clipping the outer top corners behind the keystone.
+  let top_arch = select(1.0, smoothstep(1.18, 1.02, length((uv - vec2<f32>(0.5, 0.45)) * vec2<f32>(2.0, 2.0))), uv.y < 0.45);
   let mask = bottom_fade * side_fade * top_arch;
   let base = tint.rgb / max(tint.a, 0.001);
   var rgb: vec3<f32>;

@@ -19,8 +19,12 @@ export function installCameraZoomControl(doc: Document, canvas: HTMLElement | nu
   const level = row.querySelector<HTMLElement>(".camera-zoom-level")!;
   const out = row.querySelector<HTMLButtonElement>('[data-zoom="-1"]')!;
   const inward = row.querySelector<HTMLButtonElement>('[data-zoom="1"]')!;
+  let shownPct = -1;
   const render = () => {
-    level.textContent = `${Math.round(cameraZoomPreference() * 100)}%`;
+    const pct = Math.round(cameraZoomPreference() * 100);
+    if (pct === shownPct) return;
+    shownPct = pct;
+    level.textContent = `${pct}%`;
     out.disabled = !canZoomCamera(-1);
     inward.disabled = !canZoomCamera(1);
   };

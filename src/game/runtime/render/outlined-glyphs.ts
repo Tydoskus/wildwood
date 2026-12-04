@@ -1,5 +1,5 @@
 import { textSpriteLayout } from "../../canvas";
-import { cameraZoomPreference } from "./camera-zoom-preference";
+import { cameraZoomPreference, isCameraZooming } from "./camera-zoom-preference";
 import { createCanvasAtlas, type AtlasRegion } from "./canvas-atlas";
 import { frozenCopyOf } from "./frozen-canvas";
 import { canvasRenderPixelRatio } from "./render-budget";
@@ -146,7 +146,7 @@ export function createOutlinedGlyphs(createCanvas: () => HTMLCanvasElement = () 
       const m = ctx.getTransform();
       const pixelRatio = canvasRenderPixelRatio(window.devicePixelRatio || 1);
       const plates = pixelRatio * cameraZoomPreference();
-      const scale = Math.abs(Math.hypot(m.a, m.b) - plates) < SCALE_MATCH ? plates : pixelRatio;
+      const scale = !isCameraZooming() && Math.abs(Math.hypot(m.a, m.b) - plates) < SCALE_MATCH ? plates : pixelRatio;
       if (m.b !== 0 || m.c !== 0 || Math.abs(m.a - scale) >= SCALE_MATCH || Math.abs(m.d - scale) >= SCALE_MATCH) return false;
       const glyphs = run(text, font, color, strokeWidth, scale, ctx.globalAlpha < 1);
       if (!glyphs) return false;

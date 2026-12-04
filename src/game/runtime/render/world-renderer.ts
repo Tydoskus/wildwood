@@ -121,6 +121,21 @@ export function staticTilesToPreload(
   return tiles;
 }
 
+/**
+ * Keeps already-painted outer tiles cached up to `maxHighWater` when zooming back in,
+ * so zooming out again reuses the existing tiles with zero repaints or GPU re-uploads.
+ */
+export function nextStaticTileLimit(
+  currentLimit: number,
+  preloadTileCount: number,
+  minLimit: number,
+  cachePadding: number,
+  maxHighWater = 64,
+) {
+  const needed = Math.max(minLimit, preloadTileCount + cachePadding);
+  return Math.max(needed, Math.min(maxHighWater, currentLimit));
+}
+
 export function minimapDrawLayout(viewportWidth: number, bounds?: MinimapBounds | null) {
   const fallbackSize = Math.round(Math.min(126, Math.max(118, viewportWidth * .17)));
   if (!bounds || ![bounds.left, bounds.top, bounds.width, bounds.height].every(Number.isFinite)) {
@@ -229,6 +244,7 @@ export function createWorldRenderer(options: WorldRendererOptions) {
   const { ctx, camera } = options;
   const STATIC_TILE_MIN_LIMIT = 12;
   const STATIC_TILE_CACHE_PADDING = 4;
+  const STATIC_TILE_MAX_HIGH_WATER = 64;
   const STATIC_TILE_WORKER_CONCURRENCY = 2;
   const LAVA_ROCK_BUCKET_SIZE = 640;
   const LAVA_ROCK_CULL_PADDING = 200;
@@ -492,7 +508,7 @@ export function createWorldRenderer(options: WorldRendererOptions) {
 
   const actorShadow = () => options.actorShadowSprite.complete && options.actorShadowSprite.naturalWidth > 0 ? options.actorShadowSprite : undefined;
 
-  function staticTile(tileX: number, tileY: number): CachedStaticTile {
+  function staticTile(tileX: number, tileY: number, syncBudget?: { remaining: number }): CachedStaticTile {
     const key = tileKey(tileX, tileY);
     const cached = staticTiles.get(key);
     if (cached) {
@@ -502,7 +518,7 @@ export function createWorldRenderer(options: WorldRendererOptions) {
     const scene = staticScene();
     const custom = options.customStaticTiles?.(options.getMapId());
     if (custom) {
-      if (!custom.ready()) return sharedStaticTilePlaceholder(scene);
+      if (!custom.ready() || (syncBudget && syncBudget.remaining <= 0)) return sharedStaticTilePlaceholder(scene);
       const tile = createTileCanvas();
       const tileContext = tile.getContext("2d");
       if (!tileContext) return sharedStaticTilePlaceholder(scene);
@@ -513,6 +529,7 @@ export function createWorldRenderer(options: WorldRendererOptions) {
         closeStaticTile(tile);
         return sharedStaticTilePlaceholder(scene);
       }
+      if (syncBudget) syncBudget.remaining -= 1;
       cacheStaticTile(key, tile);
       return tile;
     }
@@ -528,11 +545,13 @@ export function createWorldRenderer(options: WorldRendererOptions) {
       // full-size placeholder per tile would double the visible set in graphics memory.
       return sharedStaticTilePlaceholder(scene);
     }
+    if (syncBudget && syncBudget.remaining <= 0) return sharedStaticTilePlaceholder(scene);
     const tile = createTileCanvas();
     const tileContext = tile.getContext("2d");
     if (tileContext) {
       paintStaticTile(tileContext, scene, tileX, tileY, actorShadow(), staticImages(options.lavaPools));
     }
+    if (syncBudget) syncBudget.remaining -= 1;
     cacheStaticTile(key, tile);
     return tile;
   }
@@ -564,43 +583,60 @@ export function createWorldRenderer(options: WorldRendererOptions) {
     const custom = options.customStaticTiles?.(options.getMapId());
     const preloadRange = staticWorldTileRange(camera.x, camera.y, visible.width, visible.height, 1, custom?.world);
     const visibleRange = staticWorldTileRange(camera.x, camera.y, visible.width, visible.height, 0, custom?.world);
-    // Keep every tile required by this camera view plus a small movement edge.
-    // A fixed limit below the visible count turns camera movement into an LRU
-    // rebuild loop, repeatedly redrawing the world tiles each frame.
-    staticTileLimit = Math.max(
+    // Keep every tile required by this camera view plus a small movement edge, and retain
+    // already-painted outer tiles up to STATIC_TILE_MAX_HIGH_WATER when zooming back in.
+    const preloadTileCount = (preloadRange.endX - preloadRange.startX + 1)
+      * (preloadRange.endY - preloadRange.startY + 1);
+    staticTileLimit = nextStaticTileLimit(
+      staticTileLimit,
+      preloadTileCount,
       STATIC_TILE_MIN_LIMIT,
-      (preloadRange.endX - preloadRange.startX + 1)
-        * (preloadRange.endY - preloadRange.startY + 1)
-        + STATIC_TILE_CACHE_PADDING,
+      STATIC_TILE_CACHE_PADDING,
+      STATIC_TILE_MAX_HIGH_WATER,
     );
     const gpuTiles: StaticWorldTileFrame[] = [];
     const visibleTileKeys: string[] = [];
     let unpainted = false;
     const useWebGL = Boolean(options.staticWorldLayer?.active());
+    // Cap synchronous main-thread tile paints (custom maps / worker fallback) once the map
+    // is warm so zooming out reveals outer tiles smoothly without blocking a frame.
+    const syncBudget = { remaining: staticTiles.size > 0 ? CUSTOM_STATIC_TILE_PRELOADS_PER_FRAME : Infinity };
     // Build the visible working set first so startup and camera movement never
     // wait behind offscreen preload work.
     for (let tileY = visibleRange.startY; tileY <= visibleRange.endY; tileY += 1) {
       for (let tileX = visibleRange.startX; tileX <= visibleRange.endX; tileX += 1) {
-        const left = snapToWorldPixel(tileX * STATIC_TILE_SIZE - camera.x);
-        const top = snapToWorldPixel(tileY * STATIC_TILE_SIZE - camera.y);
-        const right = snapToWorldPixel((tileX + 1) * STATIC_TILE_SIZE - camera.x);
-        const bottom = snapToWorldPixel((tileY + 1) * STATIC_TILE_SIZE - camera.y);
         const key = tileKey(tileX, tileY);
         visibleTileKeys.push(key);
-        const source = staticTile(tileX, tileY);
+        const source = staticTile(tileX, tileY, syncBudget);
         if (source === staticTilePlaceholder) unpainted = true;
-        if (useWebGL) gpuTiles.push({ key, source, left, top, width: right - left, height: bottom - top });
-        else drawPresizedTile(ctx, source, left, top, right - left, bottom - top);
+        if (useWebGL) {
+          // Exact float tile coordinates let adjacent GPU tiles share identical edges (zero seams,
+          // zero ±1px width jitter, and locked alignment with buildings, shadows, and water).
+          gpuTiles.push({
+            key,
+            source,
+            left: tileX * STATIC_TILE_SIZE - camera.x,
+            top: tileY * STATIC_TILE_SIZE - camera.y,
+            width: STATIC_TILE_SIZE,
+            height: STATIC_TILE_SIZE,
+          });
+        } else {
+          const left = snapToWorldPixel(tileX * STATIC_TILE_SIZE - camera.x);
+          const top = snapToWorldPixel(tileY * STATIC_TILE_SIZE - camera.y);
+          const right = snapToWorldPixel((tileX + 1) * STATIC_TILE_SIZE - camera.x);
+          const bottom = snapToWorldPixel((tileY + 1) * STATIC_TILE_SIZE - camera.y);
+          drawPresizedTile(ctx, source, left, top, right - left, bottom - top);
+        }
       }
     }
     // The edge ring is useful for movement, but it never needs a placeholder
     // or GPU upload. Queue it only while the worker can fill it off-thread,
-    // or, for a map painted here, a tile or so a frame.
-    if (custom) {
+    // or, for a map painted here, a tile or so a frame when visible work left budget.
+    if (custom && syncBudget.remaining > 0) {
       const ahead = staticTilesToPreload(preloadRange, (tileX, tileY) => staticTiles.has(tileKey(tileX, tileY)),
-        staticTiles.size, staticTileLimit, CUSTOM_STATIC_TILE_PRELOADS_PER_FRAME);
-      for (const { tileX, tileY } of ahead) staticTile(tileX, tileY);
-    } else if (staticTileWorkerEnabled) {
+        staticTiles.size, staticTileLimit, Math.min(CUSTOM_STATIC_TILE_PRELOADS_PER_FRAME, syncBudget.remaining));
+      for (const { tileX, tileY } of ahead) staticTile(tileX, tileY, syncBudget);
+    } else if (!custom && staticTileWorkerEnabled) {
       for (let tileY = preloadRange.startY; tileY <= preloadRange.endY; tileY += 1) {
         for (let tileX = preloadRange.startX; tileX <= preloadRange.endX; tileX += 1) {
           if (tileX >= visibleRange.startX && tileX <= visibleRange.endX
@@ -706,6 +742,7 @@ export function createWorldRenderer(options: WorldRendererOptions) {
     options.staticWorldLayer?.invalidate();
     for (const tile of staticTiles.values()) closeStaticTile(tile);
     staticTiles.clear();
+    staticTileLimit = STATIC_TILE_MIN_LIMIT;
     pendingStaticTiles.clear();
     queuedStaticTileRequests.length = 0;
     if (staticTilePlaceholder) closeStaticTile(staticTilePlaceholder);
@@ -919,16 +956,13 @@ export function createWorldRenderer(options: WorldRendererOptions) {
     if (!options.portalArch.complete || options.portalArch.naturalWidth <= 0) return;
     const x = snapToWorldPixel(portal.x - camera.x);
     const y = snapToWorldPixel(portal.y - camera.y);
-    // Anchor shadows directly under the left and right stone pillar bases (measured on stone-portal-arch.webp:
-    // pillars span 5.4%..31.8% and 68.1%..94.5% horizontally, bottom edge at 97.6% height), leaving the doorway clean.
+    // Anchor a single crisp shadow under each stone pillar base (pillars span 5.4%..31.8% and 68.1%..94.5%),
+    // leaving the doorway threshold clean.
     const pillarOffset = Math.round(portal.width * .3135);
     const baseY = y - Math.round(portal.height * .024);
-    const softWidth = Math.round(portal.width * .42);
-    const contactWidth = Math.round(portal.width * .32);
+    const pillarShadowWidth = Math.round(portal.width * .34);
     for (const side of [-1, 1] as const) {
-      const px = x + side * pillarOffset;
-      options.drawShadow(px, baseY + 3, softWidth, .16);
-      options.drawShadow(px, baseY + 1, contactWidth, .34);
+      options.drawShadow(x + side * pillarOffset, baseY + 1, pillarShadowWidth, .28);
     }
     const cutsceneIntensity = cutscene ? options.portalRevealIntensity() : -1;
     const cutsceneActive = cutsceneIntensity >= 0;
@@ -950,9 +984,10 @@ export function createWorldRenderer(options: WorldRendererOptions) {
       ctx.arc(x, baseY + 6, glowRadius, 0, TAU);
       ctx.fill();
       ctx.restore();
-      // Procedural 60 FPS WGSL swirling vortex with feathered bottom edge into the ground.
-      const width = Math.round(portal.width * .64);
-      const height = Math.round(portal.height * .76);
+      // Procedural 60 FPS WGSL swirling vortex sized to tuck cleanly behind the stone arch pillars
+      // and keystone (doorway spans x=27.6%..72.4%, inner crown at y=21.4%, outer arch covers x=22.6%..77.4% at y=15%).
+      const width = Math.round(portal.width * .54);
+      const height = Math.round(portal.height * .82);
       ctx.save();
       ctx.globalAlpha = portalIntensity;
       withGpuPortalVortex(isVoid, portal.x * .01 + portal.y * .01, () => {

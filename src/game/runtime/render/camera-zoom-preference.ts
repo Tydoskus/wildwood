@@ -17,7 +17,11 @@ const clampZoom = (value: number) => Math.max(CAMERA_ZOOM_MIN, Math.min(CAMERA_Z
 const roundZoom = (value: number) => Math.round(clampZoom(value) * 1000) / 1000;
 
 let currentZoom = 1;
+let lastZoomChangeAt = -Infinity;
 let persistTimer: ReturnType<typeof setTimeout> | undefined;
+/** Hold off 1:1 text/plate re-rasterization briefly while actively zooming so wheel/pinch stays 60 FPS. */
+const ZOOM_SETTLE_MS = 220;
+const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 try {
   const percent = Number(globalThis.localStorage?.getItem(STORAGE_KEY) ?? Number.NaN);
@@ -46,10 +50,19 @@ export function cameraZoomPreference() {
   return currentZoom;
 }
 
+/** True while the player is actively zooming (wheel/pinch/button) so sprite atlases wait to re-rasterize. */
+export function isCameraZooming() {
+  return nowMs() - lastZoomChangeAt < ZOOM_SETTLE_MS;
+}
+
 /** Sets a continuous zoom level in [0.5, 1.5]. */
 export function setCameraZoomPreference(value: number, immediate = false) {
   if (!Number.isFinite(value)) return currentZoom;
-  currentZoom = roundZoom(value);
+  const next = roundZoom(value);
+  if (next !== currentZoom) {
+    currentZoom = next;
+    lastZoomChangeAt = nowMs();
+  }
   if (immediate) {
     if (persistTimer !== undefined) { clearTimeout(persistTimer); persistTimer = undefined; }
     writeStorage(currentZoom);
@@ -79,4 +92,5 @@ export function canZoomCamera(direction: 1 | -1) {
 export function resetCameraZoomPreference() {
   if (persistTimer !== undefined) { clearTimeout(persistTimer); persistTimer = undefined; }
   currentZoom = 1;
+  lastZoomChangeAt = -Infinity;
 }

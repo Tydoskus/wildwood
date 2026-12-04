@@ -116,25 +116,6 @@ export function createGuildBattlefieldRenderer(
       treeShadowsVisible: false,
       snowPineAspect: 1,
     }, 0, 0);
-    groundContext.imageSmoothingEnabled = true;
-    groundContext.imageSmoothingQuality = "high";
-    // Frame the battlefield clearing with perimeter forest trees in world coordinates.
-    const trees = [
-      [-110, 80, 165], [12, 130, 155], [140, -35, 150], [490, -55, 160], [855, -30, 150], [975, 105, 145], [1110, 140, 165],
-      [-95, 360, 155], [18, 365, 140], [995, 400, 165], [1120, 420, 155],
-      [-85, 650, 160], [56, 675, 150], [320, 725, 155], [685, 730, 150], [972, 670, 148], [1105, 690, 160],
-    ];
-    trees.forEach(([wx, wy, height], i) => {
-      const source = assets.treeBounds()[i % assets.treeBounds().length];
-      if (!source || !assets.trees.naturalWidth) return;
-      const x = wx - WORLD_MIN_X, y = wy - WORLD_MIN_Y;
-      groundContext.fillStyle = "#163c2826";
-      groundContext.beginPath();
-      groundContext.ellipse(x + 12, y + 5, height * .35, height * .11, -.2, 0, Math.PI * 2);
-      groundContext.fill();
-      const width = height * source.w / source.h;
-      groundContext.drawImage(assets.trees, source.x, source.y, source.w, source.h, x - width / 2, y - height, width, height);
-    });
   }
 
   function currentViewport(): GuildCameraViewport {

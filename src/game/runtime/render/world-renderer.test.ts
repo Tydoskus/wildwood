@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { staticTilesToPreload } from "./world-renderer";
+import { nextStaticTileLimit, staticTilesToPreload } from "./world-renderer";
 
 // What the world looks like (snapping, tiles, the minimap) is checked by the world scene (tools/visual-check).
 describe("building a main-thread map's tiles ahead of the camera", () => {
@@ -16,5 +16,16 @@ describe("building a main-thread map's tiles ahead of the camera", () => {
 
   it("stops once every tile in the ring is built", () => {
     expect(staticTilesToPreload(ring, () => true, 9, 40, 1)).toEqual([]);
+  });
+
+  it("retains a high-water static tile limit when zooming back in so outer tiles stay cached", () => {
+    const zoomedOut = nextStaticTileLimit(12, 48, 12, 4, 64);
+    expect(zoomedOut).toBe(52);
+    // Zooming back in keeps the 52-tile cache instead of shrinking and evicting outer tiles.
+    expect(nextStaticTileLimit(zoomedOut, 16, 12, 4, 64)).toBe(52);
+    // Extreme viewports above the high-water cap still hold everything needed, then trim gracefully to the cap.
+    const huge = nextStaticTileLimit(52, 72, 12, 4, 64);
+    expect(huge).toBe(76);
+    expect(nextStaticTileLimit(huge, 16, 12, 4, 64)).toBe(64);
   });
 });

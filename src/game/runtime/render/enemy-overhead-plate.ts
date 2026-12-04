@@ -10,7 +10,7 @@ import { liveRewardText, soulRewardCapped, type RewardLabelContext } from "../re
 import { ENEMY_HEALTH_BAR_HEIGHT, ENEMY_HEALTH_FILL, ENEMY_NAME_GAP, createEnemyStatusPlates, drawPillImage, fillPill } from "../enemies/enemy-status-plate";
 import type { EnemyState } from "../types";
 import type { Camera } from "./camera";
-import { cameraZoomPreference } from "./camera-zoom-preference";
+import { cameraZoomPreference, isCameraZooming } from "./camera-zoom-preference";
 import { createCanvasAtlas, drawAtlasImage } from "./canvas-atlas";
 import { healthBarTextY } from "./health-bar-layout";
 import { plateFont, platePixels, plateSize, plateStroke } from "./nameplate-scale";
@@ -226,7 +226,7 @@ export function createEnemyOverheadPlates(options: {
       // At the plates' own scale the bar is drawn on whole device pixels: its plate copied one to one,
       // the fill on the same edges, and the text placed from where the bar landed.
       const scale = options.devicePixelRatio() * cameraZoomPreference();
-      const grid = transformAtScale(ctx, scale);
+      const grid = isCameraZooming() ? null : transformAtScale(ctx, scale);
       let barTop = barY, barHeight = barH;
       if (grid) {
         const plate = statusPlates.plate(barW, barH, full, scale);

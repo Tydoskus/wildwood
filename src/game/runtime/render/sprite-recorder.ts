@@ -1,5 +1,5 @@
 import { fillOutlines, flattenPath, signedArea, strokeOutlines, type Outline, type Subpath } from "./path-geometry";
-import { activeGpuFx, type GpuFxState } from "./gpu-fx-hint";
+import { activeGpuFx, GPU_FX_MODE, type GpuFxState } from "./gpu-fx-hint";
 import {
   createVectorRasterCache, type Effects, type GradientRecord, type LineStyle, type Matrix, type PaintStyle, type PathCommand, type VectorOp,
 } from "./vector-raster-cache";
@@ -545,7 +545,7 @@ export function createSpriteRecorder(measure: () => CanvasRenderingContext2D | n
     if (raster === "too-big") unsupported("a shape too big to cache");
     if (!raster) return;
     const { left, top, width, height } = raster;
-    pushCorners(raster.canvas, false, blend, left, top, left + width, top, left, top + height, left + width, top + height, 0, 0, 1, 1, 1, 1, 1, alpha);
+    pushCorners(raster.canvas, Boolean(raster.smooth), blend, left, top, left + width, top, left, top + height, left + width, top + height, 0, 0, 1, 1, 1, 1, 1, alpha);
   }
 
   function closeGroup() {
@@ -608,9 +608,11 @@ export function createSpriteRecorder(measure: () => CanvasRenderingContext2D | n
     const style = state.fillStyle;
     const color = typeof style === "string" ? parseSolidColor(style) : null;
     const { a, b, c, d, e, f } = state;
-    // A solid rectangle on whole device pixels is one quad; anything else is drawn as the 2D context would, with its edges.
+    // A solid rectangle on whole device pixels (or a procedural WebGPU portal vortex, which needs 0..1 UVs
+    // at any fractional zoom) is one quad; anything else is drawn as the 2D context would, with its edges.
+    const isPortalVortex = activeGpuFx()?.mode === GPU_FX_MODE.portalVortex;
     if (color && !group && !hasEffects() && b === 0 && c === 0
-      && isWhole(a * x + e) && isWhole(d * y + f) && isWhole(a * (x + w) + e) && isWhole(d * (y + h) + f)) {
+      && (isPortalVortex || (isWhole(a * x + e) && isWhole(d * y + f) && isWhole(a * (x + w) + e) && isWhole(d * (y + h) + f)))) {
       const alpha = color[3] * state.globalAlpha;
       if (alpha > 0) pushQuad(null, false, x, y, w, h, 0, 0, 1, 1, color[0], color[1], color[2], alpha);
       return;

@@ -54,6 +54,8 @@ export function createFishingRuntime(deps: {
   bag?: () => BagSpace | null | undefined;
   /** Non-zero when standing outdoors in a guild hall that owns a Fishing Pond (1 = Koi Pond, 2 = Grand Fishing Pond). */
   guildPondLevel?: () => number;
+  /** Stops active click/touch movement when arriving within reach of a tapped fishing spot. */
+  clearInput?: () => void;
 }) {
   let fishingAt: { spot: number; site: number } | null = null;
   let heading: { spot: number; site: number; left: number } | null = null;
@@ -216,7 +218,14 @@ export function createFishingRuntime(deps: {
     if (!heading) return;
     const spot = fishingScene.spots.find(each => each.spot === heading!.spot);
     if ((heading.left -= dt) <= 0 || !spot || spot.site !== heading.site) { heading = null; return; }
-    if (!deps.player.moving && inReach(spot)) start(source, spot);
+    // Start fishing as soon as the player reaches the bank in reach of the tapped spot instead of
+    // waiting for click-to-walk to stop (a clicked spot lies inside the blocked water collider, so
+    // click-to-walk would otherwise keep sliding against the bank with player.moving === true).
+    if (inReach(spot)) {
+      deps.clearInput?.();
+      deps.player.moving = false;
+      start(source, spot);
+    }
   }
 
   /**
@@ -232,9 +241,9 @@ export function createFishingRuntime(deps: {
       const distance = Math.hypot(spot.x - x, spot.y - y);
       if (distance <= radius && distance < best) { picked = spot; best = distance; }
     }
-    if (!picked) return false;
+    if (!picked) { heading = null; return false; }
     if (fishingAt?.spot === picked.spot) return true;
-    if (inReach(picked)) { stop(); start(source, picked); return true; }
+    if (inReach(picked)) { deps.clearInput?.(); deps.player.moving = false; stop(); start(source, picked); return true; }
     stop();
     heading = { spot: picked.spot, site: picked.site, left: HEADING_SECONDS };
     say("Walk up to the fishing spot to fish it.", WATER);

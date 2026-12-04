@@ -1,3 +1,5 @@
+import { isCameraZooming } from "./camera-zoom-preference";
+
 type TileSource = HTMLCanvasElement | ImageBitmap;
 type Presized = { canvas: HTMLCanvasElement; width: number; height: number };
 
@@ -18,6 +20,10 @@ export function createPresizedTiles(screensKept = 5) {
     return key;
   };
   return function drawTile(ctx: CanvasRenderingContext2D, source: TileSource, left: number, top: number, width: number, height: number) {
+    if (isCameraZooming()) {
+      ctx.drawImage(source, left, top, width, height);
+      return;
+    }
     const t = typeof document === "undefined" || typeof ctx.getTransform !== "function" ? null : ctx.getTransform();
     const x = t ? t.a * left + t.e : 0, y = t ? t.d * top + t.f : 0, w = t ? t.a * width : 0, h = t ? t.d * height : 0;
     const rx = Math.round(x), ry = Math.round(y), rw = Math.round(w), rh = Math.round(h);

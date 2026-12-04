@@ -1,7 +1,14 @@
-import { cameraZoomPreference } from "./camera-zoom-preference";
+import { cameraZoomPreference, isCameraZooming } from "./camera-zoom-preference";
+import { isWebGPUSpriteRecording } from "./gpu-fx-hint";
 
-/** Aligns a world-space render coordinate to a physical display pixel. */
+/**
+ * Aligns a world-space render coordinate to a physical display pixel on Canvas 2D.
+ * On WebGPU (and during active zoom), returns exact float coordinates so ground tiles,
+ * buildings, shadows, water, and actors share one continuous camera space without
+ * independent ±1px rounding shifts between layers.
+ */
 export function snapWorldRenderCoordinate(value: number, zoom: number, devicePixelRatio: number) {
+  if (isWebGPUSpriteRecording() || isCameraZooming()) return value;
   const scale = zoom * devicePixelRatio;
   if (!Number.isFinite(scale) || scale <= 0) return Math.round(value);
   return Math.round(value * scale) / scale;
@@ -52,9 +59,9 @@ export function drawScreenSpaceAt(
   const labelScale = cameraZoomPreference() / safeZoom;
   ctx.save();
   ctx.translate(x, y);
-  // The anchor on a whole device pixel, as the sprites under it are, so a name never drifts a pixel against its body.
+  // Keep settled labels on whole device pixels for crisp text, but glide smoothly while zooming.
   const m = typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
-  if (m && m.b === 0 && m.c === 0) ctx.setTransform(m.a, 0, 0, m.d, Math.round(m.e), Math.round(m.f));
+  if (m && m.b === 0 && m.c === 0 && !isCameraZooming()) ctx.setTransform(m.a, 0, 0, m.d, Math.round(m.e), Math.round(m.f));
   ctx.scale(labelScale, labelScale);
   try {
     draw();

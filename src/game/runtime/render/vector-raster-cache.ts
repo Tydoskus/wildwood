@@ -23,8 +23,72 @@ export type VectorOp =
     alpha: number; composite: string; effects: Effects }
   | { type: "clip"; path: readonly PathCommand[]; rule: CanvasFillRule };
 
-export type Raster = { canvas: HTMLCanvasElement; left: number; top: number; width: number; height: number };
+export type Raster = { canvas: HTMLCanvasElement; left: number; top: number; width: number; height: number; smooth?: boolean };
 type Bounds = { left: number; top: number; right: number; bottom: number };
+
+/**
+ * Geometric MIP ladder `{1, 1.5} * 2^k` (`..., 0.5, 0.75, 1, 1.5, 2, 3, 4, ...`).
+ * Decouples raster keys and canvas allocations from continuous camera zoom while
+ * hitting exact 1:1 scales at common DPR × zoom combinations (`1×`, `1.5×`, `2×`, `3×`).
+ */
+export function ceilMipScale(scale: number): number {
+  if (!(scale > 0) || !Number.isFinite(scale)) return 1;
+  const exp = Math.floor(Math.log2(scale));
+  const base = Math.pow(2, exp);
+  if (scale <= base * 1.001) return base;
+  if (scale <= base * 1.501) return base * 1.5;
+  return base * 2;
+}
+
+function nextMipScale(tier: number): number {
+  const exp = Math.floor(Math.log2(tier));
+  const base = Math.pow(2, exp);
+  return tier <= base * 1.25 ? base * 1.5 : base * 2;
+}
+
+function mipCandidatesFor(scale: number): number[] {
+  const ideal = ceilMipScale(scale);
+  const tiers = [ideal];
+  let next = nextMipScale(ideal);
+  while (next <= scale * 2.05) {
+    tiers.push(next);
+    next = nextMipScale(next);
+  }
+  return tiers;
+}
+
+function hasLiveEffects(ops: readonly VectorOp[]): boolean {
+  for (const op of ops) {
+    if (op.type === "clip") continue;
+    const e = op.effects;
+    if ((e.filter && e.filter !== "none") || e.shadowBlur > 0 || e.shadowX !== 0 || e.shadowY !== 0) return true;
+  }
+  return false;
+}
+
+function scaleMatrix(m: Matrix, anchorX: number, anchorY: number, k: number): Matrix {
+  return [m[0] * k, m[1] * k, m[2] * k, m[3] * k, (m[4] - anchorX) * k, (m[5] - anchorY) * k];
+}
+
+function scaleOps(ops: readonly VectorOp[], anchorX: number, anchorY: number, k: number): VectorOp[] {
+  return ops.map(op => {
+    if (op.type === "clip") {
+      return { ...op, path: op.path.map(command => ({ ...command, m: scaleMatrix(command.m, anchorX, anchorY, k) })) };
+    }
+    if (op.type === "fill" || op.type === "stroke") {
+      return {
+        ...op,
+        m: scaleMatrix(op.m, anchorX, anchorY, k),
+        path: op.path.map(command => ({ ...command, m: scaleMatrix(command.m, anchorX, anchorY, k) })),
+      };
+    }
+    return { ...op, m: scaleMatrix(op.m, anchorX, anchorY, k) };
+  });
+}
+
+function isWholePixel(value: number): boolean {
+  return Math.abs(value - Math.round(value)) < 1e-4;
+}
 
 const objectIds = new WeakMap<object, number>();
 let nextObjectId = 1;
@@ -249,14 +313,9 @@ export function createVectorRasterCache() {
   const measure = measureCanvas?.getContext("2d") ?? null;
   const stats = { hits: 0, misses: 0, pixels: () => pixels, size: () => entries.size };
 
-  /**
-   * The canvas for `ops` (one op, or a clip group: its clip first), and where it lands in device pixels; null when
-   * it covers nothing on a viewport of `width` × `height` device pixels, or is too big to cache.
-   */
-  function raster(ops: readonly VectorOp[], width: number, height: number): Raster | null | "too-big" {
-    const group = ops.length > 1 || ops[0]?.type === "clip";
+  function boundsOf(list: readonly VectorOp[]): Bounds | null {
     let bounds: Bounds | null = null;
-    for (const op of ops) {
+    for (const op of list) {
       const next = opBounds(op, measure);
       if (!next) continue;
       // A group's clip bounds everything after it.
@@ -264,6 +323,90 @@ export function createVectorRasterCache() {
       bounds = bounds ? { left: Math.min(bounds.left, next.left), top: Math.min(bounds.top, next.top),
         right: Math.max(bounds.right, next.right), bottom: Math.max(bounds.bottom, next.bottom) } : next;
     }
+    return bounds;
+  }
+
+  function storeRaster(key: string, list: readonly VectorOp[], w: number, h: number, ox: number, oy: number, group: boolean) {
+    stats.misses += 1;
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = false;
+    for (const op of list) drawOp(ctx, op, ox, oy, group);
+    const entry = { canvas, left: 0, top: 0, width: w, height: h, pixels: w * h };
+    entries.set(key, entry);
+    pixels += entry.pixels;
+    while (pixels > CACHE_PIXEL_LIMIT && entries.size > 1) {
+      const [oldestKey, oldest] = entries.entries().next().value as [string, Raster & { pixels: number }];
+      entries.delete(oldestKey);
+      pixels -= oldest.pixels;
+      oldest.canvas.width = 0;
+      oldest.canvas.height = 0;
+    }
+    return entry;
+  }
+
+  /**
+   * The canvas for `ops` (one op, or a clip group: its clip first), and where it lands in device pixels; null when
+   * it covers nothing on a viewport of `width` × `height` device pixels, or is too big to cache.
+   */
+  function raster(ops: readonly VectorOp[], width: number, height: number): Raster | null | "too-big" {
+    const group = ops.length > 1 || ops[0]?.type === "clip";
+    const reference = ops[0]?.type === "clip" ? ops[0].path[0]?.m : ops[0]?.m;
+    const refScale = reference ? Math.max(Math.hypot(reference[0], reference[1]), Math.hypot(reference[2], reference[3])) : 0;
+
+    // Fast zoom- and translation-invariant MIP path: rasterize at fixed scale tiers and scale smoothly on the GPU.
+    if (reference && refScale > 1e-4 && !hasLiveEffects(ops)) {
+      const anchorX = reference[4], anchorY = reference[5];
+      const tiers = mipCandidatesFor(refScale);
+      let ideal: {
+        key: string; list: VectorOp[]; w: number; h: number; ox: number; oy: number;
+        left: number; top: number; width: number; height: number; smooth: boolean;
+      } | null = null;
+      for (let i = 0; i < tiers.length; i += 1) {
+        const k = tiers[i] / refScale;
+        const scaled = scaleOps(ops, anchorX, anchorY, k);
+        const mipBounds = boundsOf(scaled);
+        if (!mipBounds) return null;
+        if (i === 0) {
+          const devLeft = anchorX + mipBounds.left / k;
+          const devTop = anchorY + mipBounds.top / k;
+          const devRight = anchorX + mipBounds.right / k;
+          const devBottom = anchorY + mipBounds.bottom / k;
+          if (devRight <= 0 || devBottom <= 0 || devLeft >= width || devTop >= height) return null;
+        }
+        const w = Math.max(1, Math.ceil(mipBounds.right - mipBounds.left - 1e-4));
+        const h = Math.max(1, Math.ceil(mipBounds.bottom - mipBounds.top - 1e-4));
+        if (w * h > RASTER_PIXEL_LIMIT) continue;
+        const ox = mipBounds.left, oy = mipBounds.top;
+        let key = `${w}x${h}`;
+        for (const op of scaled) key += `\n${opKey(op, ox, oy, group)}`;
+        const screenLeft = anchorX + ox / k;
+        const screenTop = anchorY + oy / k;
+        const screenWidth = w / k;
+        const screenHeight = h / k;
+        const smooth = Math.abs(k - 1) > 1e-4 || !isWholePixel(screenLeft) || !isWholePixel(screenTop);
+        const cached = entries.get(key);
+        if (cached) {
+          entries.delete(key);
+          entries.set(key, cached);
+          stats.hits += 1;
+          return { canvas: cached.canvas, left: screenLeft, top: screenTop, width: screenWidth, height: screenHeight, smooth };
+        }
+        if (!ideal) {
+          ideal = { key, list: scaled, w, h, ox, oy, left: screenLeft, top: screenTop, width: screenWidth, height: screenHeight, smooth };
+        }
+      }
+      if (ideal) {
+        const entry = storeRaster(ideal.key, ideal.list, ideal.w, ideal.h, ideal.ox, ideal.oy, group);
+        if (!entry) return null;
+        return { canvas: entry.canvas, left: ideal.left, top: ideal.top, width: ideal.width, height: ideal.height, smooth: ideal.smooth };
+      }
+    }
+
+    const bounds = boundsOf(ops);
     if (!bounds) return null;
     // Off the view entirely: nothing to draw.
     if (bounds.right <= 0 || bounds.bottom <= 0 || bounds.left >= width || bounds.top >= height) return null;
@@ -277,7 +420,6 @@ export function createVectorRasterCache() {
     if (w * h > RASTER_PIXEL_LIMIT) return "too-big";
     // Moved by under an eighth of a pixel onto the nearest quarter, so a shape that moves smoothly (a walking
     // player's plate) is one of at most 16 cached canvases, not a new one every frame.
-    const reference = ops[0].type === "clip" ? ops[0].path[0]?.m : ops[0].m;
     const nudge = (value: number) => { const fraction = value - Math.floor(value); return Math.round(fraction * 4) / 4 - fraction; };
     const ox = left - (reference ? nudge(reference[4]) : 0), oy = top - (reference ? nudge(reference[5]) : 0);
     let key = `${w}x${h}`;
@@ -289,23 +431,9 @@ export function createVectorRasterCache() {
       stats.hits += 1;
       return { canvas: cached.canvas, left, top, width: w, height: h };
     }
-    stats.misses += 1;
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    ctx.imageSmoothingEnabled = false;
-    for (const op of ops) drawOp(ctx, op, ox, oy, group);
-    const entry = { canvas, left: 0, top: 0, width: w, height: h, pixels: w * h };
-    entries.set(key, entry);
-    pixels += entry.pixels;
-    while (pixels > CACHE_PIXEL_LIMIT && entries.size > 1) {
-      const [oldestKey, oldest] = entries.entries().next().value as [string, Raster & { pixels: number }];
-      entries.delete(oldestKey);
-      pixels -= oldest.pixels;
-    }
-    return { canvas, left, top, width: w, height: h };
+    const entry = storeRaster(key, ops, w, h, ox, oy, group);
+    if (!entry) return null;
+    return { canvas: entry.canvas, left, top, width: w, height: h };
   }
 
   return { raster, stats, measure: () => measure };

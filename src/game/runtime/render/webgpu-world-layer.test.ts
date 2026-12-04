@@ -4,7 +4,8 @@ import { createWorldGpuLayer, resolveWorldRendererPlan } from "./world-gpu-layer
 import { nextWorldRendererSetting, worldRendererSettingLabel } from "./gpu-power-preference";
 import { worldSpritesWanted } from "./world-sprites-wanted";
 import { createWebGPUTilePool } from "./webgpu-tile-pool";
-import type { SpriteBatch, SpriteSource } from "./sprite-recorder";
+import { createSpriteRecorder, SPRITE_VERTEX_FLOATS, type SpriteBatch, type SpriteSource } from "./sprite-recorder";
+import { setWebGPUSpriteRecording, withGpuPortalVortex } from "./gpu-fx-hint";
 import type { StaticWorldLayer, StaticWorldLayerFrame, StaticWorldTileFrame } from "./world-gpu-types";
 import type { WebGPUWorldLayerInstance } from "./webgpu-world-layer";
 
@@ -74,15 +75,19 @@ describe("WebGPU multi-texture sprite batch merging", () => {
 });
 
 describe("WebGPU ground tile array pool", () => {
-  it("reuses array layers across walking and skips 1x1 placeholders", () => {
+  function makeFakeDevice() {
     const copies: number[] = [];
+    const createdLayers: number[] = [];
     const fakeTexture = {
       createView: vi.fn(() => ({ label: "view" })),
       destroy: vi.fn(),
     } as unknown as GPUTexture;
     const fakeDevice = {
       limits: { maxTextureArrayLayers: 64 },
-      createTexture: vi.fn(() => fakeTexture),
+      createTexture: vi.fn((desc: { size: { depthOrArrayLayers: number } }) => {
+        createdLayers.push(desc.size.depthOrArrayLayers);
+        return fakeTexture;
+      }),
       queue: {
         copyExternalImageToTexture: vi.fn((_src, dst) => {
           const origin = dst.origin as { z?: number };
@@ -90,8 +95,12 @@ describe("WebGPU ground tile array pool", () => {
         }),
       },
     } as unknown as GPUDevice;
+    return { fakeDevice, copies, createdLayers };
+  }
 
-    const pool = createWebGPUTilePool(fakeDevice, 32);
+  it("retains off-screen tiles in VRAM for zero-upload zoom-out and skips 1x1 placeholders", () => {
+    const { fakeDevice, copies, createdLayers } = makeFakeDevice();
+    const pool = createWebGPUTilePool(fakeDevice, 32, 16);
     const tileCanvas = (size: number) => ({ width: size, height: size }) as HTMLCanvasElement;
     const realA = tileCanvas(640);
     const realB = tileCanvas(640);
@@ -107,6 +116,7 @@ describe("WebGPU ground tile array pool", () => {
     const r1 = pool.sync(frame1, 1280, 800, 1, floats, uints);
     expect(r1.count).toBe(1);
     expect(r1.viewChanged).toBe(true);
+    expect(createdLayers).toEqual([16]);
     expect(copies).toHaveLength(1);
     const layerA = uints[4];
 
@@ -116,14 +126,55 @@ describe("WebGPU ground tile array pool", () => {
     expect(r2.viewChanged).toBe(false);
     expect(copies).toHaveLength(1);
 
-    // Tile A scrolls off-screen, tile B enters: reclaims tile A's layer without allocating a new GPU texture.
+    // Tile A goes off-screen while Tile B enters: Tile A stays cached in its layer, Tile B takes a free layer.
     const frame2: StaticWorldTileFrame[] = [
       { key: "m:2:0", source: realB, left: 0, top: 0, width: 640, height: 640 },
     ];
     const r3 = pool.sync(frame2, 1280, 800, 1, floats, uints);
     expect(r3.count).toBe(1);
     expect(r3.viewChanged).toBe(false);
+    expect(uints[4]).not.toBe(layerA);
+    expect(copies).toHaveLength(2);
+
+    // Zooming back out brings Tile A back on-screen: zero re-upload and zero texture reallocation.
+    const frame3: StaticWorldTileFrame[] = [
+      { key: "m:0:0", source: realA, left: 0, top: 0, width: 640, height: 640 },
+      { key: "m:2:0", source: realB, left: 640, top: 0, width: 640, height: 640 },
+    ];
+    const r4 = pool.sync(frame3, 1280, 800, 1, floats, uints);
+    expect(r4.count).toBe(2);
+    expect(r4.viewChanged).toBe(false);
     expect(uints[4]).toBe(layerA);
+    expect(copies).toHaveLength(2);
+    expect(fakeDevice.createTexture).toHaveBeenCalledTimes(1);
+    pool.destroy();
+  });
+
+  it("evicts LRU off-screen layers when the pool is full without reallocating the GPU texture", () => {
+    const { fakeDevice, copies } = makeFakeDevice();
+    const pool = createWebGPUTilePool(fakeDevice, 2, 2);
+    const tile = () => ({ width: 640, height: 640 }) as HTMLCanvasElement;
+    const tA = tile(), tB = tile(), tC = tile();
+    const floats = new Float32Array(64);
+    const uints = new Uint32Array(floats.buffer);
+
+    // Fill both layers (tA on frame 1, tB on frame 2).
+    pool.sync([{ key: "m:0:0", source: tA, left: 0, top: 0, width: 640, height: 640 }], 1280, 800, 1, floats, uints);
+    const layerA = uints[4];
+    pool.sync([{ key: "m:1:0", source: tB, left: 0, top: 0, width: 640, height: 640 }], 1280, 800, 1, floats, uints);
+    const layerB = uints[4];
+    expect(layerA).not.toBe(layerB);
+
+    // Frame 3 shows tC + tB: tB is visible this frame, so LRU must evict tA (never tB!).
+    const r3 = pool.sync([
+      { key: "m:2:0", source: tC, left: 0, top: 0, width: 640, height: 640 },
+      { key: "m:1:0", source: tB, left: 640, top: 0, width: 640, height: 640 },
+    ], 1280, 800, 1, floats, uints);
+    expect(r3.count).toBe(2);
+    expect(r3.viewChanged).toBe(false);
+    expect(uints[4]).toBe(layerA);
+    expect(uints[12]).toBe(layerB);
+    expect(copies).toHaveLength(3);
     expect(fakeDevice.createTexture).toHaveBeenCalledTimes(1);
     pool.destroy();
   });
@@ -242,5 +293,57 @@ describe("world renderer selection & fallback chain", () => {
     layer.setRendererMode?.("canvas");
     expect(layer.active()).toBe(false);
     expect(layer.activeRenderer?.()).toBe("canvas2d");
+  });
+});
+
+describe("WebGPU procedural portal vortex recording", () => {
+  it("emits a full 0..1 UV quad for portal vortex fillRect even at fractional zoom", () => {
+    const recorder = createSpriteRecorder(() => null);
+    const fakeCtx = {
+      canvas: { width: 1920, height: 1080 },
+      getTransform: () => ({ a: 1.581, b: 0, c: 0, d: 1.581, e: 12.37, f: 45.83 }),
+      getLineDash: () => [],
+      globalAlpha: 1,
+      imageSmoothingEnabled: false,
+      globalCompositeOperation: "source-over",
+      fillStyle: "#000",
+      strokeStyle: "#000",
+      filter: "none",
+      shadowBlur: 0,
+      shadowColor: "rgba(0, 0, 0, 0)",
+      shadowOffsetX: 0,
+      shadowOffsetY: 0,
+      font: "10px sans-serif",
+      textAlign: "start",
+      textBaseline: "alphabetic",
+      direction: "inherit",
+      lineWidth: 1,
+      lineCap: "butt",
+      lineJoin: "miter",
+      miterLimit: 10,
+      lineDashOffset: 0,
+      imageSmoothingQuality: "low",
+      letterSpacing: "0px",
+    } as unknown as CanvasRenderingContext2D;
+
+    recorder.begin(fakeCtx, true);
+    setWebGPUSpriteRecording(true);
+    try {
+      withGpuPortalVortex(false, 1.5, () => {
+        recorder.context.fillStyle = "#5ad4ff";
+        recorder.context.fillRect(100.3, 200.7, 92, 118);
+      });
+    } finally {
+      setWebGPUSpriteRecording(false);
+    }
+
+    const rec = recorder.finish();
+    expect(rec.quads).toBe(1);
+    expect(rec.batches).toHaveLength(1);
+    expect(rec.batches[0].stencil).toBe(0);
+    expect(rec.batches[0].fx?.mode).toBe(4);
+    // Vertices must carry full 0..1 UVs (never 0,0 from stencil path fallback).
+    const uvs = [0, 1, 2, 3].map(i => [rec.vertices[i * SPRITE_VERTEX_FLOATS + 2], rec.vertices[i * SPRITE_VERTEX_FLOATS + 3]]);
+    expect(uvs).toEqual([[0, 0], [1, 0], [0, 1], [1, 1]]);
   });
 });

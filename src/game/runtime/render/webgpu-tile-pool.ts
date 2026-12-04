@@ -12,7 +12,11 @@ type TileSlot = {
  * Replaces per-tile GPU texture allocation/destruction while walking with a
  * free-list of array layers so all visible ground tiles draw in 1 instanced call.
  */
-export function createWebGPUTilePool(device: GPUDevice, maxArrayLayers = 128) {
+export function createWebGPUTilePool(
+  device: GPUDevice,
+  maxArrayLayers = 128,
+  initialArrayLayers = Math.min(maxArrayLayers, 48),
+) {
   let texture: GPUTexture | null = null;
   let view: GPUTextureView | null = null;
   let tileWidth = 0;
@@ -45,9 +49,10 @@ const TILE_TEXTURE_USAGE = typeof GPUTextureUsage !== "undefined"
 
   function ensureCapacity(width: number, height: number, needed: number) {
     const capLimit = Math.max(1, Math.min(maxArrayLayers, device.limits.maxTextureArrayLayers || 256));
-    const target = Math.min(capLimit, Math.max(8, Math.ceil(needed * 1.25)));
     if (texture && tileWidth === width && tileHeight === height && capacity >= needed) return false;
-    createBacking(width, height, Math.max(target, Math.min(capLimit, needed)));
+    const minInitial = Math.min(capLimit, Math.max(1, initialArrayLayers));
+    const target = Math.min(capLimit, Math.max(minInitial, Math.ceil(needed * 1.25), needed));
+    createBacking(width, height, Math.max(1, target));
     return true;
   }
 
@@ -85,14 +90,12 @@ const TILE_TEXTURE_USAGE = typeof GPUTextureUsage !== "undefined"
     const viewChanged = ensureCapacity(expectedW, expectedH, visible.length);
     if (!texture || !view) return { count: 0, viewChanged: false, view: null };
 
-    const visibleKeys = new Set<string>();
-    for (const entry of visible) visibleKeys.add(entry.tile.key);
-
-    // Reclaim layers for tiles that scrolled off-screen before uploading new ones.
-    for (const [key, slot] of slots) {
-      if (visibleKeys.has(key)) continue;
-      freeLayers.push(slot.layer);
-      slots.delete(key);
+    // Mark all already-resident visible tiles before allocating new layers so LRU eviction
+    // keeps off-screen border tiles cached in VRAM (avoiding re-uploads while zooming in/out)
+    // and never evicts a tile needed later in this same frame.
+    for (const entry of visible) {
+      const existing = slots.get(entry.tile.key);
+      if (existing) existing.lastUsed = frame;
     }
 
     let count = 0;

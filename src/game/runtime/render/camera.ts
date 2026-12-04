@@ -109,18 +109,42 @@ export function updateCamera(
   dt: number,
 ) {
   const safeDt = Math.max(0, Math.min(0.25, Number.isFinite(dt) ? dt : 0));
+  const prevZoom = camera.zoom;
   const targetZoom = zoomForRegion(camera, player, viewport, targetCameraZoom(player.attackRange, viewport));
   // Exponential damping in log-zoom space gives constant, natural visual speed at every zoom level.
   const zoomFollow = 1 - Math.exp(-11 * safeDt);
-  if (camera.zoom > 0 && targetZoom > 0) {
-    camera.zoom *= Math.pow(targetZoom / camera.zoom, zoomFollow);
+  if (prevZoom > 0 && targetZoom > 0) {
+    camera.zoom *= Math.pow(targetZoom / prevZoom, zoomFollow);
+    if (Math.abs(camera.zoom - targetZoom) <= targetZoom * 0.0005) camera.zoom = targetZoom;
   } else {
     camera.zoom = targetZoom;
+  }
+  // Keep the current focus anchor pinned on the same screen pixel as zoom changes
+  // (camera.x/y stores the top-left corner, so unadjusted zoom drifts toward top-left/bottom-right).
+  if (prevZoom > 0 && camera.zoom > 0 && camera.zoom !== prevZoom) {
+    const focusY = !duelCenter && isPhoneViewport(viewport)
+      ? .5 + MOBILE_CAMERA_VERTICAL_FOCUS_OFFSET
+      : .5;
+    camera.x += viewport.width * .5 * (1 / prevZoom - 1 / camera.zoom);
+    camera.y += viewport.height * focusY * (1 / prevZoom - 1 / camera.zoom);
   }
   const target = targetPosition(camera, player, viewport, duelCenter);
   const follow = 1 - Math.exp(-10 * safeDt);
   camera.x += (target.x - camera.x) * follow;
   camera.y += (target.y - camera.y) * follow;
+  if (Math.abs(target.x - camera.x) < 0.05) camera.x = target.x;
+  if (Math.abs(target.y - camera.y) < 0.05) camera.y = target.y;
+  // Clamp immediately when zoom expands near world edges so the camera never bounces past bounds.
+  const region = camera.keepTo?.(player.x, player.y) ?? { left: 0, top: 0, right: WORLD.w, bottom: WORLD.h };
+  if (!duelCenter) {
+    const visibleW = viewport.width / camera.zoom;
+    const visibleH = viewport.height / camera.zoom;
+    const regionW = region.right - region.left, regionH = region.bottom - region.top;
+    camera.x = visibleW >= regionW ? region.left + (regionW - visibleW) / 2
+      : clamp(camera.x, region.left, region.right - visibleW);
+    camera.y = visibleH >= regionH ? region.top + (regionH - visibleH) / 2
+      : clamp(camera.y, region.top, region.bottom - visibleH);
+  }
 }
 
 export function snapCameraToPlayer(camera: Camera, player: CameraPlayer, viewport: Viewport) {

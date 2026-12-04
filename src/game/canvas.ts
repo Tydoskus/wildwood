@@ -1,6 +1,6 @@
 import { canvasRenderPixelRatio } from "./runtime/render/render-budget";
 import { freezeCanvas, releaseFrozen, type FrozenImage } from "./runtime/render/frozen-canvas";
-import { cameraZoomPreference } from "./runtime/render/camera-zoom-preference";
+import { cameraZoomPreference, isCameraZooming } from "./runtime/render/camera-zoom-preference";
 type TextSprite = {
   /** The text's canvas, then its frozen bitmap. */
   image: FrozenImage;
@@ -162,8 +162,9 @@ export function createCanvasPrimitives(ctx: CanvasRenderingContext2D) {
     return { left: x - anchorX, top: y - anchorY };
   }
 
-  /** The scale to rasterise at for a drawing scale: the plates' (pixel ratio times the player's zoom) when it is that, else the pixel ratio. */
+  /** The scale to rasterise at for a drawing scale: the plates' (pixel ratio times the player's zoom) when settled, else the cached pixel ratio. */
   function rasterScale(drawScale: number, pixelRatio: number) {
+    if (isCameraZooming()) return pixelRatio;
     const plates = pixelRatio * cameraZoomPreference();
     return Math.abs(drawScale - plates) < SCALE_MATCH ? plates : pixelRatio;
   }

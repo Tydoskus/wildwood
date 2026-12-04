@@ -8,6 +8,8 @@ import type { StaticWorldColorQuadFrame, StaticWorldSpriteFrame } from "./webgl-
 import { snapWorldRenderCoordinate } from "./render-space";
 import { withoutBiomeGrade } from "./gpu-fx-hint";
 import { freezeCanvas, releaseFrozen, type FrozenImage } from "./frozen-canvas";
+import { isCameraZooming } from "./camera-zoom-preference";
+import { ceilMipScale } from "./vector-raster-cache";
 import type { WorldSpriteCapture } from "./world-sprite-capture";
 
 type BootsPickup = { x: number; y: number; r: number; collected: boolean };
@@ -74,6 +76,8 @@ export function createRenderController(options: {
   webGLParticleBatch: () => { frames: readonly StaticWorldColorQuadFrame[]; complete: boolean };
   /** Sends the world's decor, actors, bosses, portals, effects and minimap to the GPU layer when it is drawing. */
   worldSprites?: WorldSpriteCapture | null;
+  /** True when WebGPU draws the world smoothly in float space without per-frame pixel-snapped camera jumps. */
+  smoothCamera?: () => boolean;
   /** Submits a staged single-pass GPU frame when worldSprites did not submit it (e.g. sprites off or fallback). */
   endGpuFrame?: () => void;
   /** Drawing calls that have reached the canvas so far (switchable-context.ts); -1 when it cannot tell. */
@@ -132,7 +136,7 @@ export function createRenderController(options: {
   // and drawn again only when the range, zoom or pixel ratio changes.
   // A new canvas for each new ring, never a resized one (see world-renderer.ts's minimap).
   let rangeCanvas = typeof document === "undefined" ? null : document.createElement("canvas");
-  let rangeKey = "", rangeHalf = 0;
+  let rangeKey = "", rangeHalf = 0, rangeBakedScale = 0, rangeBakedRadius = -1;
   /** The ring as drawn: its canvas, then that canvas frozen into a bitmap. */
   let rangeImage: FrozenImage | null = null;
   function drawAttackRange() {
@@ -141,12 +145,21 @@ export function createRenderController(options: {
       const x = snapWorldRenderCoordinate(player.x - camera.x, camera.zoom, dpr);
       const y = snapWorldRenderCoordinate(player.y - camera.y, camera.zoom, dpr);
       const radius = options.weaponAttackRange?.() ?? player.attackRange;
-      const scale = camera.zoom * dpr, key = `${radius}|${scale}`;
+      const exactScale = camera.zoom * dpr;
+      // Reuse the already-baked ring when its resolution covers the current zoom (up to 2x downscale),
+      // so smooth continuous zooming scales the ring on the GPU with zero canvas reallocations.
+      const scale = rangeImage && rangeBakedRadius === radius
+        && rangeBakedScale >= exactScale * 0.999 && rangeBakedScale <= exactScale * 2.05
+        ? rangeBakedScale
+        : ceilMipScale(exactScale);
+      const key = `${radius}|${scale}`;
       if (rangeCanvas && key !== rangeKey && rangeKey) rangeCanvas = document.createElement("canvas");
       const cache = rangeCanvas?.getContext("2d");
       if (!rangeCanvas || !cache) { strokeAttackRange(ctx, x, y, radius); return; }
       if (key !== rangeKey) {
         rangeKey = key;
+        rangeBakedScale = scale;
+        rangeBakedRadius = radius;
         const halfPixels = Math.ceil((radius + 3) * scale);
         rangeHalf = halfPixels / scale;
         rangeCanvas.width = rangeCanvas.height = Math.max(1, halfPixels * 2);
@@ -208,15 +221,19 @@ export function createRenderController(options: {
     }
     vignetteWanted = true;
     // Twice the view, centred on the player: it covers the view wherever the player stands in it.
-    const look = `${width}x${height}:${innerRadius}`;
-    if (look !== vignetteLook) {
+    // The edge is hundreds of pixels soft; bucket innerRadius and defer gradient repaints while actively
+    // zooming so continuous zoom does not re-rasterize a 4x-screen CSS compositor layer every frame.
+    const bucketedInner = Math.round(innerRadius / 16) * 16;
+    const look = `${width}x${height}:${bucketedInner}`;
+    const sizePrefix = `${width}x${height}:`;
+    if (look !== vignetteLook && (!isCameraZooming() || !vignetteLook.startsWith(sizePrefix))) {
       vignetteLook = look;
       vignetteX = NaN;
       vignetteFrame.style.width = `${width}px`;
       vignetteFrame.style.height = `${height}px`;
       sky.style.width = `${width * 2}px`;
       sky.style.height = `${height * 2}px`;
-      sky.style.background = `radial-gradient(circle ${outerRadius}px at ${width}px ${height}px, rgba(0,0,0,0) ${innerRadius}px, rgba(0,0,0,.33) ${outerRadius}px)`;
+      sky.style.background = `radial-gradient(circle ${outerRadius}px at ${width}px ${height}px, rgba(0,0,0,0) ${bucketedInner}px, rgba(0,0,0,.33) ${outerRadius}px)`;
     }
     // Its edge is hundreds of pixels soft, so a 1px follow cannot be seen; each move restyles a layer twice the view.
     if (Math.abs(x - vignetteX) < 2 && Math.abs(y - vignetteY) < 2) return;
@@ -347,6 +364,16 @@ export function createRenderController(options: {
       withoutBiomeGrade(() => drawDamageNumbers(ctx, camera));
       ctx.restore();
       if (overWorld) { drawNightMask(); withoutBiomeGrade(() => drawMinimap(mapPlayerMarkers())); }
+      if (cutscene) {
+        withoutBiomeGrade(() => {
+          ctx.fillStyle = `rgba(0,0,0,${portalBlackoutOpacity()})`;
+          ctx.fillRect(0, 0, width, height);
+        });
+        ctx.save();
+        ctx.scale(camera.zoom, camera.zoom);
+        drawCutscenePortal();
+        ctx.restore();
+      }
     };
     const sprites = options.worldSprites;
     if (staticWorldRenderedByWebGL && sprites?.begin()) {
@@ -373,24 +400,17 @@ export function createRenderController(options: {
     }
     drawVignette();
     drawWellInterior(ctx, width, height, options.drawWellPlayer);
-    if (cutscene) {
-      ctx.fillStyle = `rgba(0,0,0,${portalBlackoutOpacity()})`;
-      ctx.fillRect(0, 0, width, height);
-      ctx.save();
-      ctx.scale(camera.zoom, camera.zoom);
-      drawCutscenePortal();
-      ctx.restore();
-    }
   }
 
   function render() {
     vignetteWanted = false;
     const drawsBefore = options.canvasDraws?.() ?? -1;
-    // The camera drawn from sits on a whole device pixel, so every object rounds the same way against the ground and
-    // none shifts a pixel against it. It is placed from the player's own rounded pixel, so the player stays as steady
-    // on screen as the smooth camera kept them. Its own smooth position comes back after the frame.
+    // On Canvas 2D / non-WebGPU fallbacks (when not zooming), snap the drawn camera to a whole
+    // device pixel so software tile drawing avoids subpixel seams. On WebGPU, keep exact float
+    // coordinates so ground, buildings, shadows, water, and camera glide together without 1px jitter.
     const { dpr } = viewport(), cameraX = camera.x, cameraY = camera.y, scale = camera.zoom * dpr;
-    if (Number.isFinite(scale) && scale > 0) {
+    const keepSmooth = Boolean(options.smoothCamera?.()) || isCameraZooming();
+    if (!keepSmooth && Number.isFinite(scale) && scale > 0) {
       const onPixel = (at: number, from: number) => (Math.round(at * scale) - Math.round((at - from) * scale)) / scale;
       camera.x = onPixel(player.x, cameraX);
       camera.y = onPixel(player.y, cameraY);

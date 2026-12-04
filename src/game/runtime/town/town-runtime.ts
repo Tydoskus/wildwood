@@ -154,7 +154,7 @@ export function createTownRuntime(deps: {
   const guildPondLevel = () => isGuildHallMap(deps.currentMapId()) && !guildHallShown.indoors ? guildHallShown.pond : 0;
   const mining = createMiningRuntime({ source, player: deps.player, message: deps.message, logPickup: deps.logPickup, burst: deps.burst, bag });
   const woodcutting = createWoodcuttingRuntime({ source, player: deps.player, message: deps.message, logPickup: deps.logPickup, burst: deps.burst, bag });
-  const fishing = createFishingRuntime({ source, equipment: deps.inventory, player: deps.player, message: deps.message, logPickup: deps.logPickup, burst: deps.burst, bag, guildPondLevel });
+  const fishing = createFishingRuntime({ source, equipment: deps.inventory, player: deps.player, message: deps.message, logPickup: deps.logPickup, burst: deps.burst, bag, guildPondLevel, clearInput: deps.clearInput });
 
   /** Brings the props around the player up to date. */
   function refreshWindow(force = false) {

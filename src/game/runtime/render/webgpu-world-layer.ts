@@ -215,6 +215,14 @@ export async function initializeWebGPUWorldLayer(
     addressModeU: "clamp-to-edge",
     addressModeV: "clamp-to-edge",
   });
+  // Isolated 640x640 texture_2d_array ground tiles have no atlas neighbors to bleed;
+  // linear filtering eliminates nearest-neighbor texel crawl at non-integer zoom levels.
+  const groundLinearSampler = device.createSampler({
+    magFilter: "linear",
+    minFilter: "linear",
+    addressModeU: "clamp-to-edge",
+    addressModeV: "clamp-to-edge",
+  });
 
   const emptyTexture = device.createTexture({
     label: "webgpu-empty-1x1",
@@ -256,7 +264,7 @@ export async function initializeWebGPUWorldLayer(
   let colorQuadFloats = new Float32Array(256 * COLOR_QUAD_FLOATS);
 
   const touchDevice = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  const tilePool = createWebGPUTilePool(device, touchDevice ? 32 : 64);
+  const tilePool = createWebGPUTilePool(device, touchDevice ? 32 : 64, touchDevice ? 16 : 48);
   const bridge = createExternalSourceBridge();
   const spriteTextures = new Map<StaticWorldSpriteSource, CachedSpriteTex>();
   const spriteBindGroups = new Map<string, GPUBindGroup>();
@@ -309,7 +317,7 @@ export async function initializeWebGPUWorldLayer(
       entries: [
         { binding: 0, resource: { buffer: frameUniformBuffer } },
         { binding: 1, resource: { buffer: tileStorageBuffer } },
-        { binding: 2, resource: nearestSampler },
+        { binding: 2, resource: groundLinearSampler },
         { binding: 3, resource: tileView },
       ],
     });
@@ -586,8 +594,10 @@ export async function initializeWebGPUWorldLayer(
       const swapView = context.getCurrentTexture().createView();
       const [red, green, blue] = parseHexColor(frame.backgroundColor);
 
-      frameUniformData[0] = frame.width;
-      frameUniformData[1] = frame.height;
+      // Use backingWidth/dpr so ground tiles, instanced sprites, and color quads share the exact
+      // same NDC projection as the sprite pass even when frame.width * frame.dpr is fractional.
+      frameUniformData[0] = frame.dpr > 0 ? backingWidth / frame.dpr : frame.width;
+      frameUniformData[1] = frame.dpr > 0 ? backingHeight / frame.dpr : frame.height;
       device.queue.writeBuffer(frameUniformBuffer, 0, frameUniformData);
 
       ensureTileStorage(Math.max(1, frame.tiles.length));

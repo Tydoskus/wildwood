@@ -1,4 +1,6 @@
 import { freezeEntry, releaseFrozen, type FrozenImage } from "./frozen-canvas";
+import { isCameraZooming } from "./camera-zoom-preference";
+import { isWebGPUSpriteRecording } from "./gpu-fx-hint";
 
 type Source = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
 type Rect = { x: number; y: number; w: number; h: number };
@@ -12,6 +14,8 @@ export function createShrunkImages(pixelsPerImage = 6_000_000) {
   const kept = new WeakMap<Source, { canvases: Map<string, FrozenImage>; pixels: number }>();
   /** `grow` also sizes up a frame drawn larger than its art, for a canvas that draws it itself. */
   return function shrunk(image: Source, width: number, height: number, smoothing: boolean, frame?: Rect, grow = false): Source | null {
+    // WebGPU samples source textures directly on the GPU, and resizing per zoom tick churns canvases/VRAM.
+    if (isWebGPUSpriteRecording() || isCameraZooming()) return null;
     const sourceWidth = frame ? frame.w : image instanceof HTMLImageElement ? image.naturalWidth : image.width;
     const sourceHeight = frame ? frame.h : image instanceof HTMLImageElement ? image.naturalHeight : image.height;
     const w = Math.round(width), h = Math.round(height);
