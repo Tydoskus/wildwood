@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { build, createServer } from 'vite';
 import { createLocalDevWork, localChangeKind } from './local-dev-work.mjs';
 import { createLocalWorkspace, localColumnsFile, localLegacyColumns } from './local-dev-workspace.mjs';
+import { seedLocalGuilds } from './local-seed-guilds.mjs';
 import { openBrowser } from './open-browser.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -133,6 +134,7 @@ try {
   await workspace.sync();
   if (Object.keys(columns).length) console.log('Keeping legacy local columns in an isolated development build.');
   await publish();
+  try { seedLocalGuilds({ quiet: false }); } catch (error) { console.warn(`Local guild seed skipped: ${error.message}`); }
   await buildClient();
   server.watcher.add(['src', 'shared', 'spacetimedb/src', 'config'].map(path => resolve(root, path)));
   server.watcher.on('all', (event, file) => {

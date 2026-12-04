@@ -5,7 +5,7 @@ import { createGuildBattleReplay, type GuildReplayAssets } from "./guild-battle-
 import { createGuildCrossingView } from "./guild-crossing";
 import { renderGuildShop } from "./guild-shop";
 import { renderGuildWarSetup, type GuildWarDraft } from "./guild-war-setup";
-import { createGuildEmblem } from '../game/guild-emblems';
+import { createGuildEmblem, guildEmblemFor } from '../game/guild-emblems';
 import { isWholeGuildBattle } from "../../shared/guild-combat";
 import { guildRankById, guildSizeGroupLabel } from "../../shared/guild-league";
 import { GUILD_CREATION_MIN_POWER, GUILD_EMBLEMS, GUILD_MEMBER_LIMIT, type GuildRankId, type GuildSnapshot, type GuildReport } from "../../shared/guilds";
@@ -337,9 +337,10 @@ export function createGuildPanel(options: Options) {
     if (choosingEmblem && canStartBattles()) {
       const picker = element("div", undefined, "guild-badge-picker");
       picker.setAttribute("aria-label", "Choose guild badge");
+      const activeEmblem = guildEmblemFor(own.name, own.emblem);
       GUILD_EMBLEMS.forEach((name, emblem) => {
         const choice = button("", () => { choosingEmblem = false; act({ kind: "emblem", emblem }); }, "icon", false, `badge-${emblem}`);
-        choice.setAttribute("aria-label", `${name} badge`); choice.setAttribute("aria-pressed", String(own.emblem === emblem));
+        choice.setAttribute("aria-label", `${name} badge`); choice.setAttribute("aria-pressed", String(activeEmblem === emblem));
         choice.append(mark(name, "guild-avatar", emblem)); picker.append(choice);
       }); body.append(picker);
     }

@@ -15,9 +15,14 @@
 
 ## UI design
 
-- Match WildStat's native game UI (`game.css`, `guild.css`): solid beveled buttons (`.guild-button`), hairline dividers (`border-bottom: 1px solid var(--guild-line)`), 6px–8px rounded-square portraits/corners, crossed-swords power icon, and thick black text outlines.
+- Match WildStat's native dark matte UI (`game.css`, `guild.css`): matte charcoal surfaces (`var(--window-surface-green)`), solid dark buttons (`.guild-button`), hairline dividers (`border-bottom: 1px solid var(--guild-line)`), 6px–8px rounded-square portraits/corners, crossed-swords power icon, and thick black text outlines.
+- Color must carry strict meaning — no decorative color fills or random yellow card outlines in menus:
+  - **White (`#fff`)** = selected/active state (active tabs, selected toggles/slots/chips, your own portrait ring).
+  - **Green (`.guild-button--primary`)** = strictly the single primary confirm/action CTA (e.g., `Save` when dirty, `Claim`, `Buy`, `Guild Hall`) — never use green on selected toggle chips or boards.
+  - **Gold / Rank metals** = only for semantic Rank tiers (`Iron`–`Eternal`) and the single `MVP` badge, never generic yellow boxes or menu borders.
+- Never override `background` shorthand on `.guild-emblem` sprite elements (it wipes out the emblem sheet image).
 - Avoid generic web/SaaS tropes: no nested glassmorphism/tinted info boxes, no soft neon glows or multi-stop gradient banners, no pill-radius (`999px`) badges beside square art, and no browser-native `<select>` dropdowns inside game windows.
-- Design for glances and direct play, not reading: prefer visual/interactive boards, compact tabs, and crisp numbers over subtitles, hint paragraphs, and stacked form cards.
+- Design for glances and direct play, not reading: prefer compact native tools, clean grids, and crisp numbers over subtitles, hint paragraphs, and duplicated controls.
 
 ## File manageability
 

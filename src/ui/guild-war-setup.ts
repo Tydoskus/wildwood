@@ -25,69 +25,17 @@ type WarSetupOptions = {
 
 type Member = NonNullable<GuildSnapshot["guild"]>["members"][number];
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-/** Start coordinates (%) inside the battlefield viewBox for each friendly zone. */
-const ZONE_ANCHOR: Record<GuildFormation, { x: number; y: number }> = {
-  backline: { x: 13, y: 63 },
-  midline: { x: 30, y: 63 },
-  vanguard: { x: 47, y: 63 },
-  flank: { x: 30, y: 21 },
-};
-
-/** Landing coordinates (%) on the enemy side for each target choice. */
-const TARGET_ANCHOR: Record<GuildDoctrine, { x: number; y: number }> = {
-  hold: { x: 69, y: 63 },
-  focus_backline: { x: 89, y: 63 },
-  focus_fire: { x: 79, y: 50 },
-  counter_ranged: { x: 86, y: 26 },
-};
-
 function weaponLabel(itemId: string | undefined) {
   if (!itemId) return "Unarmed";
   return itemDefinition(itemId)?.name ?? itemId.replace(/_/g, " ");
 }
 
-/** Bold cartoon-outlined arrow connecting your position to your target on the enemy half. */
-function buildAimArrow(doc: Document, from: GuildFormation, doctrine: GuildDoctrine): SVGSVGElement {
-  const svg = doc.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("class", "guild-field-aim");
-  svg.setAttribute("viewBox", "0 0 100 100");
-  svg.setAttribute("preserveAspectRatio", "none");
-  svg.setAttribute("aria-hidden", "true");
-
-  const s = ZONE_ANCHOR[from], e = TARGET_ANCHOR[doctrine];
-  const lift = from === "flank" ? -10 : doctrine === "focus_backline" || doctrine === "counter_ranged" ? -26 : -9;
-  const cx = (s.x + e.x) / 2;
-  const cy = Math.max(8, (s.y + e.y) / 2 + lift);
-  const d = `M ${s.x} ${s.y} Q ${cx} ${cy} ${e.x} ${e.y}`;
-
-  // Thick black outline under bright gold stroke matches WildStat's bold outlined art style.
-  const outline = doc.createElementNS(SVG_NS, "path");
-  outline.setAttribute("d", d);
-  outline.setAttribute("class", "guild-field-aim-outline");
-  const fill = doc.createElementNS(SVG_NS, "path");
-  fill.setAttribute("d", d);
-  fill.setAttribute("class", "guild-field-aim-stroke");
-
-  // Arrowhead oriented along the final tangent of the quadratic Bezier (from control point to end).
-  const angle = Math.atan2(e.y - cy, e.x - cx);
-  const headLen = 5.2, wing = .55;
-  const x1 = e.x - Math.cos(angle - wing) * headLen, y1 = e.y - Math.sin(angle - wing) * headLen;
-  const x2 = e.x - Math.cos(angle + wing) * headLen, y2 = e.y - Math.sin(angle + wing) * headLen;
-  const head = doc.createElementNS(SVG_NS, "polygon");
-  head.setAttribute("points", `${e.x},${e.y} ${x1},${y1} ${x2},${y2}`);
-  head.setAttribute("class", "guild-field-aim-head");
-
-  svg.append(outline, fill, head);
-  return svg;
-}
-
 /**
- * Handcrafted WildStat Guild Battle Setup:
- * - Single glanceable power line with the game's crossed-swords icon
- * - Interactive 2-sided meadow: tap left to place yourself, tap right to aim
- * - Chunky beveled game buttons for Target and Saved Builds (zero web dropdowns or SaaS cards)
+ * Native dark-matte Guild Battle Setup tool:
+ * - Compact summary header (your portrait, War Power, active weapon / Prestige peak status)
+ * - Dark 4-slot Formation grid (Back | Middle | Front + Side) showing real guildmate portraits
+ * - Single Target control row & Build chips using white selected borders (green strictly for Save CTA)
+ * - Full guild lineup grouped by position below a hairline
  */
 export function renderGuildWarSetup(parent: HTMLElement, options: WarSetupOptions) {
   const { doc, snapshot, busy, applyPortrait, onDraftChange, onSave } = options;
@@ -114,7 +62,9 @@ export function renderGuildWarSetup(parent: HTMLElement, options: WarSetupOption
     return node;
   };
 
-  // Group guildmates by zone; place viewer in their active draft zone immediately.
+  const selfMember = own.members.find(member => member.identity === snapshot.identity);
+
+  // Group guildmates by slot; reflect the viewer's draft slot right away.
   const byZone: Record<GuildFormation, Member[]> = { vanguard: [], midline: [], backline: [], flank: [] };
   for (const member of own.members) {
     const zone = member.identity === snapshot.identity
@@ -129,87 +79,84 @@ export function renderGuildWarSetup(parent: HTMLElement, options: WarSetupOption
     );
   }
 
-  // 1. Clean 1-line power strip (uses WildStat's real power icon, no SaaS alert box).
-  const powerBar = el("div", undefined, "guild-setup-powerbar");
-  const powerValue = el("span", formatCompactNumber(serverSetup?.snapshotPower ?? 0), "guild-setup-power");
+  // 1. Compact War Stats Strip (portrait + power + weapon / peak tag).
+  const header = el("div", undefined, "guild-setup-header");
+  if (selfMember) {
+    const avatar = el("span", undefined, "guild-avatar");
+    avatar.setAttribute("aria-hidden", "true");
+    applyPortrait(avatar, selfMember.profileIcon ?? 0, selfMember.identity);
+    header.append(avatar);
+  }
+  const headerCopy = el("div", undefined, "guild-row-copy");
+  const powerLine = el("div", undefined, "guild-setup-power");
+  powerLine.append(el("span", formatCompactNumber(serverSetup?.snapshotPower ?? selfMember?.power ?? 0)));
   const icon = el("img", undefined, "power-icon");
   icon.src = "assets/wildstat/icons/Icon_Battle_Candy_v2.webp";
   icon.alt = "";
   icon.setAttribute("aria-hidden", "true");
-  powerValue.append(icon);
-  powerBar.append(powerValue);
-  if (serverSetup?.usingWeeklyPeak) {
-    const peak = el("span", "Peak Locked", "guild-peak-badge");
-    peak.title = `Weekly peak saved from ${serverSetup.snapshotLabel || "earlier this week"} (Prestiging won't lower it)`;
-    powerBar.append(peak);
-  } else {
-    powerBar.append(el("span", weaponLabel(serverSetup?.weaponItem), "guild-setup-weapon"));
-  }
-  parent.append(powerBar);
+  powerLine.append(icon);
+  const metaText = [
+    weaponLabel(serverSetup?.weaponItem),
+    serverSetup?.usingWeeklyPeak ? "Weekly peak kept" : "",
+  ].filter(Boolean).join(" · ");
+  headerCopy.append(powerLine, el("span", metaText, "guild-setup-meta"));
+  header.append(headerCopy);
+  parent.append(header);
 
-  // 2. Interactive 2-Sided Battlefield Meadow (tap left to move, tap right to pick target).
-  const arena = el("section", undefined, "guild-meadow");
-  arena.setAttribute("aria-label", "Battlefield formation");
+  // 2. Dark Matte 4-Slot Position Grid (tap any slot to move yourself).
+  const posGroup = el("div", undefined, "guild-setup-group");
+  const posHead = el("div", undefined, "guild-setup-group-head");
+  posHead.append(
+    el("span", "Position", "guild-setup-kicker"),
+    el("span", `${GUILD_FORMATION_META[current.formation].label} · ${own.members.length} members`, "guild-setup-hint"),
+  );
+  posGroup.append(posHead);
 
-  const renderZone = (zone: GuildFormation, extraClass: string) => {
+  const grid = el("div", undefined, "guild-formation-grid");
+  grid.setAttribute("role", "group");
+  grid.setAttribute("aria-label", "Guild formation position");
+
+  const renderSlot = (zone: GuildFormation, slotClass: string) => {
     const selected = current.formation === zone;
-    const btn = el("button", undefined, `guild-zone guild-zone--${zone} ${extraClass}${selected ? " is-selected" : ""}`);
+    const list = byZone[zone];
+    const btn = el("button", undefined, `guild-slot ${slotClass}${selected ? " is-selected" : ""}`);
     btn.type = "button";
     btn.disabled = busy;
     btn.setAttribute("aria-pressed", String(selected));
-    btn.setAttribute("aria-label", `${GUILD_FORMATION_META[zone].label} position`);
+    btn.setAttribute("aria-label", `${GUILD_FORMATION_META[zone].label} (${list.length})`);
 
-    const label = el("span", GUILD_FORMATION_META[zone].label, "guild-zone-label");
-    btn.append(label);
+    const slotTop = el("div", undefined, "guild-slot-head");
+    slotTop.append(
+      el("span", GUILD_FORMATION_META[zone].label, "guild-slot-name"),
+      el("span", String(list.length), "guild-slot-count"),
+    );
+    btn.append(slotTop);
 
-    const grid = el("div", undefined, "guild-zone-portraits");
-    const list = byZone[zone];
-    const cap = zone === "flank" ? 6 : 6;
+    const avatars = el("div", undefined, "guild-slot-avatars");
+    const cap = zone === "flank" ? 8 : 6;
     for (const member of list.slice(0, cap)) {
       const isSelf = member.identity === snapshot.identity;
-      const portrait = el("span", undefined, `guild-zone-portrait${isSelf ? " is-self" : ""}`);
+      const portrait = el("span", undefined, `guild-slot-avatar${isSelf ? " is-self" : ""}`);
       portrait.title = `${member.name} · ${weaponLabel(member.warSetup?.weaponItem)}`;
       applyPortrait(portrait, member.profileIcon ?? 0, member.identity);
-      grid.append(portrait);
+      avatars.append(portrait);
     }
-    if (list.length > cap) grid.append(el("span", `+${list.length - cap}`, "guild-zone-more"));
-    btn.append(grid);
+    if (list.length > cap) avatars.append(el("span", `+${list.length - cap}`, "guild-slot-more"));
+    btn.append(avatars);
     btn.addEventListener("click", () => onDraftChange({ ...current, formation: zone }));
     return btn;
   };
 
-  const leftHalf = el("div", undefined, "guild-meadow-friendly");
-  leftHalf.append(
-    renderZone("flank", "guild-zone--side"),
-    renderZone("backline", "guild-zone--lane"),
-    renderZone("midline", "guild-zone--lane"),
-    renderZone("vanguard", "guild-zone--lane"),
+  grid.append(
+    renderSlot("flank", "guild-slot--side"),
+    renderSlot("backline", "guild-slot--lane"),
+    renderSlot("midline", "guild-slot--lane"),
+    renderSlot("vanguard", "guild-slot--lane"),
   );
+  posGroup.append(grid);
+  parent.append(posGroup);
 
-  // Right half: clickable enemy zones so tapping Enemy Front / Back / Ranged sets your Target directly!
-  const rightHalf = el("div", undefined, "guild-meadow-enemy");
-  const enemyTargets: { doctrine: GuildDoctrine; label: string; extra: string }[] = [
-    { doctrine: "counter_ranged", label: "Ranged", extra: "guild-enemy-zone--top" },
-    { doctrine: "hold", label: "Front", extra: "guild-enemy-zone--lane" },
-    { doctrine: "focus_fire", label: "Low HP", extra: "guild-enemy-zone--lane" },
-    { doctrine: "focus_backline", label: "Back", extra: "guild-enemy-zone--lane" },
-  ];
-  for (const item of enemyTargets) {
-    const selected = current.doctrine === item.doctrine;
-    const btn = el("button", undefined, `guild-enemy-zone ${item.extra}${selected ? " is-targeted" : ""}`);
-    btn.type = "button";
-    btn.disabled = busy;
-    btn.setAttribute("aria-pressed", String(selected));
-    btn.setAttribute("aria-label", `Target ${GUILD_DOCTRINE_META[item.doctrine].label}`);
-    btn.append(el("span", item.label, "guild-zone-label"));
-    btn.addEventListener("click", () => onDraftChange({ ...current, doctrine: item.doctrine }));
-    rightHalf.append(btn);
-  }
-
-  arena.append(leftHalf, rightHalf, buildAimArrow(doc, current.formation, current.doctrine));
-  parent.append(arena);
-
-  // 3. Target Row (chunky beveled game buttons matching .guild-button).
+  // 3. Target Row (single clean row of dark buttons; white border = active).
   const targetRow = el("div", undefined, "guild-setup-group");
   targetRow.append(el("span", "Target", "guild-setup-kicker"));
   const targetBtns = el("div", undefined, "guild-setup-buttons");
@@ -225,44 +172,53 @@ export function renderGuildWarSetup(parent: HTMLElement, options: WarSetupOption
   targetRow.append(targetBtns);
   parent.append(targetRow);
 
-  // 4. Build Row (tactile game buttons — zero browser <select> chrome).
-  const buildRow = el("div", undefined, "guild-setup-group");
-  buildRow.append(el("span", "Build", "guild-setup-kicker"));
-  const buildStrip = el("div", undefined, "guild-build-strip");
-  const buildChoices: { slot: number; label: string; sub: string }[] = [
-    { slot: -1, label: "Current", sub: "Equipped" },
-    ...(serverSetup?.savedBuilds ?? []).map(saved => ({
-      slot: saved.slot,
-      label: saved.name,
-      sub: saved.weaponItem ? weaponLabel(saved.weaponItem) : "Saved",
-    })),
-  ];
-  for (const choice of buildChoices) {
-    const selected = current.buildSlot === choice.slot;
-    const btn = el("button", undefined, `guild-button guild-build-chip${selected ? " is-active" : ""}`);
-    btn.type = "button";
-    btn.disabled = busy;
-    btn.setAttribute("aria-pressed", String(selected));
-    btn.append(el("strong", choice.label), el("small", choice.sub));
-    btn.addEventListener("click", () => onDraftChange({ ...current, buildSlot: choice.slot }));
-    buildStrip.append(btn);
+  // 4. Build Row (only render chips if saved builds exist; otherwise a quiet single line).
+  const savedBuilds = serverSetup?.savedBuilds ?? [];
+  if (savedBuilds.length > 0) {
+    const buildRow = el("div", undefined, "guild-setup-group");
+    buildRow.append(el("span", "Build", "guild-setup-kicker"));
+    const buildStrip = el("div", undefined, "guild-build-strip");
+    const buildChoices: { slot: number; label: string; sub: string }[] = [
+      { slot: -1, label: "Current", sub: "Equipped" },
+      ...savedBuilds.map(saved => ({
+        slot: saved.slot,
+        label: saved.name,
+        sub: saved.weaponItem ? weaponLabel(saved.weaponItem) : "Saved",
+      })),
+    ];
+    for (const choice of buildChoices) {
+      const selected = current.buildSlot === choice.slot;
+      const btn = el("button", undefined, `guild-button guild-build-chip${selected ? " is-active" : ""}`);
+      btn.type = "button";
+      btn.disabled = busy;
+      btn.setAttribute("aria-pressed", String(selected));
+      btn.append(el("strong", choice.label), el("small", choice.sub));
+      btn.addEventListener("click", () => onDraftChange({ ...current, buildSlot: choice.slot }));
+      buildStrip.append(btn);
+    }
+    buildRow.append(buildStrip);
+    parent.append(buildRow);
+  } else {
+    const inlineBuild = el("div", undefined, "guild-setup-inline-build");
+    inlineBuild.append(el("span", "Build", "guild-setup-kicker"), el("span", "Current equipped"));
+    parent.append(inlineBuild);
   }
-  buildRow.append(buildStrip);
-  parent.append(buildRow);
 
-  // 5. Save Button (lights up green when changed; compact refresh when already synced).
-  const save = el("button", dirty ? "Save" : "Sync Stats", `guild-button guild-button--${dirty ? "primary" : "secondary"} guild-setup-save`);
+  // 5. Primary Save CTA (green ONLY when there are unsaved changes).
+  const save = el("button", dirty ? "Save Setup" : "Sync Stats", `guild-button guild-button--${dirty ? "primary" : "secondary"} guild-setup-save`);
   save.type = "button";
   save.disabled = busy;
   save.dataset.focusKey = "save-war-setup";
   save.addEventListener("click", () => onSave(current));
   parent.append(save);
 
-  // 6. Compact Guild Lineup Disclosure (clean native .guild-row hairlines).
-  const details = el("details", undefined, "guild-disclosure guild-lineup-details");
-  details.append(el("summary", `Lineup · ${own.members.length}`));
+  // 6. Full Guild Lineup (always visible below a hairline, grouped Front -> Side -> Middle -> Back).
+  const lineupHeading = el("div", undefined, "guild-section-heading guild-lineup-heading");
+  lineupHeading.append(el("h3", "Guild Lineup"), el("p", `${own.members.length} fighters`));
+  parent.append(lineupHeading);
+
   const list = el("div", undefined, "guild-list");
-  for (const zone of GUILD_FORMATIONS) {
+  for (const zone of ["vanguard", "flank", "midline", "backline"] as const) {
     for (const member of byZone[zone]) {
       const isSelf = member.identity === snapshot.identity;
       const ws = member.warSetup;
@@ -281,6 +237,5 @@ export function renderGuildWarSetup(parent: HTMLElement, options: WarSetupOption
       list.append(row);
     }
   }
-  details.append(list);
-  parent.append(details);
+  parent.append(list);
 }
