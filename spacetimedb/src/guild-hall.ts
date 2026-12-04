@@ -59,6 +59,14 @@ export function creditGuildHall(ctx: any, guildId: bigint, points: number) {
   const share = guildHallBonus(parseGuildHallLevels(existing.levels), "size");
   ctx.db.guildHall.guildId.update({ ...existing, fund: existing.fund + withBonusShare(Math.floor(points), share, () => ctx.random()) });
 }
+/** Direct Hall Fund payout (e.g. guild battles): seeds a new hall row if needed, then adds the points. */
+export function creditGuildHallDirect(ctx: any, guildId: bigint, points: number) {
+  if (!(points > 0) || !ctx.db.guildHall) return;
+  const hall = ensureGuildHall(ctx, guildId);
+  const share = guildHallBonus(parseGuildHallLevels(hall.levels), "size");
+  const roll = typeof ctx.random === "function" ? () => ctx.random() : () => 0.5;
+  ctx.db.guildHall.guildId.update({ ...hall, fund: hall.fund + withBonusShare(Math.floor(points), share, roll) });
+}
 
 type GuildHallDeps = {
   requireGuildPlayer: (ctx: any) => void;

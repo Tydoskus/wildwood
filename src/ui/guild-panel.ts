@@ -3,10 +3,12 @@ import { formatCompactNumber, formatPercentMultiplier } from "./number-format";
 import { guildMemberPresence } from './guild-presence';
 import { createGuildBattleReplay, type GuildReplayAssets } from "./guild-battle-replay";
 import { createGuildCrossingView } from "./guild-crossing";
+import { renderGuildShop } from "./guild-shop";
 import { renderGuildWarSetup, type GuildWarDraft } from "./guild-war-setup";
 import { createGuildEmblem } from '../game/guild-emblems';
 import { isWholeGuildBattle } from "../../shared/guild-combat";
-import { GUILD_CREATION_MIN_POWER, GUILD_EMBLEMS, GUILD_MEMBER_LIMIT, type GuildSnapshot, type GuildReport } from "../../shared/guilds";
+import { guildRankById, guildSizeGroupLabel } from "../../shared/guild-league";
+import { GUILD_CREATION_MIN_POWER, GUILD_EMBLEMS, GUILD_MEMBER_LIMIT, type GuildRankId, type GuildSnapshot, type GuildReport } from "../../shared/guilds";
 import type { GuildAction, GuildApi } from "../coop/services/guild-service";
 import { applyProfileIcon } from "../app/profile-icons";
 import { createGuildPreview } from './guild-preview';
@@ -14,7 +16,7 @@ import { syncGuildOverlayOpen } from "./guild-overlay-open";
 import type { GuildQuestStanding } from "./quest-board-controller";
 import { GUILD_QUEST_BONUS_PER_POINT, GUILD_QUEST_COLLECT_LIMIT, SOLO_QUEST_BONUS_PER_QUEST, WEEKLY_QUEST_COUNT, questDay } from "../../shared/weekly-quests";
 
-type Section = "guild" | "battles" | "rankings" | "quests";
+type Section = "guild" | "battles" | "shop" | "rankings" | "quests";
 type Member = NonNullable<GuildSnapshot["guild"]>["members"][number];
 type Options = {
   api: () => GuildApi | undefined;
@@ -76,8 +78,10 @@ export function createGuildPanel(options: Options) {
     node.type = "button"; node.disabled = busy || disabled; node.dataset.focusKey = key;
     node.addEventListener("click", action); return node;
   }
-  function mark(name: string, className = "guild-mark", emblem?: number) {
-    return createGuildEmblem(doc, name, className, emblem);
+  function mark(name: string, className = "guild-mark", emblem?: number, rank?: GuildRankId) {
+    const node = createGuildEmblem(doc, name, className, emblem);
+    if (rank) node.classList.add(`guild-rank-border--${rank}`);
+    return node;
   }
   function heading(parent: HTMLElement, title: string, detail?: string) {
     const node = element("div", undefined, "guild-section-heading");
@@ -122,6 +126,8 @@ export function createGuildPanel(options: Options) {
       if (action?.kind === "collectQuests") notice = "Collected. They are on your Quest Board in the Town Inn.";
       if (action?.kind === "shareBattle") notice = "Shared to the Guilds chat.";
       if (action?.kind === "warSetup") { warDraft = null; notice = "Battle setup saved."; }
+      if (action?.kind === "claimWeekly") notice = "Weekly Guild Seals claimed.";
+      if (action?.kind === "buyShop") notice = "Purchased from the Guild Shop.";
       if (action?.kind === "admission") notice = action.action === "request" ? "Join request sent." : action.action === "cancel" ? "Request cancelled." : action.action === "accept" ? "Member accepted." : action.action === "decline" ? "Request declined." : "Guild admission updated.";
       clockOffset = date(next.serverNow).getTime() - Date.now();
       if (action?.kind === "create" || action?.kind === "join" || action?.kind === "leave") {
@@ -188,11 +194,17 @@ export function createGuildPanel(options: Options) {
   function renderDirectory(parent: HTMLElement, challenge = false) {
     const g = snapshot!;
     const entries = g.directory.filter(entry => entry.id !== g.guild?.id);
-    if (challenge) entries.sort((a, b) => (b.totalPower ?? 0) - (a.totalPower ?? 0));
     if (!entries.length) empty(parent, challenge ? "No opponents yet" : "No guilds here yet", challenge ? "Other guilds will appear here as players create them." : "Be the first to create one, or check another page.");
     const list = element("div", undefined, "guild-list"); parent.append(list);
     for (const entry of entries) {
-      const item = row(list, entry.name, `${entry.members}/${GUILD_MEMBER_LIMIT} members · ${entry.requestOnly ? "Request Only" : "Open"}`);
+      const rankLabel = entry.rank ? `${guildRankById(entry.rank).label} ${entry.rating ?? 1000}` : "";
+      const payoutTag = challenge && entry.winSeals
+        ? `${entry.upset ? "Upset" : entry.fairMatch ? "Matched" : entry.weakTarget ? "Low payout" : "Win"} · +${entry.winSeals} Seals`
+        : "";
+      const detail = challenge
+        ? [rankLabel, `${entry.members}/${GUILD_MEMBER_LIMIT}`, payoutTag].filter(Boolean).join(" · ")
+        : [rankLabel, `${entry.members}/${GUILD_MEMBER_LIMIT} members`, entry.requestOnly ? "Request Only" : "Open"].filter(Boolean).join(" · ");
+      const item = row(list, entry.name, detail);
       if (challenge) {
         const title = item.querySelector("strong")!;
         title.classList.add("guild-opponent-heading");
@@ -206,7 +218,7 @@ export function createGuildPanel(options: Options) {
       }
       const preview = element('button', undefined, 'guild-member-profile'); preview.type = 'button';
       preview.setAttribute('aria-label', `View ${entry.name} guild`);
-      preview.append(mark(entry.name, "guild-avatar", entry.emblem), item.firstElementChild!);
+      preview.append(mark(entry.name, "guild-avatar", entry.emblem, entry.rank), item.firstElementChild!);
       preview.addEventListener('click', () => void otherGuild.open(entry.id)); item.prepend(preview);
       if (!challenge) item.append(button(entry.members >= GUILD_MEMBER_LIMIT ? "Full" : g.pendingRequest?.guildId === entry.id ? "Requested" : entry.requestOnly ? "Request to Join" : "Join",
         () => act(entry.requestOnly ? { kind: "admission", action: "request", guildId: entry.id } : { kind: "join", guildId: entry.id }), "secondary",
@@ -305,8 +317,17 @@ export function createGuildPanel(options: Options) {
     const identity = element("div", undefined, "guild-identity guild-preview-identity");
     const copy = element("div");
     copy.append(element("h3", own.name));
+    if (own.rank) {
+      const rankMeta = element("div", undefined, "guild-rank-line");
+      rankMeta.append(
+        element("span", guildRankById(own.rank).label, `guild-rank-tag guild-rank-tag--${own.rank}`),
+        element("span", `${own.rating ?? 1000} · ${guildSizeGroupLabel(own.sizeGroup ?? "small")}`),
+      );
+      if (own.rallyActive) rankMeta.append(element("span", "Rally +10%", "guild-rally-tag"));
+      copy.append(rankMeta);
+    }
     const badge = element("div", undefined, "guild-badge-edit");
-    badge.append(mark(own.name, "guild-mark", own.emblem));
+    badge.append(mark(own.name, "guild-mark", own.emblem, own.rank));
     if (canStartBattles()) {
       const pencil = button("✎", () => { choosingEmblem = !choosingEmblem; render(); }, "icon", false, "edit-badge");
       pencil.classList.add("guild-badge-pencil"); pencil.setAttribute("aria-label", "Change guild badge");
@@ -330,6 +351,17 @@ export function createGuildPanel(options: Options) {
     icon.alt = ""; icon.setAttribute("aria-hidden", "true");
     power.append(element("span", "Power:"), element("span", amount, "power-value"), icon);
     body.append(power);
+    if (g.weeklyReward?.ready) {
+      const weekly = g.weeklyReward;
+      const claimBar = element("div", undefined, "guild-row guild-weekly-row is-ready");
+      const claimCopy = element("div", undefined, "guild-row-copy");
+      claimCopy.append(
+        element("strong", `${weekly.rankLabel} Weekly Reward · +${weekly.seals} Seals`),
+        element("span", "Last week's battle payout is ready."),
+      );
+      claimBar.append(claimCopy, button("Claim", () => act({ kind: "claimWeekly" }), "primary", false, "claim-weekly-home"));
+      body.append(claimBar);
+    }
     if (options.openHall) {
       const hall = button("Guild Hall", () => { close(); options.openHall?.(); }, "primary", false, "guild-hall");
       hall.classList.add("guild-hall-button"); body.append(hall);
@@ -356,7 +388,14 @@ export function createGuildPanel(options: Options) {
       const report = element("div", undefined, "guild-report");
       const summary = element("div", undefined, "guild-report-summary");
       const info = element("span", undefined, "guild-row-copy");
-      info.append(element("strong", `vs ${attacking ? battle.defender : battle.attacker}`), element("span", `${attacking ? "Attack" : "Defense"} · ${date(battle.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`));
+      const rewardLine = battle.rewards ? (() => {
+        const seals = attacking ? battle.rewards.attackerSeals : battle.rewards.defenderSeals;
+        const delta = attacking ? battle.rewards.attackerRatingDelta : battle.rewards.defenderRatingDelta;
+        const hall = attacking ? battle.rewards.attackerHallFund : battle.rewards.defenderHallFund;
+        const sign = delta >= 0 ? "+" : "";
+        return ` · +${seals} Seals · ${sign}${delta} Rating · +${hall} Hall${battle.rewards.upset && attacking ? " · Upset" : ""}`;
+      })() : "";
+      info.append(element("strong", `vs ${attacking ? battle.defender : battle.attacker}`), element("span", `${attacking ? "Attack" : "Defense"} · ${date(battle.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}${rewardLine}`));
       summary.append(element("span", result, `guild-result guild-result--${result.toLowerCase()}`), info); report.append(summary);
       if (isWholeGuildBattle(battle.result)) {
         summary.append(button("Replay", () => { activeReplay = battle; replayFromChat = false; render(); }, "secondary", false, `replay-${battle.id}`));
@@ -401,7 +440,8 @@ export function createGuildPanel(options: Options) {
       });
     } else if (view === "history") renderReports(body);
     else {
-      heading(body, "Choose an opponent", `${own.attacksRemaining} attacks left · Highest power first · Resets 00:00 UTC`);
+      heading(body, "Choose an opponent", `${own.attacksRemaining} attacks left · Matched by Rank & Size · Resets 00:00 UTC`);
+      if (own.rallyActive) body.append(element("p", "Rally active: +10% HP & DMG in your next battle.", "guild-callout"));
       if (!canStartBattles()) body.append(element("p", "Only the President or Vice President can challenge.", "guild-callout"));
       else if (!own.attacksRemaining) body.append(element("p", "All attacks used. More at 00:00 UTC.", "guild-callout"));
       else {
@@ -573,9 +613,10 @@ export function createGuildPanel(options: Options) {
     g.standings.forEach((entry, index) => {
       const own = entry.id === g.guild?.id;
       const item = element("li", undefined, own ? "guild-ranking-own" : "");
-      item.append(element("span", String(index + 1).padStart(2, "0"), `guild-rank${index < 3 ? " guild-rank--top" : ""}`), mark(entry.name, "guild-avatar", entry.emblem));
+      item.append(element("span", String(index + 1).padStart(2, "0"), `guild-rank${index < 3 ? " guild-rank--top" : ""}`), mark(entry.name, "guild-avatar", entry.emblem, entry.rank));
       const copy = element("div", undefined, "guild-row-copy");
-      copy.append(element("strong", entry.name), element("span", `${entry.wins} wins · ${entry.members} members${own ? " · Your guild" : ""}`));
+      const rankSummary = entry.rank ? `${guildRankById(entry.rank).label} ${entry.rating ?? 1000} · ` : "";
+      copy.append(element("strong", entry.name), element("span", `${rankSummary}${entry.wins} wins · ${entry.members} members${own ? " · Your guild" : ""}`));
       const score = element("div", undefined, "guild-score"); score.append(element("strong", number(entry.score)), element("span", "pts"));
       const preview = element('button', undefined, 'guild-member-profile'); preview.type = 'button';
       preview.setAttribute('aria-label', `View ${entry.name} guild`);
@@ -624,7 +665,7 @@ export function createGuildPanel(options: Options) {
     refresh.setAttribute("aria-label", "Refresh"); refresh.title = "Refresh";
     header.append(refresh);
     const nav = element("nav", undefined, "guild-tabs"); nav.setAttribute("aria-label", "Guild sections");
-    for (const [key, label] of [["guild", snapshot?.guild ? "My Guild" : "Find Guild"], ["battles", "Battles"], ["rankings", "Rankings"], ["quests", "Quests"]] as const) {
+    for (const [key, label] of [["guild", snapshot?.guild ? "My Guild" : "Find Guild"], ["battles", "Battles"], ["shop", "Shop"], ["rankings", "Rankings"], ["quests", "Quests"]] as const) {
       const tab = button(label, () => switchSection(key), "tab", false, `tab-${key}`); tab.setAttribute("aria-current", key === section ? "page" : "false"); nav.append(tab);
     }
     dialog.append(nav);
@@ -640,6 +681,14 @@ export function createGuildPanel(options: Options) {
       loading.append(element("span", busy ? "Loading guilds…" : "Your guilds will appear here.")); body.append(loading);
     } else if (section === "guild") renderGuild(body);
     else if (section === "battles") renderBattles(body);
+    else if (section === "shop") renderGuildShop(body, {
+      doc,
+      snapshot,
+      busy,
+      onClaimWeekly: () => act({ kind: "claimWeekly" }),
+      onBuyItem: itemId => act({ kind: "buyShop", itemId }),
+      onFindGuild: () => switchSection("guild"),
+    });
     else if (section === "quests") renderQuests(body);
     else renderRankings(body);
     body.append(header);
@@ -703,7 +752,7 @@ export function createGuildPanel(options: Options) {
     try {
       const report = await options.api()?.loadReplay(reportKey);
       if (!current(id)) return;
-      if (!report || (report.result.version !== 2 && report.result.version !== 3 && report.result.version !== 4)) throw new Error("This replay is no longer available.");
+      if (!report || !isWholeGuildBattle(report.result)) throw new Error("This replay is no longer available.");
       activeReplay = report;
     } catch (cause) { if (current(id)) error = cause instanceof Error ? cause.message : "Replay unavailable."; }
     finally { if (current(id)) { busy = false; render(); dialog.focus(); } }

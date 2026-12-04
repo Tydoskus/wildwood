@@ -759,6 +759,18 @@ export const GuildJoinRequest = __t.object("GuildJoinRequest", {
 });
 export type GuildJoinRequest = __Infer<typeof GuildJoinRequest>;
 
+export const GuildLeague = __t.object("GuildLeague", {
+  guildId: __t.u64(),
+  rating: __t.u32(),
+  lossStreak: __t.u32(),
+  activeWeek: __t.u32(),
+  activeWeekBattles: __t.u32(),
+  lastWeek: __t.u32(),
+  lastWeekRank: __t.string(),
+  lastWeekBattles: __t.u32(),
+});
+export type GuildLeague = __Infer<typeof GuildLeague>;
+
 export const GuildMember = __t.object("GuildMember", {
   identity: __t.identity(),
   guildId: __t.u64(),
@@ -812,6 +824,15 @@ export const GuildReportParticipant = __t.object("GuildReportParticipant", {
   round: __t.u8(),
 });
 export type GuildReportParticipant = __Infer<typeof GuildReportParticipant>;
+
+export const GuildShopPurchase = __t.object("GuildShopPurchase", {
+  key: __t.string(),
+  identity: __t.identity(),
+  week: __t.u32(),
+  itemId: __t.string(),
+  count: __t.u32(),
+});
+export type GuildShopPurchase = __Infer<typeof GuildShopPurchase>;
 
 export const GuildStanding = __t.object("GuildStanding", {
   id: __t.u8(),
@@ -1896,6 +1917,13 @@ export const PlayerGold = __t.object("PlayerGold", {
   gold: __t.u64(),
 });
 export type PlayerGold = __Infer<typeof PlayerGold>;
+
+export const PlayerGuildSeals = __t.object("PlayerGuildSeals", {
+  identity: __t.identity(),
+  seals: __t.u32(),
+  claimedWeek: __t.u32(),
+});
+export type PlayerGuildSeals = __Infer<typeof PlayerGuildSeals>;
 
 export const PlayerIgnoredDrop = __t.object("PlayerIgnoredDrop", {
   key: __t.string(),

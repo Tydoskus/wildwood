@@ -49,6 +49,7 @@ import BeginAdventureReducer from "./begin_adventure_reducer";
 import BeginCookingReducer from "./begin_cooking_reducer";
 import BuyExchangeGearReducer from "./buy_exchange_gear_reducer";
 import BuyGradeGearReducer from "./buy_grade_gear_reducer";
+import BuyGuildShopItemReducer from "./buy_guild_shop_item_reducer";
 import BuyOxShopCosmeticReducer from "./buy_ox_shop_cosmetic_reducer";
 import BuyShopCardReducer from "./buy_shop_card_reducer";
 import CancelExchangeListingReducer from "./cancel_exchange_listing_reducer";
@@ -64,6 +65,7 @@ import ClaimAdGemsReducer from "./claim_ad_gems_reducer";
 import ClaimDailyGemBonusReducer from "./claim_daily_gem_bonus_reducer";
 import ClaimDeveloperItemGiftReducer from "./claim_developer_item_gift_reducer";
 import ClaimGuestAccountReducer from "./claim_guest_account_reducer";
+import ClaimGuildWeeklyRewardReducer from "./claim_guild_weekly_reward_reducer";
 import ClaimHatchetReducer from "./claim_hatchet_reducer";
 import ClaimMailboxGiftReducer from "./claim_mailbox_gift_reducer";
 import ClaimPickaxeReducer from "./claim_pickaxe_reducer";
@@ -1963,6 +1965,7 @@ const reducersSchema = __reducers(
   __reducerSchema("begin_cooking", BeginCookingReducer),
   __reducerSchema("buy_exchange_gear", BuyExchangeGearReducer),
   __reducerSchema("buy_grade_gear", BuyGradeGearReducer),
+  __reducerSchema("buy_guild_shop_item", BuyGuildShopItemReducer),
   __reducerSchema("buy_ox_shop_cosmetic", BuyOxShopCosmeticReducer),
   __reducerSchema("buy_shop_card", BuyShopCardReducer),
   __reducerSchema("cancel_exchange_listing", CancelExchangeListingReducer),
@@ -1978,6 +1981,7 @@ const reducersSchema = __reducers(
   __reducerSchema("claim_daily_gem_bonus", ClaimDailyGemBonusReducer),
   __reducerSchema("claim_developer_item_gift", ClaimDeveloperItemGiftReducer),
   __reducerSchema("claim_guest_account", ClaimGuestAccountReducer),
+  __reducerSchema("claim_guild_weekly_reward", ClaimGuildWeeklyRewardReducer),
   __reducerSchema("claim_hatchet", ClaimHatchetReducer),
   __reducerSchema("claim_mailbox_gift", ClaimMailboxGiftReducer),
   __reducerSchema("claim_pickaxe", ClaimPickaxeReducer),

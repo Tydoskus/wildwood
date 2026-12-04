@@ -12,8 +12,14 @@ import {
   GUILD_RANKING_LIMIT, guildDay, guildWeek, normalizeGuildName, resolveGuildBattle,
   type GuildFighter, type GuildMemberWarSummary, type GuildSnapshot, type GuildStanding, type GuildWarSetupView,
 } from "../../shared/guilds";
+import { applyGuildRally, guildOpponentPreview } from "../../shared/guild-league";
 import { isWholeGuildBattle } from "../../shared/guild-combat";
 import type { GuildCrossingSummary } from "../../shared/guild-crossing";
+import {
+  buyGuildShopItemFor, claimGuildWeeklyRewardFor, deleteGuildLeague,
+  guildLeagueInfo, guildSealsFor, guildShopViewFor, guildWeeklyRewardViewFor,
+  mergeGuildLeagueAccount, removeGuildLeagueAccount, settleGuildBattleRewards,
+} from "./guild-league";
 
 type Ctx = ModuleReducerCtx;
 type Guild = NonNullable<ReturnType<Ctx["db"]["guild"]["id"]["find"]>>;
@@ -23,8 +29,14 @@ const now = (ctx: Ctx) => ctx.timestamp.microsSinceUnixEpoch;
 function fail(message: string): never { throw new SenderError(message); }
 const weekPrefix = (week: number) => `${String(week).padStart(10, "0")}:`;
 const rankKey = (guild: Guild) => `${weekPrefix(guild.week)}${String(999 - guild.score).padStart(3, "0")}:${String(999 - guild.wins).padStart(3, "0")}:${String(guild.battles).padStart(3, "0")}:${String(guild.id).padStart(20, "0")}`;
-const standing = (guild: Guild): GuildStanding => ({ id: String(guild.id), name: guild.name,
-  emblem: guild.emblem, members: guild.members, score: guild.score, wins: guild.wins, battles: guild.battles });
+const standing = (ctx: Ctx, guild: Guild): GuildStanding => {
+  const league = guildLeagueInfo(ctx, guild.id, guild.members);
+  return {
+    id: String(guild.id), name: guild.name, emblem: guild.emblem, members: guild.members,
+    score: guild.score, wins: guild.wins, battles: guild.battles,
+    rating: league.rating, rank: league.rank, sizeGroup: league.sizeGroup,
+  };
+};
 function members(ctx: Ctx, guildId: bigint) { return [...ctx.db.guildMember.guildId.filter(guildId)]; }
 function requireMember(ctx: Ctx) {
   return ctx.db.guildMember.identity.find(ctx.sender) ?? fail("Join a guild first.");
@@ -53,13 +65,14 @@ function assertCanJoin(ctx: Ctx, identity = ctx.sender) {
 }
 function writeRanking(ctx: Ctx, guild: Guild) {
   ctx.db.guildRank.guildId.delete(guild.id);
+  const currentStanding = standing(ctx, guild);
   if (guild.members && guild.battles) ctx.db.guildRank.insert({ guildId: guild.id,
-    rankKey: rankKey(guild), payload: JSON.stringify(standing(guild)) });
+    rankKey: rankKey(guild), payload: JSON.stringify(currentStanding) });
   const week = guildWeek(now(ctx)), prefix = weekPrefix(week);
   // The host chains transaction-local index rows before committed B-tree rows.
   // Only this guild's rank changes per operation. Include it separately, then
   // read 50 other committed candidates before sorting the at-most-51 records.
-  const entries: GuildStanding[] = guild.members && guild.battles && guild.week === week ? [standing(guild)] : [];
+  const entries: GuildStanding[] = guild.members && guild.battles && guild.week === week ? [currentStanding] : [];
   let committed = 0;
   for (const row of ctx.db.guildRank.rankKey.filter(new Range(
     { tag: "included", value: prefix }, { tag: "excluded", value: `${prefix}~` },
@@ -115,6 +128,7 @@ function removeMember(ctx: Ctx, member: Member, onRemoved?: MemberRemoved) {
   if (!guild) return;
   if (guild.members <= 1) {
     ctx.db.guild.id.delete(guild.id);
+    deleteGuildLeague(ctx, guild.id);
     ctx.db.guildAdmissionPolicy.guildId.delete(guild.id);
     for (const row of ctx.db.guildJoinRequest.guildId.filter(guild.id)) ctx.db.guildJoinRequest.identity.delete(row.identity);
     for (const row of ctx.db.socialGuildInvite.guildId.filter(guild.id)) ctx.db.socialGuildInvite.id.delete(row.id);
@@ -263,22 +277,37 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
         return !(participation.lastAttackDay === day && participation.attackGuild !== 0n && participation.attackGuild !== guild.id);
       });
       if (!actors.length) fail("Every member has already attacked with another guild today.");
-      const attacking = team(ctx, guild.id, actors), defending = team(ctx, opponent.id);
-      const participatingIdentities = new Map([...actors, ...members(ctx, opponent.id)]
+      const defenderRoster = members(ctx, opponent.id);
+      const attackerLeague = guildLeagueInfo(ctx, guild.id, actors.length);
+      const defenderLeague = guildLeagueInfo(ctx, opponent.id, defenderRoster.length);
+      const attacking = applyGuildRally(team(ctx, guild.id, actors), attackerLeague.rallyActive);
+      const defending = applyGuildRally(team(ctx, opponent.id, defenderRoster), defenderLeague.rallyActive);
+      const participatingIdentities = new Map([...actors, ...defenderRoster]
         .map(member => [key(member.identity), member.identity]));
       const result = resolveGuildBattle(attacking, defending);
+      const rewards = settleGuildBattleRewards(ctx, {
+        attackerGuildId: guild.id,
+        defenderGuildId: opponent.id,
+        attackerMembers: actors.map(member => member.identity),
+        defenderMembers: defenderRoster.map(member => member.identity),
+        outcome: result.outcome,
+        attackerRally: attackerLeague.rallyActive,
+        defenderRally: defenderLeague.rallyActive,
+      });
       for (const member of actors) ctx.db.guildAccount.identity.update({ ...account(ctx, member.identity), lastAttackDay: day, attackGuild: guild.id });
       const updated = { ...guild, attacks: guild.attacks + 1, opponents: JSON.stringify([...opponents, String(opponentId)]),
         score: guild.score + (result.outcome === "VICTORY" ? 3 : result.outcome === "DRAW" ? 1 : 0),
         wins: guild.wins + Number(result.outcome === "VICTORY"), battles: guild.battles + 1 };
       ctx.db.guild.id.update(updated);
       writeRanking(ctx, updated);
+      const currentOpponent = currentGuild(ctx, opponent);
+      if (currentOpponent.battles > 0) writeRanking(ctx, currentOpponent);
       const previous = ctx.db.guildBattleCounter.id.find(0);
       const sequence = (previous?.next ?? 0n) + 1n;
       if (previous) ctx.db.guildBattleCounter.id.update({ id: 0, next: sequence });
       else ctx.db.guildBattleCounter.insert({ id: 0, next: sequence });
       const report: GuildSnapshot["battles"][number] = { id: String(sequence), attackerId: String(guild.id),
-        defenderId: String(opponent.id), attacker: guild.name, defender: opponent.name, at: String(now(ctx)), result };
+        defenderId: String(opponent.id), attacker: guild.name, defender: opponent.name, at: String(now(ctx)), result, rewards };
       for (const guildId of [guild.id, opponent.id]) {
         const history = [...ctx.db.guildBattleReport.guildId.filter(guildId)].sort((a, b) => a.sequence < b.sequence ? -1 : 1);
         // Global sequence modulo ten would evict unfairly when unrelated guilds fight.
@@ -320,6 +349,12 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
       if (!deps.setWarSetup) fail("War setup is unavailable.");
       deps.setWarSetup(ctx, ctx.sender, { buildSlot, formation, doctrine });
     },
+    buyShopItem(ctx: Ctx, itemId: string) {
+      buyGuildShopItemFor(ctx, ctx.sender, itemId);
+    },
+    claimWeeklyReward(ctx: Ctx) {
+      claimGuildWeeklyRewardFor(ctx, ctx.sender);
+    },
     /**
      * The two guilds' names and badges, for a battle shared in chat to show
      * beside them (-1: a guild that never chose one, or is gone). Only a
@@ -335,7 +370,9 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
     preview(ctx: Ctx, guildId: bigint) {
       const stored = ctx.db.guild.id.find(guildId) ?? fail("Guild no longer exists.");
       const guild = currentGuild(ctx, stored), roster = members(ctx, guildId);
+      const league = guildLeagueInfo(ctx, guild.id, roster.length);
       return { id: String(guild.id), name: guild.name, emblem: guild.emblem, requestOnly: guildRequestOnly(ctx, guild.id), leader: key(guild.leader), score: guild.score,
+        rating: league.rating, rank: league.rank, sizeGroup: league.sizeGroup,
         vicePresident: roster.find(row => row.vicePresident)?.identity.toHexString() ?? null,
         members: roster.map(row => {
           const profile = deps.profileFor?.(ctx, row.identity);
@@ -365,25 +402,43 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
       };
       const week = guildWeek(now(ctx));
       const cache = ctx.db.guildStanding.id.find(0);
+      const ownLeague = guild ? guildLeagueInfo(ctx, guild.id, roster.length) : null;
       const directory: GuildSnapshot["directory"] = [];
       const challengedToday = new Set<string>(guild ? JSON.parse(guild.opponents) : []);
       let nextPage: string | null = null;
       // Only explicit opponent searches rank all guilds. Normal directory reads remain bounded.
-      const ranked = byPower ? [...ctx.db.guild.iter()].filter(row => row.id !== guild?.id).sort((a, b) => totalPower(b.id) - totalPower(a.id) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) : [];
+      const matchDistanceFor = (row: Guild) => {
+        if (!ownLeague || !guild) return 0;
+        const other = guildLeagueInfo(ctx, row.id, row.members);
+        return guildOpponentPreview(ownLeague.rating, other.rating, roster.length, row.members).matchDistance;
+      };
+      const ranked = byPower ? [...ctx.db.guild.iter()].filter(row => row.id !== guild?.id).sort((a, b) =>
+        matchDistanceFor(a) - matchDistanceFor(b) || totalPower(b.id) - totalPower(a.id) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) : [];
       const rows = byPower ? ranked.slice(afterId ? Math.max(0, ranked.findIndex(row => row.id === afterId) + 1) : 0)
         : ctx.db.guild.directoryId.filter(new Range({ tag: "excluded", value: afterId }));
       for (const row of rows) {
         if (directory.length === 20) { nextPage = directory[19].id; break; }
-        directory.push({ id: String(row.id), name: row.name, emblem: row.emblem, requestOnly: guildRequestOnly(ctx, row.id), members: row.members, totalPower: totalPower(row.id),
-          challengedToday: challengedToday.has(String(row.id)) });
+        const other = guildLeagueInfo(ctx, row.id, row.members);
+        const preview = ownLeague && guild ? guildOpponentPreview(ownLeague.rating, other.rating, roster.length, row.members) : null;
+        directory.push({
+          id: String(row.id), name: row.name, emblem: row.emblem, requestOnly: guildRequestOnly(ctx, row.id),
+          members: row.members, totalPower: totalPower(row.id), challengedToday: challengedToday.has(String(row.id)),
+          rating: other.rating, rank: other.rank, sizeGroup: other.sizeGroup,
+          ...(preview ? { winSeals: preview.winSeals, hallFund: preview.hallFund, upset: preview.upset, fairMatch: preview.fairMatch, weakTarget: preview.weakTarget } : {}),
+        });
       }
       return { identity: key(ctx.sender), serverNow: String(now(ctx)), week,
         nextWeekAt: String(BigInt((week + 1) * 7 - 3) * GUILD_DAY_MICROS),
         joinAfter: "0", signedIn,
+        seals: guildSealsFor(ctx, ctx.sender),
+        weeklyReward: guildWeeklyRewardViewFor(ctx, ctx.sender, guild?.id ?? null),
+        shop: guildShopViewFor(ctx, ctx.sender),
         pendingRequest: (() => { const row = ctx.db.guildJoinRequest.identity.find(ctx.sender); return row ? { guildId: String(row.guildId), name: ctx.db.guild.id.find(row.guildId)?.name ?? "Guild" } : null; })(),
         guild: guild ? { id: String(guild.id), name: guild.name, emblem: guild.emblem, requestOnly: guildRequestOnly(ctx, guild.id), leader: key(guild.leader),
           vicePresident: roster.find(row => row.vicePresident)?.identity.toHexString() ?? null,
           attacksRemaining: GUILD_DAILY_ATTACKS - guild.attacks, score: guild.score,
+          rating: ownLeague!.rating, rank: ownLeague!.rank, sizeGroup: ownLeague!.sizeGroup,
+          lossStreak: ownLeague!.lossStreak, rallyActive: ownLeague!.rallyActive,
           totalPower: totalPower(guild.id),
           requests: [...ctx.db.guildJoinRequest.guildId.filter(guild.id)].sort((a, b) => a.requestedAt < b.requestedAt ? -1 : 1).map(row => ({
             identity: key(row.identity), name: deps.profileFor?.(ctx, row.identity)?.displayName ?? deps.fighterFor(ctx, row.identity).name,
@@ -417,6 +472,7 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
       if (member) removeMember(ctx, member, deps.onMemberRemoved);
       ctx.db.guildAccount.identity.delete(identity);
       deps.removeWarSetup?.(ctx, identity);
+      removeGuildLeagueAccount(ctx, identity);
     },
     mergeGuest(ctx: Ctx, guest: Identity, accountIdentity: Identity) {
       const pending = ctx.db.guildJoinRequest.identity.find(guest);
@@ -456,6 +512,7 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
         ctx.db.guildReportParticipant.key.update({ ...ref, identity: accountIdentity });
       }
       deps.mergeWarSetup?.(ctx, guest, accountIdentity);
+      mergeGuildLeagueAccount(ctx, guest, accountIdentity);
       ctx.db.playerNameTag.identity.delete(guest);
       syncGuildTag(ctx, accountIdentity);
     },

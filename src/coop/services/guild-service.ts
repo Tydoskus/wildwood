@@ -10,6 +10,8 @@ export type GuildAction =
   | { kind: "vicePresident"; identity: string; enabled: boolean }
   | { kind: "emblem"; emblem: number }
   | { kind: "warSetup"; buildSlot: number; formation: GuildFormation; doctrine: GuildDoctrine }
+  | { kind: "buyShop"; itemId: string }
+  | { kind: "claimWeekly" }
   | { kind: "challenge"; opponentGuildId: string }
   | { kind: "collectQuests"; identity: string }
   | { kind: "shareBattle"; battleId: string };
@@ -97,6 +99,8 @@ export function createGuildService(deps: Dependencies) {
           case "admission": return connection.reducers.guildAdmission({ action: action.action, guildId: BigInt(action.guildId ?? "0"), identity: Identity.fromString(action.identity ?? deps.localIdentity()), note: action.note ?? "" });
           case "emblem": return connection.reducers.setGuildEmblem({ emblem: action.emblem });
           case "warSetup": return connection.reducers.setGuildWarSetup({ buildSlot: action.buildSlot, formation: action.formation, doctrine: action.doctrine });
+          case "buyShop": return connection.reducers.buyGuildShopItem({ itemId: action.itemId });
+          case "claimWeekly": return connection.reducers.claimGuildWeeklyReward({});
           case "create": return connection.reducers.createGuild({ name: action.name });
           case "join": return connection.reducers.joinGuild({ guildId: BigInt(action.guildId) });
           case "leave": return connection.reducers.leaveGuild({});

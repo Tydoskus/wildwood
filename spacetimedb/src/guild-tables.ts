@@ -57,4 +57,29 @@ const guildWarSetup = table({ name: "guild_war_setup", public: false }, {
   snapshotLabel: t.string(),
   updatedAt: t.u64(),
 });
-export const guildTables = { guildAdmissionPolicy, guildJoinRequest, guildWarSetup, playerNameTag, guild, guildMember, guildAccount, guildRejoin, guildRank, guildStanding, guildBattleReport, guildReportParticipant, guildBattleCounter };
+// Persistent guild Elo rating, Underdog Rally streak, and last-week Rank snapshot for weekly payouts.
+const guildLeague = table({ name: "guild_league", public: false }, {
+  guildId: t.u64().primaryKey(),
+  rating: t.u32(),
+  lossStreak: t.u32(),
+  activeWeek: t.u32(),
+  activeWeekBattles: t.u32(),
+  lastWeek: t.u32(),
+  lastWeekRank: t.string(),
+  lastWeekBattles: t.u32(),
+});
+// Personal Guild Seals balance and the last week whose Rank payout this player claimed.
+const playerGuildSeals = table({ name: "player_guild_seals", public: false }, {
+  identity: t.identity().primaryKey(),
+  seals: t.u32(),
+  claimedWeek: t.u32(),
+});
+// Weekly-capped Guild Shop purchase counters per player.
+const guildShopPurchase = table({ name: "guild_shop_purchase", public: false }, {
+  key: t.string().primaryKey(),
+  identity: t.identity().index("btree"),
+  week: t.u32(),
+  itemId: t.string(),
+  count: t.u32(),
+});
+export const guildTables = { guildAdmissionPolicy, guildJoinRequest, guildWarSetup, guildLeague, playerGuildSeals, guildShopPurchase, playerNameTag, guild, guildMember, guildAccount, guildRejoin, guildRank, guildStanding, guildBattleReport, guildReportParticipant, guildBattleCounter };

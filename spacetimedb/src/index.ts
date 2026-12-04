@@ -3843,7 +3843,7 @@ const { savedWorldLocation, clearOrphanPresence, applyMovementState } = createPr
 });
 
 export const { createGuild, joinGuild, leaveGuild, transferGuildLeadership, setGuildVicePresident,
-  setGuildEmblem, setGuildWarSetup, kickGuildMember, challengeGuild, guildAdmission, shareGuildBattle, getGuildBattleBadges } = registerGuildReducers(spacetimedb,
+  setGuildEmblem, setGuildWarSetup, buyGuildShopItem, claimGuildWeeklyReward, kickGuildMember, challengeGuild, guildAdmission, shareGuildBattle, getGuildBattleBadges } = registerGuildReducers(spacetimedb,
   { guildService, requireGuildPlayer, requireGuildConnection, effectivePowerForProgress, isPublicDisplayNameAllowed });
 export const { getGuildCrossing, stepGuildCrossing } = registerGuildCrossing(spacetimedb, {
   requireGuildPlayer, requireGuildConnection,

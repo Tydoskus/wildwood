@@ -2,8 +2,10 @@ import { simulateDuelBattle } from "./duel-combat";
 import { simulateGuildBattle, type GuildBattleResult } from "./guild-combat";
 import type { GuildCrossingSummary } from "./guild-crossing";
 import type { GuildMemberWarSummary, GuildWarSetupView } from "./guild-war";
+import type { GuildBattleRewards, GuildRankId, GuildShopItemView, GuildSizeGroup, GuildWeeklyRewardView } from "./guild-league";
 export type { GuildFighter } from "./guild-combat";
 export type { GuildDoctrine, GuildFormation, GuildMemberWarSummary, GuildWarSetupView } from "./guild-war";
+export type { GuildBattleRewards, GuildRankId, GuildShopItemView, GuildSizeGroup, GuildWeeklyRewardView } from "./guild-league";
 
 /** Guild badges, in sheet order: guild-emblems-v3 holds the first 16, guild-emblems-v4 the next 16. */
 export const GUILD_EMBLEMS = ["wolf", "fox", "bear", "owl", "dragon", "lion", "raven", "stag", "swords", "fire", "serpent", "moon", "sun", "tree", "crystal", "leopard",
@@ -27,13 +29,22 @@ export const resolveGuildBattle = simulateGuildBattle;
 export type LegacyGuildBattleResult = { version?: undefined; rounds: (ReturnType<typeof simulateDuelBattle> & { attacker: string; defender: string })[]; wins: number; losses: number; outcome: string };
 export type GuildReport = { id: string; attackerId: string; defenderId: string; attacker: string; defender: string; at: string; result: GuildBattleResult | LegacyGuildBattleResult;
   /** In a guild snapshot: whether someone has posted this battle to chat. */
-  shared?: boolean };
-export type GuildStanding = { id: string; name: string; emblem?: number; members: number; score: number; wins: number; battles: number };
-export type GuildPreview = Pick<NonNullable<GuildSnapshot['guild']>, 'id' | 'name' | 'emblem' | 'leader' | 'vicePresident' | 'score' | 'members' | 'requestOnly'>;
+  shared?: boolean;
+  /** Rating, Guild Seal, and Hall Fund rewards paid for this battle. */
+  rewards?: GuildBattleRewards };
+export type GuildStanding = { id: string; name: string; emblem?: number; members: number; score: number; wins: number; battles: number; rating?: number; rank?: GuildRankId; sizeGroup?: GuildSizeGroup };
+export type GuildPreview = Pick<NonNullable<GuildSnapshot['guild']>, 'id' | 'name' | 'emblem' | 'leader' | 'vicePresident' | 'score' | 'members' | 'requestOnly' | 'rating' | 'rank' | 'sizeGroup'>;
 export type GuildSnapshot = {
   identity: string; serverNow: string; week: number; nextWeekAt: string; joinAfter: string; signedIn: boolean;
+  /** Player's personal Guild Seals balance (spent in the Guild Shop). */
+  seals?: number;
+  /** Last week's Guild Rank payout, claimable once per Monday reset. */
+  weeklyReward?: GuildWeeklyRewardView | null;
+  /** Weekly-capped Guild Shop items with this player's purchase counts. */
+  shop?: GuildShopItemView[];
   pendingRequest?: { guildId: string; name: string } | null;
   guild: null | { id: string; name: string; emblem?: number; leader: string; vicePresident?: string | null; attacksRemaining: number; score: number; totalPower?: number; requestOnly?: boolean;
+    rating?: number; rank?: GuildRankId; sizeGroup?: GuildSizeGroup; lossStreak?: number; rallyActive?: boolean;
     requests?: { identity: string; name: string; power: number; prestige: number; profileIcon: number; requestedAt: string; online?: boolean; lastSeenAtMs?: number }[];
     members: { identity: string; name: string; profileIcon?: number; power?: number; prestige?: number; online?: boolean; lastSeenAtMs?: number; eligibleAt: string;
       /** This week's quests done and drawn, and quest points earned for this guild this week. */
@@ -54,7 +65,8 @@ export type GuildSnapshot = {
     crossing?: GuildCrossingSummary | null;
     /** Viewer's personal War Setup state and saved build choices. */
     warSetup?: GuildWarSetupView | null };
-  directory: { id: string; name: string; emblem?: number; members: number; totalPower?: number; requestOnly?: boolean; challengedToday: boolean }[]; nextPage: string | null;
+  directory: { id: string; name: string; emblem?: number; members: number; totalPower?: number; requestOnly?: boolean; challengedToday: boolean;
+    rating?: number; rank?: GuildRankId; sizeGroup?: GuildSizeGroup; winSeals?: number; hallFund?: number; upset?: boolean; fairMatch?: boolean; weakTarget?: boolean }[]; nextPage: string | null;
   standings: GuildStanding[];
   battles: GuildReport[];
 };

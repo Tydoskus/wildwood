@@ -11,6 +11,13 @@
 ## Naming & references
 
 - Never reference other games in commit messages, code, comments, tests, or docs.
+- Use plain, direct game labels (`Front`, `Back`, `Target`, `Build`, `Shop`, `Rank`) — avoid wordy RPG jargon or AI-sounding buzzwords (`Vanguard`, `Battle Doctrine`, `War Provisioning`, etc.).
+
+## UI design
+
+- Match WildStat's native game UI (`game.css`, `guild.css`): solid beveled buttons (`.guild-button`), hairline dividers (`border-bottom: 1px solid var(--guild-line)`), 6px–8px rounded-square portraits/corners, crossed-swords power icon, and thick black text outlines.
+- Avoid generic web/SaaS tropes: no nested glassmorphism/tinted info boxes, no soft neon glows or multi-stop gradient banners, no pill-radius (`999px`) badges beside square art, and no browser-native `<select>` dropdowns inside game windows.
+- Design for glances and direct play, not reading: prefer visual/interactive boards, compact tabs, and crisp numbers over subtitles, hint paragraphs, and stacked form cards.
 
 ## File manageability
 
