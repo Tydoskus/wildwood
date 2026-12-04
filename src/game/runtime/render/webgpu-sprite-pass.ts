@@ -171,7 +171,7 @@ export async function createWebGPUSpritePass(
   const passGroupLayout = device.createBindGroupLayout({
     label: "world-sprite-pass-bgl",
     entries: [
-      { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: "uniform" } },
+      { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
       { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } },
       { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } },
       { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "filtering" } },
@@ -224,10 +224,10 @@ export async function createWebGPUSpritePass(
 
   const passUniformBuffer = device.createBuffer({
     label: "world-sprite-uniform",
-    size: 16,
+    size: 48,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
-  const passUniformData = new Float32Array(4);
+  const passUniformData = new Float32Array(12);
 
   let vertexBuffer = device.createBuffer({
     label: "world-sprite-vertices",
@@ -385,6 +385,7 @@ export async function createWebGPUSpritePass(
     recording: SpriteRecording,
     backingWidth: number,
     backingHeight: number,
+    meta: { time?: number; zoom?: number; cameraX?: number; cameraY?: number; dpr?: number; biomeTint?: readonly [number, number, number, number]; lowPerformance?: boolean } = {},
   ) {
     frame += 1;
     if (!recording.quads) return;
@@ -392,27 +393,43 @@ export async function createWebGPUSpritePass(
     const runs = planSpriteRuns(recording.batches, WEBGPU_SPRITE_TEXTURE_SLOTS);
     if (!runs.length) return;
 
-    // Populate per-quad metadata (slot, filter, shader mode, ring/radial params).
+    // Populate per-quad metadata (slot, filter, shader mode, wind sway, biome grade, and ring/radial params).
     for (const run of runs) {
       for (const { batch, slot } of run.entries) {
-        const mode = batch.linear ? 3 : batch.ring ? 2 : batch.radial === null ? 0 : 1;
+        const fx = batch.fx;
+        const fxMode = fx?.mode ?? 0;
+        const mode = fxMode !== 0 ? fxMode : batch.linear ? 3 : batch.ring ? 2 : batch.radial === null ? 0 : 1;
         const smooth = batch.source !== null && batch.smooth ? 8 : 0;
-        const flags = (slot & 7) | smooth | ((mode & 3) << 4);
-        const inner = batch.ring ? batch.ring[0] : (batch.radial ?? 0);
-        const feather = batch.ring ? batch.ring[1] : 0;
+        const windFlag = fx && fx.windAmp > 0 ? 128 : 0;
+        const skipGrade = (fx?.skipGrade || batch.blend === "add" || batch.source === null) ? 256 : 0;
+        const flags = (slot & 7) | smooth | ((mode & 7) << 4) | windFlag | skipGrade;
+        const param0 = fxMode === 4 ? (fx?.extra ?? 0) : windFlag ? (fx?.windAmp ?? 0) : batch.ring ? batch.ring[0] : (batch.radial ?? 0);
+        const param1 = fxMode === 4 || windFlag ? (fx?.phase ?? 0) : batch.ring ? batch.ring[1] : 0;
+        const param2 = fx?.gradeBoost ?? 0;
         const end = batch.first + batch.count;
         for (let quad = batch.first; quad < end; quad += 1) {
           const offset = quad * QUAD_META_WORDS;
           metaWords[offset] = flags;
-          metaFloats[offset + 1] = inner;
-          metaFloats[offset + 2] = feather;
-          metaFloats[offset + 3] = 0;
+          metaFloats[offset + 1] = param0;
+          metaFloats[offset + 2] = param1;
+          metaFloats[offset + 3] = param2;
         }
       }
     }
 
+    const tint = meta.biomeTint;
     passUniformData[0] = backingWidth;
     passUniformData[1] = backingHeight;
+    passUniformData[2] = meta.time ?? 0;
+    passUniformData[3] = meta.zoom ?? 1;
+    passUniformData[4] = meta.cameraX ?? 0;
+    passUniformData[5] = meta.cameraY ?? 0;
+    passUniformData[6] = meta.dpr ?? 1;
+    passUniformData[7] = meta.lowPerformance ? 0 : 1;
+    passUniformData[8] = tint?.[0] ?? 1;
+    passUniformData[9] = tint?.[1] ?? 1;
+    passUniformData[10] = tint?.[2] ?? 1;
+    passUniformData[11] = tint?.[3] ?? 0;
     device.queue.writeBuffer(passUniformBuffer, 0, passUniformData);
     device.queue.writeBuffer(
       vertexBuffer,

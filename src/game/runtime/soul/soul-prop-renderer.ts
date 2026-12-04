@@ -7,6 +7,7 @@ import { guildHallDoorState, guildHallFrame } from "../../guild-hall";
 import type { WorldDecor } from "../../world";
 import type { Camera } from "../render/camera";
 import { snapWorldRenderCoordinate } from "../render/render-space";
+import { withWindSway } from "../render/gpu-fx-hint";
 import { createShrunkImages, deviceScale } from "../render/shrunk-image";
 import { createTownSignpostSprites, drawTownSignpost, TOWN_SIGNPOST_EXTENT, TOWN_SIGNPOST_EXTENT_MIRRORED } from "../town/town-signpost";
 
@@ -108,17 +109,24 @@ export function createSoulPropRenderer(options: {
       ctx.restore();
       return;
     }
-    if (item.flip) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(-1, 1);
-      if (cut) ctx.drawImage(cut, -frame.ax * item.s, -frame.ay * item.s, w, h);
-      else ctx.drawImage(sheet, frame.x, frame.y, frame.w, frame.h, -frame.ax * item.s, -frame.ay * item.s, w, h);
-      ctx.restore();
-      return;
-    }
-    if (cut) ctx.drawImage(cut, x - frame.ax * item.s, y - frame.ay * item.s, w, h);
-    else ctx.drawImage(sheet, frame.x, frame.y, frame.w, frame.h, x - frame.ax * item.s, y - frame.ay * item.s, w, h);
+    const foliageSway = !target && !item.spin && /^(?:Tree_|Pine_|Bush_)/i.test(name) && !/Stump/i.test(name)
+      ? (/^Bush_/i.test(name) ? 1.1 : 2.3) * item.s
+      : 0;
+    const drawImage = () => {
+      if (item.flip) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(-1, 1);
+        if (cut) ctx.drawImage(cut, -frame.ax * item.s, -frame.ay * item.s, w, h);
+        else ctx.drawImage(sheet, frame.x, frame.y, frame.w, frame.h, -frame.ax * item.s, -frame.ay * item.s, w, h);
+        ctx.restore();
+        return;
+      }
+      if (cut) ctx.drawImage(cut, x - frame.ax * item.s, y - frame.ay * item.s, w, h);
+      else ctx.drawImage(sheet, frame.x, frame.y, frame.w, frame.h, x - frame.ax * item.s, y - frame.ay * item.s, w, h);
+    };
+    if (foliageSway > 0) withWindSway(item.x, item.y, foliageSway, drawImage);
+    else drawImage();
   };
 }
 

@@ -29,6 +29,7 @@ type PendingFrame = {
   pass: GPURenderPassEncoder;
   backingWidth: number;
   backingHeight: number;
+  frame: StaticWorldLayerFrame;
 };
 
 type CachedSpriteTex = {
@@ -603,7 +604,7 @@ export async function initializeWebGPUWorldLayer(
       drawInstancedSprites(pass, frame);
       drawColorQuads(pass, frame);
 
-      pending = { encoder, pass, backingWidth, backingHeight };
+      pending = { encoder, pass, backingWidth, backingHeight, frame };
       return true;
     } catch (error) {
       console.warn("WildStat WebGPU world frame failed; falling back.", error);
@@ -615,7 +616,16 @@ export async function initializeWebGPUWorldLayer(
   function drawSprites(recording: SpriteRecording) {
     if (!enabled || lost || !spritePass || !pending) return false;
     try {
-      spritePass.draw(pending.pass, recording, pending.backingWidth, pending.backingHeight);
+      const f = pending.frame;
+      spritePass.draw(pending.pass, recording, pending.backingWidth, pending.backingHeight, {
+        time: f.time,
+        zoom: f.zoom,
+        cameraX: f.cameraX,
+        cameraY: f.cameraY,
+        dpr: f.dpr,
+        biomeTint: f.biomeTint,
+        lowPerformance: f.lowPerformance,
+      });
       submitPending();
       return true;
     } catch (error) {

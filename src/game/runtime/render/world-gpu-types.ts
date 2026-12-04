@@ -38,6 +38,11 @@ export type StaticWorldLayerFrame = {
   height: number;
   dpr: number;
   zoom: number;
+  time?: number;
+  cameraX?: number;
+  cameraY?: number;
+  biomeTint?: readonly [number, number, number, number];
+  lowPerformance?: boolean;
   tiles: StaticWorldTileFrame[];
   sprites?: readonly StaticWorldSpriteFrame[];
   colorQuads?: readonly StaticWorldColorQuadFrame[];

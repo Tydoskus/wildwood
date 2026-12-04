@@ -1,4 +1,5 @@
 import { createSpriteRecorder, SpriteRecorderUnsupported } from "./sprite-recorder";
+import { setWebGPUSpriteRecording } from "./gpu-fx-hint";
 import type { SwitchableContext } from "./switchable-context";
 import type { StaticWorldLayer } from "./webgl-static-world-layer";
 import { worldSpritesWanted } from "./world-sprites-wanted";
@@ -45,6 +46,7 @@ export function createWorldSpriteCapture(context: SwitchableContext | undefined,
       if (!worldSpritesWanted(window.location.search, navigator, backend)) { stats.canvas += 1; return false; }
       // From the facade, which keeps a font as it was set (see switchable-context.ts).
       recorder.begin(context.context, current.spritePaths?.() ?? false);
+      setWebGPUSpriteRecording(backend === "webgpu");
       context.use(recorder.context);
       recording = true;
       return true;
@@ -52,6 +54,7 @@ export function createWorldSpriteCapture(context: SwitchableContext | undefined,
     commit() {
       if (!recording) return false;
       recording = false;
+      setWebGPUSpriteRecording(false);
       context.reset();
       const failure = recorder.failure();
       if (failure) { fallBack(failure.operation); stats.canvas += 1; return false; }
@@ -63,6 +66,7 @@ export function createWorldSpriteCapture(context: SwitchableContext | undefined,
     recording: () => recording,
     abort(error) {
       recording = false;
+      setWebGPUSpriteRecording(false);
       context.reset();
       if (!(error instanceof SpriteRecorderUnsupported)) return false;
       fallBack(error.operation);

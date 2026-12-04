@@ -6,6 +6,7 @@ import type { Camera } from "./camera";
 import type { DuelScene, EnemyShot, PlayerState, Projectile } from "../types";
 import type { StaticWorldColorQuadFrame, StaticWorldSpriteFrame } from "./webgl-static-world-layer";
 import { snapWorldRenderCoordinate } from "./render-space";
+import { withoutBiomeGrade } from "./gpu-fx-hint";
 import { freezeCanvas, releaseFrozen, type FrozenImage } from "./frozen-canvas";
 import type { WorldSpriteCapture } from "./world-sprite-capture";
 
@@ -343,9 +344,9 @@ export function createRenderController(options: {
       }
       drawDepthSortedWorld(remotes, !cutscene);
       if (!particlesRenderedByWebGL) drawParticles(ctx, camera);
-      drawDamageNumbers(ctx, camera);
+      withoutBiomeGrade(() => drawDamageNumbers(ctx, camera));
       ctx.restore();
-      if (overWorld) { drawNightMask(); drawMinimap(mapPlayerMarkers()); }
+      if (overWorld) { drawNightMask(); withoutBiomeGrade(() => drawMinimap(mapPlayerMarkers())); }
     };
     const sprites = options.worldSprites;
     if (staticWorldRenderedByWebGL && sprites?.begin()) {

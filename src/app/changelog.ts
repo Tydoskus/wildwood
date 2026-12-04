@@ -1,4 +1,8 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.6": [
+    "WebGPU visual upgrades: smooth 60 FPS procedural portal vortexes with grounded pillar shadows and floor light spill, animated lava flow in Lava Wastes, sunlit ocean caustics and shoreline foam in Water Reach, live cosmic parallax Galaxy and Diamond Galaxy gear shaders, subtle biome lighting, and wind-swaying foliage.",
+    "Fixed fullscreen chat flashing black during Auto Farm portal transitions and stopped stat gain popups from appearing on top of fullscreen chat.",
+  ],
   "0.922.5": [
     "Upgraded the world renderer to WebGPU (single-pass ground tile array, instanced rocks/projectiles/particles, multi-texture sprite batching, and native WGSL Town river) with automatic WebGL and Canvas 2D fallbacks.",
     "New Graphics Renderer setting under Device & Performance to switch explicitly between Auto (WebGPU), WebGL, and Canvas 2D, with the active renderer shown in Diagnostics.",
@@ -4198,6 +4202,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.6": "2026-12-03",
   "0.922.5": "2026-12-03",
   "0.922.4": "2026-11-22",
   "0.922.3": "2026-11-19",

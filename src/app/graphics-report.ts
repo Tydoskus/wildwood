@@ -71,7 +71,7 @@ export function createGraphicsReport(dependencies: Dependencies) {
   };
 }
 
-/** The world's drawing as the WebGL layer counts it (world-sprite-capture.ts, webgl-sprite-pass.ts): what drew most frames, why the canvas last took over, texture memory. */
+/** The world's drawing as the GPU layer counts it: active backend, WebGPU availability, sprite share, texture memory. */
 function worldDrawingNote() {
   const view = window as unknown as {
     __worldSprites?: { recorded: number; canvas: number; lastUnsupported: string };
@@ -79,12 +79,14 @@ function worldDrawingNote() {
   };
   const sprites = view.__worldSprites, textures = view.__worldSpriteTextures;
   const layer = document.documentElement.dataset.worldRenderer ?? "unknown";
-  if (!sprites) return `world ${layer}`;
+  const webgpuCap = typeof navigator !== "undefined" && Boolean(navigator.gpu) ? "yes" : "no";
+  const head = `world ${layer} (webgpu=${webgpuCap})`;
+  if (!sprites) return head;
   const frames = sprites.recorded + sprites.canvas;
   const share = frames ? Math.round(100 * sprites.recorded / frames) : 0;
   const fallback = sprites.lastUnsupported ? ` (last: ${sprites.lastUnsupported.slice(0, 40)})` : "";
   const memory = textures ? `; ${textures.count()} textures ${Math.round(textures.bytes() / 1048576)} MB, ${textures.evictions} evicted` : "";
-  return `world ${layer}, sprites ${share}%${fallback}${memory}`;
+  return `${head}, sprites ${share}%${fallback}${memory}`;
 }
 
 function renderReadout(element: HTMLElement, text: GraphicsSettingsText) {

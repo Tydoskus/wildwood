@@ -21,6 +21,8 @@ import { itemPresentation, projectileKindForWeapon } from "../../item-presentati
 import { localItemRefine } from "../../local-item-refines";
 import { playerDeathPose, type PlayerDeathAnimationState } from "../player-death-animation";
 import { finishedEquipmentSprite } from "../../player-appearance";
+import { itemFinish } from "../../item-presentation";
+import { isWebGPUSpriteRecording, withGpuGalaxyFinish } from "./gpu-fx-hint";
 import type { StaticWorldSpriteFrame } from "./webgl-static-world-layer";
 import { snapWorldRenderCoordinate } from "./render-space";
 import { createTintedImageCanvas } from "./image-tint";
@@ -374,7 +376,12 @@ export function createActorRenderer(options: {
     ctx.translate(x, y);
     ctx.rotate(rotation);
     if (Math.cos(facing) < 0) ctx.scale(-1, 1);
-    ctx.drawImage(residentDrawable(finishedEquipmentSprite(itemId, image)), -width / 2, -height / 2, width, height);
+    const thrownFinish = itemFinish(itemId);
+    if (thrownFinish && isWebGPUSpriteRecording()) {
+      withGpuGalaxyFinish(thrownFinish, () => ctx.drawImage(residentDrawable(image), -width / 2, -height / 2, width, height));
+    } else {
+      ctx.drawImage(residentDrawable(finishedEquipmentSprite(itemId, image)), -width / 2, -height / 2, width, height);
+    }
     ctx.restore();
   }
 

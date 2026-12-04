@@ -13,6 +13,7 @@ import { STARTER_STONE } from "./inventory";
 import { attackPoseItem } from "../../shared/equipment-appearance";
 import { ITEM_PRESENTATIONS, itemFinish, itemHasGalaxyFinish, itemPresentation, type WorldSpritePresentation } from "./item-presentation";
 import { galaxyFinishFrame } from "./galaxy-finish";
+import { isWebGPUSpriteRecording, withGpuGalaxyFinish } from "./runtime/render/gpu-fx-hint";
 import { PLAYER_WORLD_SCALE } from "./player-render-scale";
 import { residentDrawable } from "./runtime/render/resident-image";
 import { freezeEntry, releaseFrozen, type FrozenImage } from "./runtime/render/frozen-canvas";
@@ -555,6 +556,11 @@ export function drawStartingPlayer(
     const width = presentation.width ?? asset.naturalWidth;
     const height = presentation.height ?? asset.naturalHeight;
     const y = presentation.top ?? (presentation.bottom ?? height) - height + gaitY;
+    const finish = live ? itemFinish(itemId) : undefined;
+    if (finish && target === ctx && isWebGPUSpriteRecording() && readyImage(asset)) {
+      withGpuGalaxyFinish(finish, () => drawLayer(target, asset, 90 - width / 2, y, width, height, layer === "HEAD" ? "helmet" : "chest", report, false));
+      return;
+    }
     const art = live && readyImage(asset) ? finishedEquipmentSprite(itemId, asset) : asset;
     drawLayer(target, art, 90 - width / 2, y, width, height, layer === "HEAD" ? "helmet" : "chest", report, art !== asset);
   };
@@ -583,6 +589,14 @@ export function drawStartingPlayer(
     if ((pieces === "STATIC" && liveFeet) || (pieces === "LIVE" && !liveFeet)) return;
     const backSize = { width: assetWidth(backLeg), height: assetHeight(backLeg) };
     const frontSize = { width: assetWidth(frontLeg), height: assetHeight(frontLeg) };
+    const feetFinish = liveFeet ? itemFinish(options.feetItem) : undefined;
+    if (feetFinish && target === ctx && isWebGPUSpriteRecording() && readyImage(backLeg) && readyImage(frontLeg)) {
+      withGpuGalaxyFinish(feetFinish, () => {
+        drawLayer(target, backLeg, 90 - backSize.width / 2 - 8 + gait.back.x, 171 - backSize.height + gait.back.y, backSize.width, backSize.height, "backLeg", report, false);
+        drawLayer(target, frontLeg, 90 - frontSize.width / 2 + 8 + gait.front.x, 171 - frontSize.height + gait.front.y, frontSize.width, frontSize.height, "frontLeg", report, false);
+      });
+      return;
+    }
     const back = liveFeet && readyImage(backLeg) ? finishedEquipmentSprite(options.feetItem, backLeg) : backLeg;
     const front = liveFeet && readyImage(frontLeg) ? finishedEquipmentSprite(options.feetItem, frontLeg) : frontLeg;
     drawLayer(target, back, 90 - backSize.width / 2 - 8 + gait.back.x, 171 - backSize.height + gait.back.y, backSize.width, backSize.height, "backLeg", report, back !== backLeg);
@@ -631,7 +645,10 @@ export function drawStartingPlayer(
     if (!heldItem || !heldSpritePresentation || !heldVisible) return;
     const held = sprite(heldItem);
     if (!held) return;
-    const asset = readyImage(held) ? finishedEquipmentSprite(heldItem, held) : held;
+    const heldFinish = itemFinish(heldItem);
+    const gpuHeldGalaxy = Boolean(heldFinish && isWebGPUSpriteRecording() && readyImage(held));
+    const asset = !gpuHeldGalaxy && readyImage(held) ? finishedEquipmentSprite(heldItem, held) : held;
+    const drawHeld = (fn: () => void) => (gpuHeldGalaxy && heldFinish ? withGpuGalaxyFinish(heldFinish, fn) : fn());
     const width = heldSpritePresentation.width ?? held.naturalWidth;
     const height = heldSpritePresentation.height ?? held.naturalHeight;
     const left = 90 - width / 2 + heldX;
@@ -642,7 +659,7 @@ export function drawStartingPlayer(
       ctx.translate(left + width / 2 + pose.forward + gripX, heldY + height * STAFF_GRIP - pose.lift + gripY);
       ctx.rotate(STAFF_REST_TILT + pose.tilt + runMotion.rotation + swingTurn);
       if (swing) drawSwordTrail(ctx, 0, 0, height * STAFF_GRIP, -Math.PI / 2, swing.trail);
-      drawLayer(ctx, asset, -width / 2, -height * STAFF_GRIP, width, height, "weapon", true, asset !== held);
+      drawHeld(() => drawLayer(ctx, asset, -width / 2, -height * STAFF_GRIP, width, height, "weapon", true, asset !== held));
       drawStaffTipGlow(ctx, 0, -height * STAFF_GRIP + 9, pose.glow, staffBoltColor(heldItem));
       ctx.restore();
       return;
@@ -664,10 +681,10 @@ export function drawStartingPlayer(
       const pivotY = -height / 2 + height * (alignment.pivotY ?? .5);
       drawSwordTrail(ctx, pivotX + alignment.x, pivotY + alignment.y,
         width * (1 - (alignment.pivotX ?? .5)) * alignment.scale, angle * DEGREES_TO_RADIANS, pose.trail);
-      drawAlignedPlayerLayer(ctx, "weapon", { x: -width / 2, y: -height / 2, width, height },
-        { ...alignment, angle }, () => ctx.drawImage(residentDrawable(asset), -width / 2, -height / 2, width, height), options.onLayerBounds);
+      drawHeld(() => drawAlignedPlayerLayer(ctx, "weapon", { x: -width / 2, y: -height / 2, width, height },
+        { ...alignment, angle }, () => ctx.drawImage(residentDrawable(asset), -width / 2, -height / 2, width, height), options.onLayerBounds));
     } else {
-      drawLayer(ctx, asset, -width / 2, -height / 2, width, height, "weapon", true, asset !== held);
+      drawHeld(() => drawLayer(ctx, asset, -width / 2, -height / 2, width, height, "weapon", true, asset !== held));
     }
     ctx.restore();
   };

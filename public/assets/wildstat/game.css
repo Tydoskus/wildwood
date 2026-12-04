@@ -417,6 +417,10 @@
   /* Panels are children of the toolbar; hide only its navigation and chrome. */
   .has-fullscreen-window #toolbar { background: transparent; box-shadow: none; pointer-events: none; }
   .has-fullscreen-window #toolbar > .settings-button { display: none; }
+  /* Portal/respawn fades and power popups stay behind fullscreen windows (chat, bag, settings) while Auto Farm runs. */
+  .has-fullscreen-window #sceneFade,
+  .has-fullscreen-window .power-jump-gain,
+  #hud.chat-large #pickupLog { display: none; }
 
 
   .toolbar-icon {

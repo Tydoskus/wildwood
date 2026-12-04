@@ -1,4 +1,5 @@
 import { fillOutlines, flattenPath, signedArea, strokeOutlines, type Outline, type Subpath } from "./path-geometry";
+import { activeGpuFx, type GpuFxState } from "./gpu-fx-hint";
 import {
   createVectorRasterCache, type Effects, type GradientRecord, type LineStyle, type Matrix, type PaintStyle, type PathCommand, type VectorOp,
 } from "./vector-raster-cache";
@@ -23,6 +24,7 @@ export type SpriteBlend = "normal" | "add";
 export type SpriteBatch = {
   source: SpriteSource | null; smooth: boolean; blend: SpriteBlend; radial: number | null; ring: readonly [number, number] | null;
   linear: boolean; scissor: readonly number[] | null; stencil: number; first: number; count: number;
+  fx?: GpuFxState | null;
 };
 
 /**
@@ -266,14 +268,14 @@ export function createSpriteRecorder(measure: () => CanvasRenderingContext2D | n
     u0: number, v0: number, u1: number, v1: number, r: number, g: number, b: number, alpha: number,
     radial: number | null = null, uv?: readonly number[], ring: readonly [number, number] | null = null, fades?: readonly number[]) {
     if (quads >= MAX_RECORDED_QUADS) unsupported("more sprites than one frame holds");
-    const scissor = state.scissor, stencil = pathStep, linear = pathLinear;
+    const scissor = state.scissor, stencil = pathStep, linear = pathLinear, fx = activeGpuFx();
     let batch = batchCount > 0 ? batches[batchCount - 1] : undefined;
     if (!batch || batch.source !== source || batch.blend !== blend || batch.radial !== radial || (source !== null && batch.smooth !== smooth)
       || batch.scissor !== scissor || batch.ring?.[0] !== ring?.[0] || batch.ring?.[1] !== ring?.[1] || batch.stencil !== stencil
-      || batch.linear !== linear || batch.count >= MAX_BATCH_QUADS) {
-      batch = batches[batchCount] ?? (batches[batchCount] = { source, smooth, blend, radial, ring, linear, scissor, stencil, first: quads, count: 0 });
+      || batch.linear !== linear || batch.fx !== fx || batch.count >= MAX_BATCH_QUADS) {
+      batch = batches[batchCount] ?? (batches[batchCount] = { source, smooth, blend, radial, ring, linear, scissor, stencil, first: quads, count: 0, fx });
       batch.source = source; batch.smooth = smooth; batch.blend = blend; batch.radial = radial; batch.ring = ring; batch.linear = linear;
-      batch.scissor = scissor; batch.stencil = stencil; batch.first = quads; batch.count = 0;
+      batch.scissor = scissor; batch.stencil = stencil; batch.first = quads; batch.count = 0; batch.fx = fx;
       batchCount += 1;
     }
     if ((quads + 1) * QUAD_FLOATS > vertices.length) {

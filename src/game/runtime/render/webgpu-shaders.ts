@@ -187,13 +187,18 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 `;
 
 /**
- * Multi-texture recorded sprite & stencil-path pass.
+ * Multi-texture recorded sprite, procedural portal, live Galaxy material,
+ * biome grading, wind-sway foliage, and stencil-path pass.
  *
  * QuadMeta.flags bit layout:
  * - bits 0..2: texture slot (0..7)
  * - bit 3:     sampler (0 = nearest, 1 = linear)
- * - bits 4..5: mode (0 = texture/solid, 1 = radial ramp, 2 = antialiased circle/ring, 3 = linear ramp)
- * - bit 6:     straight alpha (1 if texture needs rgb *= a; 0 for premultiplied)
+ * - bits 4..6: mode (0 = texture/solid, 1 = radial ramp, 2 = antialiased circle/ring,
+ *                    3 = linear ramp, 4 = procedural portal vortex, 5 = Galaxy cosmic parallax,
+ *                    6 = Diamond Galaxy cosmic parallax)
+ * - bit 7:     wind sway (sways top two corners of foliage sprites in vertex shader)
+ * - bit 8:     skip biome color grading (HUD/text/glows)
+ * - bit 9:     straight alpha (1 if texture needs rgb *= a; 0 for premultiplied)
  *
  * Pulls vertices directly from recording.vertices (4 vertices/quad, 8 floats/vertex)
  * with no index buffer, supporting > 65k quads cleanly.
@@ -201,7 +206,12 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 export const WORLD_SPRITE_WGSL = /* wgsl */ `
 struct PassUniform {
   resolution: vec2<f32>,
-  _pad: vec2<f32>,
+  time: f32,
+  zoom: f32,
+  camera: vec2<f32>,
+  dpr: f32,
+  wind_enabled: f32,
+  biome_tint: vec4<f32>,
 };
 
 struct SpriteVertex {
@@ -211,9 +221,9 @@ struct SpriteVertex {
 
 struct QuadMeta {
   flags: u32,
-  inner: f32,
-  feather: f32,
-  _pad: f32,
+  param0: f32,
+  param1: f32,
+  param2: f32,
 };
 
 @group(0) @binding(0) var<uniform> u_pass: PassUniform;
@@ -236,8 +246,9 @@ struct VsOut {
   @location(0) uv: vec2<f32>,
   @location(1) tint: vec4<f32>,
   @location(2) @interpolate(flat) flags: u32,
-  @location(3) @interpolate(flat) inner: f32,
-  @location(4) @interpolate(flat) feather: f32,
+  @location(3) @interpolate(flat) param0: f32,
+  @location(4) @interpolate(flat) param1: f32,
+  @location(5) @interpolate(flat) param2: f32,
 };
 
 const QUAD_CORNERS = array<u32, 6>(0u, 1u, 2u, 2u, 1u, 3u);
@@ -248,14 +259,21 @@ fn vs_main(@builtin(vertex_index) vi: u32) -> VsOut {
   let corner = QUAD_CORNERS[vi % 6u];
   let v = u_vertices[quad_index * 4u + corner];
   let m = u_meta[quad_index];
-  let clip = v.pos_uv.xy / u_pass.resolution * 2.0 - 1.0;
+  var screen = v.pos_uv.xy;
+  if ((m.flags & 128u) != 0u && u_pass.wind_enabled > 0.5 && (corner == 0u || corner == 1u)) {
+    let t = u_pass.time;
+    let sway = (sin(t * 1.75 + m.param1) + sin(t * 3.15 + m.param1 * 1.7) * 0.35) * m.param0;
+    screen.x = screen.x + sway * u_pass.zoom * u_pass.dpr;
+  }
+  let clip = screen / u_pass.resolution * 2.0 - 1.0;
   var out: VsOut;
   out.pos = vec4<f32>(clip.x, -clip.y, 0.0, 1.0);
   out.uv = v.pos_uv.zw;
   out.tint = v.tint;
   out.flags = m.flags;
-  out.inner = m.inner;
-  out.feather = m.feather;
+  out.param0 = m.param0;
+  out.param1 = m.param1;
+  out.param2 = m.param2;
   return out;
 }
 
@@ -284,12 +302,132 @@ fn sample_slot(slot: u32, smooth_filter: bool, uv: vec2<f32>) -> vec4<f32> {
   }
 }
 
+fn hash21(p: vec2<f32>) -> f32 {
+  var q = fract(p * vec2<f32>(123.34, 456.21));
+  q = q + vec2<f32>(dot(q, q + vec2<f32>(45.32, 45.32)));
+  return fract(q.x * q.y);
+}
+
+fn value_noise(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let u = f * f * (3.0 - 2.0 * f);
+  let a = hash21(i);
+  let b = hash21(i + vec2<f32>(1.0, 0.0));
+  let c = hash21(i + vec2<f32>(0.0, 1.0));
+  let d = hash21(i + vec2<f32>(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+fn fbm2(p: vec2<f32>) -> f32 {
+  let n1 = value_noise(p);
+  let n2 = value_noise(p * 2.07 + vec2<f32>(11.3, 5.7));
+  let n3 = value_noise(p * 4.11 + vec2<f32>(23.1, 17.9));
+  return n1 * 0.56 + n2 * 0.30 + n3 * 0.14;
+}
+
+fn star_layer(p: vec2<f32>, t: f32, diamond: bool) -> f32 {
+  let cell = floor(p);
+  let local = fract(p) - vec2<f32>(0.5, 0.5);
+  let rnd = hash21(cell);
+  if (rnd < 0.78) { return 0.0; }
+  let offset = vec2<f32>(hash21(cell + vec2<f32>(7.1, 3.3)) - 0.5, hash21(cell + vec2<f32>(2.9, 9.7)) - 0.5) * 0.52;
+  let d = local - offset;
+  let twinkle = 0.58 + 0.42 * sin(t * (2.2 + rnd * 3.0) + rnd * 42.0);
+  if (diamond) {
+    let manhattan = abs(d.x) + abs(d.y);
+    let spark = smoothstep(0.20, 0.02, manhattan);
+    let cross = smoothstep(0.032, 0.0, min(abs(d.x), abs(d.y))) * smoothstep(0.32, 0.0, length(d));
+    return (spark + cross * 0.85) * twinkle;
+  }
+  let dot_star = smoothstep(0.14, 0.02, length(d));
+  let glint = smoothstep(0.026, 0.0, min(abs(d.x), abs(d.y))) * smoothstep(0.24, 0.0, length(d)) * 0.55;
+  return (dot_star + glint) * twinkle;
+}
+
+fn portal_vortex_color(uv: vec2<f32>, tint: vec4<f32>, is_void: bool, phase: f32) -> vec4<f32> {
+  let p = (uv - vec2<f32>(0.5, 0.49)) * vec2<f32>(2.0, 2.0);
+  let r = length(p * vec2<f32>(1.06, 0.94));
+  let angle = atan2(p.y, p.x);
+  let t = u_pass.time;
+  let twist = angle + 4.3 / (r + 0.28) - t * 2.15 + phase;
+  let wobble = value_noise(vec2<f32>(r * 4.5 - t * 1.4, angle * 1.5 + phase)) * 0.55;
+  let arm1 = 0.5 + 0.5 * sin(twist * 3.0 + wobble * 3.2);
+  let arm2 = 0.5 + 0.5 * sin(twist * 5.0 - r * 5.2 + t * 1.7);
+  let wisp = pow(clamp(arm1 * 0.65 + arm2 * 0.35, 0.0, 1.0), 1.55);
+  let core = smoothstep(0.08, 0.54, r);
+  let rim = smoothstep(0.60, 0.98, r) * 0.55;
+  let bottom_fade = smoothstep(1.0, 0.84, uv.y);
+  let side_fade = smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.92, uv.x);
+  let top_arch = select(1.0, smoothstep(1.05, 0.86, length((uv - vec2<f32>(0.5, 0.5)) * vec2<f32>(2.05, 2.0))), uv.y < 0.5);
+  let mask = bottom_fade * side_fade * top_arch;
+  let base = tint.rgb / max(tint.a, 0.001);
+  var rgb: vec3<f32>;
+  if (is_void) {
+    let deep = vec3<f32>(0.03, 0.03, 0.06);
+    let mist = vec3<f32>(0.58, 0.54, 0.72);
+    let bright = vec3<f32>(0.90, 0.88, 0.98);
+    rgb = mix(deep, mist, wisp * core * 0.85) + bright * pow(wisp, 3.0) * core * 0.65 + mist * rim * 0.38;
+  } else {
+    let deep = base * 0.14;
+    let bright = mix(base, vec3<f32>(1.0, 1.0, 1.0), 0.72);
+    rgb = mix(deep, base, (0.28 + wisp * 0.72) * core) + bright * (pow(wisp, 2.8) * core * 0.85 + rim * 0.45);
+  }
+  let alpha = clamp(mask * tint.a, 0.0, 1.0);
+  return vec4<f32>(rgb * alpha, alpha);
+}
+
+fn galaxy_material(texel: vec4<f32>, frag_pos: vec2<f32>, tint: vec4<f32>, diamond: bool) -> vec4<f32> {
+  if (texel.a < 0.01) { return vec4<f32>(0.0); }
+  let base_rgb = texel.rgb / max(texel.a, 0.001);
+  let lum = dot(base_rgb, vec3<f32>(0.299, 0.587, 0.114));
+  let outline_mask = smoothstep(0.14, 0.27, lum);
+  let t = u_pass.time;
+  let parallax = (frag_pos / max(u_pass.dpr, 1.0) + u_pass.camera * u_pass.zoom * 0.35) * 0.032;
+  let n_a = fbm2(parallax + vec2<f32>(t * 0.07, t * 0.03));
+  let n_b = fbm2(parallax * 1.65 + vec2<f32>(-t * 0.09, t * 0.05) + vec2<f32>(4.2, 8.7));
+  let s1 = star_layer(parallax * 3.1 + vec2<f32>(t * 0.18, -t * 0.07), t, diamond);
+  let s2 = star_layer(parallax * 5.2 + vec2<f32>(-t * 0.12, t * 0.11), t * 1.3, diamond);
+  var cosmic: vec3<f32>;
+  if (diamond) {
+    let deep = vec3<f32>(0.04, 0.15, 0.28);
+    let mid = vec3<f32>(0.24, 0.58, 0.88);
+    let cyan = vec3<f32>(0.58, 0.88, 1.0);
+    let prism = vec3<f32>(0.85, 0.96, 1.0);
+    cosmic = mix(deep, mid, smoothstep(0.25, 0.78, n_a));
+    cosmic = mix(cosmic, cyan, smoothstep(0.45, 0.82, n_b) * 0.78);
+    cosmic = cosmic + prism * (s1 * 1.05 + s2 * 0.85) + cyan * smoothstep(0.58, 0.92, lum) * 0.26;
+  } else {
+    let deep = vec3<f32>(0.02, 0.02, 0.09);
+    let indigo = vec3<f32>(0.22, 0.16, 0.62);
+    let magenta = vec3<f32>(0.82, 0.24, 0.78);
+    let cyan = vec3<f32>(0.20, 0.64, 0.94);
+    cosmic = mix(deep, indigo, smoothstep(0.22, 0.72, n_a));
+    cosmic = mix(cosmic, magenta, smoothstep(0.46, 0.82, n_b) * 0.82);
+    cosmic = mix(cosmic, cyan, smoothstep(0.58, 0.86, n_a * n_b * 1.9) * 0.65);
+    cosmic = cosmic + vec3<f32>(0.96, 0.92, 1.0) * (s1 * 0.95 + s2 * 0.75) + vec3<f32>(0.66, 0.70, 1.0) * smoothstep(0.58, 0.92, lum) * 0.18;
+  }
+  let shaded = cosmic * (0.58 + lum * 0.62);
+  let final_rgb = mix(base_rgb, shaded, outline_mask);
+  let alpha = texel.a * tint.a;
+  return vec4<f32>(final_rgb * alpha, alpha);
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let slot = in.flags & 7u;
   let smooth_filter = (in.flags & 8u) != 0u;
-  let mode = (in.flags >> 4u) & 3u;
-  let straight = (in.flags & 64u) != 0u;
+  let mode = (in.flags >> 4u) & 7u;
+  let skip_grade = (in.flags & 256u) != 0u;
+  let straight = (in.flags & 512u) != 0u;
+
+  if (mode == 4u) {
+    return portal_vortex_color(in.uv, in.tint, in.param0 > 0.5, in.param1);
+  }
+  if (mode == 5u || mode == 6u) {
+    let raw = sample_slot(slot, smooth_filter, in.uv);
+    return galaxy_material(raw, in.pos.xy, in.tint, mode == 6u);
+  }
 
   var texel: vec4<f32>;
   if (mode == 3u) {
@@ -297,19 +435,24 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     texel = sample_slot(slot, true, vec2<f32>(ramp_u, 0.5));
   } else if (mode == 2u) {
     let d = length(in.uv);
-    var coverage = clamp((1.0 - d) / in.feather + 0.5, 0.0, 1.0);
-    if (in.inner > 0.0) {
-      coverage = coverage * clamp((d - in.inner) / in.feather + 0.5, 0.0, 1.0);
+    var coverage = clamp((1.0 - d) / in.param1 + 0.5, 0.0, 1.0);
+    if (in.param0 > 0.0) {
+      coverage = coverage * clamp((d - in.param0) / in.param1 + 0.5, 0.0, 1.0);
     }
     texel = vec4<f32>(coverage);
   } else if (mode == 1u) {
-    let t = clamp((length(in.uv) - in.inner) / (1.0 - in.inner), 0.0, 1.0);
+    let t = clamp((length(in.uv) - in.param0) / (1.0 - in.param0), 0.0, 1.0);
     let ramp_u = (t * 255.0 + 0.5) / 256.0;
     texel = sample_slot(slot, true, vec2<f32>(ramp_u, 0.5));
   } else {
     texel = sample_slot(slot, smooth_filter, in.uv);
     if (straight) {
       texel = vec4<f32>(texel.rgb * texel.a, texel.a);
+    }
+    if (!skip_grade && u_pass.biome_tint.a > 0.001) {
+      let strength = min(0.32, u_pass.biome_tint.a * (1.0 + in.param2));
+      let grade = mix(vec3<f32>(1.0, 1.0, 1.0), u_pass.biome_tint.rgb, strength);
+      texel = vec4<f32>(texel.rgb * grade, texel.a);
     }
   }
   return texel * in.tint;

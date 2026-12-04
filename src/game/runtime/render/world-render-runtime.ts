@@ -44,6 +44,7 @@ import { createSoulParticles } from "../soul/soul-particles";
 import { createSoulWater } from "../soul/soul-water";
 import { createSoulWaterGL, routeRiver } from "../soul/soul-water-gl";
 import { createSoulWaterWebGPU } from "../soul/soul-water-gpu";
+import { createWorldGroundFxWebGPU } from "./world-ground-fx-gpu";
 import { createForestRoadPainter } from "./forest-road";
 import { mapVisualTheme } from "../../map-design";
 import { createSoulGroundPropPainter, createTownGroundTilePainter, soulGroundPropsIn, TOWN_GROUND_WORLD } from "../town/town-ground-tiles";
@@ -274,6 +275,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
     actorShadowSprite: options.actorShadowSprite,
     drawShadow: options.drawShadow,
     outlinedText: options.outlinedText,
+    lowPerformance,
     slotUpgradesStatus: () => {
       const status = options.slotUpgradesStatus();
       return status ? { itemSprite: equipmentSprite(options.playerAppearanceAssets, status.itemId, localItemRefine(status.itemId)), timer: status.timer } : null;
@@ -485,13 +487,24 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
     // The Town's ground, rooms, flat props and shadows are baked into the static world's tiles: only its water moves.
     // The GPU world layer (WebGPU or WebGL) draws the river with its tiles when it can; the canvas draws it otherwise.
     const riverActive = () => isTownMap(options.currentMapId()) && !lowPerformance();
+    const drawSoulRiverWebGPU = createSoulWaterWebGPU({
+      camera: options.camera, water: () => options.assets.soulWater, shore: () => options.assets.soulShore,
+      time: options.gameTime, active: riverActive,
+    });
+    const drawGroundFxWebGPU = createWorldGroundFxWebGPU({
+      camera: options.camera, currentMapId: options.currentMapId, decor: options.decor, paths: options.paths,
+      time: options.gameTime, lowPerformance,
+    });
     const drawRiver = routeRiver(options.staticWorldLayer,
       createSoulWaterGL({ camera: options.camera, water: () => options.assets.soulWater, shore: () => options.assets.soulShore,
         time: options.gameTime, active: riverActive }),
       createSoulWater({ ctx: options.ctx, camera: options.camera, water: () => options.assets.soulWater, shore: () => options.assets.soulShore,
         viewport: options.viewport, time: options.gameTime, active: () => !lowPerformance() }),
-      createSoulWaterWebGPU({ camera: options.camera, water: () => options.assets.soulWater, shore: () => options.assets.soulShore,
-        time: options.gameTime, active: riverActive }));
+      (context) => {
+        const riverDrawn = drawSoulRiverWebGPU(context);
+        drawGroundFxWebGPU(context);
+        return riverDrawn;
+      });
     soulGround = createSoulGroundRenderer({ ctx: options.ctx, camera: options.camera, ground: () => options.assets.townVillageGround, interiors: () => options.assets.soulInteriors,
       decor: options.decor, drawProp: drawSoulProp, baked: true,
       drawWater: () => { drawRiver(); drawFishingSpots(); },

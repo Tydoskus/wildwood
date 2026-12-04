@@ -14,6 +14,8 @@ import { woodcuttingScene } from "../town/woodcutting-scene";
 import { soulStatOfCampName } from "../../soul-world";
 import { residentDrawable } from "./resident-image";
 import { decodedImage } from "./decoded-image";
+import { biomeGradeForMap } from "./biome-lighting";
+import { isWebGPUSpriteRecording, withBiomeGradeBoost, withGpuPortalVortex, withoutBiomeGrade, withWindSway } from "./gpu-fx-hint";
 import { drawHomeCourtyard, drawHomeQuestBoard, drawHomeResearchDesk, drawHomeStationSign, drawSchoolWallSign } from "../town/home-courtyard";
 import { drawIonRoads } from "./ion-ground";
 import { drawVerdantRoads } from "./verdant-ground";
@@ -186,6 +188,7 @@ export type WorldRendererOptions = {
   charredTrees: HTMLImageElement[];
   drawShadow: DrawShadow;
   outlinedText: OutlinedText;
+  lowPerformance?: () => boolean;
   /**
    * A map whose static tiles are painted here on the main thread (the Town's baked ground), over its ground
    * colour, across its own world. Until it is ready (or when `paint` returns false) the tile is the ground colour, retried later.
@@ -626,6 +629,11 @@ export function createWorldRenderer(options: WorldRendererOptions) {
         height: view.height,
         dpr: options.getDevicePixelRatio(),
         zoom: camera.zoom,
+        time: options.getGameTime(),
+        cameraX: camera.x,
+        cameraY: camera.y,
+        biomeTint: biomeGradeForMap(options.getMapId()),
+        lowPerformance: options.lowPerformance?.() ?? false,
         tiles: gpuTiles,
         sprites: gpuWorldSprites,
         colorQuads,
@@ -793,7 +801,9 @@ export function createWorldRenderer(options: WorldRendererOptions) {
     const source = bounds[Math.abs(Math.trunc(tree.variant)) % bounds.length];
     if (!source) return;
     const drawWidth = Math.round(drawSize * source.w / source.h);
-    ctx.drawImage(spritesheet, source.x, source.y, source.w, source.h, x - drawWidth / 2, y - drawSize, drawWidth, drawSize);
+    withWindSway(tree.x, tree.y, 2.6 * tree.s, () => {
+      ctx.drawImage(spritesheet, source.x, source.y, source.w, source.h, x - drawWidth / 2, y - drawSize, drawWidth, drawSize);
+    });
   }
 
   type PortalGlimpse = { mapId: MapId; canvas: HTMLCanvasElement; left: number; top: number; trees: boolean };
@@ -908,39 +918,82 @@ export function createWorldRenderer(options: WorldRendererOptions) {
     if (!options.portalArch.complete || options.portalArch.naturalWidth <= 0) return;
     const x = snapToWorldPixel(portal.x - camera.x);
     const y = snapToWorldPixel(portal.y - camera.y);
-    options.drawShadow(x, y - 4, Math.round(portal.width * .68), .14);
+    // Anchor shadows directly under the left and right stone pillar bases (measured on stone-portal-arch.webp:
+    // pillars span 5.4%..31.8% and 68.1%..94.5% horizontally, bottom edge at 97.6% height), leaving the doorway clean.
+    const pillarOffset = Math.round(portal.width * .3135);
+    const baseY = y - Math.round(portal.height * .024);
+    const softWidth = Math.round(portal.width * .42);
+    const contactWidth = Math.round(portal.width * .32);
+    for (const side of [-1, 1] as const) {
+      const px = x + side * pillarOffset;
+      options.drawShadow(px, baseY + 3, softWidth, .16);
+      options.drawShadow(px, baseY + 1, contactWidth, .34);
+    }
     const cutsceneIntensity = cutscene ? options.portalRevealIntensity() : -1;
     const cutsceneActive = cutsceneIntensity >= 0;
     const portalIntensity = cutsceneActive ? cutsceneIntensity : options.portalIsUnlocked(portal) ? 1 : 0;
-    const portalSwirl = tintedPortalSwirl(portal.destination);
-    if (portalIntensity > 0 && portalSwirl) {
-      // Ease through the sprite sequence instead of abruptly reversing at
-      // either end, so the swirl settles into and out of each turn.
-      const cycle = options.getGameTime() / 3;
-      const sweep = .5 - Math.cos(cycle * TAU) * .5;
-      const frame = Math.round(sweep * 15);
-      const cellWidth = portalSwirl.width / 4;
-      const cellHeight = portalSwirl.height / 4;
-      const width = Math.round(portal.width * .59 * 1.265 * 1.05);
-      const height = Math.round(portal.height * .75 * 1.265);
+    const useWebGPUVortex = isWebGPUSpriteRecording();
+    if (portalIntensity > 0 && useWebGPUVortex) {
+      const destColor = portalDestinationColor(portal.destination);
+      const isVoid = destColor.toLowerCase() === "#000000";
+      const glowColor = isVoid ? "#7e6cc9" : destColor;
+      // Soft colored light spill onto the ground right in front of the active doorway.
+      const glowRadius = Math.round(portal.width * .56);
+      const glow = ctx.createRadialGradient(x, baseY + 6, 0, x, baseY + 6, glowRadius);
+      glow.addColorStop(0, glowColor);
+      glow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.save();
+      ctx.globalAlpha = portalIntensity * (isVoid ? .18 : .26);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, baseY + 6, glowRadius, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      // Procedural 60 FPS WGSL swirling vortex with feathered bottom edge into the ground.
+      const width = Math.round(portal.width * .64);
+      const height = Math.round(portal.height * .76);
       ctx.save();
       ctx.globalAlpha = portalIntensity;
-      ctx.drawImage(portalSwirl, (frame % 4) * cellWidth, Math.floor(frame / 4) * cellHeight, cellWidth, cellHeight, x - width / 2, y - height - 5, width, height);
+      withGpuPortalVortex(isVoid, portal.x * .01 + portal.y * .01, () => {
+        ctx.fillStyle = isVoid ? "#8878c8" : destColor;
+        ctx.fillRect(x - width / 2, baseY - height + 2, width, height);
+      });
       ctx.restore();
       if (!cutsceneActive && portalIntensity >= 1) preparePortalGlimpse(portal);
+    } else {
+      const portalSwirl = tintedPortalSwirl(portal.destination);
+      if (portalIntensity > 0 && portalSwirl) {
+        // Ease through the sprite sequence instead of abruptly reversing at
+        // either end, so the swirl settles into and out of each turn.
+        const cycle = options.getGameTime() / 3;
+        const sweep = .5 - Math.cos(cycle * TAU) * .5;
+        const frame = Math.round(sweep * 15);
+        const cellWidth = portalSwirl.width / 4;
+        const cellHeight = portalSwirl.height / 4;
+        const width = Math.round(portal.width * .59 * 1.265 * 1.05);
+        const height = Math.round(portal.height * .75 * 1.265);
+        ctx.save();
+        ctx.globalAlpha = portalIntensity;
+        ctx.drawImage(portalSwirl, (frame % 4) * cellWidth, Math.floor(frame / 4) * cellHeight, cellWidth, cellHeight, x - width / 2, y - height - 5, width, height);
+        ctx.restore();
+        if (!cutsceneActive && portalIntensity >= 1) preparePortalGlimpse(portal);
+      }
     }
     const onScreen = deviceScale(ctx);
     const arch = shrunkImages(options.portalArch, portal.width * onScreen, portal.height * onScreen, ctx.imageSmoothingEnabled) ?? options.portalArch;
-    ctx.drawImage(arch, x - portal.width / 2, y - portal.height, portal.width, portal.height);
+    // Neutral stone takes slightly stronger biome lighting so the arch blends into warm beaches, snow, lava, and night.
+    withBiomeGradeBoost(.75, () => {
+      ctx.drawImage(arch, x - portal.width / 2, y - portal.height, portal.width, portal.height);
+    });
     const destinationOpacity = cutsceneActive ? options.portalDestinationOpacity() : options.portalIsUnlocked(portal) ? 1 : 0;
     if (destinationOpacity <= 0) return;
-    drawScreenSpaceAt(ctx, camera.zoom, x, y - portal.height, () => {
+    withoutBiomeGrade(() => drawScreenSpaceAt(ctx, camera.zoom, x, y - portal.height, () => {
       ctx.globalAlpha = destinationOpacity;
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
       ctx.font = '900 14px "Arial Rounded MT Bold", "Arial Rounded MT", Arial, sans-serif';
       options.outlinedText(portal.label ?? options.mapName(portal.destination), 0, -8 + Math.sin(options.getGameTime() * 2.4) * 3, portalDestinationTextColor(portal.destination), 4);
-    });
+    }));
   }
 
   function drawPortal() {
@@ -986,7 +1039,9 @@ export function createWorldRenderer(options: WorldRendererOptions) {
     if (!options.snowPine.complete || options.snowPine.naturalWidth <= 0) return;
     const height = Math.round(185 * tree.s);
     const width = Math.round(height * options.snowPine.naturalWidth / options.snowPine.naturalHeight);
-    ctx.drawImage(residentDrawable(options.snowPine), x - width / 2, y - height, width, height);
+    withWindSway(tree.x, tree.y, 2.0 * tree.s, () => {
+      ctx.drawImage(residentDrawable(options.snowPine), x - width / 2, y - height, width, height);
+    });
   }
 
   function drawStation(station: StationDecor) {
@@ -1150,7 +1205,9 @@ export function createWorldRenderer(options: WorldRendererOptions) {
     const height = Math.round(150 * tree.s);
     const width = Math.round(height * image.naturalWidth / image.naturalHeight);
     if (x + width / 2 < -50 || x - width / 2 > visible.width + 50 || y < -50 || y - height > visible.height + 50) return;
-    ctx.drawImage(residentDrawable(image), x - width / 2, y - height, width, height);
+    withWindSway(tree.x, tree.y, 1.1 * tree.s, () => {
+      ctx.drawImage(residentDrawable(image), x - width / 2, y - height, width, height);
+    });
   }
 
   function collectVisibleLavaRocks() {
