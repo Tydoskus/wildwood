@@ -82,4 +82,52 @@ const guildShopPurchase = table({ name: "guild_shop_purchase", public: false }, 
   itemId: t.string(),
   count: t.u32(),
 });
-export const guildTables = { guildAdmissionPolicy, guildJoinRequest, guildWarSetup, guildLeague, playerGuildSeals, guildShopPurchase, playerNameTag, guild, guildMember, guildAccount, guildRejoin, guildRank, guildStanding, guildBattleReport, guildReportParticipant, guildBattleCounter };
+// Appointed officer roles ("captain" | "steward") held by guild members.
+const guildOfficer = table({ name: "guild_officer", public: false }, {
+  identity: t.identity().primaryKey(),
+  guildId: t.u64().index("btree"),
+  role: t.string(),
+});
+// Weekly guild supply progress ("week:guildId") for Food (HP), Ore (DMG), and Wood (Armor).
+const guildSupplies = table({ name: "guild_supplies", public: false }, {
+  key: t.string().primaryKey(),
+  guildId: t.u64().index("btree"),
+  week: t.u32(),
+  food: t.u32(),
+  ore: t.u32(),
+  wood: t.u32(),
+});
+// Daily personal Guild Seal cap tracker for supply donations.
+const playerGuildSupplyDay = table({ name: "player_guild_supply_day", public: false }, {
+  identity: t.identity().primaryKey(),
+  day: t.u32(),
+  sealsEarned: t.u32(),
+});
+// Per-member daily 3v3 skirmish status and last skirmish replay payload.
+const playerGuildSkirmish = table({ name: "player_guild_skirmish", public: false }, {
+  identity: t.identity().primaryKey(),
+  day: t.u32(),
+  guildId: t.u64(),
+  lastReportJson: t.string(),
+});
+// Daily guild skirmish score cap tracker ("day:guildId").
+const guildSkirmishDay = table({ name: "guild_skirmish_day", public: false }, {
+  key: t.string().primaryKey(),
+  guildId: t.u64().index("btree"),
+  day: t.u32(),
+  scoreEarned: t.u32(),
+});
+// Weekly chosen non-combat guild bonus plus all-time guild trophy record.
+const guildWeeklyBonus = table({ name: "guild_weekly_bonus", public: false }, {
+  guildId: t.u64().primaryKey(),
+  week: t.u32(),
+  bonusId: t.string(),
+  bestRank: t.string(),
+  totalWins: t.u32(),
+  totalBattles: t.u32(),
+});
+export const guildTables = {
+  guildAdmissionPolicy, guildJoinRequest, guildWarSetup, guildLeague, playerGuildSeals, guildShopPurchase,
+  guildOfficer, guildSupplies, playerGuildSupplyDay, playerGuildSkirmish, guildSkirmishDay, guildWeeklyBonus,
+  playerNameTag, guild, guildMember, guildAccount, guildRejoin, guildRank, guildStanding, guildBattleReport, guildReportParticipant, guildBattleCounter,
+};

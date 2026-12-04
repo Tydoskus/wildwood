@@ -1,5 +1,5 @@
 import { Identity } from "spacetimedb";
-import type { GuildDoctrine, GuildFormation, GuildSnapshot, GuildReport, GuildPreview } from "../../../shared/guilds";
+import type { GuildDoctrine, GuildFormation, GuildOfficerRole, GuildSnapshot, GuildReport, GuildPreview, GuildWeeklyBonusId } from "../../../shared/guilds";
 import type { CrossingChoice, GuildCrossingSnapshot } from "../../../shared/guild-crossing";
 import type { ReducerPort } from "../ports";
 
@@ -8,6 +8,10 @@ export type GuildAction =
   | { kind: "create"; name: string } | { kind: "join"; guildId: string } | { kind: "leave" }
   | { kind: "transfer"; identity: string } | { kind: "kick"; identity: string }
   | { kind: "vicePresident"; identity: string; enabled: boolean }
+  | { kind: "officer"; identity: string; role: GuildOfficerRole; enabled: boolean }
+  | { kind: "donateSupply"; oreId: string }
+  | { kind: "skirmish"; opponentGuildId: string }
+  | { kind: "weeklyBonus"; bonusId: GuildWeeklyBonusId }
   | { kind: "emblem"; emblem: number }
   | { kind: "warSetup"; buildSlot: number; formation: GuildFormation; doctrine: GuildDoctrine }
   | { kind: "buyShop"; itemId: string }
@@ -106,6 +110,10 @@ export function createGuildService(deps: Dependencies) {
           case "leave": return connection.reducers.leaveGuild({});
           case "transfer": return connection.reducers.transferGuildLeadership({ identity: Identity.fromString(action.identity) });
           case "vicePresident": return connection.reducers.setGuildVicePresident({ identity: Identity.fromString(action.identity), enabled: action.enabled });
+          case "officer": return connection.reducers.setGuildOfficer({ identity: Identity.fromString(action.identity), role: action.role, enabled: action.enabled });
+          case "donateSupply": return connection.reducers.donateGuildSupply({ oreId: action.oreId });
+          case "skirmish": return connection.reducers.skirmishGuild({ opponentGuildId: BigInt(action.opponentGuildId) });
+          case "weeklyBonus": return connection.reducers.setGuildWeeklyBonus({ bonusId: action.bonusId });
           case "kick": return connection.reducers.kickGuildMember({ identity: Identity.fromString(action.identity) });
           case "challenge": return connection.reducers.challengeGuild({ opponentGuildId: BigInt(action.opponentGuildId) });
           case "shareBattle": return connection.reducers.shareGuildBattle({ battleId: action.battleId });

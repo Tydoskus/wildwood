@@ -27,6 +27,10 @@ const joinGuild = spacetimedb.reducer({ guildId: t.u64() }, (ctx, { guildId }) =
 const leaveGuild = spacetimedb.reducer((ctx) => { requireGuildPlayer(ctx); guildService.leave(ctx); });
 const transferGuildLeadership = spacetimedb.reducer({ identity: t.identity() }, (ctx, { identity }) => { requireGuildPlayer(ctx); guildService.transfer(ctx, identity); });
 const setGuildVicePresident = spacetimedb.reducer({ identity: t.identity(), enabled: t.bool() }, (ctx, { identity, enabled }) => { requireGuildPlayer(ctx); guildService.setVicePresident(ctx, identity, enabled); });
+const setGuildOfficer = spacetimedb.reducer({ identity: t.identity(), role: t.string(), enabled: t.bool() }, (ctx, { identity, role, enabled }) => { requireGuildPlayer(ctx); guildService.setOfficer(ctx, identity, role, enabled); });
+const donateGuildSupply = spacetimedb.reducer({ oreId: t.string() }, (ctx, { oreId }) => { requireGuildPlayer(ctx); guildService.donateSupply(ctx, oreId); });
+const skirmishGuild = spacetimedb.reducer({ opponentGuildId: t.u64() }, (ctx, { opponentGuildId }) => { requireGuildPlayer(ctx); guildService.skirmish(ctx, opponentGuildId); });
+const setGuildWeeklyBonus = spacetimedb.reducer({ bonusId: t.string() }, (ctx, { bonusId }) => { requireGuildPlayer(ctx); guildService.setWeeklyBonus(ctx, bonusId); });
 const setGuildEmblem = spacetimedb.reducer({ emblem: t.u8() }, (ctx, { emblem }) => { requireGuildPlayer(ctx); guildService.setEmblem(ctx, emblem); });
 const setGuildWarSetup = spacetimedb.reducer({ buildSlot: t.i8(), formation: t.string(), doctrine: t.string() }, (ctx, { buildSlot, formation, doctrine }) => { requireGuildPlayer(ctx); guildService.setWarSetup(ctx, buildSlot, formation, doctrine); });
 const buyGuildShopItem = spacetimedb.reducer({ itemId: t.string() }, (ctx, { itemId }) => { requireGuildPlayer(ctx); guildService.buyShopItem(ctx, itemId); });
@@ -40,5 +44,5 @@ const getGuildBattleBadges = spacetimedb.procedure({ reportKey: t.string() }, t.
   deps.requireGuildConnection(tx);
   return JSON.stringify(guildService.battleBadges(tx, reportKey));
 }));
-  return { createGuild, joinGuild, leaveGuild, transferGuildLeadership, setGuildVicePresident, setGuildEmblem, setGuildWarSetup, buyGuildShopItem, claimGuildWeeklyReward, kickGuildMember, challengeGuild, guildAdmission, shareGuildBattle, getGuildBattleBadges };
+  return { createGuild, joinGuild, leaveGuild, transferGuildLeadership, setGuildVicePresident, setGuildOfficer, donateGuildSupply, skirmishGuild, setGuildWeeklyBonus, setGuildEmblem, setGuildWarSetup, buyGuildShopItem, claimGuildWeeklyReward, kickGuildMember, challengeGuild, guildAdmission, shareGuildBattle, getGuildBattleBadges };
 }

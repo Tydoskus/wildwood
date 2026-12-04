@@ -18,7 +18,7 @@ import { activeFoodBuffFactorsFor } from "./crafting";
 import { serverBoostRewardMultiplier } from "./server-boost-tables";
 import { luckInPlay } from "./luck-research";
 import { questStandingFor } from "./daily-quests";
-import { guildHallLevelsOf } from "./guild-hall-bonus";
+import { activeGuildWeeklyBonusForGuild, guildHallLevelsOf } from "./guild-hall-bonus";
 import { guildHallBonus, type GuildHallPart } from "../../shared/guild-hall";
 import { createCombatProfiles } from "./combat-profile";
 import { syncCardAttackCapFor } from "./card-attack-cap";
@@ -329,8 +329,9 @@ export function createCombatReport(deps: CombatReportDeps) {
       research: researchRow, bonuses, serverBoost,
       /** The guild hall's bonus for one part, from the guild the quest standing already read. */
       hallBonus: (part: GuildHallPart) => {
-        const { levels } = hall ??= { levels: guildHallLevelsOf(ctx, bonuses().quest.guild?.id) };
-        return levels ? guildHallBonus(levels, part) : 0;
+        const guildId = bonuses().quest.guild?.id;
+        const { levels } = hall ??= { levels: guildHallLevelsOf(ctx, guildId) };
+        return (levels ? guildHallBonus(levels, part) : 0) + activeGuildWeeklyBonusForGuild(ctx, guildId, part);
       },
       /** Luck as drops read it, for the report's card and gold rolls. */
       luck: () => (profile.luck ??= luckInPlay(ctx, ctx.sender, profile.rows.off)),

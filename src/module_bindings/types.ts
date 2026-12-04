@@ -792,6 +792,13 @@ export const GuildMemberQuestWeek = __t.object("GuildMemberQuestWeek", {
 });
 export type GuildMemberQuestWeek = __Infer<typeof GuildMemberQuestWeek>;
 
+export const GuildOfficer = __t.object("GuildOfficer", {
+  identity: __t.identity(),
+  guildId: __t.u64(),
+  role: __t.string(),
+});
+export type GuildOfficer = __Infer<typeof GuildOfficer>;
+
 export const GuildQuestWeek = __t.object("GuildQuestWeek", {
   key: __t.string(),
   week: __t.u32(),
@@ -834,12 +841,30 @@ export const GuildShopPurchase = __t.object("GuildShopPurchase", {
 });
 export type GuildShopPurchase = __Infer<typeof GuildShopPurchase>;
 
+export const GuildSkirmishDay = __t.object("GuildSkirmishDay", {
+  key: __t.string(),
+  guildId: __t.u64(),
+  day: __t.u32(),
+  scoreEarned: __t.u32(),
+});
+export type GuildSkirmishDay = __Infer<typeof GuildSkirmishDay>;
+
 export const GuildStanding = __t.object("GuildStanding", {
   id: __t.u8(),
   week: __t.u32(),
   entries: __t.string(),
 });
 export type GuildStanding = __Infer<typeof GuildStanding>;
+
+export const GuildSupplies = __t.object("GuildSupplies", {
+  key: __t.string(),
+  guildId: __t.u64(),
+  week: __t.u32(),
+  food: __t.u32(),
+  ore: __t.u32(),
+  wood: __t.u32(),
+});
+export type GuildSupplies = __Infer<typeof GuildSupplies>;
 
 export const GuildWarSetup = __t.object("GuildWarSetup", {
   identity: __t.identity(),
@@ -853,6 +878,16 @@ export const GuildWarSetup = __t.object("GuildWarSetup", {
   updatedAt: __t.u64(),
 });
 export type GuildWarSetup = __Infer<typeof GuildWarSetup>;
+
+export const GuildWeeklyBonus = __t.object("GuildWeeklyBonus", {
+  guildId: __t.u64(),
+  week: __t.u32(),
+  bonusId: __t.string(),
+  bestRank: __t.string(),
+  totalWins: __t.u32(),
+  totalBattles: __t.u32(),
+});
+export type GuildWeeklyBonus = __Infer<typeof GuildWeeklyBonus>;
 
 export const HomeReturnLocation = __t.object("HomeReturnLocation", {
   identity: __t.identity(),
@@ -1924,6 +1959,21 @@ export const PlayerGuildSeals = __t.object("PlayerGuildSeals", {
   claimedWeek: __t.u32(),
 });
 export type PlayerGuildSeals = __Infer<typeof PlayerGuildSeals>;
+
+export const PlayerGuildSkirmish = __t.object("PlayerGuildSkirmish", {
+  identity: __t.identity(),
+  day: __t.u32(),
+  guildId: __t.u64(),
+  lastReportJson: __t.string(),
+});
+export type PlayerGuildSkirmish = __Infer<typeof PlayerGuildSkirmish>;
+
+export const PlayerGuildSupplyDay = __t.object("PlayerGuildSupplyDay", {
+  identity: __t.identity(),
+  day: __t.u32(),
+  sealsEarned: __t.u32(),
+});
+export type PlayerGuildSupplyDay = __Infer<typeof PlayerGuildSupplyDay>;
 
 export const PlayerIgnoredDrop = __t.object("PlayerIgnoredDrop", {
   key: __t.string(),

@@ -3,9 +3,11 @@ import { simulateGuildBattle, type GuildBattleResult } from "./guild-combat";
 import type { GuildCrossingSummary } from "./guild-crossing";
 import type { GuildMemberWarSummary, GuildWarSetupView } from "./guild-war";
 import type { GuildBattleRewards, GuildRankId, GuildShopItemView, GuildSizeGroup, GuildWeeklyRewardView } from "./guild-league";
+import type { GuildSkirmishView, GuildSuppliesView, GuildTrophyView, GuildWeeklyBonusView } from "./guild-coop";
 export type { GuildFighter } from "./guild-combat";
 export type { GuildDoctrine, GuildFormation, GuildMemberWarSummary, GuildWarSetupView } from "./guild-war";
 export type { GuildBattleRewards, GuildRankId, GuildShopItemView, GuildSizeGroup, GuildWeeklyRewardView } from "./guild-league";
+export type { GuildOfficerRole, GuildSkirmishView, GuildSuppliesView, GuildTrophyView, GuildWeeklyBonusId, GuildWeeklyBonusView } from "./guild-coop";
 
 /** Guild badges, in sheet order: guild-emblems-v3 holds the first 16, guild-emblems-v4 the next 16. */
 export const GUILD_EMBLEMS = ["wolf", "fox", "bear", "owl", "dragon", "lion", "raven", "stag", "swords", "fire", "serpent", "moon", "sun", "tree", "crystal", "leopard",
@@ -33,7 +35,7 @@ export type GuildReport = { id: string; attackerId: string; defenderId: string; 
   /** Rating, Guild Seal, and Hall Fund rewards paid for this battle. */
   rewards?: GuildBattleRewards };
 export type GuildStanding = { id: string; name: string; emblem?: number; members: number; score: number; wins: number; battles: number; rating?: number; rank?: GuildRankId; sizeGroup?: GuildSizeGroup };
-export type GuildPreview = Pick<NonNullable<GuildSnapshot['guild']>, 'id' | 'name' | 'emblem' | 'leader' | 'vicePresident' | 'score' | 'members' | 'requestOnly' | 'rating' | 'rank' | 'sizeGroup'>;
+export type GuildPreview = Pick<NonNullable<GuildSnapshot['guild']>, 'id' | 'name' | 'emblem' | 'leader' | 'vicePresident' | 'captain' | 'steward' | 'score' | 'members' | 'requestOnly' | 'rating' | 'rank' | 'sizeGroup' | 'trophies'>;
 export type GuildSnapshot = {
   identity: string; serverNow: string; week: number; nextWeekAt: string; joinAfter: string; signedIn: boolean;
   /** Player's personal Guild Seals balance (spent in the Guild Shop). */
@@ -43,8 +45,12 @@ export type GuildSnapshot = {
   /** Weekly-capped Guild Shop items with this player's purchase counts. */
   shop?: GuildShopItemView[];
   pendingRequest?: { guildId: string; name: string } | null;
-  guild: null | { id: string; name: string; emblem?: number; leader: string; vicePresident?: string | null; attacksRemaining: number; score: number; totalPower?: number; requestOnly?: boolean;
+  guild: null | { id: string; name: string; emblem?: number; leader: string; vicePresident?: string | null; captain?: string | null; steward?: string | null; attacksRemaining: number; score: number; totalPower?: number; requestOnly?: boolean;
     rating?: number; rank?: GuildRankId; sizeGroup?: GuildSizeGroup; lossStreak?: number; rallyActive?: boolean;
+    supplies?: GuildSuppliesView | null;
+    skirmish?: GuildSkirmishView | null;
+    weeklyBonus?: GuildWeeklyBonusView | null;
+    trophies?: GuildTrophyView | null;
     requests?: { identity: string; name: string; power: number; prestige: number; profileIcon: number; requestedAt: string; online?: boolean; lastSeenAtMs?: number }[];
     members: { identity: string; name: string; profileIcon?: number; power?: number; prestige?: number; online?: boolean; lastSeenAtMs?: number; eligibleAt: string;
       /** This week's quests done and drawn, and quest points earned for this guild this week. */

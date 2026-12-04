@@ -1,9 +1,29 @@
+import { guildWeeklyBonusById } from "../../shared/guild-coop";
 import { guildHallBonus, parseGuildHallLevels, type GuildHallPart } from "../../shared/guild-hall";
+import { guildWeek } from "../../shared/guilds";
 
-/** A member's bonus from their guild hall's upgrade (shared/guild-hall.ts GUILD_HALL_BONUSES); 0 outside a guild. */
+/** Active Weekly Guild Bonus for a specific guild and hall part (0 if none or expired). Safe in views without ctx.timestamp. */
+export function activeGuildWeeklyBonusForGuild(ctx: any, guildId: bigint | null | undefined, part: GuildHallPart): number {
+  if (guildId === undefined || guildId === null || !ctx.db.guildWeeklyBonus) return 0;
+  const row = ctx.db.guildWeeklyBonus.guildId.find(guildId);
+  if (!row || !row.bonusId) return 0;
+  const micros = ctx.timestamp?.microsSinceUnixEpoch;
+  if (micros !== undefined && row.week !== guildWeek(micros)) return 0;
+  const def = guildWeeklyBonusById(row.bonusId);
+  return def && def.hallPart === part ? def.value : 0;
+}
+
+/** A member's bonus from their guild hall's upgrade plus any active Weekly Guild Bonus; 0 outside a guild. */
 export function guildHallBonusFor(ctx: any, identity: any, part: GuildHallPart) {
-  const levels = guildHallLevelsOf(ctx, ctx.db.guildMember.identity.find(identity)?.guildId);
-  return levels ? guildHallBonus(levels, part) : 0;
+  const guildId = ctx.db.guildMember.identity.find(identity)?.guildId;
+  return guildHallBonusForGuild(ctx, guildId, part);
+}
+
+/** Combined guild hall + Weekly Guild Bonus for a known guildId. */
+export function guildHallBonusForGuild(ctx: any, guildId: bigint | null | undefined, part: GuildHallPart) {
+  if (guildId === undefined || guildId === null) return 0;
+  const levels = guildHallLevelsOf(ctx, guildId);
+  return (levels ? guildHallBonus(levels, part) : 0) + activeGuildWeeklyBonusForGuild(ctx, guildId, part);
 }
 
 /** A guild's hall upgrades, for a caller that already knows the guild and wants several parts; null without a hall. */

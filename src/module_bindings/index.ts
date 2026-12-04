@@ -125,6 +125,7 @@ import DevTeleportEndlessReducer from "./dev_teleport_endless_reducer";
 import DevUpdatePlayerSaveReducer from "./dev_update_player_save_reducer";
 import DevWarnPlayerReducer from "./dev_warn_player_reducer";
 import DisconnectPatreonReducer from "./disconnect_patreon_reducer";
+import DonateGuildSupplyReducer from "./donate_guild_supply_reducer";
 import EatFishReducer from "./eat_fish_reducer";
 import EnterWorldReducer from "./enter_world_reducer";
 import EnterWorldWithTutorialReducer from "./enter_world_with_tutorial_reducer";
@@ -198,8 +199,10 @@ import SetEquipmentLockedReducer from "./set_equipment_locked_reducer";
 import SetGatherPicksReducer from "./set_gather_picks_reducer";
 import SetGenderReducer from "./set_gender_reducer";
 import SetGuildEmblemReducer from "./set_guild_emblem_reducer";
+import SetGuildOfficerReducer from "./set_guild_officer_reducer";
 import SetGuildVicePresidentReducer from "./set_guild_vice_president_reducer";
 import SetGuildWarSetupReducer from "./set_guild_war_setup_reducer";
+import SetGuildWeeklyBonusReducer from "./set_guild_weekly_bonus_reducer";
 import SetIgnoredDropsReducer from "./set_ignored_drops_reducer";
 import SetLootSettingsReducer from "./set_loot_settings_reducer";
 import SetMapBalanceReducer from "./set_map_balance_reducer";
@@ -218,6 +221,7 @@ import SetSpeedReducer from "./set_speed_reducer";
 import ShareDuelReplayReducer from "./share_duel_replay_reducer";
 import ShareGuildBattleReducer from "./share_guild_battle_reducer";
 import SimulateTimeAwayReducer from "./simulate_time_away_reducer";
+import SkirmishGuildReducer from "./skirmish_guild_reducer";
 import SnapshotProfileCharacterReducer from "./snapshot_profile_character_reducer";
 import SpeedUpItemUpgradeWithGemsReducer from "./speed_up_item_upgrade_with_gems_reducer";
 import SpeedUpResearchWithGemsReducer from "./speed_up_research_with_gems_reducer";
@@ -2041,6 +2045,7 @@ const reducersSchema = __reducers(
   __reducerSchema("dev_update_player_save", DevUpdatePlayerSaveReducer),
   __reducerSchema("dev_warn_player", DevWarnPlayerReducer),
   __reducerSchema("disconnect_patreon", DisconnectPatreonReducer),
+  __reducerSchema("donate_guild_supply", DonateGuildSupplyReducer),
   __reducerSchema("eat_fish", EatFishReducer),
   __reducerSchema("enter_world", EnterWorldReducer),
   __reducerSchema("enter_world_with_tutorial", EnterWorldWithTutorialReducer),
@@ -2114,8 +2119,10 @@ const reducersSchema = __reducers(
   __reducerSchema("set_gather_picks", SetGatherPicksReducer),
   __reducerSchema("set_gender", SetGenderReducer),
   __reducerSchema("set_guild_emblem", SetGuildEmblemReducer),
+  __reducerSchema("set_guild_officer", SetGuildOfficerReducer),
   __reducerSchema("set_guild_vice_president", SetGuildVicePresidentReducer),
   __reducerSchema("set_guild_war_setup", SetGuildWarSetupReducer),
+  __reducerSchema("set_guild_weekly_bonus", SetGuildWeeklyBonusReducer),
   __reducerSchema("set_ignored_drops", SetIgnoredDropsReducer),
   __reducerSchema("set_loot_settings", SetLootSettingsReducer),
   __reducerSchema("set_map_balance", SetMapBalanceReducer),
@@ -2134,6 +2141,7 @@ const reducersSchema = __reducers(
   __reducerSchema("share_duel_replay", ShareDuelReplayReducer),
   __reducerSchema("share_guild_battle", ShareGuildBattleReducer),
   __reducerSchema("simulate_time_away", SimulateTimeAwayReducer),
+  __reducerSchema("skirmish_guild", SkirmishGuildReducer),
   __reducerSchema("snapshot_profile_character", SnapshotProfileCharacterReducer),
   __reducerSchema("speed_up_item_upgrade_with_gems", SpeedUpItemUpgradeWithGemsReducer),
   __reducerSchema("speed_up_research_with_gems", SpeedUpResearchWithGemsReducer),

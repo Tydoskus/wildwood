@@ -35,6 +35,7 @@ export function passLeadershipIfAway(ctx: Ctx, entering: Identity): Identity | n
   const away = guild.leader;
   ctx.db.guild.id.update({ ...guild, leader: next.identity });
   if (next.vicePresident) ctx.db.guildMember.identity.update({ ...next, vicePresident: false });
+  ctx.db.guildOfficer?.identity.delete(next.identity);
   // Invitations were the old President's to send.
   for (const row of ctx.db.socialGuildInvite.guildId.filter(guild.id)) ctx.db.socialGuildInvite.id.delete(row.id);
   const key = `guild-succession-${guild.id}-${ctx.timestamp.microsSinceUnixEpoch}`;

@@ -60,6 +60,9 @@ export function createGuildPreview(options: {
       const identity = node('div', '', 'guild-identity guild-preview-identity');
       const copy = node('div', '');
       copy.append(node('h3', guild.name));
+      if (guild.trophies && guild.trophies.totalBattles > 0) {
+        copy.append(node('p', `Best: ${guild.trophies.bestRankLabel} · ${guild.trophies.totalWins}W–${guild.trophies.totalBattles - guild.trophies.totalWins}L`));
+      }
       identity.append(createGuildEmblem(doc, guild.name, "guild-mark", guild.emblem), copy); body.append(identity);
       const power = node('div', '', 'guild-total-power');
       const amount = formatCompactNumber(guild.members.reduce((total, member) => total + (member.power ?? 0), 0));
@@ -69,12 +72,14 @@ export function createGuildPreview(options: {
       power.append(node('span', 'Power:'), node('span', amount, 'power-value'), powerIcon); body.append(power);
       const leadership = node('section', '', 'guild-leadership'); leadership.setAttribute('aria-label', 'Guild leadership');
       const offices = node('div', '', 'guild-offices');
-      for (const [role, identity] of [['President', guild.leader], ['Vice President', guild.vicePresident]]) {
+      for (const [role, identity] of [['President', guild.leader], ['Vice President', guild.vicePresident], ['Captain', guild.captain], ['Steward', guild.steward]] as const) {
         const member = guild.members.find(row => row.identity === identity);
-        if (member) offices.append(profile(member, role!));
-        else if (role === 'Vice President') {
+        if (member) offices.append(profile(member, role));
+        else if (role !== 'President') {
           const vacant = node('div', '', 'guild-office-vacancy');
-          vacant.append(node('span', '+', 'guild-office-placeholder'), node('strong', role), node('span', 'Vacant')); offices.append(vacant);
+          const vacantCopy = node('div', '', 'guild-row-copy');
+          vacantCopy.append(node('strong', role), node('span', 'Vacant'));
+          vacant.append(node('span', '+', 'guild-office-placeholder'), vacantCopy); offices.append(vacant);
         }
       }
       leadership.append(offices); body.append(leadership);
@@ -83,7 +88,8 @@ export function createGuildPreview(options: {
       heading.append(memberHeading, node('p', `${guild.members.length}/${GUILD_MEMBER_LIMIT}`)); body.append(heading);
       const memberList = node('div', '', 'guild-list guild-roster guild-preview-member-list');
       memberList.setAttribute('role', 'region'); memberList.setAttribute('aria-labelledby', memberHeading.id); memberList.tabIndex = 0;
-      for (const member of guild.members.filter(row => row.identity !== guild.leader && row.identity !== guild.vicePresident).sort((a, b) => a.name.localeCompare(b.name))) memberList.append(profile(member, ''));
+      const officeIds = new Set([guild.leader, guild.vicePresident, guild.captain, guild.steward].filter(Boolean));
+      for (const member of guild.members.filter(row => !officeIds.has(row.identity)).sort((a, b) => a.name.localeCompare(b.name))) memberList.append(profile(member, ''));
       body.append(memberList);
     } catch (error) {
       if (request === revision && !root.hidden) body.textContent = error instanceof Error ? error.message : 'Could not load guild.';

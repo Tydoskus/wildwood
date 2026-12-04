@@ -39,7 +39,7 @@ export function createChatGuildRequests(options: {
     if (message) { const status = node("p", message); status.setAttribute("role", "status"); root.append(status); }
     if (!snapshot?.guild) return;
     const guild = snapshot.guild;
-    const officer = snapshot.identity === guild.leader || snapshot.identity === guild.vicePresident;
+    const officer = snapshot.identity === guild.leader || snapshot.identity === guild.vicePresident || snapshot.identity === guild.steward;
     if (!guild.requests?.length) root.append(node("p", "No pending join requests."));
     for (const request of guild.requests ?? []) {
       const card = node("article", "", "guild-request-card");

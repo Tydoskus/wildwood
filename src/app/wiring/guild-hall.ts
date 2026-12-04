@@ -38,7 +38,7 @@ export function createGuildHall(deps: Omit<Parameters<typeof createGuildHallRunt
     const snapshot = await deps.source()?.guild?.loadGuild();
     const me = deps.source()?.localIdentity?.() ?? "";
     const found = snapshot?.guild;
-    guild = found ? { name: found.name, emblem: found.emblem, canUpgrade: found.leader === me || found.vicePresident === me } : null;
+    guild = found ? { name: found.name, emblem: found.emblem, canUpgrade: found.leader === me || found.vicePresident === me || found.steward === me } : null;
     return guild;
   }
   /** The player's own guild's hall map, or null without a guild. */

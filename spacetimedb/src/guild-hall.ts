@@ -101,7 +101,8 @@ export function registerGuildHall(spacetimedb: typeof spacetimedbType, deps: Gui
     deps.requireGuildPlayer(ctx);
     const member = ctx.db.guildMember.identity.find(ctx.sender) ?? (() => { throw new SenderError("Join a guild first."); })();
     const guild = ctx.db.guild.id.find(member.guildId) ?? (() => { throw new SenderError("Guild no longer exists."); })();
-    if (!guild.leader.equals(ctx.sender) && !member.vicePresident) throw new SenderError("Only the President or Vice President can upgrade the hall.");
+    const isSteward = ctx.db.guildOfficer?.identity.find(ctx.sender)?.role === "steward";
+    if (!guild.leader.equals(ctx.sender) && !member.vicePresident && !isSteward) throw new SenderError("Only the President, Vice President, or Steward can upgrade the hall.");
     if (!(GUILD_HALL_PART_IDS as readonly string[]).includes(part)) throw new SenderError("That is not part of the hall.");
     const hall = ensureGuildHall(ctx, member.guildId);
     const levels = parseGuildHallLevels(hall.levels);

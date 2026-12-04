@@ -2,8 +2,9 @@ import {
   DEFAULT_GUILD_DOCTRINE, DEFAULT_GUILD_FORMATION,
   type GuildDoctrine, type GuildFormation,
 } from "../../shared/guild-war";
-import type { GuildSnapshot } from "../../shared/guilds";
+import type { GuildSnapshot, GuildWeeklyBonusId } from "../../shared/guilds";
 import { itemDefinition } from "../../shared/items";
+import { renderGuildSuppliesAndBonus } from "./guild-supplies";
 import { formatCompactNumber } from "./number-format";
 
 export type GuildWarDraft = {
@@ -20,6 +21,8 @@ type WarSetupOptions = {
   applyPortrait: (target: HTMLElement, icon: number, identity?: string) => void;
   onDraftChange: (next: GuildWarDraft) => void;
   onSave: (draft: GuildWarDraft) => void;
+  onDonateSupply?: (oreId: string) => void;
+  onSelectWeeklyBonus?: (bonusId: GuildWeeklyBonusId) => void;
 };
 
 function weaponLabel(itemId: string | undefined) {
@@ -119,6 +122,18 @@ export function renderGuildWarSetup(parent: HTMLElement, options: WarSetupOption
   parent.append(save);
 
   parent.append(el("p", "Bows > Staffs > Swords > Bows (±15% DMG) · Daggers neutral", "guild-triangle-note"));
+
+  // 3b. Weekly Guild Supplies & Weekly Guild Bonus.
+  if (options.onDonateSupply && options.onSelectWeeklyBonus) {
+    renderGuildSuppliesAndBonus(parent, {
+      doc,
+      supplies: own.supplies,
+      weeklyBonus: own.weeklyBonus,
+      busy,
+      onDonate: options.onDonateSupply,
+      onSelectWeeklyBonus: options.onSelectWeeklyBonus,
+    });
+  }
 
   // 4. Guild Lineup (always visible below a hairline, sorted strongest first).
   const lineup = [...own.members].sort((a, b) =>

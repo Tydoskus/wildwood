@@ -52,7 +52,7 @@
 .guild-officer--president { margin: 0; order: -1; }
 .guild-officer--president .guild-row-copy > span { color: #e6d29b; }
 .guild-officer > .guild-button--icon { position: static; flex: 0 0 36px; }
-.guild-offices { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 18px; }
+.guild-offices { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
 .guild-officer .guild-avatar, .guild-office-placeholder { width: 44px; height: 44px; flex-basis: 44px; }
 .guild-office-vacancy { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 0; text-align: left; font-size: 10px; color: var(--guild-muted); }
 .guild-office-placeholder { display: grid; place-items: center; border: 1px dashed #ffffff35; border-radius: 6px; margin-bottom: 2px; font-size: 34px; color: var(--guild-accent); }
@@ -297,3 +297,26 @@ body.guild-overlay-open #profileIconPicker { z-index: 14; }
 .guild-rank-tier { display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 8px; padding: 5px 6px; border-bottom: 1px solid var(--guild-line); font-size: 11px; }
 .guild-rank-tier.is-current { border-radius: 6px; background: rgba(255,255,255,.05); }
 .guild-rank-tier-rating { color: var(--guild-muted); }
+
+/* Phase 3: Trophies, Daily Skirmish, Weekly Supplies, and Weekly Bonus (native matte charcoal). */
+.guild-trophy-line { margin-top: 4px; font-size: 11px; color: var(--guild-muted); }
+.guild-skirmish-row { margin-bottom: 14px; border-top: 1px solid var(--guild-line); }
+.guild-skirmish-row > .guild-button { max-width: 110px; }
+
+.guild-supplies-heading, .guild-bonus-heading { margin-top: 18px; }
+.guild-supplies-list { display: grid; gap: 10px; }
+.guild-supply-row { display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--guild-line); }
+.guild-supply-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; }
+.guild-supply-points { color: var(--guild-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.guild-supply-track { height: 6px; border-radius: 3px; background: #141414; border: 1px solid #ffffff1c; overflow: hidden; }
+.guild-supply-fill { display: block; height: 100%; background: #d5ded8; border-radius: 2px; transition: width .2s ease; }
+.guild-supply-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.guild-supply-empty { font-size: 11px; color: var(--guild-muted); }
+.guild-window .guild-supply-donate { min-height: 34px; padding: 5px 9px; display: inline-flex; align-items: baseline; gap: 6px; font-size: 11px; }
+.guild-supply-donate small { color: var(--guild-muted); font-size: 10px; font-weight: 700; }
+
+.guild-bonus-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.guild-window .guild-bonus-chip { min-height: 48px; padding: 7px 10px; display: grid; gap: 2px; text-align: left; }
+.guild-window .guild-bonus-chip.is-active { border-color: #fff; background: linear-gradient(#3b3b3b, #242424); color: #fff; opacity: 1; }
+.guild-bonus-chip strong { font-size: 12px; line-height: 1.15; }
+.guild-bonus-chip small { color: var(--guild-muted); font-size: 10px; font-weight: 700; line-height: 1.25; }

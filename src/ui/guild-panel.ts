@@ -101,7 +101,9 @@ export function createGuildPanel(options: Options) {
   }
   function now() { return Date.now() + clockOffset; }
   function isLeader() { return snapshot?.guild?.leader === snapshot?.identity; }
-  function canStartBattles() { return Boolean(snapshot?.guild && (isLeader() || snapshot.guild.vicePresident === snapshot.identity)); }
+  function canEditBadge() { return Boolean(snapshot?.guild && (isLeader() || snapshot.guild.vicePresident === snapshot.identity)); }
+  function canStartBattles() { return Boolean(snapshot?.guild && (isLeader() || snapshot.guild.vicePresident === snapshot.identity || snapshot.guild.captain === snapshot.identity)); }
+  function canManageAdmissions() { return Boolean(snapshot?.guild && (isLeader() || snapshot.guild.vicePresident === snapshot.identity || snapshot.guild.steward === snapshot.identity)); }
   function ask(title: string, detail: string, label: string, action: GuildAction) {
     confirmation = { title, detail, label, action }; render();
     dialog.querySelector<HTMLElement>(".guild-confirm button")?.focus();
@@ -128,6 +130,20 @@ export function createGuildPanel(options: Options) {
       if (action?.kind === "warSetup") { warDraft = null; notice = "Battle setup saved."; }
       if (action?.kind === "claimWeekly") notice = "Weekly Guild Seals claimed.";
       if (action?.kind === "buyShop") notice = "Purchased from the Guild Shop.";
+      if (action?.kind === "officer") notice = action.enabled ? `${action.role === "captain" ? "Captain" : "Steward"} appointed.` : "Officer role removed.";
+      if (action?.kind === "donateSupply") notice = "Donated to Weekly Supplies.";
+      if (action?.kind === "weeklyBonus") notice = "Weekly Guild Bonus activated.";
+      if (action?.kind === "skirmish") {
+        section = "battles"; battleView = "opponents";
+        const last = next.guild?.skirmish?.lastSkirmish;
+        if (last) {
+          notice = `Skirmish ${last.outcome.toLowerCase()} vs ${last.opponentName} · +${last.seals} Seals`;
+          try {
+            const parsed = JSON.parse(last.reportJson) as GuildReport;
+            if (isWholeGuildBattle(parsed.result)) { activeReplay = parsed; replayFromChat = false; }
+          } catch { /* ignore malformed report */ }
+        }
+      }
       if (action?.kind === "admission") notice = action.action === "request" ? "Join request sent." : action.action === "cancel" ? "Request cancelled." : action.action === "accept" ? "Member accepted." : action.action === "decline" ? "Request declined." : "Guild admission updated.";
       clockOffset = date(next.serverNow).getTime() - Date.now();
       if (action?.kind === "create" || action?.kind === "join" || action?.kind === "leave") {
@@ -236,10 +252,11 @@ export function createGuildPanel(options: Options) {
         button("Next page", () => { page = g.nextPage!; void load(); }, "quiet", !g.nextPage)); parent.append(pagination);
     }
   }
-  function renderMember(parent: HTMLElement, member: Member, office?: "president" | "vice") {
+  function renderMember(parent: HTMLElement, member: Member, office?: "president" | "vice" | "captain" | "steward") {
     const g = snapshot!, own = g.guild!;
     const self = member.identity === g.identity;
-    const detail = office ? [office === "president" ? "President" : "Vice President", self ? "You" : ""].filter(Boolean).join(" · ") : guildMemberPresence(member, now());
+    const officeLabel = office === "president" ? "President" : office === "vice" ? "Vice President" : office === "captain" ? "Captain" : office === "steward" ? "Steward" : "";
+    const detail = office ? [officeLabel, self ? "You" : ""].filter(Boolean).join(" · ") : guildMemberPresence(member, now());
     const item = row(parent, member.name, detail);
     if (office) item.classList.add("guild-officer", `guild-officer--${office}`);
     else item.querySelector(".guild-row-copy > span")?.classList.add(member.online ? "guild-presence--online" : "guild-presence--offline");
@@ -263,11 +280,22 @@ export function createGuildPanel(options: Options) {
       control.setAttribute("aria-label", `Manage ${member.name}`); control.setAttribute("aria-expanded", String(managedMember === member.identity)); item.append(control);
       if (managedMember === member.identity) {
         const menu = element("div", undefined, "guild-member-actions");
-        if (!self) menu.append(
-          button(member.identity === own.vicePresident ? "Remove Vice President" : "Make Vice President", () => ask(
-            member.identity === own.vicePresident ? `Remove ${member.name} as Vice President?` : `Make ${member.name} Vice President?`,
-            member.identity === own.vicePresident ? "They will remain a member." : "They can start guild battles. Replaces your current Vice President.",
-            member.identity === own.vicePresident ? "Remove role" : "Appoint", { kind: "vicePresident", identity: member.identity, enabled: member.identity !== own.vicePresident }), "quiet"),
+        const isVp = member.identity === own.vicePresident;
+        const isCaptain = member.identity === own.captain;
+        const isSteward = member.identity === own.steward;
+        menu.append(
+          button(isVp ? "Remove Vice President" : "Make Vice President", () => ask(
+            isVp ? `Remove ${member.name} as Vice President?` : `Make ${member.name} Vice President?`,
+            isVp ? "They will remain a member." : "Can start battles, manage requests, and upgrade the Guild Hall. Replaces your current Vice President.",
+            isVp ? "Remove role" : "Appoint", { kind: "vicePresident", identity: member.identity, enabled: !isVp }), "quiet"),
+          button(isCaptain ? "Remove Captain" : "Make Captain", () => ask(
+            isCaptain ? `Remove ${member.name} as Captain?` : `Make ${member.name} Captain?`,
+            isCaptain ? "They will remain a member." : "Can start guild battles and pick the Weekly Bonus. Replaces your current Captain.",
+            isCaptain ? "Remove role" : "Appoint", { kind: "officer", identity: member.identity, role: "captain", enabled: !isCaptain }), "quiet"),
+          button(isSteward ? "Remove Steward" : "Make Steward", () => ask(
+            isSteward ? `Remove ${member.name} as Steward?` : `Make ${member.name} Steward?`,
+            isSteward ? "They will remain a member." : "Can manage join requests and upgrade the Guild Hall. Replaces your current Steward.",
+            isSteward ? "Remove role" : "Appoint", { kind: "officer", identity: member.identity, role: "steward", enabled: !isSteward }), "quiet"),
           button("Make President", () => ask(`Make ${member.name} President?`, "You will become a member.", "Make President", { kind: "transfer", identity: member.identity }), "quiet"),
           button("Remove member", () => ask(`Remove ${member.name}?`, "They will be removed from your guild.", "Remove member", { kind: "kick", identity: member.identity }), "danger"));
         parent.append(menu);
@@ -278,23 +306,29 @@ export function createGuildPanel(options: Options) {
     const own = snapshot!.guild!;
     const leadership = element("section", undefined, "guild-leadership");
     leadership.setAttribute("aria-label", "Guild leadership");
-    const president = own.members.find(member => member.identity === own.leader);
     const offices = element("div", undefined, "guild-offices");
+    const president = own.members.find(member => member.identity === own.leader);
     const vice = own.members.find(member => member.identity === own.vicePresident);
-    if (vice) renderMember(offices, vice, "vice");
-    else {
-      const vacancy = element("div", undefined, "guild-office-vacancy");
-      vacancy.append(element("span", "+", "guild-office-placeholder"), element("strong", "Vice President"), element("span", "Vacant"));
-      offices.append(vacancy);
-    }
+    const captain = own.members.find(member => member.identity === own.captain);
+    const steward = own.members.find(member => member.identity === own.steward);
     if (president) renderMember(offices, president, "president");
-    for (let i = 0; i < 2; i++) {
-      const reserved = element("div", undefined, "guild-office-vacancy guild-office-vacancy--future");
-      reserved.append(element("span", "+", "guild-office-placeholder"), element("span", "Future role"));
-      offices.append(reserved);
+    for (const [role, title, holder] of [
+      ["vice", "Vice President", vice],
+      ["captain", "Captain", captain],
+      ["steward", "Steward", steward],
+    ] as const) {
+      if (holder) renderMember(offices, holder, role);
+      else {
+        const vacancy = element("div", undefined, "guild-office-vacancy");
+        const vacancyCopy = element("div", undefined, "guild-row-copy");
+        vacancyCopy.append(element("strong", title), element("span", "Vacant"));
+        vacancy.append(element("span", "+", "guild-office-placeholder"), vacancyCopy);
+        offices.append(vacancy);
+      }
     }
     leadership.append(offices); body.append(leadership);
-    const members = own.members.filter(member => member !== president && member !== vice).sort((a, b) => a.name.localeCompare(b.name));
+    const officeHolders = new Set([president, vice, captain, steward].filter(Boolean));
+    const members = own.members.filter(member => !officeHolders.has(member)).sort((a, b) => a.name.localeCompare(b.name));
     heading(body, "Members", `${own.members.length}/${GUILD_MEMBER_LIMIT}`);
     const roster = element("div", undefined, "guild-list guild-roster"); body.append(roster);
     members.forEach(member => renderMember(roster, member));
@@ -326,15 +360,23 @@ export function createGuildPanel(options: Options) {
       if (own.rallyActive) rankMeta.append(element("span", "Rally +10%", "guild-rally-tag"));
       copy.append(rankMeta);
     }
+    const metaExtras: string[] = [];
+    if (own.trophies && own.trophies.totalBattles > 0) {
+      metaExtras.push(`Best: ${own.trophies.bestRankLabel} · ${own.trophies.totalWins}W–${own.trophies.totalBattles - own.trophies.totalWins}L`);
+    }
+    if (own.weeklyBonus?.activeLabel) {
+      metaExtras.push(`Bonus: ${own.weeklyBonus.activeLabel}`);
+    }
+    if (metaExtras.length) copy.append(element("p", metaExtras.join(" · "), "guild-trophy-line"));
     const badge = element("div", undefined, "guild-badge-edit");
     badge.append(mark(own.name, "guild-mark", own.emblem, own.rank));
-    if (canStartBattles()) {
+    if (canEditBadge()) {
       const pencil = button("✎", () => { choosingEmblem = !choosingEmblem; render(); }, "icon", false, "edit-badge");
       pencil.classList.add("guild-badge-pencil"); pencil.setAttribute("aria-label", "Change guild badge");
       pencil.setAttribute("aria-expanded", String(choosingEmblem)); badge.append(pencil);
     }
     identity.append(badge, copy); body.append(identity);
-    if (choosingEmblem && canStartBattles()) {
+    if (choosingEmblem && canEditBadge()) {
       const picker = element("div", undefined, "guild-badge-picker");
       picker.setAttribute("aria-label", "Choose guild badge");
       const activeEmblem = guildEmblemFor(own.name, own.emblem);
@@ -369,7 +411,7 @@ export function createGuildPanel(options: Options) {
     }
     renderMembers(body);
     const settings = element("details", undefined, "guild-disclosure"); settings.append(element("summary", "Guild options"));
-    if (canStartBattles()) {
+    if (canManageAdmissions()) {
       const modes = element("div", undefined, "guild-admission-options"); modes.setAttribute("aria-label", "Guild admission");
       for (const [label, action] of [["Open", "open"], ["Request Only", "requestOnly"]] as const) {
         const choice = button(label, () => act({ kind: "admission", action }), "secondary");
@@ -438,18 +480,50 @@ export function createGuildPanel(options: Options) {
         applyPortrait: applyProfileIcon,
         onDraftChange: next => { warDraft = next; render(); },
         onSave: draft => act({ kind: "warSetup", ...draft }),
+        onDonateSupply: oreId => act({ kind: "donateSupply", oreId }),
+        onSelectWeeklyBonus: bonusId => act({ kind: "weeklyBonus", bonusId }),
       });
-    } else if (view === "history") renderReports(body);
-    else {
-      heading(body, "Choose an opponent", `${own.attacksRemaining} attacks left · Matched by Rank & Size · Resets 00:00 UTC`);
-      if (own.rallyActive) body.append(element("p", "Rally active: +10% HP & DMG in your next battle.", "guild-callout"));
-      if (!canStartBattles()) body.append(element("p", "Only the President or Vice President can challenge.", "guild-callout"));
-      else if (!own.attacksRemaining) body.append(element("p", "All attacks used. More at 00:00 UTC.", "guild-callout"));
-      else {
-        const readyAt = Math.max(...own.members.map(member => date(member.eligibleAt).getTime()));
-        if (readyAt > now()) body.append(element("p", `Ready ${new Date(readyAt).toLocaleString()}.`, "guild-callout"));
+    } else {
+      if (own.skirmish) {
+        const sk = own.skirmish;
+        const target = snapshot!.directory.find(entry => entry.id !== own.id && entry.members > 0);
+        const skRow = element("div", undefined, "guild-row guild-skirmish-row");
+        const skCopy = element("div", undefined, "guild-row-copy");
+        if (sk.usedToday && sk.lastSkirmish) {
+          const outcomeWord = sk.lastSkirmish.outcome === "VICTORY" ? "Victory" : sk.lastSkirmish.outcome === "DRAW" ? "Draw" : "Defeat";
+          skCopy.append(
+            element("strong", `Daily Skirmish (3v3) · ${outcomeWord}`),
+            element("span", `vs ${sk.lastSkirmish.opponentName} · +${sk.lastSkirmish.seals} Seals · Guild pts ${sk.guildScoreToday}/${sk.guildScoreCap} today`),
+          );
+          skRow.append(skCopy, button("Replay", () => {
+            try {
+              const parsed = JSON.parse(sk.lastSkirmish!.reportJson) as GuildReport;
+              if (isWholeGuildBattle(parsed.result)) { activeReplay = parsed; replayFromChat = false; render(); }
+            } catch { /* ignore */ }
+          }, "secondary", false, "replay-skirmish"));
+        } else {
+          skCopy.append(
+            element("strong", "Daily Skirmish (3v3)"),
+            element("span", `+12 Seals win · +5 loss · No Rating change · Guild pts ${sk.guildScoreToday}/${sk.guildScoreCap} today`),
+          );
+          skRow.append(skCopy, button("Skirmish", () => {
+            if (target) act({ kind: "skirmish", opponentGuildId: target.id });
+          }, "primary", !target, "daily-skirmish"));
+        }
+        body.append(skRow);
       }
-      renderDirectory(body, true);
+      if (view === "history") renderReports(body);
+      else {
+        heading(body, "Choose an opponent", `${own.attacksRemaining} attacks left · Matched by Rank & Size · Resets 00:00 UTC`);
+        if (own.rallyActive) body.append(element("p", "Rally active: +10% HP & DMG in your next battle.", "guild-callout"));
+        if (!canStartBattles()) body.append(element("p", "Only the President, Vice President, or Captain can start guild battles.", "guild-callout"));
+        else if (!own.attacksRemaining) body.append(element("p", "All attacks used. More at 00:00 UTC.", "guild-callout"));
+        else {
+          const readyAt = Math.max(...own.members.map(member => date(member.eligibleAt).getTime()));
+          if (readyAt > now()) body.append(element("p", `Ready ${new Date(readyAt).toLocaleString()}.`, "guild-callout"));
+        }
+        renderDirectory(body, true);
+      }
     }
     const rules = element("details", undefined, "guild-disclosure"); rules.append(element("summary", "How battles work"),
       element("p", "Every member joins one battle using their chosen Build, Weapon Skills, Active Cards, Arrows, Reflect, and move speed. Weapon matchups: Bows > Staffs > Swords > Bows (±15% DMG); Daggers are neutral. Eliminate the other guild to win; at 60 seconds, remaining team health percentage breaks the tie."),

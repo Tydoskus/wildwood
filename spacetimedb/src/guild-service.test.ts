@@ -397,7 +397,7 @@ describe("guild join requests", () => {
     expect(f.run(9, ctx => f.service.snapshot(ctx)).pendingRequest?.guildId).toBe(String(guildId));
     expect(f.run(1, ctx => f.service.snapshot(ctx)).guild?.requests).toHaveLength(1);
     expect(f.run(2, ctx => f.service.snapshot(ctx)).guild?.requests).toHaveLength(1);
-    expect(() => f.run(2, ctx => f.service.admission(ctx, "accept", guildId, identity(9)))).toThrow("President or Vice President");
+    expect(() => f.run(2, ctx => f.service.admission(ctx, "accept", guildId, identity(9)))).toThrow("President, Vice President, or Steward");
     f.run(1, ctx => f.service.setVicePresident(ctx, identity(2), true));
     f.run(2, ctx => f.service.admission(ctx, "accept", guildId, identity(9), "Welcome aboard!"));
     expect([...f.db.playerMail.identity.filter(identity(9))][0].body).toContain("Welcome aboard!");

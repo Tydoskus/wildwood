@@ -3,6 +3,7 @@ import { moderatePublicChatMessage } from "./chat-moderation";
 import { GUILD_MEMBER_LIMIT } from "../../shared/guilds";
 import { SenderError, t } from "spacetimedb/server";
 import { guildTables } from "./guild-tables";
+import { isGuildSteward } from "./guild-coop";
 import type { ModuleReducerCtx as Ctx } from "./index";
 import type { Identity } from "spacetimedb";
 
@@ -10,7 +11,9 @@ export const guildRequestOnly = (ctx: Ctx, guildId: bigint) => ctx.db.guildAdmis
 export function requireGuildOfficer(ctx: Ctx) {
   const member = ctx.db.guildMember.identity.find(ctx.sender);
   const guild = member && ctx.db.guild.id.find(member.guildId);
-  if (!guild || (!guild.leader.equals(ctx.sender) && !member?.vicePresident)) throw new SenderError("Only the President or Vice President can manage guild requests.");
+  if (!guild || (!guild.leader.equals(ctx.sender) && !member?.vicePresident && !isGuildSteward(ctx, ctx.sender))) {
+    throw new SenderError("Only the President, Vice President, or Steward can manage guild requests.");
+  }
   return guild;
 }
 export function guildAdmissionAction(ctx: Ctx, action: string, guildId: bigint, applicant: Identity,
@@ -54,7 +57,7 @@ export function registerGuildJoinRequestView(spacetimedb: any) {
   return spacetimedb.view({ name: "my_guild_join_requests", public: true }, t.array(guildTables.guildJoinRequest.rowType), (ctx: any) => {
     const member = ctx.db.guildMember.identity.find(ctx.sender);
     const guild = member && ctx.db.guild.id.find(member.guildId);
-    if (!guild || (!guild.leader.equals(ctx.sender) && !member.vicePresident)) return [];
+    if (!guild || (!guild.leader.equals(ctx.sender) && !member.vicePresident && !isGuildSteward(ctx, ctx.sender))) return [];
     return [...ctx.db.guildJoinRequest.guildId.filter(guild.id)];
   });
 }

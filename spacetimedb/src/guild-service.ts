@@ -13,8 +13,15 @@ import {
   type GuildFighter, type GuildMemberWarSummary, type GuildSnapshot, type GuildStanding, type GuildWarSetupView,
 } from "../../shared/guilds";
 import { applyGuildRally, guildOpponentPreview } from "../../shared/guild-league";
+import { applyGuildSupplies } from "../../shared/guild-coop";
 import { isWholeGuildBattle } from "../../shared/guild-combat";
 import type { GuildCrossingSummary } from "../../shared/guild-crossing";
+import {
+  clearGuildOfficer, deleteGuildCoopState, donateGuildSupplyFor, guildOfficersOf,
+  guildSkirmishViewFor, guildSuppliesViewFor, guildSupplyTotalsFor, guildTrophyViewFor,
+  guildWeeklyBonusViewFor, isGuildCaptain, mergeGuildCoopAccount, recordGuildBattleTrophy,
+  removeGuildCoopAccount, runGuildSkirmishFor, setGuildOfficerFor, setGuildWeeklyBonusFor,
+} from "./guild-coop";
 import {
   buyGuildShopItemFor, claimGuildWeeklyRewardFor, deleteGuildLeague,
   guildLeagueInfo, guildSealsFor, guildShopViewFor, guildWeeklyRewardViewFor,
@@ -114,10 +121,16 @@ function anonymizeAccountReports(ctx: Ctx, identity: Identity) {
 }
 /** `onRemoved` hears of every member who goes, and whether the guild went with them (guild-hall.ts sends them out of its hall). */
 type MemberRemoved = (ctx: Ctx, identity: Identity, guildId: bigint, guildDeleted: boolean) => void;
+function weekBattlesCount(ctx: Ctx, guild: Guild) {
+  const row = ctx.db.guildLeague?.guildId.find(guild.id);
+  const leagueBattles = row && row.activeWeek === guild.week ? row.activeWeekBattles : 0;
+  return Math.max(guild.battles, leagueBattles);
+}
 function removeMember(ctx: Ctx, member: Member, onRemoved?: MemberRemoved) {
   const guild = ctx.db.guild.id.find(member.guildId);
   const deleted = Boolean(guild) && guild!.members <= 1;
   ctx.db.guildMember.identity.delete(member.identity);
+  clearGuildOfficer(ctx, member.identity);
   // Kept so a change of heart this week costs nothing: see insertMember.
   const left = { identity: member.identity, guildId: member.guildId, joinedAt: member.joinedAt, leftWeek: questWeek(questDay(now(ctx))) };
   if (ctx.db.guildRejoin.identity.find(member.identity)) ctx.db.guildRejoin.identity.update(left); else ctx.db.guildRejoin.insert(left);
@@ -129,6 +142,7 @@ function removeMember(ctx: Ctx, member: Member, onRemoved?: MemberRemoved) {
   if (guild.members <= 1) {
     ctx.db.guild.id.delete(guild.id);
     deleteGuildLeague(ctx, guild.id);
+    deleteGuildCoopState(ctx, guild.id);
     ctx.db.guildAdmissionPolicy.guildId.delete(guild.id);
     for (const row of ctx.db.guildJoinRequest.guildId.filter(guild.id)) ctx.db.guildJoinRequest.identity.delete(row.identity);
     for (const row of ctx.db.socialGuildInvite.guildId.filter(guild.id)) ctx.db.socialGuildInvite.id.delete(row.id);
@@ -146,7 +160,10 @@ function removeMember(ctx: Ctx, member: Member, onRemoved?: MemberRemoved) {
   if (guild.leader.equals(member.identity) && remaining[0].vicePresident) {
     ctx.db.guildMember.identity.update({ ...remaining[0], vicePresident: false });
   }
-  if (guild.leader.equals(member.identity)) for (const row of ctx.db.socialGuildInvite.guildId.filter(guild.id)) ctx.db.socialGuildInvite.id.delete(row.id);
+  if (guild.leader.equals(member.identity)) {
+    clearGuildOfficer(ctx, remaining[0].identity);
+    for (const row of ctx.db.socialGuildInvite.guildId.filter(guild.id)) ctx.db.socialGuildInvite.id.delete(row.id);
+  }
   writeRanking(ctx, updated);
 }
 function validateFighter(fighter: DuelFighter) {
@@ -244,6 +261,7 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
       if (!member || member.guildId !== guild.id) fail("Choose a member of your guild.");
       ctx.db.guild.id.update({ ...guild, leader: identity });
       if (member.vicePresident) ctx.db.guildMember.identity.update({ ...member, vicePresident: false });
+      clearGuildOfficer(ctx, identity);
       for (const row of ctx.db.socialGuildInvite.guildId.filter(guild.id)) ctx.db.socialGuildInvite.id.delete(row.id);
     },
     setVicePresident(ctx: Ctx, identity: Identity, enabled: boolean) {
@@ -251,17 +269,50 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
       const member = ctx.db.guildMember.identity.find(identity);
       if (!member || member.guildId !== guild.id) fail("Choose a member of your guild.");
       if (guild.leader.equals(identity)) fail("The President cannot also be Vice President.");
-      if (enabled) for (const previous of members(ctx, guild.id)) {
-        if (previous.vicePresident && !previous.identity.equals(identity)) {
-          ctx.db.guildMember.identity.update({ ...previous, vicePresident: false });
+      if (enabled) {
+        clearGuildOfficer(ctx, identity);
+        for (const previous of members(ctx, guild.id)) {
+          if (previous.vicePresident && !previous.identity.equals(identity)) {
+            ctx.db.guildMember.identity.update({ ...previous, vicePresident: false });
+          }
         }
       }
       ctx.db.guildMember.identity.update({ ...member, vicePresident: enabled });
     },
+    setOfficer(ctx: Ctx, identity: Identity, role: string, enabled: boolean) {
+      setGuildOfficerFor(ctx, identity, role, enabled);
+    },
+    donateSupply(ctx: Ctx, oreId: string) {
+      donateGuildSupplyFor(ctx, ctx.sender, oreId);
+    },
+    skirmish(ctx: Ctx, opponentId: bigint) {
+      runGuildSkirmishFor(ctx, {
+        identity: ctx.sender,
+        opponentId,
+        teamFor: (guildId, lineup) => team(ctx, guildId, lineup),
+        powerFor: (identity) => deps.powerFor?.(ctx, identity) ?? 0,
+        addGuildScore: (guildId, scoreGain) => {
+          const row = ctx.db.guild.id.find(guildId);
+          if (!row) return;
+          const updated = { ...currentGuild(ctx, row), score: currentGuild(ctx, row).score + scoreGain };
+          ctx.db.guild.id.update(updated);
+          writeRanking(ctx, updated);
+        },
+      });
+    },
+    setWeeklyBonus(ctx: Ctx, bonusId: string) {
+      const member = requireMember(ctx);
+      const stored = ctx.db.guild.id.find(member.guildId) ?? fail("Guild no longer exists.");
+      const guild = currentGuild(ctx, stored);
+      const league = guildLeagueInfo(ctx, guild.id, guild.members);
+      setGuildWeeklyBonusFor(ctx, ctx.sender, bonusId, weekBattlesCount(ctx, guild), league.rank);
+    },
     challenge(ctx: Ctx, opponentId: bigint) {
       const member = requireMember(ctx);
       const stored = ctx.db.guild.id.find(member.guildId) ?? fail("Guild no longer exists.");
-      if (!stored.leader.equals(ctx.sender) && !member.vicePresident) fail("Only the President or Vice President can start battles.");
+      if (!stored.leader.equals(ctx.sender) && !member.vicePresident && !isGuildCaptain(ctx, ctx.sender)) {
+        fail("Only the President, Vice President, or Captain can start battles.");
+      }
       const guild = currentGuild(ctx, stored);
       if (guild.id === opponentId) fail("Challenge another guild.");
       const opponent = ctx.db.guild.id.find(opponentId) ?? fail("That guild no longer exists.");
@@ -280,8 +331,14 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
       const defenderRoster = members(ctx, opponent.id);
       const attackerLeague = guildLeagueInfo(ctx, guild.id, actors.length);
       const defenderLeague = guildLeagueInfo(ctx, opponent.id, defenderRoster.length);
-      const attacking = applyGuildRally(team(ctx, guild.id, actors), attackerLeague.rallyActive);
-      const defending = applyGuildRally(team(ctx, opponent.id, defenderRoster), defenderLeague.rallyActive);
+      const attacking = applyGuildSupplies(
+        applyGuildRally(team(ctx, guild.id, actors), attackerLeague.rallyActive),
+        guildSupplyTotalsFor(ctx, guild.id, guild.week),
+      );
+      const defending = applyGuildSupplies(
+        applyGuildRally(team(ctx, opponent.id, defenderRoster), defenderLeague.rallyActive),
+        guildSupplyTotalsFor(ctx, opponent.id, guild.week),
+      );
       const participatingIdentities = new Map([...actors, ...defenderRoster]
         .map(member => [key(member.identity), member.identity]));
       const result = resolveGuildBattle(attacking, defending);
@@ -294,6 +351,8 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
         attackerRally: attackerLeague.rallyActive,
         defenderRally: defenderLeague.rallyActive,
       });
+      recordGuildBattleTrophy(ctx, guild.id, guildLeagueInfo(ctx, guild.id, actors.length).rank, result.outcome === "VICTORY");
+      recordGuildBattleTrophy(ctx, opponent.id, guildLeagueInfo(ctx, opponent.id, defenderRoster.length).rank, result.outcome === "DEFEAT");
       for (const member of actors) ctx.db.guildAccount.identity.update({ ...account(ctx, member.identity), lastAttackDay: day, attackGuild: guild.id });
       const updated = { ...guild, attacks: guild.attacks + 1, opponents: JSON.stringify([...opponents, String(opponentId)]),
         score: guild.score + (result.outcome === "VICTORY" ? 3 : result.outcome === "DRAW" ? 1 : 0),
@@ -371,9 +430,13 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
       const stored = ctx.db.guild.id.find(guildId) ?? fail("Guild no longer exists.");
       const guild = currentGuild(ctx, stored), roster = members(ctx, guildId);
       const league = guildLeagueInfo(ctx, guild.id, roster.length);
+      const officers = guildOfficersOf(ctx, guild.id);
       return { id: String(guild.id), name: guild.name, emblem: guild.emblem, requestOnly: guildRequestOnly(ctx, guild.id), leader: key(guild.leader), score: guild.score,
         rating: league.rating, rank: league.rank, sizeGroup: league.sizeGroup,
         vicePresident: roster.find(row => row.vicePresident)?.identity.toHexString() ?? null,
+        captain: officers.captain,
+        steward: officers.steward,
+        trophies: guildTrophyViewFor(ctx, guild.id, league.rank),
         members: roster.map(row => {
           const profile = deps.profileFor?.(ctx, row.identity);
           return { identity: key(row.identity), name: profile?.displayName ?? row.name,
@@ -434,12 +497,21 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
         weeklyReward: guildWeeklyRewardViewFor(ctx, ctx.sender, guild?.id ?? null),
         shop: guildShopViewFor(ctx, ctx.sender),
         pendingRequest: (() => { const row = ctx.db.guildJoinRequest.identity.find(ctx.sender); return row ? { guildId: String(row.guildId), name: ctx.db.guild.id.find(row.guildId)?.name ?? "Guild" } : null; })(),
-        guild: guild ? { id: String(guild.id), name: guild.name, emblem: guild.emblem, requestOnly: guildRequestOnly(ctx, guild.id), leader: key(guild.leader),
+        guild: guild ? (() => {
+          const officers = guildOfficersOf(ctx, guild.id);
+          const canChooseBonus = guild.leader.equals(ctx.sender) || Boolean(member?.vicePresident) || isGuildCaptain(ctx, ctx.sender);
+          return { id: String(guild.id), name: guild.name, emblem: guild.emblem, requestOnly: guildRequestOnly(ctx, guild.id), leader: key(guild.leader),
           vicePresident: roster.find(row => row.vicePresident)?.identity.toHexString() ?? null,
+          captain: officers.captain,
+          steward: officers.steward,
           attacksRemaining: GUILD_DAILY_ATTACKS - guild.attacks, score: guild.score,
           rating: ownLeague!.rating, rank: ownLeague!.rank, sizeGroup: ownLeague!.sizeGroup,
           lossStreak: ownLeague!.lossStreak, rallyActive: ownLeague!.rallyActive,
           totalPower: totalPower(guild.id),
+          supplies: guildSuppliesViewFor(ctx, ctx.sender, guild.id),
+          skirmish: guildSkirmishViewFor(ctx, ctx.sender, guild.id),
+          weeklyBonus: guildWeeklyBonusViewFor(ctx, guild.id, weekBattlesCount(ctx, guild), canChooseBonus),
+          trophies: guildTrophyViewFor(ctx, guild.id, ownLeague!.rank),
           requests: [...ctx.db.guildJoinRequest.guildId.filter(guild.id)].sort((a, b) => a.requestedAt < b.requestedAt ? -1 : 1).map(row => ({
             identity: key(row.identity), name: deps.profileFor?.(ctx, row.identity)?.displayName ?? deps.fighterFor(ctx, row.identity).name,
             power: memberPower(row.identity), prestige: deps.prestigeFor?.(ctx, row.identity) ?? 0,
@@ -457,7 +529,8 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
           }),
           questCollect: deps.questCollect?.(ctx, ctx.sender) ?? null,
           crossing: deps.crossingFor?.(ctx, ctx.sender, guild.id, roster.length) ?? null,
-          warSetup: deps.warSetupViewFor?.(ctx, ctx.sender) ?? null } : null,
+          warSetup: deps.warSetupViewFor?.(ctx, ctx.sender) ?? null };
+        })() : null,
         directory, nextPage, standings: cache?.week === week ? JSON.parse(cache.entries) : [],
         battles: guild ? [...ctx.db.guildBattleReport.guildId.filter(guild.id)]
           .sort((a, b) => a.sequence > b.sequence ? -1 : 1).map(row => {
@@ -473,6 +546,7 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
       ctx.db.guildAccount.identity.delete(identity);
       deps.removeWarSetup?.(ctx, identity);
       removeGuildLeagueAccount(ctx, identity);
+      removeGuildCoopAccount(ctx, identity);
     },
     mergeGuest(ctx: Ctx, guest: Identity, accountIdentity: Identity) {
       const pending = ctx.db.guildJoinRequest.identity.find(guest);
@@ -513,6 +587,7 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
       }
       deps.mergeWarSetup?.(ctx, guest, accountIdentity);
       mergeGuildLeagueAccount(ctx, guest, accountIdentity);
+      mergeGuildCoopAccount(ctx, guest, accountIdentity);
       ctx.db.playerNameTag.identity.delete(guest);
       syncGuildTag(ctx, accountIdentity);
     },
