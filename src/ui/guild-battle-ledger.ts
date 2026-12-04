@@ -2,18 +2,11 @@ import {
   GUILD_DOCTRINE_META, GUILD_FORMATION_META,
   type GuildBattleLedger, type GuildBattleLedgerEntry,
 } from "../../shared/guild-war";
-import { itemDefinition } from "../../shared/items";
 import { formatCompactNumber } from "./number-format";
 
-function shortWeapon(itemId: string | undefined) {
-  if (!itemId) return "";
-  return itemDefinition(itemId)?.name ?? "";
-}
-
 /**
- * Renders the Post-Battle Breakdown & MVP Ledger inside a guild battle replay:
- * MVP highlight, team totals, and sortable per-fighter Damage, Mitigated/Reflected,
- * Healing/Shields, and Knockouts.
+ * Post-Battle Stats & MVP Breakdown matching WildStat's native Guild window aesthetic:
+ * solid beveled controls, hairline rows, crisp outlined numbers, and tabbed teams for phones.
  */
 export function renderGuildBattleLedger(
   doc: Document,
@@ -29,92 +22,83 @@ export function renderGuildBattleLedger(
   };
 
   const root = el("section", undefined, "guild-ledger");
-  root.setAttribute("aria-label", "Battle breakdown");
+  root.setAttribute("aria-label", "Battle stats");
 
-  // 1. MVP Spotlight Banner.
+  // 1. Clean MVP Headline Bar (no soft neon gradient card).
   const mvp = ledger.entries[ledger.mvpIndex];
   if (mvp) {
-    const guildTag = mvp.side === "attacker" ? names[0] : names[1];
-    const mvpBox = el("div", undefined, "guild-ledger-mvp");
-    const badge = el("span", "MVP", "guild-ledger-mvp-badge");
-    const copy = el("div", undefined, "guild-ledger-mvp-copy");
-    const subParts = [
-      `[${guildTag}]`,
-      GUILD_FORMATION_META[mvp.formation].label,
-      GUILD_DOCTRINE_META[mvp.doctrine].label,
-      shortWeapon(mvp.weaponItem),
-    ].filter(Boolean);
-    copy.append(
-      el("strong", mvp.name),
-      el("span", subParts.join(" · ")),
+    const tag = mvp.side === "attacker" ? names[0] : names[1];
+    const bar = el("div", undefined, "guild-ledger-mvp");
+    bar.append(
+      el("span", "MVP", "guild-ledger-mvp-badge"),
+      el("strong", `${mvp.name} [${tag}]`),
+      el("span", `${formatCompactNumber(mvp.damageDealt)} DMG · ${mvp.knockouts} KO`, "guild-ledger-mvp-stat"),
     );
-    const statLine = el("div", undefined, "guild-ledger-mvp-stats");
-    statLine.append(
-      el("span", `${formatCompactNumber(mvp.damageDealt)} DMG`),
-      el("span", `${formatCompactNumber(mvp.mitigated + mvp.reflected)} MIT`),
-      el("span", `${formatCompactNumber(mvp.healing)} HEAL`),
-      el("span", `${mvp.knockouts} KO${mvp.knockouts === 1 ? "" : "s"}`),
-    );
-    mvpBox.append(badge, copy, statLine);
-    root.append(mvpBox);
+    root.append(bar);
   }
 
-  // 2. Team Totals Summary Row.
-  const totals = el("div", undefined, "guild-ledger-totals");
-  for (const [side, label, sum] of [
-    ["attacker", `[${names[0]}]${outcome === "VICTORY" ? " · Winner" : ""}`, ledger.attackerTotals],
-    ["defender", `[${names[1]}]${outcome === "DEFEAT" ? " · Winner" : ""}`, ledger.defenderTotals],
-  ] as const) {
-    const box = el("div", undefined, `guild-ledger-team-total guild-ledger-team-total--${side}`);
-    box.append(
-      el("strong", label),
-      el("span", `DMG ${formatCompactNumber(sum.damageDealt)} · MIT ${formatCompactNumber(sum.mitigated + sum.reflected)} · HEAL ${formatCompactNumber(sum.healing)} · ${sum.knockouts} KO`),
-    );
-    totals.append(box);
-  }
-  root.append(totals);
+  // 2. Team Switcher Tabs (keeps the table crisp and readable on narrow phone screens).
+  let activeSide: "attacker" | "defender" = outcome === "DEFEAT" ? "defender" : "attacker";
+  const tabs = el("div", undefined, "guild-battle-tabs guild-ledger-tabs");
+  const body = el("div", undefined, "guild-ledger-body");
 
-  // 3. Per-Side Fighter Breakdown Tables.
-  const renderTeamTable = (side: "attacker" | "defender", label: string) => {
+  const renderSide = () => {
+    const sum = activeSide === "attacker" ? ledger.attackerTotals : ledger.defenderTotals;
     const rows: GuildBattleLedgerEntry[] = ledger.entries
-      .filter(entry => entry.side === side)
+      .filter(entry => entry.side === activeSide)
       .sort((a, b) => Number(b.mvp) - Number(a.mvp) || b.damageDealt - a.damageDealt || b.knockouts - a.knockouts);
-    const card = el("div", undefined, "guild-ledger-team");
-    card.append(el("h4", `[${label}]`));
+
+    const summary = el("div", undefined, "guild-ledger-summary");
+    summary.append(
+      el("span", `DMG ${formatCompactNumber(sum.damageDealt)}`),
+      el("span", `MIT ${formatCompactNumber(sum.mitigated + sum.reflected)}`),
+      el("span", `HEAL ${formatCompactNumber(sum.healing)}`),
+      el("span", `${sum.knockouts} KO`),
+    );
+
     const table = el("table", undefined, "guild-ledger-table");
     const thead = el("thead");
     const hr = el("tr");
-    for (const col of ["Fighter", "Damage", "Mit / Ref", "Heal / Shd", "KO"]) hr.append(el("th", col));
+    for (const col of ["Player", "DMG", "MIT", "HEAL", "KO"]) hr.append(el("th", col));
     thead.append(hr);
     table.append(thead);
+
     const tbody = el("tbody");
     for (const entry of rows) {
       const tr = el("tr", undefined, `${entry.mvp ? "is-mvp " : ""}${entry.survived ? "is-alive" : "is-ko"}`);
-      const fighterCell = el("td", undefined, "guild-ledger-fighter");
-      const titleRow = el("div", undefined, "guild-ledger-fighter-name");
-      titleRow.append(el("strong", entry.name));
-      if (entry.mvp) titleRow.append(el("span", "MVP", "guild-ledger-mvp-pill"));
-      const metaRow = el("span", `${GUILD_FORMATION_META[entry.formation].short} · ${GUILD_DOCTRINE_META[entry.doctrine].label}`, "guild-ledger-fighter-meta");
-      fighterCell.append(titleRow, metaRow);
-      const mitText = entry.reflected > 0
-        ? `${formatCompactNumber(entry.mitigated)} / ${formatCompactNumber(entry.reflected)}`
-        : formatCompactNumber(entry.mitigated);
+      const cell = el("td", undefined, "guild-ledger-fighter");
+      const name = el("strong", entry.mvp ? `★ ${entry.name}` : entry.name);
+      const sub = el("span", `${GUILD_FORMATION_META[entry.formation].short} · ${GUILD_DOCTRINE_META[entry.doctrine].label}`, "guild-ledger-fighter-meta");
+      cell.append(name, sub);
       tr.append(
-        fighterCell,
+        cell,
         el("td", formatCompactNumber(entry.damageDealt)),
-        el("td", mitText),
+        el("td", formatCompactNumber(entry.mitigated + entry.reflected)),
         el("td", formatCompactNumber(entry.healing)),
         el("td", String(entry.knockouts)),
       );
       tbody.append(tr);
     }
     table.append(tbody);
-    card.append(table);
-    return card;
+    body.replaceChildren(summary, table);
   };
 
-  const teams = el("div", undefined, "guild-ledger-teams");
-  teams.append(renderTeamTable("attacker", names[0]), renderTeamTable("defender", names[1]));
-  root.append(teams);
+  for (const [side, label] of [
+    ["attacker", `[${names[0]}]${outcome === "VICTORY" ? " · Win" : ""}`],
+    ["defender", `[${names[1]}]${outcome === "DEFEAT" ? " · Win" : ""}`],
+  ] as const) {
+    const btn = el("button", label, "guild-button guild-button--quiet");
+    btn.type = "button";
+    btn.setAttribute("aria-pressed", String(activeSide === side));
+    btn.addEventListener("click", () => {
+      activeSide = side;
+      for (const child of tabs.children) child.setAttribute("aria-pressed", String(child === btn));
+      renderSide();
+    });
+    tabs.append(btn);
+  }
+
+  renderSide();
+  root.append(tabs, body);
   return root;
 }
