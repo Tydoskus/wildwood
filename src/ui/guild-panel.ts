@@ -121,7 +121,7 @@ export function createGuildPanel(options: Options) {
       snapshot = next;
       if (action?.kind === "collectQuests") notice = "Collected. They are on your Quest Board in the Town Inn.";
       if (action?.kind === "shareBattle") notice = "Shared to the Guilds chat.";
-      if (action?.kind === "warSetup") { warDraft = null; notice = "War setup saved."; }
+      if (action?.kind === "warSetup") { warDraft = null; notice = "Battle setup saved."; }
       if (action?.kind === "admission") notice = action.action === "request" ? "Join request sent." : action.action === "cancel" ? "Request cancelled." : action.action === "accept" ? "Member accepted." : action.action === "decline" ? "Request declined." : "Guild admission updated.";
       clockOffset = date(next.serverNow).getTime() - Date.now();
       if (action?.kind === "create" || action?.kind === "join" || action?.kind === "leave") {
@@ -384,7 +384,7 @@ export function createGuildPanel(options: Options) {
     const view = battleView ?? (canStartBattles() ? "opponents" : "history");
     const tabs = element("div", undefined, "guild-battle-tabs");
     tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "Guild battles");
-    for (const [key, label] of [["war", "War setup"], ["opponents", "Find opponent"], ["history", "Battle history"]] as const) {
+    for (const [key, label] of [["war", "Setup"], ["opponents", "Opponents"], ["history", "History"]] as const) {
       const tab = button(label, () => { battleView = key; render(); }, "quiet", false, `battle-${key}`);
       tab.setAttribute("aria-pressed", String(view === key)); tabs.append(tab);
     }
@@ -410,8 +410,8 @@ export function createGuildPanel(options: Options) {
       renderDirectory(body, true);
     }
     const rules = element("details", undefined, "guild-disclosure"); rules.append(element("summary", "How battles work"),
-      element("p", "Every member joins one simultaneous battle using their War Build, Formation Row, Battle Doctrine, Weapon Skills, Active Cards, Crafted Arrows, Reflect, and movement speed. Eliminate the opposing guild to win; at 60 seconds, remaining team health percentage breaks the tie."),
-      element("p", "Your strongest weekly combat snapshot is preserved automatically if you Prestige mid-week. Your guild gets 3 attacks a day, once per opponent: 3 weekly points for a victory, 1 for a draw.")); body.append(rules);
+      element("p", "Every member joins one battle using their chosen Build, Position, Target, Weapon Skills, Active Cards, Arrows, Reflect, and move speed. Eliminate the other guild to win; at 60 seconds, remaining team health percentage breaks the tie."),
+      element("p", "Your strongest stats this week stay saved if you Prestige. Your guild gets 3 attacks a day, once per opponent: 3 points for a win, 1 for a draw.")); body.append(rules);
   }
   /** Weekly quest points: what this guild has this week, what it pays, and how every guild stands. */
   function hint(parent: HTMLElement, text: string) { parent.append(element("p", text, "guild-quest-hint")); }

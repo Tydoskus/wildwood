@@ -57,24 +57,24 @@ export function renderGuildWarSetup(parent: HTMLElement, options: WarSetupOption
     return node;
   };
 
-  // 1. Weekly Snapshot & Prestige-Safe Protection Banner.
+  // 1. Weekly Snapshot Banner.
   const banner = el("section", undefined, `guild-war-snapshot${serverSetup?.usingWeeklyPeak ? " is-peak" : ""}`);
   const snapTitle = serverSetup?.usingWeeklyPeak
-    ? `Prestige-safe weekly peak active · ${formatCompactNumber(serverSetup.snapshotPower)} Power`
-    : `Weekly War Snapshot · ${formatCompactNumber(serverSetup?.snapshotPower ?? 0)} Power`;
+    ? `Weekly Peak Saved · ${formatCompactNumber(serverSetup.snapshotPower)} Power`
+    : `Battle Power · ${formatCompactNumber(serverSetup?.snapshotPower ?? 0)}`;
   const snapSub = serverSetup?.usingWeeklyPeak
-    ? `Locked from ${serverSetup.snapshotLabel || "earlier this week"} (live ${formatCompactNumber(serverSetup.livePower)}). Prestiging mid-week will not weaken your guild.`
-    : `Fighting with ${serverSetup?.snapshotLabel || "Live Loadout"} (${weaponLabel(serverSetup?.weaponItem)}). Your highest weekly combat snapshot is preserved automatically if you Prestige.`;
+    ? `Kept from ${serverSetup.snapshotLabel || "earlier this week"} (live ${formatCompactNumber(serverSetup.livePower)}). Prestiging won't lower your guild stats this week.`
+    : `Using ${serverSetup?.snapshotLabel || "Current Gear"} (${weaponLabel(serverSetup?.weaponItem)}). Your strongest stats this week stay saved if you Prestige.`;
   banner.append(el("strong", snapTitle), el("p", snapSub));
   parent.append(banner);
 
-  // 2. War Build Picker (Live Loadout or any of the 10 Saved Builds).
+  // 2. Build Picker.
   const buildCard = el("section", undefined, "guild-war-section");
-  buildCard.append(el("h4", "War Build"), el("p", "Bind a Saved Build so farming gear never changes your guild battle loadout.", "guild-war-hint"));
+  buildCard.append(el("h4", "Build"));
   const select = el("select", undefined, "guild-war-select");
-  select.setAttribute("aria-label", "War Build");
+  select.setAttribute("aria-label", "Battle build");
   select.disabled = busy;
-  const liveOpt = el("option", "Live Loadout (current gear & cards)");
+  const liveOpt = el("option", "Current Gear");
   liveOpt.value = "-1";
   liveOpt.selected = current.buildSlot === -1;
   select.append(liveOpt);
@@ -90,9 +90,9 @@ export function renderGuildWarSetup(parent: HTMLElement, options: WarSetupOption
   buildCard.append(select);
   parent.append(buildCard);
 
-  // 3. 3-Row Formation + Flank Selector.
+  // 3. Position Selector.
   const formCard = el("section", undefined, "guild-war-section");
-  formCard.append(el("h4", "Formation Row"), el("p", "Choose where you deploy when the battle opens.", "guild-war-hint"));
+  formCard.append(el("h4", "Position"));
   const formGrid = el("div", undefined, "guild-war-choices");
   for (const key of GUILD_FORMATIONS) {
     const meta = GUILD_FORMATION_META[key];
@@ -107,9 +107,9 @@ export function renderGuildWarSetup(parent: HTMLElement, options: WarSetupOption
   formCard.append(formGrid);
   parent.append(formCard);
 
-  // 4. Battle Doctrine Selector.
+  // 4. Target Selector.
   const docCard = el("section", undefined, "guild-war-section");
-  docCard.append(el("h4", "Battle Doctrine"), el("p", "Controls who you prioritize once the clash begins.", "guild-war-hint"));
+  docCard.append(el("h4", "Target"));
   const docGrid = el("div", undefined, "guild-war-choices");
   for (const key of GUILD_DOCTRINES) {
     const meta = GUILD_DOCTRINE_META[key];
@@ -124,9 +124,9 @@ export function renderGuildWarSetup(parent: HTMLElement, options: WarSetupOption
   docCard.append(docGrid);
   parent.append(docCard);
 
-  // 5. Save / Refresh Action.
+  // 5. Save Action.
   const actions = el("div", undefined, "guild-war-actions");
-  const save = el("button", dirty ? "Save War Setup" : "Refresh War Snapshot", `guild-button guild-button--${dirty ? "primary" : "secondary"}`);
+  const save = el("button", dirty ? "Save" : "Update Snapshot", `guild-button guild-button--${dirty ? "primary" : "secondary"}`);
   save.type = "button";
   save.disabled = busy;
   save.dataset.focusKey = "save-war-setup";
@@ -134,9 +134,9 @@ export function renderGuildWarSetup(parent: HTMLElement, options: WarSetupOption
   actions.append(save);
   parent.append(actions);
 
-  // 6. Guild Formation Board (every guildmate grouped by formation row).
+  // 6. Guild Lineup.
   const rosterCard = el("section", undefined, "guild-war-section guild-war-roster");
-  rosterCard.append(el("h4", "Guild Lineup"), el("p", "How your guild deploys into battle.", "guild-war-hint"));
+  rosterCard.append(el("h4", "Lineup"));
   for (const rowKey of GUILD_FORMATIONS) {
     const inRow = own.members
       .filter(m => (m.warSetup?.formation ?? DEFAULT_GUILD_FORMATION) === rowKey)

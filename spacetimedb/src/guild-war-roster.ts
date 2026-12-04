@@ -101,7 +101,7 @@ function resolveLoadout(ctx: Ctx, identity: Identity, progress: any, buildSlot: 
       weapon,
       cardIds: activeCardIdsFor(ctx, identity),
       arrow: heldArrow,
-      label: "Live Loadout",
+      label: "Current Gear",
     };
   }
   const gear = parseBuildGear(saved.gearJson);

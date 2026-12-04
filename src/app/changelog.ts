@@ -1,8 +1,8 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
   "0.922.8": [
-    "Guild vs Guild Phase 1 (Combat & Build Depth): upgraded whole-guild battles to v5 with Weapon Schools (Swordplay Whirlwind/Deflect/Shockwave/Cleave/Bloodlust, Archery Arrow Storm/Ricochet/Piercing Shot + Crafted Arrows, Sorcery bolt splash/Meteor/Chain/Frost Nova/Mana Shield, Daggers Backstab/Poison/Dodge), Active Cards, Reflect, and real movement speed.",
-    "New War Setup tab inside Guild Battles: bind any of your 10 Saved Builds as your War Build, deploy into Vanguard, Midline, Backline, or Flank, and pick a Battle Doctrine (Hold the Line, Focus Backline, Focus Fire, or Counter-Ranged). Your highest weekly combat snapshot is preserved automatically if you Prestige mid-week.",
-    "Added a Post-Battle Breakdown & MVP Ledger (Damage, Mitigated/Reflected, Healing/Shields, Knockouts, and MVP highlight) plus v5 skill effects to Guild Battle Replays.",
+    "Guild battles now use full builds: Weapon Skills (Swords, Bows, Staffs, Daggers), Crafted Arrows, Active Cards, Reflect, and real move speed.",
+    "New Setup tab in Guild Battles: pick a Saved Build, Position (Front, Middle, Back, Side), and Target (Nearest, Back Row, Lowest HP, Ranged). Your strongest stats this week stay saved if you Prestige.",
+    "Added a Stats breakdown and MVP highlight to Guild Battle replays.",
   ],
   "0.922.7": [
     "Fixed iOS Safari repeatedly crashing and Back buttons turning black under WebGPU by defaulting iOS/iPadOS to WebGL in Auto mode, preventing WebGPU device-loss retry loops, lowering WebGPU texture/tile memory usage, keeping mobile High Resolution off (2x DPR cap) by default, and adding a solid red fallback behind Back button gradients.",

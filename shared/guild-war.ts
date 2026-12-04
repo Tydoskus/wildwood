@@ -17,17 +17,17 @@ export const DEFAULT_GUILD_FORMATION: GuildFormation = "midline";
 export const DEFAULT_GUILD_DOCTRINE: GuildDoctrine = "hold";
 
 export const GUILD_FORMATION_META: Readonly<Record<GuildFormation, { label: string; short: string; detail: string }>> = {
-  vanguard: { label: "Vanguard", short: "Front", detail: "Front row. Absorbs melee charges and shields the backline." },
-  midline: { label: "Midline", short: "Mid", detail: "Balanced center line. Supports front and rear." },
-  backline: { label: "Backline", short: "Back", detail: "Rear artillery row. Opens fire safely from range." },
-  flank: { label: "Flank", short: "Flank", detail: "Wide top/bottom wings. Fast builds circle around to dive backlines." },
+  vanguard: { label: "Front", short: "Front", detail: "Starts in front." },
+  midline: { label: "Middle", short: "Mid", detail: "Starts in the middle." },
+  backline: { label: "Back", short: "Back", detail: "Starts in the back." },
+  flank: { label: "Side", short: "Side", detail: "Starts wide on the sides." },
 };
 
 export const GUILD_DOCTRINE_META: Readonly<Record<GuildDoctrine, { label: string; detail: string }>> = {
-  hold: { label: "Hold the Line", detail: "Engages frontmost enemies and spreads pressure evenly." },
-  focus_backline: { label: "Focus Backline", detail: "Prioritizes rear-row and ranged targets over frontline tanks." },
-  focus_fire: { label: "Focus Fire", detail: "Targets the most wounded enemy to secure rapid knockouts." },
-  counter_ranged: { label: "Counter-Ranged", detail: "Hunts bows and staffs; ideal for Deflect or Ranged Guard." },
+  hold: { label: "Nearest", detail: "Attacks front enemies first." },
+  focus_backline: { label: "Back Row", detail: "Goes after back-row enemies." },
+  focus_fire: { label: "Lowest HP", detail: "Focuses wounded enemies." },
+  counter_ranged: { label: "Ranged", detail: "Goes after bows and staffs." },
 };
 
 export const isGuildFormation = (value: unknown): value is GuildFormation =>
