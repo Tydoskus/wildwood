@@ -1,7 +1,8 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
   "0.922.8": [
+    "Weapon Triangle in Duels and Guild Battles: Bows > Staffs > Swords > Bows (±15% damage dealt); Daggers stay neutral.",
     "Guild battles now use full builds: Weapon Skills (Swords, Bows, Staffs, Daggers), Crafted Arrows, Active Cards, Reflect, and real move speed.",
-    "New Setup tab in Guild Battles: tap the field to pick your Position (Front, Middle, Back, Side) and Target (Nearest, Back Row, Lowest HP, Ranged), and choose a Saved Build. Your strongest stats this week stay saved if you Prestige.",
+    "New Setup tab in Guild Battles: pick your Battle Build (Current or any Saved Build), see your guild lineup, and keep your strongest stats this week if you Prestige.",
     "Guild Ranks & Fair Matches: guilds now climb 6 Ranks (Iron to Eternal) with metallic Rank borders, matched opponents by Rank and Size, Upset bonuses, defense payouts, and a +10% Rally boost after 2 losses in a row.",
     "New Guild Shop & Guild Seals: every guild battle pays Guild Seals and Guild Hall Fund, plus a Monday weekly Rank payout you can spend on Starshards, Mithril Ore, Arcane Crystals, Crafted Arrows, Card Packs, and Gold.",
     "Added a Stats breakdown and MVP highlight to Guild Battle replays.",

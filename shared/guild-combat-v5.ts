@@ -5,6 +5,7 @@ import { BACKSTAB_CRIT_CHANCE, BACKSTAB_CRIT_DAMAGE, DAGGER_POISON_SECONDS, DAGG
 import { duelHitMultiplier } from "./duel-combat";
 import { FIRE_ARROW_BURN, PIERCING_ARROW_EXTRA_TARGETS, STAR_ARROW_CRIT_DAMAGE, STEEL_ARROW_DAMAGE } from "./arrows";
 import { itemDefinition } from "./items";
+import { weaponTriangleMultiplier } from "./weapon-triangle";
 import { marbleBagHit } from "./marble-bag";
 import { BLOODLUST_HEAL_SHARE, CLEAVE_DAMAGE_SHARE, MANA_SHIELD_ABOVE, MANA_SHIELD_REDUCTION, PARRY_RETURN_BONUS } from "./mastery-techniques";
 import { DUEL_REFLECT_SHARE } from "./prestige-perks";
@@ -287,11 +288,12 @@ export function simulateGuildBattleV5(
 
     // Helper: resolve one damaging strike (primary or AoE/skill hit) from attacker `i` onto defender `j`.
     const applyStrike = (
-      i: number, j: number, rawDamage: number, attackNum: number,
+      i: number, j: number, baseDamage: number, attackNum: number,
       opts: { rangedAttack: boolean; ignoreArmor?: boolean; primary: boolean; canDeflect?: boolean; canReflect?: boolean; salt?: string },
     ) => {
-      if (rawDamage <= 0 || previous.actors[j].hp <= 0 || !active(j)) return 0;
+      if (baseDamage <= 0 || previous.actors[j].hp <= 0 || !active(j)) return 0;
       const def = fighters[j], defRt = runtime[j], atk = fighters[i], atkRt = runtime[i];
+      const rawDamage = baseDamage * weaponTriangleMultiplier(atk.weaponItem, def.weaponItem);
       const localI = i < split ? i : i - split;
       const localJ = j < split ? j : j - split;
 

@@ -7,7 +7,7 @@ const fighters = (over: Partial<DuelCombat> = {}): DuelCombat => ({
   combatVersion: DUEL_COMBAT_VERSION, riposteSeed: 77,
   challengerMaxHp: 1e6, challengerDamage: 100, challengerArmor: 0, challengerRegen: 0, challengerAttackRate: 1,
   opponentMaxHp: 1e6, opponentDamage: 100, opponentArmor: 0, opponentRegen: 0, opponentAttackRate: 1,
-  challengerWeaponItem: "ion_staff", opponentWeaponItem: "ion_bow",
+  challengerWeaponItem: "ion_staff", opponentWeaponItem: "ion_staff",
   ...over,
 });
 const run = (duel: DuelCombat, to = 2_000_000) => advanceDuelCombat(duel, initialDuelCombatState(duel), 0, to);

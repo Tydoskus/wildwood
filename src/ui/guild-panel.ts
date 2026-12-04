@@ -452,7 +452,7 @@ export function createGuildPanel(options: Options) {
       renderDirectory(body, true);
     }
     const rules = element("details", undefined, "guild-disclosure"); rules.append(element("summary", "How battles work"),
-      element("p", "Every member joins one battle using their chosen Build, Position, Target, Weapon Skills, Active Cards, Arrows, Reflect, and move speed. Eliminate the other guild to win; at 60 seconds, remaining team health percentage breaks the tie."),
+      element("p", "Every member joins one battle using their chosen Build, Weapon Skills, Active Cards, Arrows, Reflect, and move speed. Weapon matchups: Bows > Staffs > Swords > Bows (±15% DMG); Daggers are neutral. Eliminate the other guild to win; at 60 seconds, remaining team health percentage breaks the tie."),
       element("p", "Your strongest stats this week stay saved if you Prestige. Your guild gets 3 attacks a day, once per opponent: 3 points for a win, 1 for a draw.")); body.append(rules);
   }
   /** Weekly quest points: what this guild has this week, what it pays, and how every guild stands. */

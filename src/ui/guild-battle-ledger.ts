@@ -1,7 +1,4 @@
-import {
-  GUILD_DOCTRINE_META, GUILD_FORMATION_META,
-  type GuildBattleLedger, type GuildBattleLedgerEntry,
-} from "../../shared/guild-war";
+import type { GuildBattleLedger, GuildBattleLedgerEntry } from "../../shared/guild-war";
 import { formatCompactNumber } from "./number-format";
 
 /**
@@ -68,7 +65,7 @@ export function renderGuildBattleLedger(
       const tr = el("tr", undefined, `${entry.mvp ? "is-mvp " : ""}${entry.survived ? "is-alive" : "is-ko"}`);
       const cell = el("td", undefined, "guild-ledger-fighter");
       const name = el("strong", entry.mvp ? `★ ${entry.name}` : entry.name);
-      const sub = el("span", `${GUILD_FORMATION_META[entry.formation].short} · ${GUILD_DOCTRINE_META[entry.doctrine].label}`, "guild-ledger-fighter-meta");
+      const sub = el("span", entry.survived ? "Survived" : "KO", "guild-ledger-fighter-meta");
       cell.append(name, sub);
       tr.append(
         cell,

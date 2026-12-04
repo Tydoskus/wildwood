@@ -221,7 +221,7 @@ body.guild-overlay-open #profileIconPicker { z-index: 14; }
 .guild-hall-upgrade small { display: block; color: #aeb3bb; font-size: 13px; font-weight: 700; }
 .guild-hall-bonus { margin: 2px 0 8px; color: #e8e8e2; }
 
-/* Native dark-matte Guild Battle Setup tool (white = selected, green = Save CTA only). */
+/* Native dark-matte Guild Battle Build Setup (white = selected, green = Save CTA only). */
 .guild-setup-header { display: flex; align-items: center; gap: 12px; padding: 2px 0 12px; margin-bottom: 14px; border-bottom: 1px solid var(--guild-line); }
 .guild-setup-header .guild-avatar { width: 42px; height: 42px; flex-basis: 42px; overflow: hidden; }
 .guild-setup-power { display: inline-flex; align-items: center; gap: 5px; font: 900 18px/1.15 var(--font-rounded); color: #fff; -webkit-text-stroke: var(--text-outline-width) #000; paint-order: stroke fill; text-shadow: var(--text-shadow); }
@@ -229,35 +229,17 @@ body.guild-overlay-open #profileIconPicker { z-index: 14; }
 .guild-setup-meta { display: block; margin-top: 2px; font-size: 11px; color: var(--guild-muted); }
 
 .guild-setup-group { display: grid; gap: 7px; margin: 0 0 14px; }
-.guild-setup-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .guild-setup-kicker { color: var(--guild-muted); font-size: 11px; font-weight: 800; }
-.guild-setup-hint { color: var(--guild-muted); font-size: 11px; font-weight: 700; }
-
-.guild-formation-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.guild-slot { display: flex; flex-direction: column; gap: 6px; min-height: 82px; padding: 8px; border: 2px solid var(--guild-line); border-radius: 8px; background: #181818; color: #fff; text-align: left; cursor: pointer; }
-.guild-slot:hover:not(:disabled) { border-color: #ffffff55; }
-.guild-slot.is-selected { border-color: #fff; background: #262626; }
-.guild-slot--side { grid-column: 1 / -1; min-height: 58px; }
-.guild-slot-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; }
-.guild-slot-name { font: 900 11px/1.1 var(--font-rounded); color: #d6dcd8; }
-.guild-slot.is-selected .guild-slot-name { color: #fff; }
-.guild-slot-count { font: 800 10px/1 var(--font-rounded); color: var(--guild-muted); }
-.guild-slot-avatars { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 26px; }
-.guild-slot-avatar { width: 26px; height: 26px; border-radius: 5px; border: 1.5px solid #000; overflow: hidden; background: #141414; }
-.guild-slot-avatar.is-self { width: 30px; height: 30px; border: 2px solid #fff; }
-.guild-slot-more { font: 900 10px/1 var(--font-rounded); color: var(--guild-muted); }
-
-.guild-setup-buttons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.guild-window .guild-setup-choice { min-height: 40px; padding: 6px 4px; font-size: 11px; }
-.guild-window .guild-setup-choice.is-active, .guild-window .guild-build-chip.is-active { border-color: #fff; background: linear-gradient(#3b3b3b, #242424); color: #fff; }
 
 .guild-build-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
 .guild-build-strip::-webkit-scrollbar { display: none; }
 .guild-window .guild-build-chip { flex: 0 0 auto; min-width: 84px; min-height: 44px; padding: 6px 10px; display: grid; gap: 1px; text-align: left; }
+.guild-window .guild-build-chip.is-active { border-color: #fff; background: linear-gradient(#3b3b3b, #242424); color: #fff; }
 .guild-build-chip strong { font-size: 12px; line-height: 1.15; white-space: nowrap; }
 .guild-build-chip small { color: var(--guild-muted); font-size: 10px; font-weight: 700; white-space: nowrap; }
-.guild-setup-inline-build { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; margin-bottom: 12px; border-top: 1px solid var(--guild-line); border-bottom: 1px solid var(--guild-line); font-size: 12px; }
+.guild-setup-inline-build { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; margin-bottom: 12px; border-bottom: 1px solid var(--guild-line); font-size: 12px; }
 .guild-window .guild-setup-save { width: 100%; margin: 2px 0 4px; }
+.guild-triangle-note { margin: 8px 0 0; font-size: 11px; color: var(--guild-muted); text-align: center; }
 .guild-lineup-heading { margin-top: 18px; }
 .guild-lineup-row.is-self { border-radius: 6px; background: rgba(255,255,255,.05); padding-inline: 6px; }
 

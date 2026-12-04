@@ -7,6 +7,7 @@ import { ARROW_STORM_ARROWS, ARROW_STORM_DAMAGE_SHARE, DUEL_RICOCHET_REHITS, RIC
 import { SHOCKWAVE_DAMAGE_SHARE, WHIRLWIND_DAMAGE_SHARE, WHIRLWIND_TICKS, type SwordSkillId } from "./sword-skills";
 import { CHAIN_DAMAGE_SHARE, FROST_NOVA_SECONDS, FROST_NOVA_SLOW, METEOR_DAMAGE_SHARE, type StaffSkillId } from "./staff-skills";
 import { itemDefinition } from "./items";
+import { weaponTriangleMultiplier } from "./weapon-triangle";
 import {
   DUEL_CARDS_VERSION, duelCardAfterHit, duelCardAttack, duelCardDamageOverTime, duelCardDefend, initialDuelCardState,
   type DuelCardFields, type DuelCardState, type DuelSide,
@@ -21,8 +22,10 @@ export type DuelFighter = { maxHp: number; damage: number; armor: number; regen:
  * 8: sword skills; projectile Deflect blocks and returns the ranged attack through its sender's armor.
  * 9: cards (duel-cards.ts).
  * 10: staff skills (Meteor, Chain, Frost Nova).
+ * 11: weapon triangle (Bows > Staffs > Swords > Bows, ±15% damage; Daggers neutral).
  */
-export const DUEL_COMBAT_VERSION = 10;
+export const DUEL_COMBAT_VERSION = 11;
+export const DUEL_WEAPON_TRIANGLE_VERSION = 11;
 export const DUEL_STAFF_SKILLS_VERSION = 10;
 /** One opponent: Chain comes back off them once at its share, as Ricochet does. */
 export const DUEL_CHAIN_REHITS = 1;
@@ -106,6 +109,15 @@ export function duelDeflected(duel: DuelCombat, defender: "challenger" | "oppone
   const attacker = defender === "challenger" ? "opponent" : "challenger";
   const weapon = duel[`${attacker}WeaponItem`] || duel[`${attacker}RightHandItem`] || duel[`${attacker}LeftHandItem`];
   return itemDefinition(weapon)?.weapon?.mode === "RANGED" && duelSwordSkillProc(duel, defender, attack, "deflect");
+}
+
+/** Weapon triangle damage multiplier for duels recorded at version 11+. */
+export function duelWeaponTriangleMultiplier(duel: DuelCombat, attacker: "challenger" | "opponent") {
+  if ((duel.combatVersion ?? 0) < DUEL_WEAPON_TRIANGLE_VERSION) return 1;
+  const defender = attacker === "challenger" ? "opponent" : "challenger";
+  const atkWeapon = duel[`${attacker}WeaponItem`] || duel[`${attacker}RightHandItem`] || duel[`${attacker}LeftHandItem`];
+  const defWeapon = duel[`${defender}WeaponItem`] || duel[`${defender}RightHandItem`] || duel[`${defender}LeftHandItem`];
+  return weaponTriangleMultiplier(atkWeapon, defWeapon);
 }
 
 /**
@@ -211,7 +223,7 @@ function resolveAttack(duel: DuelCombat, state: DuelCombatState, attacker: DuelS
   const blockedKey = defender === "challenger" ? "challengerBlocked" as const : "opponentBlocked" as const;
   const cards = state.cards;
   const health = () => ({ attacker: hp(attacker), attackerMax: maxHp(attacker), defender: hp(defender), defenderMax: maxHp(defender) });
-  let raw = (attacker === "challenger" ? duel.challengerDamage : duel.opponentDamage) * multiplier * chillFactor(state, attacker, now);
+  let raw = (attacker === "challenger" ? duel.challengerDamage : duel.opponentDamage) * multiplier * chillFactor(state, attacker, now) * duelWeaponTriangleMultiplier(duel, attacker);
   if (cards) raw = duelCardAttack(duel, cards, attacker, attack, raw, now, health());
   const hit = duelAttackDamage(duel, attacker, attack, raw, defender === "challenger" ? duel.challengerArmor : duel.opponentArmor);
   const deflected = duelDeflected(duel, defender, attack);
@@ -285,7 +297,7 @@ export function advanceDuelCombat(
       continue;
     }
     if (challengerNext === next) {
-      const challengerDamage = duel.challengerDamage * multiplier * chillFactor(state, "challenger", next / 1_000_000);
+      const challengerDamage = duel.challengerDamage * multiplier * chillFactor(state, "challenger", next / 1_000_000) * duelWeaponTriangleMultiplier(duel, "challenger");
       state.challengerAttacks++;
       const challengerHit = duelAttackDamage(duel, "challenger", state.challengerAttacks, challengerDamage, duel.opponentArmor);
       const deflected = duelDeflected(duel, "opponent", state.challengerAttacks);
@@ -303,7 +315,7 @@ export function advanceDuelCombat(
       chillOnNova(duel, state, "challenger", state.challengerAttacks, next / 1_000_000);
     }
     if (opponentNext === next) {
-      const opponentDamage = duel.opponentDamage * multiplier * chillFactor(state, "opponent", next / 1_000_000);
+      const opponentDamage = duel.opponentDamage * multiplier * chillFactor(state, "opponent", next / 1_000_000) * duelWeaponTriangleMultiplier(duel, "opponent");
       state.opponentAttacks++;
       const opponentHit = duelAttackDamage(duel, "opponent", state.opponentAttacks, opponentDamage, duel.challengerArmor);
       const deflected = duelDeflected(duel, "challenger", state.opponentAttacks);
