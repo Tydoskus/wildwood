@@ -1,4 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.9": [
+    "Added an explicit WebGPU option to the Graphics Renderer setting (Auto, WebGPU, WebGL, Canvas 2D) so WebGPU can be selected directly on any supported device, including iOS/iPadOS.",
+  ],
   "0.922.8": [
     "Weapon Triangle in Duels and Guild Battles: Bows > Staffs > Swords > Bows (±15% damage dealt); Daggers stay neutral.",
     "Guild battles now use full builds: Weapon Skills (Swords, Bows, Staffs, Daggers), Crafted Arrows, Active Cards, Reflect, and real move speed.",
@@ -4214,6 +4217,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.9": "2026-12-04",
   "0.922.8": "2026-12-03",
   "0.922.7": "2026-12-03",
   "0.922.6": "2026-12-03",

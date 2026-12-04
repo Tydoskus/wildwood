@@ -184,17 +184,23 @@ describe("world renderer selection & fallback chain", () => {
   it("resolves query override and explicit Graphics Renderer settings", () => {
     expect(resolveWorldRendererPlan(null, "auto")).toEqual({ tryWebGPU: true, tryWebGL: true });
     expect(resolveWorldRendererPlan(null, "auto", true)).toEqual({ tryWebGPU: false, tryWebGL: true });
+    expect(resolveWorldRendererPlan(null, "webgpu", true)).toEqual({ tryWebGPU: true, tryWebGL: true });
     expect(resolveWorldRendererPlan("webgpu", "auto", true)).toEqual({ tryWebGPU: true, tryWebGL: true });
     expect(resolveWorldRendererPlan(null, "webgl")).toEqual({ tryWebGPU: false, tryWebGL: true });
     expect(resolveWorldRendererPlan(null, "canvas")).toEqual({ tryWebGPU: false, tryWebGL: false });
     expect(resolveWorldRendererPlan("webgl", "auto")).toEqual({ tryWebGPU: false, tryWebGL: true });
     expect(resolveWorldRendererPlan("canvas", "auto")).toEqual({ tryWebGPU: false, tryWebGL: false });
     expect(resolveWorldRendererPlan("webgpu", "canvas")).toEqual({ tryWebGPU: true, tryWebGL: true });
-    expect(nextWorldRendererSetting("auto")).toBe("webgl");
+    expect(nextWorldRendererSetting("auto")).toBe("webgpu");
+    expect(nextWorldRendererSetting("webgpu")).toBe("webgl");
     expect(nextWorldRendererSetting("webgl")).toBe("canvas");
     expect(nextWorldRendererSetting("canvas")).toBe("auto");
-    expect([worldRendererSettingLabel("auto"), worldRendererSettingLabel("webgl"), worldRendererSettingLabel("canvas")])
-      .toEqual(["Auto", "WebGL", "Canvas 2D"]);
+    expect([
+      worldRendererSettingLabel("auto"),
+      worldRendererSettingLabel("webgpu"),
+      worldRendererSettingLabel("webgl"),
+      worldRendererSettingLabel("canvas"),
+    ]).toEqual(["Auto", "WebGPU", "WebGL", "Canvas 2D"]);
   });
 
   it("enables GPU world sprites on WebGPU for desktop Safari and Firefox, while keeping WebGL gated", () => {

@@ -40,9 +40,9 @@ export function isAppleMobileBrowser(
 
 /**
  * Resolves the effective tier plan from the URL override (?renderer=...) and
- * the explicit in-game Graphics Renderer setting ("auto" | "webgl" | "canvas").
+ * the explicit in-game Graphics Renderer setting ("auto" | "webgpu" | "webgl" | "canvas").
  * Auto mode skips WebGPU on iOS/iPadOS WebKit to avoid GPUProcess crashes;
- * ?renderer=webgpu still forces WebGPU for explicit testing.
+ * selecting "webgpu" (or ?renderer=webgpu) explicitly tries WebGPU everywhere.
  */
 export function resolveWorldRendererPlan(
   queryOverride: RequestedWorldRenderer,
@@ -54,6 +54,7 @@ export function resolveWorldRendererPlan(
   if (queryOverride === "webgpu") return { tryWebGPU: true, tryWebGL: true };
   if (setting === "canvas") return { tryWebGPU: false, tryWebGL: false };
   if (setting === "webgl") return { tryWebGPU: false, tryWebGL: true };
+  if (setting === "webgpu") return { tryWebGPU: true, tryWebGL: true };
   return { tryWebGPU: !appleMobile, tryWebGL: true };
 }
 
@@ -293,6 +294,7 @@ export function createWorldGpuLayer(
       if (mode === setting) return;
       setting = mode;
       if (!prepared) return;
+      webgpuFailed = false;
       tearDownAll();
       startCurrentPlan();
       redraw("lost");

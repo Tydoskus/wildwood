@@ -1,8 +1,8 @@
 /**
  * Which graphics card and rendering backend the world asks for:
  * - Dedicated GPU is off by default (a dedicated card costs heat/battery on laptops).
- * - Graphics Renderer defaults to "auto" (WebGPU -> WebGL -> Canvas 2D), with explicit
- *   "webgl" and "canvas" overrides in Settings.
+ * - Graphics Renderer defaults to "auto" (WebGPU -> WebGL -> Canvas 2D; WebGL on iOS/iPadOS),
+ *   with explicit "webgpu", "webgl", and "canvas" overrides in Settings.
  */
 export const DEDICATED_GPU_KEY = "wildstat-dedicated-gpu-v1";
 
@@ -12,16 +12,16 @@ export function dedicatedGpuWanted() {
 
 /** Legacy boolean key from before the explicit Graphics Renderer setting. */
 export const WEBGL_WORLD_KEY = "wildstat-webgl-world-v1";
-/** Explicit Graphics Renderer setting: "auto" (WebGPU -> WebGL -> Canvas), "webgl", or "canvas". */
+/** Explicit Graphics Renderer setting: "auto", "webgpu", "webgl", or "canvas". */
 export const WORLD_RENDERER_KEY = "wildstat-world-renderer-v1";
 
-export type WorldRendererSetting = "auto" | "webgl" | "canvas";
+export type WorldRendererSetting = "auto" | "webgpu" | "webgl" | "canvas";
 export type RequestedWorldRenderer = "webgpu" | "webgl" | "canvas" | null;
 
-const RENDERER_ORDER: readonly WorldRendererSetting[] = ["auto", "webgl", "canvas"];
+const RENDERER_ORDER: readonly WorldRendererSetting[] = ["auto", "webgpu", "webgl", "canvas"];
 
 export function parseWorldRendererSetting(raw: string | null | undefined): WorldRendererSetting | null {
-  if (raw === "auto" || raw === "webgl" || raw === "canvas") return raw;
+  if (raw === "auto" || raw === "webgpu" || raw === "webgl" || raw === "canvas") return raw;
   return null;
 }
 
@@ -48,6 +48,7 @@ export function nextWorldRendererSetting(mode: WorldRendererSetting): WorldRende
 }
 
 export function worldRendererSettingLabel(mode: WorldRendererSetting): string {
+  if (mode === "webgpu") return "WebGPU";
   if (mode === "webgl") return "WebGL";
   if (mode === "canvas") return "Canvas 2D";
   return "Auto";
