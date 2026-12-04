@@ -5,6 +5,14 @@ import { itemDefinition } from "./items";
 import { DEFAULT_ATTACK_RANGE } from "./rules";
 import { attackRangeWithResearch } from "./utility-research";
 import { PRESTIGE_PERKS, PRESTIGE_PERK_MAX_RANK } from "./prestige-perks";
+import { initialGuildCombatV5, simulateGuildBattleV5, type GuildV5TickHooks } from "./guild-combat-v5";
+import {
+  DEFAULT_GUILD_DOCTRINE, DEFAULT_GUILD_FORMATION,
+  type GuildActorState, type GuildAppearance, type GuildBattleLedger, type GuildBattleLedgerEntry,
+  type GuildCombatFrame, type GuildFighter,
+} from "./guild-war";
+
+export type { GuildActorState, GuildAppearance, GuildBattleLedger, GuildBattleLedgerEntry, GuildCombatFrame, GuildFighter };
 
 /**
  * The farthest any member can reach: every range research rank plus every
@@ -12,23 +20,29 @@ import { PRESTIGE_PERKS, PRESTIGE_PERK_MAX_RANK } from "./prestige-perks";
  */
 export const GUILD_MAX_RANGE = attackRangeWithResearch(Number.MAX_SAFE_INTEGER) + PRESTIGE_PERK_MAX_RANK * PRESTIGE_PERKS.longShot.perRank;
 
-export const GUILD_COMBAT_VERSION = 4;
+export const GUILD_COMBAT_VERSION = 5;
 export const GUILD_COMBAT_STEP = .1;
 export const GUILD_COMBAT_LIMIT = 60;
-export type GuildAppearance = { skinTone?: number; headItem?: string; chestItem?: string; feetItem?: string; rightHandItem?: string; leftHandItem?: string };
-export type GuildFighter = { identity: string; name: string; fighter: DuelFighter; appearance?: GuildAppearance; range?: number; moveSpeed?: number; weaponItem?: string };
+
 /** Freeze real equipment reach separately from its cosmetic appearance. */
 export function guildWeaponRange(item: string | undefined, rangedRange: number) {
   const weapon = itemDefinition(item)?.weapon;
   return weapon?.mode === "MELEE" ? (weapon.range ?? 75) + Math.max(0, rangedRange - DEFAULT_ATTACK_RANGE) : rangedRange;
 }
-export type GuildActorState = { x: number; y: number; hp: number; target: number; cooldown: number; attacks: number; hitAt: number };
-export type GuildCombatFrame = { time: number; actors: GuildActorState[] };
+
 export type GuildBattleResult = {
-  version: 2 | 3 | 4; attackers: GuildFighter[]; defenders: GuildFighter[];
-  outcome: "VICTORY" | "DEFEAT" | "DRAW"; duration: number;
-  attackerSurvivors: number; defenderSurvivors: number;
+  version: 2 | 3 | 4 | 5;
+  attackers: GuildFighter[];
+  defenders: GuildFighter[];
+  outcome: "VICTORY" | "DEFEAT" | "DRAW";
+  duration: number;
+  attackerSurvivors: number;
+  defenderSurvivors: number;
 };
+
+export function isWholeGuildBattle(result: { version?: number } | null | undefined): result is GuildBattleResult {
+  return result?.version === 2 || result?.version === 3 || result?.version === 4 || result?.version === 5;
+}
 
 function validateTeam(team: GuildFighter[]) {
   if (!team.length || team.length > 20) throw new Error("Each guild needs 1–20 members.");
@@ -37,24 +51,24 @@ function validateTeam(team: GuildFighter[]) {
     if (Object.values(f).some(value => !Number.isFinite(value) || value < 0) || f.maxHp <= 0 || f.attackRate < .05 || (range !== undefined && (!Number.isFinite(range) || range < 40 || range > GUILD_MAX_RANGE))) throw new Error("A member's combat stats are unavailable.");
   }
 }
+
 export function initialGuildCombat(attackers: GuildFighter[], defenders: GuildFighter[]): GuildCombatFrame {
   validateTeam(attackers); validateTeam(defenders);
-  return { time: 0, actors: [attackers, defenders].flatMap((team, side) => team.map((member, i) => {
-    const rows = Math.min(5, team.length), row = i % rows, column = Math.floor(i / rows);
-    const staggerY = member.moveSpeed === undefined ? 0 : (column - (Math.ceil(team.length / rows) - 1) / 2) * 104 / Math.ceil(team.length / rows);
-    return { x: side ? 730 + column * 52 : 270 - column * 52, y: 320 + (row - (rows - 1) / 2) * 86 + staggerY,
-      hp: member.fighter.maxHp, target: -1, cooldown: member.fighter.attackRate, attacks: 0, hitAt: -10 };
-  })) };
+  return initialGuildCombatV5(attackers, defenders);
 }
+
 const living = (actors: GuildActorState[], from: number, to: number) => actors.slice(from, to).filter(actor => actor.hp > 0).length;
+
 export function guildAttackDamage(attacker: DuelFighter, defender: DuelFighter, time: number, count = 1) {
   return count * damageAfterArmor(attacker.damage * duelHitMultiplier(time, 1), defender.armor);
 }
+
 export function guildCombatFinished(frame: GuildCombatFrame, split: number) {
   return frame.time >= GUILD_COMBAT_LIMIT || !living(frame.actors, 0, split) || !living(frame.actors, split, frame.actors.length);
 }
-/** Fixed, simultaneous ticks shared by server resolution and replay. At most 40
- * actors and 600 ticks. Targets stay fixed until a knockout or reinforcement wave. */
+
+/** Fixed, simultaneous ticks shared by server resolution and replay (v2–v4, and stateless v5 step for plain rosters).
+ * At most 40 actors and 600 ticks. Targets stay fixed until a knockout or reinforcement wave. */
 export function advanceGuildCombat(fighters: GuildFighter[], split: number, previous: GuildCombatFrame, arrivals?: readonly number[], version: GuildBattleResult["version"] = GUILD_COMBAT_VERSION): GuildCombatFrame {
   const time = Math.round((previous.time + GUILD_COMBAT_STEP) * 10) / 10;
   const actors = previous.actors.map(actor => ({ ...actor }));
@@ -120,7 +134,13 @@ export function advanceGuildCombat(fighters: GuildFighter[], split: number, prev
   });
   return { time, actors };
 }
+
 export function simulateGuildBattle(attackers: GuildFighter[], defenders: GuildFighter[], onFrame?: (frame: GuildCombatFrame) => void, version: GuildBattleResult["version"] = GUILD_COMBAT_VERSION): GuildBattleResult {
+  validateTeam(attackers); validateTeam(defenders);
+  if (version >= 5) {
+    const arrivals = buildGuildEntrance({ attackers, defenders, version }).arrivals.map(entry => entry.start + entry.travel);
+    return simulateGuildBattleV5(attackers, defenders, arrivals, onFrame ? { onFrame } : undefined).result;
+  }
   const fighters = [...attackers, ...defenders], split = attackers.length;
   let frame = initialGuildCombat(attackers, defenders);
   const arrivals = version >= 3 ? buildGuildEntrance({ attackers, defenders, version }).arrivals.map(entry => entry.start + entry.travel) : undefined;
@@ -131,4 +151,67 @@ export function simulateGuildBattle(attackers: GuildFighter[], defenders: GuildF
   const difference = fraction(0, split) - fraction(split, fighters.length);
   const outcome = !attackerSurvivors && !defenderSurvivors ? "DRAW" : !defenderSurvivors ? "VICTORY" : !attackerSurvivors ? "DEFEAT" : Math.abs(difference) < 1e-9 ? "DRAW" : difference > 0 ? "VICTORY" : "DEFEAT";
   return { version, attackers, defenders, outcome, duration: frame.time, attackerSurvivors, defenderSurvivors };
+}
+
+/** Deterministic full simulation with post-battle ledger & replay hooks (works for v5 and legacy v2–v4 reports). */
+export function simulateGuildBattleWithLedger(battle: Pick<GuildBattleResult, "attackers" | "defenders" | "version">, hooks?: GuildV5TickHooks): { result: GuildBattleResult; ledger: GuildBattleLedger } {
+  validateTeam(battle.attackers); validateTeam(battle.defenders);
+  if (battle.version >= 5) {
+    const arrivals = buildGuildEntrance(battle).arrivals.map(entry => entry.start + entry.travel);
+    return simulateGuildBattleV5(battle.attackers, battle.defenders, arrivals, hooks);
+  }
+  // Legacy v2–v4 report: replay with original rules and derive basic damage/mitigated/healing/KO ledger.
+  const fighters = [...battle.attackers, ...battle.defenders], split = battle.attackers.length;
+  const dealt = new Float64Array(fighters.length);
+  const mitigated = new Float64Array(fighters.length);
+  const healing = new Float64Array(fighters.length);
+  const knockouts = new Uint16Array(fighters.length);
+  let prevFrame: GuildCombatFrame | undefined;
+  const result = simulateGuildBattle(battle.attackers, battle.defenders, frame => {
+    hooks?.onFrame?.(frame);
+    if (prevFrame) {
+      const killerFor = new Int32Array(fighters.length).fill(-1);
+      for (let i = 0; i < fighters.length; i++) {
+        const cur = frame.actors[i], prev = prevFrame.actors[i];
+        if (prev.hp > 0 && fighters[i].fighter.regen > 0) healing[i] += Math.min(fighters[i].fighter.maxHp - prev.hp, fighters[i].fighter.regen * GUILD_COMBAT_STEP);
+        if (cur.attacks > prev.attacks && cur.target >= 0) {
+          const count = cur.attacks - prev.attacks;
+          const raw = count * fighters[i].fighter.damage * duelHitMultiplier(frame.time, 1);
+          const actual = guildAttackDamage(fighters[i].fighter, fighters[cur.target].fighter, frame.time, count);
+          dealt[i] += actual;
+          mitigated[cur.target] += Math.max(0, raw - actual);
+          killerFor[cur.target] = i;
+        }
+      }
+      for (let j = 0; j < fighters.length; j++) {
+        if (prevFrame.actors[j].hp > 0 && frame.actors[j].hp <= 0 && killerFor[j] >= 0) knockouts[killerFor[j]]++;
+      }
+    }
+    prevFrame = frame;
+  }, battle.version);
+  const avgMaxHp = fighters.reduce((sum, f) => sum + f.fighter.maxHp, 0) / Math.max(1, fighters.length);
+  const finalActors = prevFrame?.actors ?? [];
+  const entries: GuildBattleLedgerEntry[] = fighters.map((member, index) => {
+    const side = index < split ? "attacker" : "defender";
+    const hpRem = finalActors[index]?.hp ?? 0;
+    const survived = hpRem > 0;
+    const winWeight = (result.outcome === "VICTORY" && side === "attacker") || (result.outcome === "DEFEAT" && side === "defender") ? 1.15 : 1;
+    return {
+      index, side, identity: member.identity, name: member.name, weaponItem: member.weaponItem,
+      formation: member.formation ?? DEFAULT_GUILD_FORMATION, doctrine: member.doctrine ?? DEFAULT_GUILD_DOCTRINE,
+      damageDealt: Math.round(dealt[index]), mitigated: Math.round(mitigated[index]), reflected: 0,
+      healing: Math.round(healing[index]), knockouts: knockouts[index],
+      survived, hpRemaining: Math.round(hpRem), maxHp: Math.round(member.fighter.maxHp),
+      mvpScore: (dealt[index] + mitigated[index] * .35 + healing[index] * .6 + knockouts[index] * avgMaxHp * .35 + (survived ? avgMaxHp * .1 : 0)) * winWeight,
+      mvp: false,
+    };
+  });
+  let mvpIndex = 0;
+  for (let i = 1; i < entries.length; i++) if (entries[i].mvpScore > entries[mvpIndex].mvpScore + 1e-6) mvpIndex = i;
+  if (entries[mvpIndex]) entries[mvpIndex].mvp = true;
+  const sumSide = (side: "attacker" | "defender") => entries.filter(e => e.side === side).reduce((acc, e) => ({
+    damageDealt: acc.damageDealt + e.damageDealt, mitigated: acc.mitigated + e.mitigated,
+    reflected: acc.reflected + e.reflected, healing: acc.healing + e.healing, knockouts: acc.knockouts + e.knockouts,
+  }), { damageDealt: 0, mitigated: 0, reflected: 0, healing: 0, knockouts: 0 });
+  return { result, ledger: { entries, mvpIndex, attackerTotals: sumSide("attacker"), defenderTotals: sumSide("defender") } };
 }

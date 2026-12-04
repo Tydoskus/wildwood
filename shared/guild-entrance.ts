@@ -1,13 +1,17 @@
-import type { GuildBattleResult } from "./guild-combat";
+import { guildFormationPositions } from "./guild-combat-v5";
+import { GUILD_MOVE_SPEED, type GuildFighter } from "./guild-war";
 
-// Historical reports omit moveSpeed and retain their original timing.
-export const GUILD_MOVE_SPEED = 90;
+export { GUILD_MOVE_SPEED };
 
 /** Shared arrival schedule: deterministic for server resolution and replay.
  * Excludes names/identities so moderation or deletion cannot change saved fights. */
-export function buildGuildEntrance(battle: Pick<GuildBattleResult, "attackers" | "defenders"> & { version?: GuildBattleResult["version"] }) {
-  const walking = (battle.version ?? 4) >= 4;
+export function buildGuildEntrance(battle: { attackers: GuildFighter[]; defenders: GuildFighter[]; version?: 2 | 3 | 4 | 5 }) {
+  const version = battle.version ?? 5;
+  const walking = version >= 4;
   const fighters = [...battle.attackers, ...battle.defenders];
+  const positions = version >= 5
+    ? [...guildFormationPositions(battle.attackers, 0), ...guildFormationPositions(battle.defenders, 1)]
+    : null;
   let seed = 2166136261;
   for (const char of JSON.stringify(fighters.map(member => [member.fighter, member.range]))) {
     seed = Math.imul(seed ^ char.charCodeAt(0), 16777619) >>> 0;
@@ -32,10 +36,13 @@ export function buildGuildEntrance(battle: Pick<GuildBattleResult, "attackers" |
     for (const team of teams) {
       const index = team.pop();
       if (index !== undefined) {
-        const local = index < battle.attackers.length ? index : index - battle.attackers.length;
-        const rows = Math.min(5, index < battle.attackers.length ? battle.attackers.length : battle.defenders.length);
-        // Formation begins at x=270/730; enter from x=-200/1200.
-        const distance = 470 - Math.floor(local / rows) * 52;
+        const isDefender = index >= battle.attackers.length;
+        const local = isDefender ? index - battle.attackers.length : index;
+        const rows = Math.min(5, isDefender ? battle.defenders.length : battle.attackers.length);
+        // Formation begins at x=270/730 (or custom v5 row anchor); enter from x=-200/1200.
+        const distance = positions
+          ? Math.max(80, isDefender ? 1200 - positions[index].x : positions[index].x + 200)
+          : 470 - Math.floor(local / rows) * 52;
         arrivals[index] = { start: time, travel: walking ? distance / (fighters[index].moveSpeed ?? GUILD_MOVE_SPEED) : travel, lane: (random() - .5) * 48 };
       }
     }
