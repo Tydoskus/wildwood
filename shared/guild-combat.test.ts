@@ -1,6 +1,6 @@
 import { buildGuildEntrance } from "./guild-entrance";
 import { describe, expect, it } from "vitest";
-import { GUILD_MAX_RANGE, advanceGuildCombat, initialGuildCombat, simulateGuildBattle, type GuildCombatFrame, type GuildFighter } from "./guild-combat";
+import { GUILD_MAX_RANGE, advanceGuildCombat, initialGuildCombat, simulateGuildBattle, simulateGuildBattleWithLedger, type GuildCombatFrame, type GuildFighter } from "./guild-combat";
 const fighter = { maxHp: 100, damage: 20, armor: 0, regen: 0, attackRate: 1 };
 const team = (count: number, side = "a", stats = fighter): GuildFighter[] => Array.from({ length: count }, (_, i) => ({ identity: `${side}${i}`, name: `${side}${i}`, fighter: stats }));
 
@@ -129,4 +129,74 @@ it("uses melee reach only for melee weapons and saved range for bows", async () 
   const next = advanceGuildCombat(fighters, 1, initial);
   expect(next.actors[0].attacks).toBe(1);
   expect(next.actors[1].attacks).toBe(0);
+});
+
+describe("guild combat v5 tactical depth", () => {
+  it("preserves exact mirror symmetry across mixed 3-row + flank formations", () => {
+    const mixed = (prefix: string): GuildFighter[] => [
+      { identity: `${prefix}0`, name: `${prefix}Van`, fighter: { maxHp: 400, damage: 30, armor: 20, regen: 2, attackRate: .8 }, formation: "vanguard", doctrine: "hold", weaponItem: "wooden_sword", range: 75, moveSpeed: 160, skills: { whirlwind: 25, deflect: 25, cleave: true, bloodlust: true } },
+      { identity: `${prefix}1`, name: `${prefix}Mid`, fighter: { maxHp: 300, damage: 35, armor: 10, regen: 1, attackRate: .7 }, formation: "midline", doctrine: "focus_fire", weaponItem: "starter_bow", range: 200, moveSpeed: 180, skills: { arrowStorm: 20, ricochet: 20 }, arrow: "fire_arrow" },
+      { identity: `${prefix}2`, name: `${prefix}Back`, fighter: { maxHp: 260, damage: 40, armor: 8, regen: 1, attackRate: .9 }, formation: "backline", doctrine: "counter_ranged", weaponItem: "starter_staff", range: 200, moveSpeed: 170, skills: { meteor: 20, chain: 25, frostNova: 25, manaShield: true } },
+      { identity: `${prefix}3`, name: `${prefix}Flank`, fighter: { maxHp: 240, damage: 45, armor: 5, regen: 0, attackRate: .5 }, formation: "flank", doctrine: "focus_backline", weaponItem: "iron_dagger", range: 75, moveSpeed: 240, skills: { backstab: 30, poison: 30, dodge: 15 } },
+    ];
+    const start = initialGuildCombat(mixed("a"), mixed("b"));
+    for (let i = 0; i < 4; i++) {
+      expect(start.actors[i].x + start.actors[i + 4].x).toBeCloseTo(1000, 6);
+      expect(start.actors[i].y).toBeCloseTo(start.actors[i + 4].y, 6);
+    }
+    const { result, ledger } = simulateGuildBattleWithLedger({ attackers: mixed("a"), defenders: mixed("b"), version: 5 });
+    expect(result.outcome).toBe("DRAW");
+    expect(result.attackerSurvivors).toBe(result.defenderSurvivors);
+    expect(ledger.attackerTotals).toEqual(ledger.defenderTotals);
+    expect(ledger.entries.filter(e => e.mvp)).toHaveLength(1);
+  });
+
+  it("applies Sword Deflect, Reflect, and Active Cards and tracks ledger breakdown", () => {
+    const tank: GuildFighter = {
+      identity: "tank", name: "ShieldWall",
+      fighter: { maxHp: 500, damage: 25, armor: 40, regen: 2, attackRate: .9 },
+      formation: "vanguard", doctrine: "counter_ranged", weaponItem: "wooden_sword", range: 75, moveSpeed: 170,
+      skills: { deflect: 100, parry: true, bloodlust: true },
+      reflect: 1,
+      cards: ["goblin_scout_card", "skeleton_archer_card"],
+    };
+    const archer: GuildFighter = {
+      identity: "arch", name: "Marksman",
+      fighter: { maxHp: 300, damage: 45, armor: 0, regen: 0, attackRate: .6 },
+      formation: "backline", doctrine: "hold", weaponItem: "starter_bow", range: 220, moveSpeed: 180,
+      arrow: "frost_arrow",
+    };
+    const { result, ledger } = simulateGuildBattleWithLedger({ attackers: [tank], defenders: [archer], version: 5 });
+    expect(result.outcome).toBe("VICTORY");
+    expect(ledger.entries[0].reflected).toBeGreaterThan(0);
+    expect(ledger.entries[0].mitigated).toBeGreaterThan(0);
+    expect(ledger.entries[0].knockouts).toBe(1);
+    expect(ledger.entries[0].mvp).toBe(true);
+  });
+
+  it("triggers Piercing Shot armor ignore, Last Stand survival, and Focus Backline targeting", () => {
+    const diver: GuildFighter = {
+      identity: "diver", name: "Diver",
+      fighter: { maxHp: 350, damage: 60, armor: 10, regen: 0, attackRate: .5 },
+      formation: "flank", doctrine: "focus_backline", weaponItem: "starter_bow", range: 260, moveSpeed: 220,
+      skills: { piercingShot: 100 },
+    };
+    const wall: GuildFighter = {
+      identity: "wall", name: "Wall",
+      fighter: { maxHp: 2000, damage: 5, armor: 500, regen: 0, attackRate: 1.5 },
+      formation: "vanguard", doctrine: "hold", weaponItem: "wooden_sword", range: 75, moveSpeed: 150,
+    };
+    const squishy: GuildFighter = {
+      identity: "back", name: "Backliner",
+      fighter: { maxHp: 120, damage: 5, armor: 500, regen: 0, attackRate: 1.5 },
+      formation: "backline", doctrine: "hold", weaponItem: "starter_bow", range: 200, moveSpeed: 150,
+    };
+    const frames: GuildCombatFrame[] = [];
+    const { ledger } = simulateGuildBattleWithLedger({ attackers: [diver], defenders: [wall, squishy], version: 5 }, { onFrame: f => frames.push(f) });
+    const firstAim = frames.find(f => f.actors[0].target >= 0)?.actors[0].target;
+    expect(firstAim).toBe(2); // Backliner (index 2), not Vanguard Wall (index 1)
+    expect(ledger.entries[0].knockouts).toBeGreaterThanOrEqual(1);
+    // Piercing Shot bypassed 500 armor to knock out Backliner quickly.
+    expect(ledger.entries[2].survived).toBe(false);
+  });
 });

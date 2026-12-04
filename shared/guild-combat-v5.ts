@@ -181,7 +181,7 @@ function enemiesInRadius(
     const dist = Math.hypot(previous[j].x - centerX, previous[j].y - centerY);
     if (dist <= radius) found.push({ index: j, dist });
   }
-  found.sort((a, b) => a.dist - b.dist || a.index - b.index);
+  found.sort((a, b) => a.dist - b.dist || (a.index - from) - (b.index - from));
   return found.slice(0, maxCount).map(entry => entry.index);
 }
 
@@ -202,7 +202,7 @@ function enemiesInLine(
     const perp = Math.abs(rx * -uy + ry * ux);
     if (perp <= halfWidth) found.push({ index: j, along });
   }
-  found.sort((a, b) => a.along - b.along || a.index - b.index);
+  found.sort((a, b) => a.along - b.along || (a.index - from) - (b.index - from));
   return found.slice(0, maxCount).map(entry => entry.index);
 }
 
@@ -406,6 +406,13 @@ export function simulateGuildBattleV5(
       return left;
     };
 
+    // Snapshot tick-start status effects so side 0 never slows/weakens/stuns side 1 before side 1 acts this tick.
+    const tickStatus = runtime.map(rt => ({
+      stunUntil: rt.stunUntil,
+      slowShare: time < rt.slow.until ? rt.slow.share : 0,
+      weakenShare: time < rt.weaken.until ? rt.weaken.share : 0,
+    }));
+
     // 2. Target selection, movement, attacks, weapon skills, crafted arrows & active card procs.
     for (let i = 0; i < actors.length; i++) {
       const actor = actors[i], before = previous.actors[i], member = fighters[i], stats = member.fighter, rt = runtime[i];
@@ -425,12 +432,12 @@ export function simulateGuildBattleV5(
       if (newWave || actor.target !== before.target) assigned[actor.target]++;
 
       // Stunned actors cannot move or swing.
-      if (time < rt.stunUntil) {
+      if (time < tickStatus[i].stunUntil) {
         actor.cooldown = Math.max(0, actor.cooldown - STEP * .25);
         continue;
       }
 
-      const slowFactor = time < rt.slow.until ? Math.max(.1, 1 - rt.slow.share) : 1;
+      const slowFactor = Math.max(.1, 1 - tickStatus[i].slowShare);
       const target = previous.actors[actor.target];
       const dx = target.x - before.x, dy = target.y - before.y, distance = Math.hypot(dx, dy);
       const reach = member.range ?? 72;
@@ -466,7 +473,7 @@ export function simulateGuildBattleV5(
           if (!moved) cardBonus += cardValue(rt.cards, "steady");
           raw *= 1 + Math.max(0, cardBonus) / 100;
           if (attackNum === 1 && (member.firstHit ?? 1) > 1) raw *= member.firstHit!;
-          if (time < rt.weaken.until) raw *= 1 - rt.weaken.share;
+          if (tickStatus[i].weakenShare > 0) raw *= 1 - tickStatus[i].weakenShare;
 
           // Crafted arrow offense scaling (bows only).
           const arrow = member.arrow;

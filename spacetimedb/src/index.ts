@@ -160,10 +160,9 @@ import { guildTables } from "./guild-tables";
 import { registerGuildJoinRequestView } from "./guild-admissions";
 import { createGuildService } from "./guild-service";
 import { registerGuildReducers } from "./guild-reducers";
+import { freezeGuildWarSnapshotBeforePrestige, guildWarSetupViewFor, memberWarSummaryFor, mergeGuildWarSetup, removeGuildWarSetup, resolveGuildWarFighter, setGuildWarSetupFor } from "./guild-war-roster";
 import { aggroChallengeRun, endAggroChallenge, playerAggroChallenge, playerAggroChallengeParked, registerAggroReducers, restartAggroRunOnDeath } from "./aggro-challenge";
 import { playerAutoFarmPuppet, registerAutoFarmPuppetReducers } from "./autofarm-puppet";
-import { GUILD_MAX_RANGE, guildWeaponRange } from "../../shared/guild-combat";
-import type { DuelFighter } from "../../shared/duel-combat";
 import {
   itemDefinition,
   STARTER_STONE,
@@ -182,7 +181,6 @@ import {
   PLAYER_BASE_HP,
   PLAYER_RADIUS,
   PLAYER_SPAWN,
-  PLAYER_SPEED,
   playerBaseMovementSpeed,
   TUTORIAL_FOREST_MAP_ID,
 } from "../../shared/rules";
@@ -214,7 +212,7 @@ const { combatBoundForReport } = createCombatReport({
 // Duel bodies live in duel-runtime.ts; the duel reducers and the equipment
 // snapshot below keep calling the same names. Every dep is a hoisted function,
 // so this only has to precede the lifecycle factory that borrows finishDuel.
-const { guildFighter, finishDuel, resolveDuel, startDuel, publishDuelReplay } = createDuelRuntime({
+const { finishDuel, resolveDuel, startDuel, publishDuelReplay } = createDuelRuntime({
   requireControllingPlayer, isSupportedProtocol, sameIdentity, playersBlocked, isVirtualPlayer,
   insertChatMessage, researchedDamage, researchedArmor, researchedRegen, maxHealthForProgress,
   attackIntervalForProgress, equippedRightHandForProgress, equippedLeftHandForProgress,
@@ -3611,7 +3609,7 @@ const prestige = createPrestige({
   restoreChallenge: (ctx, player, reward) => restorePrestigeChallenge(ctx, player, reward,
     restored => respawnWithProgress(ctx, player, restored.progress, restored)),
   refreshPerkEffects: (ctx, player) => refreshPrestigeMovement(ctx, player, updated => syncPlayerMotionIdentity(ctx, playerWithMotion(ctx, updated))),
-  recordPrestige: (ctx: any) => { recordAnalyticsMilestone(ctx, "prestige"); },
+  recordPrestige: (ctx: any) => { freezeGuildWarSnapshotBeforePrestige(ctx, ctx.sender); recordAnalyticsMilestone(ctx, "prestige"); },
 });
 export const resetPlayerProgress = spacetimedb.reducer({}, (ctx) => {
   const activePlayer = requireControllingPlayer(ctx);
@@ -3780,13 +3778,6 @@ function requireGuildPlayer(ctx: ModuleReducerCtx) {
   requireGuildConnection(ctx);
 }
 
-/** A guild battle fighter, built as a duel builds its sides (duel-runtime.ts guildFighter). */
-function guildFighterFor(ctx: ModuleReducerCtx, identity: Identity): DuelFighter {
-  const progress = readPlayerProgress(ctx, identity);
-  if (!progress) throw new SenderError("Player progress is unavailable.");
-  return guildFighter(ctx, identity, progress);
-}
-
 /** Online and where, for profiles and guilds: survives eye-off and autofarming; an invisible developer is offline. */
 function playerPresence(ctx: any, identity: any) {
   const active = ctx.db.player.identity.find(identity);
@@ -3814,18 +3805,12 @@ const guildService = createGuildService({
       : `[${report.defender}] defeated [${report.attacker}]`;
     insertChatMessage(ctx, ctx.sender, "GUILDS", message, 0n, false, undefined, `${report.attackerId}:${report.id}`);
   },
-  fighterFor: (ctx, identity) => {
-    const profile = ctx.db.playerProfile.identity.find(identity);
-    if (!profile) throw new SenderError("Player profile is unavailable.");
-    const progress = readPlayerProgress(ctx, identity);
-    if (!progress) throw new SenderError("Player progress is unavailable.");
-    return { name: profile.displayName, fighter: guildFighterFor(ctx, identity),
-      appearance: leaderboardAppearanceForProgress(ctx, progress, profile),
-      moveSpeed: PLAYER_SPEED,
-      weaponItem: progress.equippedRightHand || progress.equippedLeftHand,
-      range: Math.min(GUILD_MAX_RANGE, guildWeaponRange(progress.equippedRightHand || progress.equippedLeftHand, progress.attackRange)) };
-
-  },
+  fighterFor: (ctx, identity, persistPeak) => resolveGuildWarFighter(ctx, identity, persistPeak),
+  warSummaryFor: memberWarSummaryFor,
+  warSetupViewFor: guildWarSetupViewFor,
+  setWarSetup: setGuildWarSetupFor,
+  removeWarSetup: removeGuildWarSetup,
+  mergeWarSetup: mergeGuildWarSetup,
 });
 
 // Guest claiming and identity removal reach guildService, so this has to
@@ -3858,7 +3843,7 @@ const { savedWorldLocation, clearOrphanPresence, applyMovementState } = createPr
 });
 
 export const { createGuild, joinGuild, leaveGuild, transferGuildLeadership, setGuildVicePresident,
-  setGuildEmblem, kickGuildMember, challengeGuild, guildAdmission, shareGuildBattle, getGuildBattleBadges } = registerGuildReducers(spacetimedb,
+  setGuildEmblem, setGuildWarSetup, kickGuildMember, challengeGuild, guildAdmission, shareGuildBattle, getGuildBattleBadges } = registerGuildReducers(spacetimedb,
   { guildService, requireGuildPlayer, requireGuildConnection, effectivePowerForProgress, isPublicDisplayNameAllowed });
 export const { getGuildCrossing, stepGuildCrossing } = registerGuildCrossing(spacetimedb, {
   requireGuildPlayer, requireGuildConnection,

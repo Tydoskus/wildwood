@@ -181,6 +181,38 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
         ctx.globalAlpha = 1;
       }
     }
+    // Time-based v5 skill and card visual effects (scrub-safe).
+    const fxWindow = .42;
+    const fxStart = replayEventIndex(timeline.effects, time - fxWindow, event => event.time);
+    for (let i = fxStart; i < timeline.effects.length; i++) {
+      const fx = timeline.effects[i]; if (fx.time > time) break;
+      const age = (time - fx.time) / fxWindow;
+      if (age < 0 || age >= 1) continue;
+      const from = project(stagger({ x: fx.x, y: fx.y }, fx.actor));
+      const to = fx.toX !== undefined && fx.toY !== undefined ? project(stagger({ x: fx.toX, y: fx.toY }, fx.target)) : from;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - age);
+      if (fx.kind === "whirlwind" || fx.kind === "frostNova" || fx.kind === "meteor" || fx.kind === "arrowStorm") {
+        const radius = (fx.kind === "meteor" ? 56 : fx.kind === "frostNova" ? 48 : fx.kind === "arrowStorm" ? 42 : 44) * horizontalScale * (.45 + age * .75);
+        ctx.strokeStyle = fx.kind === "meteor" ? "#ff7a33" : fx.kind === "frostNova" ? "#7ce4ff" : fx.kind === "arrowStorm" ? "#ffe484" : "#ffd65c";
+        ctx.lineWidth = fx.kind === "meteor" ? 4 : 2.5;
+        ctx.beginPath(); ctx.arc(from.x, from.y, Math.max(8, radius), 0, Math.PI * 2); ctx.stroke();
+      } else if (fx.kind === "chain" || fx.kind === "ricochet" || fx.kind === "deflect" || fx.kind === "reflect" || fx.kind === "shockwave") {
+        ctx.strokeStyle = fx.kind === "chain" ? "#84d9ff" : fx.kind === "deflect" ? "#fff1a6" : fx.kind === "reflect" ? "#ff98c4" : fx.kind === "shockwave" ? "#ffcb6b" : "#d7ff8d";
+        ctx.lineWidth = fx.kind === "shockwave" ? 4 : 2.5;
+        ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
+      } else if (fx.kind === "backstab") {
+        const s = 12 * (1 - age * .3);
+        ctx.strokeStyle = "#ff4558"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(from.x - s, from.y - s); ctx.lineTo(from.x + s, from.y + s);
+        ctx.moveTo(from.x + s, from.y - s); ctx.lineTo(from.x - s, from.y + s); ctx.stroke();
+      } else if (fx.kind === "shield" || fx.kind === "heal" || fx.kind === "lastStand") {
+        ctx.strokeStyle = fx.kind === "shield" ? "#6ee3ff" : fx.kind === "lastStand" ? "#ffd84d" : "#56f07e";
+        ctx.lineWidth = fx.kind === "lastStand" ? 3.5 : 2;
+        ctx.beginPath(); ctx.arc(from.x, from.y - 6, 18 + age * 10, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+    }
     // Time-based events remain correct when seeking, restarting, or skipping frames.
     const damageStart = replayEventIndex(timeline.damage, time - DAMAGE_POPUP_SECONDS, event => event.time);
     ctx.save();

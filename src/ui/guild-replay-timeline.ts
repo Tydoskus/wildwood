@@ -1,16 +1,24 @@
 import { buildGuildEntrance } from "../../shared/guild-entrance";
 import { isMeleeWeapon } from "../game/weapon-combat";
-import { guildAttackDamage, simulateGuildBattle, type GuildBattleResult, type GuildCombatFrame } from "../../shared/guild-combat";
+import { guildAttackDamage, simulateGuildBattleWithLedger, type GuildBattleLedger, type GuildBattleResult, type GuildCombatFrame } from "../../shared/guild-combat";
+import type { GuildCombatEffectEvent } from "../../shared/guild-war";
 
 export type GuildReplayShot = { actor: number; target: number; launch: number; impact: number; from: { x: number; y: number }; to: { x: number; y: number } };
+
 export function buildGuildReplayTimeline(battle: GuildBattleResult) {
   const frames: GuildCombatFrame[] = [];
-  simulateGuildBattle(battle.attackers, battle.defenders, frame => frames.push(frame), battle.version);
+  const damage: { target: number; time: number; amount: number; x: number; y: number }[] = [];
+  const effects: GuildCombatEffectEvent[] = [];
+  const isV5 = battle.version >= 5;
+  const { ledger }: { ledger: GuildBattleLedger } = simulateGuildBattleWithLedger(battle, {
+    onFrame: frame => frames.push(frame),
+    onHit: isV5 ? hit => damage.push({ target: hit.target, time: hit.time, amount: hit.amount, x: hit.x, y: hit.y }) : undefined,
+    onEffect: isV5 ? effect => effects.push(effect) : undefined,
+  });
   const fighters = [...battle.attackers, ...battle.defenders];
   const arrivals = battle.version >= 3 ? buildGuildEntrance(battle).arrivals.map(entry => entry.start + entry.travel) : fighters.map(() => 0);
   const deaths = fighters.map(() => Infinity);
   const attacks = fighters.map(() => [] as GuildReplayShot[]);
-  const damage: { target: number; time: number; amount: number; x: number; y: number }[] = [];
   function sample(time: number) {
     const bounded = Math.max(0, Math.min(battle.duration, time));
     const index = Math.min(frames.length - 1, Math.floor(bounded * 10 + 1e-8));
@@ -28,8 +36,10 @@ export function buildGuildReplayTimeline(battle: GuildBattleResult) {
     frame.actors.forEach((actor, i) => {
       if (actor.hp <= 0 && deaths[i] === Infinity) deaths[i] = frame.time;
       if (actor.attacks <= before.actors[i].attacks || actor.target < 0) return;
-      const amount = guildAttackDamage(fighters[i].fighter, fighters[actor.target].fighter, frame.time, actor.attacks - before.actors[i].attacks);
-      hits.set(actor.target, (hits.get(actor.target) ?? 0) + amount);
+      if (!isV5) {
+        const amount = guildAttackDamage(fighters[i].fighter, fighters[actor.target].fighter, frame.time, actor.attacks - before.actors[i].attacks);
+        hits.set(actor.target, (hits.get(actor.target) ?? 0) + amount);
+      }
       const target = frame.actors[actor.target];
       const appearance = fighters[i].appearance;
       const flight = isMeleeWeapon(fighters[i].weaponItem || appearance?.rightHandItem || appearance?.leftHandItem) ? 0
@@ -38,12 +48,14 @@ export function buildGuildReplayTimeline(battle: GuildBattleResult) {
       attacks[i].push({ actor: i, target: actor.target, launch, impact: frame.time,
         from: { x: from.x, y: from.y + 1 }, to: { x: target.x, y: target.y - 3 } });
     });
-    for (const [target, amount] of hits) if (amount > 0) {
-      damage.push({ target, amount, time: frame.time, x: frame.actors[target].x, y: frame.actors[target].y });
+    if (!isV5) {
+      for (const [target, amount] of hits) if (amount > 0) {
+        damage.push({ target, amount, time: frame.time, x: frame.actors[target].x, y: frame.actors[target].y });
+      }
     }
   }
   const shots = attacks.flat().sort((a, b) => a.launch - b.launch);
-  return { fighters, frames, deaths, attacks, shots, damage, sample };
+  return { fighters, frames, deaths, attacks, shots, damage, effects, ledger, sample };
 }
 export type GuildReplayTimeline = ReturnType<typeof buildGuildReplayTimeline>;
 

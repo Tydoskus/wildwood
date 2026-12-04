@@ -3,7 +3,9 @@ import { formatCompactNumber, formatPercentMultiplier } from "./number-format";
 import { guildMemberPresence } from './guild-presence';
 import { createGuildBattleReplay, type GuildReplayAssets } from "./guild-battle-replay";
 import { createGuildCrossingView } from "./guild-crossing";
+import { renderGuildWarSetup, type GuildWarDraft } from "./guild-war-setup";
 import { createGuildEmblem } from '../game/guild-emblems';
+import { isWholeGuildBattle } from "../../shared/guild-combat";
 import { GUILD_CREATION_MIN_POWER, GUILD_EMBLEMS, GUILD_MEMBER_LIMIT, type GuildSnapshot, type GuildReport } from "../../shared/guilds";
 import type { GuildAction, GuildApi } from "../coop/services/guild-service";
 import { applyProfileIcon } from "../app/profile-icons";
@@ -62,7 +64,8 @@ export function createGuildPanel(options: Options) {
   let error = "", notice = "", page = "0", session = "", draftName = "";
   let serial = 0, clockOffset = 0;
   let creating = false, choosingEmblem = false;
-  let battleView: "opponents" | "history" | null = null;
+  let battleView: "opponents" | "war" | "history" | null = null;
+  let warDraft: GuildWarDraft | null = null;
   let managedMember: string | null = null;
   let confirmation: { title: string; detail: string; label: string; action: GuildAction } | null = null;
   let previousFocus: HTMLElement | null = null;
@@ -118,15 +121,16 @@ export function createGuildPanel(options: Options) {
       snapshot = next;
       if (action?.kind === "collectQuests") notice = "Collected. They are on your Quest Board in the Town Inn.";
       if (action?.kind === "shareBattle") notice = "Shared to the Guilds chat.";
+      if (action?.kind === "warSetup") { warDraft = null; notice = "War setup saved."; }
       if (action?.kind === "admission") notice = action.action === "request" ? "Join request sent." : action.action === "cancel" ? "Request cancelled." : action.action === "accept" ? "Member accepted." : action.action === "decline" ? "Request declined." : "Guild admission updated.";
       clockOffset = date(next.serverNow).getTime() - Date.now();
       if (action?.kind === "create" || action?.kind === "join" || action?.kind === "leave") {
-        section = "guild"; creating = false; managedMember = null; draftName = "";
+        section = "guild"; creating = false; managedMember = null; draftName = ""; warDraft = null;
       }
       if (action?.kind === "challenge") {
         section = "battles"; battleView = "history"; notice = "Battle complete. Share it to chat from its report if you like.";
         const battle = next.battles.find(report => report.attackerId === next.guild?.id &&
-          report.defenderId === action.opponentGuildId && !previousReports.has(report.id) && (report.result.version === 2 || report.result.version === 3 || report.result.version === 4));
+          report.defenderId === action.opponentGuildId && !previousReports.has(report.id) && isWholeGuildBattle(report.result));
         if (battle) { activeReplay = battle; replayFromChat = false; }
       }
     } catch (failure) {
@@ -354,7 +358,7 @@ export function createGuildPanel(options: Options) {
       const info = element("span", undefined, "guild-row-copy");
       info.append(element("strong", `vs ${attacking ? battle.defender : battle.attacker}`), element("span", `${attacking ? "Attack" : "Defense"} · ${date(battle.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`));
       summary.append(element("span", result, `guild-result guild-result--${result.toLowerCase()}`), info); report.append(summary);
-      if ((battle.result.version === 2 || battle.result.version === 3 || battle.result.version === 4)) {
+      if (isWholeGuildBattle(battle.result)) {
         summary.append(button("Replay", () => { activeReplay = battle; replayFromChat = false; render(); }, "secondary", false, `replay-${battle.id}`));
         // Results stay private until someone posts them; each battle posts once.
         if (battle.shared) summary.append(element("span", "Shared", "guild-report-shared"));
@@ -380,12 +384,21 @@ export function createGuildPanel(options: Options) {
     const view = battleView ?? (canStartBattles() ? "opponents" : "history");
     const tabs = element("div", undefined, "guild-battle-tabs");
     tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "Guild battles");
-    for (const [key, label] of [["opponents", "Find opponent"], ["history", "Battle history"]] as const) {
+    for (const [key, label] of [["war", "War setup"], ["opponents", "Find opponent"], ["history", "Battle history"]] as const) {
       const tab = button(label, () => { battleView = key; render(); }, "quiet", false, `battle-${key}`);
       tab.setAttribute("aria-pressed", String(view === key)); tabs.append(tab);
     }
     body.append(tabs);
-    if (view === "history") renderReports(body);
+    if (view === "war") {
+      renderGuildWarSetup(body, {
+        doc,
+        snapshot: snapshot!,
+        busy,
+        draft: warDraft,
+        onDraftChange: next => { warDraft = next; render(); },
+        onSave: draft => act({ kind: "warSetup", ...draft }),
+      });
+    } else if (view === "history") renderReports(body);
     else {
       heading(body, "Choose an opponent", `${own.attacksRemaining} attacks left · Highest power first · Resets 00:00 UTC`);
       if (!canStartBattles()) body.append(element("p", "Only the President or Vice President can challenge.", "guild-callout"));
@@ -397,8 +410,8 @@ export function createGuildPanel(options: Options) {
       renderDirectory(body, true);
     }
     const rules = element("details", undefined, "guild-disclosure"); rules.append(element("summary", "How battles work"),
-      element("p", "Every member joins one simultaneous battle using their latest saved stats and gear. Eliminate the opposing guild to win. At 60 seconds, remaining team health percentage breaks the tie."),
-      element("p", "Your guild gets 3 attacks a day, once per opponent. Attacking earns 3 weekly points for a victory, 1 for a draw. Defense costs no attacks and awards no points.")); body.append(rules);
+      element("p", "Every member joins one simultaneous battle using their War Build, Formation Row, Battle Doctrine, Weapon Skills, Active Cards, Crafted Arrows, Reflect, and movement speed. Eliminate the opposing guild to win; at 60 seconds, remaining team health percentage breaks the tie."),
+      element("p", "Your strongest weekly combat snapshot is preserved automatically if you Prestige mid-week. Your guild gets 3 attacks a day, once per opponent: 3 weekly points for a victory, 1 for a draw.")); body.append(rules);
   }
   /** Weekly quest points: what this guild has this week, what it pays, and how every guild stands. */
   function hint(parent: HTMLElement, text: string) { parent.append(element("p", text, "guild-quest-hint")); }
@@ -597,9 +610,9 @@ export function createGuildPanel(options: Options) {
       });
       return;
     }
-    if ((activeReplay?.result.version === 2 || activeReplay?.result.version === 3 || activeReplay?.result.version === 4)) {
-      const battle = activeReplay;
-      replay = createGuildBattleReplay(dialog, activeReplay.result, [battle.attacker, battle.defender], options.replayAssets, backFromReplay, options.lowPerformanceMode);
+    if (isWholeGuildBattle(activeReplay?.result)) {
+      const battle = activeReplay!;
+      replay = createGuildBattleReplay(dialog, battle.result as import("../../shared/guild-combat").GuildBattleResult, [battle.attacker, battle.defender], options.replayAssets, backFromReplay, options.lowPerformanceMode);
       dialog.querySelector("h3")!.id = "guildTitle";
       return;
     }

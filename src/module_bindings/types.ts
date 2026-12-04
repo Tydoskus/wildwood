@@ -820,6 +820,19 @@ export const GuildStanding = __t.object("GuildStanding", {
 });
 export type GuildStanding = __Infer<typeof GuildStanding>;
 
+export const GuildWarSetup = __t.object("GuildWarSetup", {
+  identity: __t.identity(),
+  buildSlot: __t.i8(),
+  formation: __t.string(),
+  doctrine: __t.string(),
+  snapshotWeek: __t.u32(),
+  snapshotPower: __t.f64(),
+  snapshotJson: __t.string(),
+  snapshotLabel: __t.string(),
+  updatedAt: __t.u64(),
+});
+export type GuildWarSetup = __Infer<typeof GuildWarSetup>;
+
 export const HomeReturnLocation = __t.object("HomeReturnLocation", {
   identity: __t.identity(),
   mapId: __t.string(),

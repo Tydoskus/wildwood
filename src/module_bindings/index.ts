@@ -197,6 +197,7 @@ import SetGatherPicksReducer from "./set_gather_picks_reducer";
 import SetGenderReducer from "./set_gender_reducer";
 import SetGuildEmblemReducer from "./set_guild_emblem_reducer";
 import SetGuildVicePresidentReducer from "./set_guild_vice_president_reducer";
+import SetGuildWarSetupReducer from "./set_guild_war_setup_reducer";
 import SetIgnoredDropsReducer from "./set_ignored_drops_reducer";
 import SetLootSettingsReducer from "./set_loot_settings_reducer";
 import SetMapBalanceReducer from "./set_map_balance_reducer";
@@ -2110,6 +2111,7 @@ const reducersSchema = __reducers(
   __reducerSchema("set_gender", SetGenderReducer),
   __reducerSchema("set_guild_emblem", SetGuildEmblemReducer),
   __reducerSchema("set_guild_vice_president", SetGuildVicePresidentReducer),
+  __reducerSchema("set_guild_war_setup", SetGuildWarSetupReducer),
   __reducerSchema("set_ignored_drops", SetIgnoredDropsReducer),
   __reducerSchema("set_loot_settings", SetLootSettingsReducer),
   __reducerSchema("set_map_balance", SetMapBalanceReducer),

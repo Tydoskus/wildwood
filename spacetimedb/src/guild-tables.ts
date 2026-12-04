@@ -45,4 +45,16 @@ const guildAdmissionPolicy = table({ name: "guild_admission_policy", public: fal
 const guildJoinRequest = table({ name: "guild_join_request", public: false }, {
   identity: t.identity().primaryKey(), guildId: t.u64().index("btree"), requestedAt: t.u64(),
 });
-export const guildTables = { guildAdmissionPolicy, guildJoinRequest, playerNameTag, guild, guildMember, guildAccount, guildRejoin, guildRank, guildStanding, guildBattleReport, guildReportParticipant, guildBattleCounter };
+// Per-member GvG War Build selection, formation row, battle doctrine, and Prestige-safe weekly peak snapshot.
+const guildWarSetup = table({ name: "guild_war_setup", public: false }, {
+  identity: t.identity().primaryKey(),
+  buildSlot: t.i8(),
+  formation: t.string(),
+  doctrine: t.string(),
+  snapshotWeek: t.u32(),
+  snapshotPower: t.f64(),
+  snapshotJson: t.string(),
+  snapshotLabel: t.string(),
+  updatedAt: t.u64(),
+});
+export const guildTables = { guildAdmissionPolicy, guildJoinRequest, guildWarSetup, playerNameTag, guild, guildMember, guildAccount, guildRejoin, guildRank, guildStanding, guildBattleReport, guildReportParticipant, guildBattleCounter };

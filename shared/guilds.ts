@@ -1,7 +1,9 @@
 import { simulateDuelBattle } from "./duel-combat";
 import { simulateGuildBattle, type GuildBattleResult } from "./guild-combat";
 import type { GuildCrossingSummary } from "./guild-crossing";
+import type { GuildMemberWarSummary, GuildWarSetupView } from "./guild-war";
 export type { GuildFighter } from "./guild-combat";
+export type { GuildDoctrine, GuildFormation, GuildMemberWarSummary, GuildWarSetupView } from "./guild-war";
 
 /** Guild badges, in sheet order: guild-emblems-v3 holds the first 16, guild-emblems-v4 the next 16. */
 export const GUILD_EMBLEMS = ["wolf", "fox", "bear", "owl", "dragon", "lion", "raven", "stag", "swords", "fire", "serpent", "moon", "sun", "tree", "crystal", "leopard",
@@ -43,11 +45,15 @@ export type GuildSnapshot = {
       /** Quests they collected from the guild's pool and finished. */
       questsCollected?: number;
       /** Joined this week: quests done on or before their joining day count toward their own bonus, not the guild's. */
-      joinedThisWeek?: boolean }[];
+      joinedThisWeek?: boolean;
+      /** Tactical war setup summary (formation, doctrine, weekly peak status). */
+      warSetup?: GuildMemberWarSummary }[];
     /** Whether the viewer may collect members' quests this week (their own fifteen done), and how many more. */
     questCollect?: { ready: boolean; left: number; pool?: number; poolSize?: number } | null;
     /** This week's Glass Crossing cooperative challenge summary. */
-    crossing?: GuildCrossingSummary | null };
+    crossing?: GuildCrossingSummary | null;
+    /** Viewer's personal War Setup state and saved build choices. */
+    warSetup?: GuildWarSetupView | null };
   directory: { id: string; name: string; emblem?: number; members: number; totalPower?: number; requestOnly?: boolean; challengedToday: boolean }[]; nextPage: string | null;
   standings: GuildStanding[];
   battles: GuildReport[];

@@ -10,8 +10,9 @@ import type { DuelFighter } from "../../shared/duel-combat";
 import {
   GUILD_EMBLEMS, GUILD_MEMBER_LIMIT, GUILD_DAILY_ATTACKS, GUILD_DAY_MICROS,
   GUILD_RANKING_LIMIT, guildDay, guildWeek, normalizeGuildName, resolveGuildBattle,
-  type GuildFighter, type GuildSnapshot, type GuildStanding,
+  type GuildFighter, type GuildMemberWarSummary, type GuildSnapshot, type GuildStanding, type GuildWarSetupView,
 } from "../../shared/guilds";
+import { isWholeGuildBattle } from "../../shared/guild-combat";
 import type { GuildCrossingSummary } from "../../shared/guild-crossing";
 
 type Ctx = ModuleReducerCtx;
@@ -85,7 +86,7 @@ function anonymizeAccountReports(ctx: Ctx, identity: Identity) {
     if (row) {
       const report: GuildSnapshot["battles"][number] = JSON.parse(row.payload);
       if (ref.side === "attacker" || ref.side === "defender") {
-        if ((report.result.version === 2 || report.result.version === 3 || report.result.version === 4)) {
+        if (isWholeGuildBattle(report.result)) {
           const actor = (ref.side === "attacker" ? report.result.attackers : report.result.defenders)[ref.round];
           if (actor) { actor.name = "Deleted player"; actor.identity = ""; }
         } else if ("rounds" in report.result) {
@@ -139,7 +140,7 @@ function validateFighter(fighter: DuelFighter) {
 }
 /** Root wrappers authenticate the controlling session. Every battle snapshots all
  * current members from persisted stats; clients cannot submit fighters/results. */
-export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identity): Omit<GuildFighter, "identity">;
+export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identity, persistPeak?: boolean): Omit<GuildFighter, "identity">;
   powerFor?: (ctx: Ctx, identity: Identity) => number;
   prestigeFor?: (ctx: Ctx, identity: Identity) => number;
   profileFor?: (ctx: Ctx, identity: Identity) => { displayName: string; profileIcon: number } | undefined;
@@ -152,6 +153,12 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
   questCollect?: (ctx: Ctx, identity: Identity) => { ready: boolean; left: number; pool: number; poolSize: number };
   /** This week's Glass Crossing cooperative challenge summary. */
   crossingFor?: (ctx: Ctx, identity: Identity, guildId: bigint, memberCount: number) => GuildCrossingSummary;
+  /** Per-member War Setup summary & viewer's War Setup picker state (guild-war-roster.ts). */
+  warSummaryFor?: (ctx: Ctx, identity: Identity) => GuildMemberWarSummary;
+  warSetupViewFor?: (ctx: Ctx, identity: Identity) => GuildWarSetupView;
+  setWarSetup?: (ctx: Ctx, identity: Identity, args: { buildSlot: number; formation: string; doctrine: string }) => void;
+  removeWarSetup?: (ctx: Ctx, identity: Identity) => void;
+  mergeWarSetup?: (ctx: Ctx, guest: Identity, accountIdentity: Identity) => void;
   announceBattle?: (ctx: Ctx, report: GuildSnapshot["battles"][number]) => void;
   /** Whether a battle has been posted to chat, by its replay key ("attackerId:battleId"). */
   battleShared?: (ctx: Ctx, replayKey: string) => boolean;
@@ -162,7 +169,7 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
     if (!roster.length) fail("Both guilds need members to battle.");
     if (roster.some(member => member.eligibleAt > now(ctx))) fail("A member is not yet eligible for guild battles.");
     return roster.map(member => {
-      const snapshot = deps.fighterFor(ctx, member.identity);
+      const snapshot = deps.fighterFor(ctx, member.identity, true);
       validateFighter(snapshot.fighter);
       return { ...snapshot, identity: key(member.identity) };
     });
@@ -308,6 +315,11 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
       ctx.db.guild.id.update(updated);
       writeRanking(ctx, updated);
     },
+    setWarSetup(ctx: Ctx, buildSlot: number, formation: string, doctrine: string) {
+      requireMember(ctx);
+      if (!deps.setWarSetup) fail("War setup is unavailable.");
+      deps.setWarSetup(ctx, ctx.sender, { buildSlot, formation, doctrine });
+    },
     /**
      * The two guilds' names and badges, for a battle shared in chat to show
      * beside them (-1: a guild that never chose one, or is gone). Only a
@@ -385,10 +397,12 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
             const profile = deps.profileFor?.(ctx, row.identity);
             return { identity: key(row.identity), name: profile?.displayName ?? row.name,
               power: memberPower(row.identity), prestige: deps.prestigeFor?.(ctx, row.identity) ?? 0, profileIcon: profile?.profileIcon ?? 0, eligibleAt: String(row.eligibleAt),
-              ...deps.presenceFor?.(ctx, row.identity), ...deps.questFor?.(ctx, row.identity, guild.id) };
+              ...deps.presenceFor?.(ctx, row.identity), ...deps.questFor?.(ctx, row.identity, guild.id),
+              ...(deps.warSummaryFor ? { warSetup: deps.warSummaryFor(ctx, row.identity) } : {}) };
           }),
           questCollect: deps.questCollect?.(ctx, ctx.sender) ?? null,
-          crossing: deps.crossingFor?.(ctx, ctx.sender, guild.id, roster.length) ?? null } : null,
+          crossing: deps.crossingFor?.(ctx, ctx.sender, guild.id, roster.length) ?? null,
+          warSetup: deps.warSetupViewFor?.(ctx, ctx.sender) ?? null } : null,
         directory, nextPage, standings: cache?.week === week ? JSON.parse(cache.entries) : [],
         battles: guild ? [...ctx.db.guildBattleReport.guildId.filter(guild.id)]
           .sort((a, b) => a.sequence > b.sequence ? -1 : 1).map(row => {
@@ -402,6 +416,7 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
       const member = ctx.db.guildMember.identity.find(identity);
       if (member) removeMember(ctx, member, deps.onMemberRemoved);
       ctx.db.guildAccount.identity.delete(identity);
+      deps.removeWarSetup?.(ctx, identity);
     },
     mergeGuest(ctx: Ctx, guest: Identity, accountIdentity: Identity) {
       const pending = ctx.db.guildJoinRequest.identity.find(guest);
@@ -432,7 +447,7 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
         const row = ctx.db.guildBattleReport.key.find(ref.reportKey);
         if (row) {
           const report: GuildSnapshot["battles"][number] = JSON.parse(row.payload);
-          if ((report.result.version === 2 || report.result.version === 3 || report.result.version === 4)) {
+          if (isWholeGuildBattle(report.result)) {
             const member = (ref.side === "attacker" ? report.result.attackers : report.result.defenders)[ref.round];
             if (member) member.identity = key(accountIdentity);
             ctx.db.guildBattleReport.key.update({ ...row, payload: JSON.stringify(report) });
@@ -440,6 +455,7 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
         }
         ctx.db.guildReportParticipant.key.update({ ...ref, identity: accountIdentity });
       }
+      deps.mergeWarSetup?.(ctx, guest, accountIdentity);
       ctx.db.playerNameTag.identity.delete(guest);
       syncGuildTag(ctx, accountIdentity);
     },

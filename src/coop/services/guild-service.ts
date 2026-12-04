@@ -1,5 +1,5 @@
 import { Identity } from "spacetimedb";
-import type { GuildSnapshot, GuildReport, GuildPreview } from "../../../shared/guilds";
+import type { GuildDoctrine, GuildFormation, GuildSnapshot, GuildReport, GuildPreview } from "../../../shared/guilds";
 import type { CrossingChoice, GuildCrossingSnapshot } from "../../../shared/guild-crossing";
 import type { ReducerPort } from "../ports";
 
@@ -9,6 +9,7 @@ export type GuildAction =
   | { kind: "transfer"; identity: string } | { kind: "kick"; identity: string }
   | { kind: "vicePresident"; identity: string; enabled: boolean }
   | { kind: "emblem"; emblem: number }
+  | { kind: "warSetup"; buildSlot: number; formation: GuildFormation; doctrine: GuildDoctrine }
   | { kind: "challenge"; opponentGuildId: string }
   | { kind: "collectQuests"; identity: string }
   | { kind: "shareBattle"; battleId: string };
@@ -95,6 +96,7 @@ export function createGuildService(deps: Dependencies) {
         switch (action.kind) {
           case "admission": return connection.reducers.guildAdmission({ action: action.action, guildId: BigInt(action.guildId ?? "0"), identity: Identity.fromString(action.identity ?? deps.localIdentity()), note: action.note ?? "" });
           case "emblem": return connection.reducers.setGuildEmblem({ emblem: action.emblem });
+          case "warSetup": return connection.reducers.setGuildWarSetup({ buildSlot: action.buildSlot, formation: action.formation, doctrine: action.doctrine });
           case "create": return connection.reducers.createGuild({ name: action.name });
           case "join": return connection.reducers.joinGuild({ guildId: BigInt(action.guildId) });
           case "leave": return connection.reducers.leaveGuild({});

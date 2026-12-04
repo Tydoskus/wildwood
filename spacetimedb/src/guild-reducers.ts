@@ -28,6 +28,7 @@ const leaveGuild = spacetimedb.reducer((ctx) => { requireGuildPlayer(ctx); guild
 const transferGuildLeadership = spacetimedb.reducer({ identity: t.identity() }, (ctx, { identity }) => { requireGuildPlayer(ctx); guildService.transfer(ctx, identity); });
 const setGuildVicePresident = spacetimedb.reducer({ identity: t.identity(), enabled: t.bool() }, (ctx, { identity, enabled }) => { requireGuildPlayer(ctx); guildService.setVicePresident(ctx, identity, enabled); });
 const setGuildEmblem = spacetimedb.reducer({ emblem: t.u8() }, (ctx, { emblem }) => { requireGuildPlayer(ctx); guildService.setEmblem(ctx, emblem); });
+const setGuildWarSetup = spacetimedb.reducer({ buildSlot: t.i8(), formation: t.string(), doctrine: t.string() }, (ctx, { buildSlot, formation, doctrine }) => { requireGuildPlayer(ctx); guildService.setWarSetup(ctx, buildSlot, formation, doctrine); });
 const kickGuildMember = spacetimedb.reducer({ identity: t.identity() }, (ctx, { identity }) => { requireGuildPlayer(ctx); guildService.kick(ctx, identity); });
 const challengeGuild = spacetimedb.reducer({ opponentGuildId: t.u64() }, (ctx, { opponentGuildId }) => { requireGuildPlayer(ctx); guildService.challenge(ctx, opponentGuildId); });
 const shareGuildBattle = spacetimedb.reducer({ battleId: t.string() }, (ctx, { battleId }) => { requireGuildPlayer(ctx); guildService.shareBattle(ctx, battleId); });
@@ -37,5 +38,5 @@ const getGuildBattleBadges = spacetimedb.procedure({ reportKey: t.string() }, t.
   deps.requireGuildConnection(tx);
   return JSON.stringify(guildService.battleBadges(tx, reportKey));
 }));
-  return { createGuild, joinGuild, leaveGuild, transferGuildLeadership, setGuildVicePresident, setGuildEmblem, kickGuildMember, challengeGuild, guildAdmission, shareGuildBattle, getGuildBattleBadges };
+  return { createGuild, joinGuild, leaveGuild, transferGuildLeadership, setGuildVicePresident, setGuildEmblem, setGuildWarSetup, kickGuildMember, challengeGuild, guildAdmission, shareGuildBattle, getGuildBattleBadges };
 }
