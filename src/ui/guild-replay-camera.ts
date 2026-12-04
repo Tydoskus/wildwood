@@ -28,15 +28,21 @@ export interface GuildCameraBounds {
   maxY: number;
 }
 
-const SMOOTH_OFFSETS = [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9] as const;
-const SMOOTH_WEIGHTS = [0.06, 0.12, 0.2, 0.24, 0.2, 0.12, 0.06] as const;
-const MIN_AUTO_SPAN_X = 340;
-const MIN_AUTO_SPAN_Y = 250;
-const AUTO_PAD_X = 140;
+interface CameraKey {
+  cx: number;
+  cy: number;
+  spanX: number;
+  spanY: number;
+}
+
+const KEY_STEP = 0.1;
+const MIN_AUTO_SPAN_X = 420;
+const MIN_AUTO_SPAN_Y = 300;
+const AUTO_PAD_X = 135;
 const AUTO_PAD_Y = 120;
-const FULL_PAD_X = 120;
-const FULL_PAD_Y = 110;
-const RECENT_DEATH_SECONDS = 0.85;
+const FULL_PAD_X = 110;
+const FULL_PAD_Y = 105;
+const RECENT_DEATH_SECONDS = 1.0;
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
@@ -54,10 +60,18 @@ export function playableViewport(view: GuildCameraViewport) {
   };
 }
 
+/**
+ * Precomputed smooth battle camera:
+ * - Samples active fighter bounds at 0.1s intervals once on replay open
+ * - Applies multi-pass Gaussian smoothing so knockouts never cause stair-step camera jerks
+ * - Interpolates linearly in O(1) at render time (100% scrub-safe and silky at any speed)
+ * - Enforces uniform 1:1 world aspect ratio and supports drag-pan / pinch-wheel zoom
+ */
 export function createGuildReplayCamera(
   timeline: GuildReplayTimeline,
   fullBounds: GuildCameraBounds,
   stagger: (point: { x: number; y: number }, index: number) => { x: number; y: number },
+  entranceDuration = 0,
 ) {
   let mode: GuildCameraMode = "auto";
   let manualX = (fullBounds.minX + fullBounds.maxX) / 2;
@@ -70,17 +84,17 @@ export function createGuildReplayCamera(
   const fullCenterX = (fullBounds.minX + fullBounds.maxX) / 2;
   const fullCenterY = (fullBounds.minY + fullBounds.maxY) / 2;
 
-  function zoomLimits(fieldW: number, fieldH: number) {
-    const fullZoom = Math.min(fieldW / fullSpanX, fieldH / fullSpanY);
-    const minZoom = clamp(fullZoom * 0.8, 0.35, fullZoom);
-    const maxZoom = Math.max(fullZoom * 1.25, Math.min(fieldW / 280, fieldH / 210, 1.55));
-    return { fullZoom, minZoom, maxZoom };
-  }
+  const maxTime = timeline.frames.length ? timeline.frames[timeline.frames.length - 1].time : 0;
+  const keyCount = Math.max(2, Math.ceil(maxTime / KEY_STEP) + 1);
 
-  const maxTime = timeline.frames.length ? timeline.frames[timeline.frames.length - 1].time : 60;
-
-  function frameBoxAt(sampleTime: number): { cx: number; cy: number; spanX: number; spanY: number } {
-    const t = clamp(sampleTime, 0, maxTime);
+  // Build raw target boxes along the replay timeline.
+  let keys: CameraKey[] = new Array(keyCount);
+  for (let k = 0; k < keyCount; k++) {
+    const t = Math.min(maxTime, k * KEY_STEP);
+    if (entranceDuration > 0 && t < entranceDuration * 0.7) {
+      keys[k] = { cx: fullCenterX, cy: fullCenterY, spanX: fullSpanX, spanY: fullSpanY };
+      continue;
+    }
     const sampled = timeline.sample(t);
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     let count = 0;
@@ -95,15 +109,40 @@ export function createGuildReplayCamera(
       if (p.y > maxY) maxY = p.y;
       count++;
     }
-    if (!count) {
-      return { cx: fullCenterX, cy: fullCenterY, spanX: fullSpanX, spanY: fullSpanY };
+    keys[k] = count
+      ? {
+          cx: (minX + maxX) / 2,
+          cy: (minY + maxY) / 2,
+          spanX: Math.max(MIN_AUTO_SPAN_X, (maxX - minX) + AUTO_PAD_X * 2),
+          spanY: Math.max(MIN_AUTO_SPAN_Y, (maxY - minY) + AUTO_PAD_Y * 2),
+        }
+      : { cx: fullCenterX, cy: fullCenterY, spanX: fullSpanX, spanY: fullSpanY };
+  }
+
+  // Multi-pass 1-2-1 low-pass filter eliminates sudden snaps when fighters fall.
+  for (let pass = 0; pass < 10; pass++) {
+    const next: CameraKey[] = new Array(keyCount);
+    for (let k = 0; k < keyCount; k++) {
+      const prev = keys[Math.max(0, k - 1)];
+      const curr = keys[k];
+      const after = keys[Math.min(keyCount - 1, k + 1)];
+      next[k] = {
+        cx: prev.cx * 0.25 + curr.cx * 0.5 + after.cx * 0.25,
+        cy: prev.cy * 0.25 + curr.cy * 0.5 + after.cy * 0.25,
+        spanX: prev.spanX * 0.25 + curr.spanX * 0.5 + after.spanX * 0.25,
+        spanY: prev.spanY * 0.25 + curr.spanY * 0.5 + after.spanY * 0.25,
+      };
     }
-    return {
-      cx: (minX + maxX) / 2,
-      cy: (minY + maxY) / 2,
-      spanX: Math.max(MIN_AUTO_SPAN_X, (maxX - minX) + AUTO_PAD_X * 2),
-      spanY: Math.max(MIN_AUTO_SPAN_Y, (maxY - minY) + AUTO_PAD_Y * 2),
-    };
+    keys = next;
+  }
+
+  function zoomLimits(fieldW: number, fieldH: number) {
+    const fullZoom = Math.min(fieldW / fullSpanX, fieldH / fullSpanY);
+    const minZoom = clamp(fullZoom * 0.8, 0.35, fullZoom);
+    // Keep auto-zoom calm and readable (at most ~1.45x full overview).
+    const maxAutoZoom = Math.min(fullZoom * 1.45, Math.min(fieldW / 320, fieldH / 240, 1.45));
+    const maxManualZoom = Math.max(maxAutoZoom * 1.5, 1.85);
+    return { fullZoom, minZoom, maxAutoZoom: Math.max(fullZoom, maxAutoZoom), maxManualZoom };
   }
 
   function makePose(x: number, y: number, zoom: number, screenCenterX: number, screenCenterY: number): GuildCameraPose {
@@ -113,13 +152,27 @@ export function createGuildReplayCamera(
       zoom,
       screenCenterX,
       screenCenterY,
-      actorScale: clamp(zoom * 0.96, 0.62, 1.15),
+      actorScale: clamp(zoom * 0.96, 0.74, 1.15),
+    };
+  }
+
+  function sampleTrack(time: number): CameraKey {
+    const exact = clamp(time, 0, maxTime) / KEY_STEP;
+    const i0 = Math.min(keyCount - 1, Math.floor(exact));
+    const i1 = Math.min(keyCount - 1, i0 + 1);
+    const f = exact - i0;
+    const a = keys[i0], b = keys[i1];
+    return {
+      cx: a.cx + (b.cx - a.cx) * f,
+      cy: a.cy + (b.cy - a.cy) * f,
+      spanX: a.spanX + (b.spanX - a.spanX) * f,
+      spanY: a.spanY + (b.spanY - a.spanY) * f,
     };
   }
 
   function computePose(time: number, view: GuildCameraViewport): GuildCameraPose {
     const { fieldW, fieldH, screenCenterX, screenCenterY } = playableViewport(view);
-    const { fullZoom, minZoom, maxZoom } = zoomLimits(fieldW, fieldH);
+    const { fullZoom, minZoom, maxAutoZoom, maxManualZoom } = zoomLimits(fieldW, fieldH);
 
     if (mode === "full") {
       lastPose = makePose(fullCenterX, fullCenterY, fullZoom, screenCenterX, screenCenterY);
@@ -127,24 +180,16 @@ export function createGuildReplayCamera(
     }
 
     if (mode === "manual") {
-      manualZoom = clamp(manualZoom, minZoom, maxZoom * 1.4);
+      manualZoom = clamp(manualZoom, minZoom, maxManualZoom);
       manualX = clamp(manualX, fullBounds.minX - 240, fullBounds.maxX + 240);
       manualY = clamp(manualY, fullBounds.minY - 220, fullBounds.maxY + 220);
       lastPose = makePose(manualX, manualY, manualZoom, screenCenterX, screenCenterY);
       return lastPose;
     }
 
-    // Scrub-safe Gaussian-weighted smoothing across a short time window around `time`.
-    let cx = 0, cy = 0, targetZoom = 0;
-    for (let k = 0; k < SMOOTH_OFFSETS.length; k++) {
-      const box = frameBoxAt(time + SMOOTH_OFFSETS[k]);
-      const sampleZoom = clamp(Math.min(fieldW / box.spanX, fieldH / box.spanY), fullZoom, maxZoom);
-      const w = SMOOTH_WEIGHTS[k];
-      cx += box.cx * w;
-      cy += box.cy * w;
-      targetZoom += sampleZoom * w;
-    }
-    lastPose = makePose(cx, cy, targetZoom, screenCenterX, screenCenterY);
+    const key = sampleTrack(time);
+    const zoom = clamp(Math.min(fieldW / key.spanX, fieldH / key.spanY), fullZoom, maxAutoZoom);
+    lastPose = makePose(key.cx, key.cy, zoom, screenCenterX, screenCenterY);
     return lastPose;
   }
 
@@ -168,11 +213,10 @@ export function createGuildReplayCamera(
   function zoomAroundScreen(factor: number, screenX: number, screenY: number, view: GuildCameraViewport) {
     enterManual();
     const { fieldW, fieldH, screenCenterX, screenCenterY } = playableViewport(view);
-    const { minZoom, maxZoom } = zoomLimits(fieldW, fieldH);
+    const { minZoom, maxManualZoom } = zoomLimits(fieldW, fieldH);
     const prevZoom = manualZoom;
-    const nextZoom = clamp(prevZoom * factor, minZoom, maxZoom * 1.4);
+    const nextZoom = clamp(prevZoom * factor, minZoom, maxManualZoom);
     if (Math.abs(nextZoom - prevZoom) < 1e-4) return;
-    // Keep the world point under the cursor/pinch anchored as we zoom.
     const worldX = manualX + (screenX - screenCenterX) / prevZoom;
     const worldY = manualY + (screenY - screenCenterY) / prevZoom;
     manualZoom = nextZoom;

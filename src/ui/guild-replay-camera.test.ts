@@ -38,11 +38,12 @@ describe("guild battle replay camera", () => {
 
   it("zooms smoothly into a close clash and stays scrub-deterministic", () => {
     const timeline = makeTimeline(t => {
-      const spread = t < 3 ? 280 : 40;
+      const spreadX = t < 3 ? 300 : 40;
+      const spreadY = t < 3 ? 160 : 20;
       const cx = t < 5 ? 500 : 700;
       return [
-        { x: cx - spread, y: 320, hp: 100 },
-        { x: cx + spread, y: 320, hp: 100 },
+        { x: cx - spreadX, y: 320 - spreadY, hp: 100 },
+        { x: cx + spreadX, y: 320 + spreadY, hp: 100 },
       ];
     }, [Infinity, Infinity]);
     const cam = createGuildReplayCamera(timeline, bounds, identity);

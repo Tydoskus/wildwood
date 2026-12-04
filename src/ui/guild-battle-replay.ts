@@ -140,7 +140,7 @@ export function createGuildBattleReplay(parent: HTMLElement, battle: GuildBattle
   speed.onclick = () => { rate = rate === 1 ? 2 : rate === 2 ? 4 : 1; speed.textContent = `${rate}×`; };
   seek.oninput = () => { if (showingLedger) setLedgerVisible(false); elapsed = Number(seek.value); last = 0; draw(); };
   const visibility = () => { last = 0; nextFrameAt = 0; schedule(); }; doc.addEventListener("visibilitychange", visibility);
-  const resize = () => draw(); win?.addEventListener("resize", resize);
+  const resize = () => { renderer?.resize(); draw(); }; win?.addEventListener("resize", resize);
   const observer = win?.ResizeObserver ? new win.ResizeObserver(resize) : undefined;
   observer?.observe(canvas);
   void (assets?.prepare() ?? Promise.resolve()).then(() => {

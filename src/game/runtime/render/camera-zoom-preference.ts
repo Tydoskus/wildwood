@@ -1,44 +1,82 @@
 /**
  * The player's own camera zoom, on top of the framing the camera picks for
- * the screen and attack range: 20 steps of 5%, from 50% out to 150% in, with
- * 100% in the middle. Floating labels scale with it (render-space.ts), so
- * they keep their size next to the world.
+ * the screen and attack range: continuous from 50% out to 150% in, with
+ * 100% in the middle. Wheel, trackpad, and pinch gestures zoom smoothly in
+ * multiplicative (log) space; + / − buttons nudge by 5% increments.
  */
+export const CAMERA_ZOOM_MIN = .5;
+export const CAMERA_ZOOM_MAX = 1.5;
 export const CAMERA_ZOOM_STEP = .05;
 export const CAMERA_ZOOM_LEVELS: readonly number[] = Object.freeze(
-  Array.from({ length: 21 }, (_, index) => Math.round((.5 + index * CAMERA_ZOOM_STEP) * 100) / 100),
+  Array.from({ length: 21 }, (_, index) => Math.round((CAMERA_ZOOM_MIN + index * CAMERA_ZOOM_STEP) * 100) / 100),
 );
-const DEFAULT_INDEX = CAMERA_ZOOM_LEVELS.indexOf(1);
-/** The level as a percentage. Older saves hold the step number (OLD_STORAGE_KEY), from 70%. */
 const STORAGE_KEY = "wildstat.cameraZoomPercent";
 const OLD_STORAGE_KEY = "wildstat.cameraZoomStep";
 
-let index = DEFAULT_INDEX;
+const clampZoom = (value: number) => Math.max(CAMERA_ZOOM_MIN, Math.min(CAMERA_ZOOM_MAX, value));
+const roundZoom = (value: number) => Math.round(clampZoom(value) * 1000) / 1000;
+
+let currentZoom = 1;
+let persistTimer: ReturnType<typeof setTimeout> | undefined;
+
 try {
   const percent = Number(globalThis.localStorage?.getItem(STORAGE_KEY) ?? Number.NaN);
   const oldStep = Number(globalThis.localStorage?.getItem(OLD_STORAGE_KEY) ?? Number.NaN);
   const saved = Number.isFinite(percent) ? percent / 100 : Number.isInteger(oldStep) ? .7 + oldStep * CAMERA_ZOOM_STEP : Number.NaN;
-  const found = CAMERA_ZOOM_LEVELS.findIndex(level => Math.abs(level - saved) < .001);
-  if (found >= 0) index = found;
+  if (Number.isFinite(saved)) currentZoom = roundZoom(saved);
 } catch { /* Private windows and blocked storage keep 100%. */ }
+
+function writeStorage(value: number) {
+  try {
+    const pct = Math.round(value * 1000) / 10;
+    globalThis.localStorage?.setItem(STORAGE_KEY, String(pct));
+  } catch { /* Not remembered, still applied. */ }
+}
+
+function scheduleWrite(value: number) {
+  if (persistTimer !== undefined) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    persistTimer = undefined;
+    writeStorage(value);
+  }, 150);
+}
 
 /** 1 is the camera's own framing; above zooms in, below zooms out. */
 export function cameraZoomPreference() {
-  return CAMERA_ZOOM_LEVELS[index];
+  return currentZoom;
 }
 
-/** Moves one step in (+1) or out (-1), stopping at either end. Returns the new level. */
+/** Sets a continuous zoom level in [0.5, 1.5]. */
+export function setCameraZoomPreference(value: number, immediate = false) {
+  if (!Number.isFinite(value)) return currentZoom;
+  currentZoom = roundZoom(value);
+  if (immediate) {
+    if (persistTimer !== undefined) { clearTimeout(persistTimer); persistTimer = undefined; }
+    writeStorage(currentZoom);
+  } else {
+    scheduleWrite(currentZoom);
+  }
+  return currentZoom;
+}
+
+/** Smoothly multiplies the current zoom (best practice for wheel, trackpad, and pinch). */
+export function scaleCameraZoom(factor: number) {
+  if (!Number.isFinite(factor) || factor <= 0) return currentZoom;
+  return setCameraZoomPreference(currentZoom * factor, false);
+}
+
+/** Moves one 5% step in (+1) or out (-1) for +/- button presses, stopping at either end. */
 export function stepCameraZoom(direction: 1 | -1) {
-  index = Math.max(0, Math.min(CAMERA_ZOOM_LEVELS.length - 1, index + direction));
-  try { globalThis.localStorage?.setItem(STORAGE_KEY, String(Math.round(CAMERA_ZOOM_LEVELS[index] * 100))); } catch { /* Not remembered, still applied. */ }
-  return CAMERA_ZOOM_LEVELS[index];
+  const snapped = Math.round((currentZoom + direction * CAMERA_ZOOM_STEP) * 20) / 20;
+  return setCameraZoomPreference(snapped, true);
 }
 
 export function canZoomCamera(direction: 1 | -1) {
-  return direction > 0 ? index < CAMERA_ZOOM_LEVELS.length - 1 : index > 0;
+  return direction > 0 ? currentZoom < CAMERA_ZOOM_MAX - 1e-4 : currentZoom > CAMERA_ZOOM_MIN + 1e-4;
 }
 
 /** Tests only: back to 100%. */
 export function resetCameraZoomPreference() {
-  index = DEFAULT_INDEX;
+  if (persistTimer !== undefined) { clearTimeout(persistTimer); persistTimer = undefined; }
+  currentZoom = 1;
 }

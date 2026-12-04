@@ -33,3 +33,16 @@ it("keeps a zoom saved before the wider range, and remembers the new one as a pe
     expect((await import("./camera-zoom-preference")).cameraZoomPreference()).toBe(1.35);
   } finally { globalThis.localStorage = previous; }
 });
+
+it("scales zoom continuously without 5% chunking and clamps cleanly to [50%, 150%]", async () => {
+  const mod = await import("./camera-zoom-preference");
+  mod.resetCameraZoomPreference();
+  expect(mod.cameraZoomPreference()).toBe(1);
+  mod.scaleCameraZoom(1.018);
+  expect(mod.cameraZoomPreference()).toBeCloseTo(1.018, 3);
+  mod.scaleCameraZoom(10);
+  expect(mod.cameraZoomPreference()).toBe(1.5);
+  mod.scaleCameraZoom(0.1);
+  expect(mod.cameraZoomPreference()).toBe(0.5);
+  mod.resetCameraZoomPreference();
+});

@@ -58,8 +58,9 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
     bounds.minX = Math.min(bounds.minX, actor.x); bounds.maxX = Math.max(bounds.maxX, actor.x);
     bounds.minY = Math.min(bounds.minY, actor.y); bounds.maxY = Math.max(bounds.maxY, actor.y);
   }
-  const camera = createGuildReplayCamera(timeline, bounds, stagger);
-  let viewWidth = 900, viewHeight = 576, safeTop = 0, ratio = 1;
+  const camera = createGuildReplayCamera(timeline, bounds, stagger, entrance?.duration ?? 0);
+  const theme = mapVisualTheme("tutorial_forest");
+  let viewWidth = 900, viewHeight = 576, safeTop = 0, ratio = 1, sized = false;
   let groundBuilt = false;
 
   let seed = 73421;
@@ -85,7 +86,7 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
     groundContext.setTransform(GROUND_PIXEL_SCALE, 0, 0, GROUND_PIXEL_SCALE, 0, 0);
     paintStaticTile(groundContext, {
       tileSize: Math.max(WORLD_W, WORLD_H),
-      colors: mapVisualTheme("tutorial_forest"),
+      colors: theme,
       paths: [],
       decor,
       treeBounds: [],
@@ -118,6 +119,7 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
   }
 
   function resize() {
+    sized = true;
     const width = Math.max(1, canvas.clientWidth || 900), height = Math.max(1, canvas.clientHeight || width * 640 / 1000);
     const dpr = canvasRenderPixelRatio(doc.defaultView?.devicePixelRatio || 1);
     const pixelWidth = Math.round(width * dpr), pixelHeight = Math.round(height * dpr);
@@ -131,14 +133,14 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
   }
 
   function draw(time: number, showNames: boolean, entranceTime?: number) {
-    resize();
+    if (!sized) resize();
     const pose = camera.computePose(time, currentViewport());
     const project = (point: { x: number; y: number }) => projectWorldPoint(pose, point);
     const actorScale = pose.actorScale;
 
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    ctx.fillStyle = "#266a3c";
+    ctx.fillStyle = theme.ground;
     ctx.fillRect(0, 0, viewWidth, viewHeight);
 
     // Draw world-space ground using the exact same uniform camera transform.
@@ -179,11 +181,14 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
       ctx.restore();
     }
     // Paint labels after every character so neighboring sprites cannot cover them.
+    // Keep bar & name widths generous and constant per viewport so text never squishes or thrashes caches during zoom.
+    const barW = Math.min(84, Math.max(66, Math.round(viewWidth / 5 - 10)));
+    const nameMaxW = Math.max(120, barW + 48);
     for (const [i, actor] of actors.entries()) {
       if (!actor.visible || actor.hp <= 0) continue;
       const fighter = timeline.fighters[i];
-      const barW = Math.min(76, Math.max(42, Math.round(64 * actorScale))), barH = WORLD_HEALTH_BAR_HEIGHT;
-      const barY = actor.y - Math.max(24, 48 * actorScale), barX = actor.x - barW / 2;
+      const barH = WORLD_HEALTH_BAR_HEIGHT;
+      const barY = actor.y - Math.max(26, 48 * actorScale), barX = actor.x - barW / 2;
       const fill = Math.round(barW * Math.max(0, Math.min(1, actor.hp / fighter.fighter.maxHp)));
       ctx.fillStyle = "rgba(0,0,0,.88)"; ctx.fillRect(barX - 2, barY - 2, barW + 4, barH + 4);
       ctx.fillStyle = "#000"; ctx.fillRect(barX, barY, barW, barH);
@@ -192,7 +197,7 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
       const health = `${formatCompactNumber(Math.ceil(actor.hp))} / ${formatCompactNumber(Math.ceil(fighter.fighter.maxHp))}`;
       labels.draw(ctx, `hp:${i}`, health, actor.x, healthBarTextY(barY, barH), barW - 2, 10, 2, ratio);
       if (showNames) {
-        labels.draw(ctx, `name:${i}`, fighter.name, actor.x, barY - 10, barW + 12, 11, 3, ratio);
+        labels.draw(ctx, `name:${i}`, fighter.name, actor.x, barY - 10, nameMaxW, 11, 3, ratio);
       }
     }
     // Launch before the authoritative hit: the projectile arrives as HP changes,
@@ -272,11 +277,12 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
 
   return {
     draw,
+    resize,
     cameraMode: (): GuildCameraMode => camera.mode,
     toggleCamera: (): GuildCameraMode => camera.toggleMode(),
     panBy: (dx: number, dy: number) => { camera.panByScreen(dx, dy); },
     zoomAt: (factor: number, screenX: number, screenY: number) => {
-      resize();
+      if (!sized) resize();
       camera.zoomAroundScreen(factor, screenX, screenY, currentViewport());
     },
     dispose() { labels.dispose(); ground.width = 0; ground.height = 0; },

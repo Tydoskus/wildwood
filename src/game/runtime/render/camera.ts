@@ -108,10 +108,17 @@ export function updateCamera(
   duelCenter: { x: number; y: number } | null,
   dt: number,
 ) {
-  const zoomFollow = 1 - Math.pow(.0008, dt);
-  camera.zoom += (zoomForRegion(camera, player, viewport, targetCameraZoom(player.attackRange, viewport)) - camera.zoom) * zoomFollow;
+  const safeDt = Math.max(0, Math.min(0.25, Number.isFinite(dt) ? dt : 0));
+  const targetZoom = zoomForRegion(camera, player, viewport, targetCameraZoom(player.attackRange, viewport));
+  // Exponential damping in log-zoom space gives constant, natural visual speed at every zoom level.
+  const zoomFollow = 1 - Math.exp(-11 * safeDt);
+  if (camera.zoom > 0 && targetZoom > 0) {
+    camera.zoom *= Math.pow(targetZoom / camera.zoom, zoomFollow);
+  } else {
+    camera.zoom = targetZoom;
+  }
   const target = targetPosition(camera, player, viewport, duelCenter);
-  const follow = 1 - Math.pow(.00006, dt);
+  const follow = 1 - Math.exp(-10 * safeDt);
   camera.x += (target.x - camera.x) * follow;
   camera.y += (target.y - camera.y) * follow;
 }
