@@ -22,6 +22,8 @@ export type WorldGpuLayerDeps = {
   search?: () => string;
   readSetting?: () => WorldRendererSetting;
   isAppleMobile?: () => boolean;
+  /** Runs on a private backing canvas without mutating main-world body/document flags. */
+  isolated?: boolean;
 };
 
 /**
@@ -72,10 +74,11 @@ export function createWorldGpuLayer(
   const initWebGPU = deps.initWebGPU ?? initializeWebGPUWorldLayer;
   const createWebGL = deps.createWebGL ?? createWebGLStaticWorldLayer;
   const appleMobile = (deps.isAppleMobile ?? (() => isAppleMobileBrowser()))();
+  const isolated = Boolean(deps.isolated);
 
   const queryOverride = requestedWorldRenderer(getSearch());
   if (queryOverride === "canvas") {
-    if (typeof document !== "undefined") document.documentElement.dataset.worldRenderer = "canvas2d";
+    if (!isolated && typeof document !== "undefined") document.documentElement.dataset.worldRenderer = "canvas2d";
     return null;
   }
 
@@ -94,7 +97,7 @@ export function createWorldGpuLayer(
   };
 
   const redraw = (detail: "lost" | "restored" = "restored") => {
-    if (typeof window !== "undefined") {
+    if (!isolated && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent(STATIC_WORLD_LAYER_RESET_EVENT, { detail }));
     }
   };
@@ -129,11 +132,12 @@ export function createWorldGpuLayer(
       webgpuLayer = null;
     }
     if (webglLayer) {
+      webglLayer.destroy?.();
       webglLayer.setWanted?.(false);
       webglLayer.hide();
       webglLayer = null;
     }
-    if (typeof document !== "undefined") {
+    if (!isolated && typeof document !== "undefined") {
       document.body.classList.remove("has-webgl-world");
       document.documentElement.dataset.worldRenderer = "canvas2d";
     }
@@ -146,7 +150,7 @@ export function createWorldGpuLayer(
       return false;
     }
     if (!webglLayer) {
-      webglLayer = createWebGL(overlayCanvas);
+      webglLayer = createWebGL(overlayCanvas, isolated ? { isolated: true } : undefined);
       if (webglLayer && groundOverlay.webgl) webglLayer.setGroundOverlay?.(groundOverlay.webgl);
     }
     webglLayer?.setWanted?.(true);
@@ -160,13 +164,13 @@ export function createWorldGpuLayer(
     const plan = resolveWorldRendererPlan(queryOverride, setting, appleMobile);
     beginReadyCycle();
     if (!plan.tryWebGPU && !plan.tryWebGL) {
-      if (typeof document !== "undefined") document.documentElement.dataset.worldRenderer = "canvas2d";
+      if (!isolated && typeof document !== "undefined") document.documentElement.dataset.worldRenderer = "canvas2d";
       finishReady("canvas2d");
       return false;
     }
     if (allowWebGPU && plan.tryWebGPU) {
       const currentGen = ++generation;
-      void initWebGPU(overlayCanvas, groundOverlay.webgpu, { isCancelled: () => currentGen !== generation })
+      void initWebGPU(overlayCanvas, groundOverlay.webgpu, { isCancelled: () => currentGen !== generation, isolated })
         .then((created) => {
           if (currentGen !== generation) {
             created?.destroy();
@@ -295,6 +299,10 @@ export function createWorldGpuLayer(
     },
     setWanted(on: boolean) {
       this.setRendererMode?.(on ? "auto" : "canvas");
+    },
+    destroy() {
+      tearDownAll();
+      prepared = false;
     },
   };
 

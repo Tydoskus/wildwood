@@ -147,7 +147,7 @@ export function createGuildBattleReplay(parent: HTMLElement, battle: GuildBattle
     if (disposed) return;
     timeline = buildGuildReplayTimeline(battle);
     ledgerHost.replaceChildren(renderGuildBattleLedger(doc, timeline.ledger, names, battle.outcome));
-    if (ctx && assets) renderer = createGuildBattlefieldRenderer(canvas, ctx, timeline, split, assets, entrance);
+    if (ctx && assets) renderer = createGuildBattlefieldRenderer(canvas, ctx, timeline, split, assets, entrance, () => { if (!disposed && !showingLedger) draw(); });
     ready = true;
     if (!ctx) {
       status.textContent = `${battle.attackers.length} vs ${battle.defenders.length} · ${battle.duration.toFixed(1)}s`;

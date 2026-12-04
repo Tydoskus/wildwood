@@ -6,6 +6,9 @@ import { formatCompactNumber } from "./number-format";
 import { WORLD_HEALTH_BAR_HEIGHT } from "../game/runtime/game-settings";
 import { healthBarTextY } from "../game/runtime/render/health-bar-layout";
 import { canvasRenderPixelRatio } from "../game/runtime/render/render-budget";
+import { createWorldGpuLayer } from "../game/runtime/render/world-gpu-layer";
+import { createSpriteRecorder, SpriteRecorderUnsupported } from "../game/runtime/render/sprite-recorder";
+import { setWebGPUSpriteRecording } from "../game/runtime/render/gpu-fx-hint";
 import { drawStartingPlayer, type PlayerAppearanceAssets } from "../game/player-appearance";
 import { PLAYER_WORLD_SCALE } from "../game/player-render-scale";
 import { projectileKindForWeapon } from "../game/item-presentation";
@@ -25,11 +28,20 @@ const DAMAGE_POPUP_SECONDS = .8;
 // Oversized world-space arena canvas so smooth camera pan/zoom never exposes bare edges.
 const WORLD_MIN_X = -320, WORLD_MIN_Y = -260;
 const WORLD_W = 1640, WORLD_H = 1160;
-const GROUND_PIXEL_SCALE = 1.25;
+// Keep ground canvas <= 2048px on every GPU (1968 x 1392).
+const GROUND_PIXEL_SCALE = 1.2;
 
-/** World-space cached battlefield ground paired with a smooth uniform-aspect action camera.
- * Characters and equipped weapons use the live renderer directly, with continuous aiming and attack clocks. */
-export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, timeline: GuildReplayTimeline, split: number, assets: GuildReplayAssets, entrance?: GuildReplayEntrance) {
+/** World-space cached battlefield ground paired with a smooth uniform-aspect action camera,
+ * rendered on the isolated WebGPU/WebGL sprite pipeline with automatic Canvas 2D fallback. */
+export function createGuildBattlefieldRenderer(
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  timeline: GuildReplayTimeline,
+  split: number,
+  assets: GuildReplayAssets,
+  entrance?: GuildReplayEntrance,
+  onGpuReady?: () => void,
+) {
   const doc = canvas.ownerDocument;
   const ground = doc.createElement("canvas");
   const groundContext = ground.getContext("2d");
@@ -61,7 +73,18 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
   const camera = createGuildReplayCamera(timeline, bounds, stagger, entrance?.duration ?? 0);
   const theme = mapVisualTheme("tutorial_forest");
   let viewWidth = 900, viewHeight = 576, safeTop = 0, ratio = 1, sized = false;
-  let groundBuilt = false;
+  let groundBuilt = false, disposed = false, canvasHasPixels = true;
+
+  // Isolated WebGPU -> WebGL -> Canvas 2D backend for hardware-accelerated guild battles.
+  const gpu = typeof window !== "undefined" ? createWorldGpuLayer(canvas, { isolated: true }) : null;
+  const recorder = gpu ? createSpriteRecorder(() => ctx) : null;
+  let gpuFallbackFrames = 0;
+  if (gpu) {
+    gpu.prepare();
+    void gpu.ready?.().then((kind) => {
+      if (!disposed && kind !== "canvas2d") onGpuReady?.();
+    });
+  }
 
   let seed = 73421;
   const random = () => { seed = Math.imul(seed, 1664525) + 1013904223 | 0; return (seed >>> 0) / 4294967296; };
@@ -128,33 +151,25 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
     viewWidth = width; viewHeight = height; ratio = dpr;
     if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
       canvas.width = pixelWidth; canvas.height = pixelHeight;
+      canvasHasPixels = true;
     }
     buildGround();
   }
 
-  function draw(time: number, showNames: boolean, entranceTime?: number) {
-    if (!sized) resize();
-    const pose = camera.computePose(time, currentViewport());
-    const project = (point: { x: number; y: number }) => projectWorldPoint(pose, point);
+  function paintActorsAndEffects(
+    target: CanvasRenderingContext2D,
+    actors: (ReturnType<GuildReplayTimeline["sample"]>[number] & { visible: boolean; entering: boolean })[],
+    time: number,
+    showNames: boolean,
+    entranceTime: number | undefined,
+    pose: ReturnType<typeof camera.computePose>,
+    project: (point: { x: number; y: number }) => { x: number; y: number },
+  ) {
     const actorScale = pose.actorScale;
+    target.setTransform(ratio, 0, 0, ratio, 0, 0);
+    target.imageSmoothingEnabled = true;
+    target.imageSmoothingQuality = "high";
 
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    ctx.fillStyle = theme.ground;
-    ctx.fillRect(0, 0, viewWidth, viewHeight);
-
-    // Draw world-space ground using the exact same uniform camera transform.
-    const origin = project({ x: WORLD_MIN_X, y: WORLD_MIN_Y });
-    ctx.drawImage(ground, origin.x, origin.y, WORLD_W * pose.zoom, WORLD_H * pose.zoom);
-
-    const entering = entrance !== undefined && entranceTime !== undefined && entranceTime < entrance.duration;
-    const actors = timeline.sample(time).map((actor, i) => {
-      const position = project(stagger(actor, i));
-      const walkSpeed = (timeline.fighters[i].moveSpeed ?? GUILD_MOVE_SPEED) * pose.zoom;
-      const entry = entering ? guildEntrancePosition(entrance.arrivals[i], entranceTime, position, i < split ? 0 : 1, viewWidth, entrance.walking ? walkSpeed : undefined)
-        : { ...position, visible: true, entering: false };
-      return { ...actor, ...entry, moving: entry.entering || actor.moving };
-    });
     const order = actors.map((_, i) => i).sort((a, b) => actors[a].y - actors[b].y);
     for (const i of order) {
       const actor = actors[i], fighter = timeline.fighters[i], diedAt = timeline.deaths[i];
@@ -163,25 +178,29 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
       const side = i < split ? 0 : 1;
       const eventIndex = replayEventIndex(timeline.attacks[i], time - .35, event => event.launch);
       const attack = actor.entering ? undefined : timeline.attacks[i].slice(eventIndex, eventIndex + 3).find(event => time >= event.launch - .12 && time <= event.launch + .30);
-      const target = attack ? project(stagger(attack.to, attack.target)) : actors[actor.target];
-      const aim = target ? Math.atan2(target.y - actor.y, target.x - actor.x) : side ? Math.PI : 0;
+      const targetPos = attack ? project(stagger(attack.to, attack.target)) : actors[actor.target];
+      const aim = targetPos ? Math.atan2(targetPos.y - actor.y, targetPos.x - actor.x) : side ? Math.PI : 0;
       const throwClock = attack ? Math.max(0, .42 - (time - (attack.launch - .12))) : 0;
-      ctx.fillStyle = "#0b2e2438"; ctx.beginPath(); ctx.ellipse(actor.x, actor.y + 24 * actorScale, 17 * PLAYER_WORLD_SCALE * actorScale, 5 * PLAYER_WORLD_SCALE * actorScale, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.save();
+      target.fillStyle = "#0b2e2438";
+      target.beginPath();
+      target.ellipse(actor.x, actor.y + 24 * actorScale, 17 * PLAYER_WORLD_SCALE * actorScale, 5 * PLAYER_WORLD_SCALE * actorScale, 0, 0, Math.PI * 2);
+      target.fill();
+      target.save();
       let alpha = 1;
       if (deathAge >= 0) {
         const poseDeath = playerDeathPose(diedAt * 1000, time * 1000, fighter.identity);
-        ctx.translate(actor.x, actor.y + 24 * actorScale); ctx.rotate(poseDeath.bodyRotation); ctx.scale(1, poseDeath.bodyScaleY); ctx.translate(-actor.x, -actor.y - 24 * actorScale);
+        target.translate(actor.x, actor.y + 24 * actorScale); target.rotate(poseDeath.bodyRotation); target.scale(1, poseDeath.bodyScaleY); target.translate(-actor.x, -actor.y - 24 * actorScale);
         alpha = Math.max(0, 1 - Math.max(0, deathAge - .6) / .5);
       }
-      drawStartingPlayer(ctx, assets.player, { ...fighter.appearance, weaponItem: fighter.weaponItem, x: actor.x, y: actor.y - 5 * actorScale,
-        // Once fallen, the pose holds: no idle head bob on a body lying down.
+      drawStartingPlayer(target, assets.player, {
+        ...fighter.appearance, weaponItem: fighter.weaponItem, x: actor.x, y: actor.y - 5 * actorScale,
         facing: aim, combatFacing: aim, moving: actor.moving && deathAge < 0, gameTime: deathAge >= 0 ? 0 : (entranceTime ?? time) + i * .137,
-        throwClock, alpha, scale: PLAYER_WORLD_SCALE * actorScale, smooth: true });
-      ctx.restore();
+        throwClock, alpha, scale: PLAYER_WORLD_SCALE * actorScale, smooth: true,
+      });
+      target.restore();
     }
+
     // Paint labels after every character so neighboring sprites cannot cover them.
-    // Keep bar & name widths generous and constant per viewport so text never squishes or thrashes caches during zoom.
     const barW = Math.min(84, Math.max(66, Math.round(viewWidth / 5 - 10)));
     const nameMaxW = Math.max(120, barW + 48);
     for (const [i, actor] of actors.entries()) {
@@ -190,18 +209,18 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
       const barH = WORLD_HEALTH_BAR_HEIGHT;
       const barY = actor.y - Math.max(26, 48 * actorScale), barX = actor.x - barW / 2;
       const fill = Math.round(barW * Math.max(0, Math.min(1, actor.hp / fighter.fighter.maxHp)));
-      ctx.fillStyle = "rgba(0,0,0,.88)"; ctx.fillRect(barX - 2, barY - 2, barW + 4, barH + 4);
-      ctx.fillStyle = "#000"; ctx.fillRect(barX, barY, barW, barH);
-      ctx.fillStyle = "#19d64b"; ctx.fillRect(barX, barY, fill, barH);
-      ctx.fillStyle = "rgba(255,255,255,.25)"; ctx.fillRect(barX, barY, fill, 1);
+      target.fillStyle = "rgba(0,0,0,.88)"; target.fillRect(barX - 2, barY - 2, barW + 4, barH + 4);
+      target.fillStyle = "#000"; target.fillRect(barX, barY, barW, barH);
+      target.fillStyle = "#19d64b"; target.fillRect(barX, barY, fill, barH);
+      target.fillStyle = "rgba(255,255,255,.25)"; target.fillRect(barX, barY, fill, 1);
       const health = `${formatCompactNumber(Math.ceil(actor.hp))} / ${formatCompactNumber(Math.ceil(fighter.fighter.maxHp))}`;
-      labels.draw(ctx, `hp:${i}`, health, actor.x, healthBarTextY(barY, barH), barW - 2, 10, 2, ratio);
+      labels.draw(target, `hp:${i}`, health, actor.x, healthBarTextY(barY, barH), barW - 2, 10, 2, ratio);
       if (showNames) {
-        labels.draw(ctx, `name:${i}`, fighter.name, actor.x, barY - 10, nameMaxW, 11, 3, ratio);
+        labels.draw(target, `name:${i}`, fighter.name, actor.x, barY - 10, nameMaxW, 11, 3, ratio);
       }
     }
-    // Launch before the authoritative hit: the projectile arrives as HP changes,
-    // including simultaneous knockouts and when scrubbing backward.
+
+    // Projectiles.
     const start = replayEventIndex(timeline.shots, time - .5, event => event.launch);
     for (let i = start; i < timeline.shots.length; i++) {
       const shot = timeline.shots[i]; if (shot.launch > time) break;
@@ -212,16 +231,23 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
         const progress = (time - shot.launch) / (shot.impact - shot.launch);
         const x = from.x + (to.x - from.x) * progress, y = from.y + (to.y - from.y) * progress;
         const angle = Math.atan2(to.y - from.y, to.x - from.x);
-        if (kind === "ARROW") paintArrowProjectile(ctx, x, y, angle);
-        else if (kind === "ROCK") paintRockProjectile(ctx, assets.player.equipment[weapon!]?.sprite, weapon, x, y, angle + progress * Math.PI * 2);
-        else if (kind === "BOLT") drawBolt(ctx, x, y, angle, staffBoltColor(timeline.fighters[shot.actor].weaponItem || weapon));
+        if (kind === "ARROW") paintArrowProjectile(target, x, y, angle);
+        else if (kind === "ROCK") paintRockProjectile(target, assets.player.equipment[weapon!]?.sprite, weapon, x, y, angle + progress * Math.PI * 2);
+        else if (kind === "BOLT") drawBolt(target, x, y, angle, staffBoltColor(timeline.fighters[shot.actor].weaponItem || weapon));
       } else if (time - shot.impact < .16) {
         const progress = (time - shot.impact) / .16;
-        ctx.globalAlpha = 1 - progress; ctx.strokeStyle = "#fff3c5"; ctx.lineWidth = 2;
-        for (let ray = 0; ray < 4; ray++) { const angle = ray * Math.PI / 2 + .4; ctx.beginPath(); ctx.moveTo(to.x + Math.cos(angle) * (3 + progress * 5), to.y + Math.sin(angle) * (3 + progress * 5)); ctx.lineTo(to.x + Math.cos(angle) * (6 + progress * 7), to.y + Math.sin(angle) * (6 + progress * 7)); ctx.stroke(); }
-        ctx.globalAlpha = 1;
+        target.globalAlpha = 1 - progress; target.strokeStyle = "#fff3c5"; target.lineWidth = 2;
+        for (let ray = 0; ray < 4; ray++) {
+          const angle = ray * Math.PI / 2 + .4;
+          target.beginPath();
+          target.moveTo(to.x + Math.cos(angle) * (3 + progress * 5), to.y + Math.sin(angle) * (3 + progress * 5));
+          target.lineTo(to.x + Math.cos(angle) * (6 + progress * 7), to.y + Math.sin(angle) * (6 + progress * 7));
+          target.stroke();
+        }
+        target.globalAlpha = 1;
       }
     }
+
     // Time-based v5 skill and card visual effects (scrub-safe).
     const fxWindow = .42;
     const fxStart = replayEventIndex(timeline.effects, time - fxWindow, event => event.time);
@@ -231,47 +257,129 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
       if (age < 0 || age >= 1) continue;
       const from = project(stagger({ x: fx.x, y: fx.y }, fx.actor));
       const to = fx.toX !== undefined && fx.toY !== undefined ? project(stagger({ x: fx.toX, y: fx.toY }, fx.target)) : from;
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - age);
+      target.save();
+      target.globalAlpha = Math.max(0, 1 - age);
       if (fx.kind === "whirlwind" || fx.kind === "frostNova" || fx.kind === "meteor" || fx.kind === "arrowStorm") {
         const radius = (fx.kind === "meteor" ? 56 : fx.kind === "frostNova" ? 48 : fx.kind === "arrowStorm" ? 42 : 44) * pose.zoom * (.45 + age * .75);
-        ctx.strokeStyle = fx.kind === "meteor" ? "#ff7a33" : fx.kind === "frostNova" ? "#7ce4ff" : fx.kind === "arrowStorm" ? "#ffe484" : "#ffd65c";
-        ctx.lineWidth = fx.kind === "meteor" ? 4 : 2.5;
-        ctx.beginPath(); ctx.arc(from.x, from.y, Math.max(8, radius), 0, Math.PI * 2); ctx.stroke();
+        target.strokeStyle = fx.kind === "meteor" ? "#ff7a33" : fx.kind === "frostNova" ? "#7ce4ff" : fx.kind === "arrowStorm" ? "#ffe484" : "#ffd65c";
+        target.lineWidth = fx.kind === "meteor" ? 4 : 2.5;
+        target.beginPath(); target.arc(from.x, from.y, Math.max(8, radius), 0, Math.PI * 2); target.stroke();
       } else if (fx.kind === "chain" || fx.kind === "ricochet" || fx.kind === "deflect" || fx.kind === "reflect" || fx.kind === "shockwave") {
-        ctx.strokeStyle = fx.kind === "chain" ? "#84d9ff" : fx.kind === "deflect" ? "#fff1a6" : fx.kind === "reflect" ? "#ff98c4" : fx.kind === "shockwave" ? "#ffcb6b" : "#d7ff8d";
-        ctx.lineWidth = fx.kind === "shockwave" ? 4 : 2.5;
-        ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
+        target.strokeStyle = fx.kind === "chain" ? "#84d9ff" : fx.kind === "deflect" ? "#fff1a6" : fx.kind === "reflect" ? "#ff98c4" : fx.kind === "shockwave" ? "#ffcb6b" : "#d7ff8d";
+        target.lineWidth = fx.kind === "shockwave" ? 4 : 2.5;
+        target.beginPath(); target.moveTo(from.x, from.y); target.lineTo(to.x, to.y); target.stroke();
       } else if (fx.kind === "backstab") {
         const s = 12 * actorScale * (1 - age * .3);
-        ctx.strokeStyle = "#ff4558"; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(from.x - s, from.y - s); ctx.lineTo(from.x + s, from.y + s);
-        ctx.moveTo(from.x + s, from.y - s); ctx.lineTo(from.x - s, from.y + s); ctx.stroke();
+        target.strokeStyle = "#ff4558"; target.lineWidth = 3;
+        target.beginPath(); target.moveTo(from.x - s, from.y - s); target.lineTo(from.x + s, from.y + s);
+        target.moveTo(from.x + s, from.y - s); target.lineTo(from.x - s, from.y + s); target.stroke();
       } else if (fx.kind === "shield" || fx.kind === "heal" || fx.kind === "lastStand") {
-        ctx.strokeStyle = fx.kind === "shield" ? "#6ee3ff" : fx.kind === "lastStand" ? "#ffd84d" : "#56f07e";
-        ctx.lineWidth = fx.kind === "lastStand" ? 3.5 : 2;
-        ctx.beginPath(); ctx.arc(from.x, from.y - 6 * actorScale, (18 + age * 10) * actorScale, 0, Math.PI * 2); ctx.stroke();
+        target.strokeStyle = fx.kind === "shield" ? "#6ee3ff" : fx.kind === "lastStand" ? "#ffd84d" : "#56f07e";
+        target.lineWidth = fx.kind === "lastStand" ? 3.5 : 2;
+        target.beginPath(); target.arc(from.x, from.y - 6 * actorScale, (18 + age * 10) * actorScale, 0, Math.PI * 2); target.stroke();
       }
-      ctx.restore();
+      target.restore();
     }
-    // Time-based events remain correct when seeking, restarting, or skipping frames.
+
+    // Damage numbers.
     const damageStart = replayEventIndex(timeline.damage, time - DAMAGE_POPUP_SECONDS, event => event.time);
-    ctx.save();
+    target.save();
     const fontSize = Math.max(11, Math.round(14 * actorScale));
-    ctx.font = `900 ${fontSize}px "Arial Rounded MT Bold", "Arial Rounded MT", Arial, sans-serif`;
-    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
+    target.font = `900 ${fontSize}px "Arial Rounded MT Bold", "Arial Rounded MT", Arial, sans-serif`;
+    target.textAlign = "center"; target.textBaseline = "middle"; target.lineJoin = "round";
+    target.fillStyle = "#fff"; target.strokeStyle = "#000"; target.lineWidth = 3;
     for (let i = damageStart; i < timeline.damage.length; i++) {
       const hit = timeline.damage[i]; if (hit.time > time) break;
       const age = (time - hit.time) / DAMAGE_POPUP_SECONDS;
       const point = project(stagger(hit, hit.target));
       const x = point.x + ((hit.target % 3) - 1) * 9 * actorScale;
       const y = point.y - (28 + age * 30) * actorScale;
-      ctx.globalAlpha = Math.min(1, (1 - age) * 3);
+      target.globalAlpha = Math.min(1, (1 - age) * 3);
       const label = formatCompactNumber(Math.round(hit.amount));
-      ctx.strokeText(label, x, y); ctx.fillText(label, x, y);
+      target.strokeText(label, x, y); target.fillText(label, x, y);
     }
-    ctx.restore();
+    target.restore();
+  }
+
+  function draw(time: number, showNames: boolean, entranceTime?: number) {
+    if (!sized) resize();
+    const pose = camera.computePose(time, currentViewport());
+    const project = (point: { x: number; y: number }) => projectWorldPoint(pose, point);
+    const origin = project({ x: WORLD_MIN_X, y: WORLD_MIN_Y });
+
+    const entering = entrance !== undefined && entranceTime !== undefined && entranceTime < entrance.duration;
+    const actors = timeline.sample(time).map((actor, i) => {
+      const position = project(stagger(actor, i));
+      const walkSpeed = (timeline.fighters[i].moveSpeed ?? GUILD_MOVE_SPEED) * pose.zoom;
+      const entry = entering ? guildEntrancePosition(entrance.arrivals[i], entranceTime, position, i < split ? 0 : 1, viewWidth, entrance.walking ? walkSpeed : undefined)
+        : { ...position, visible: true, entering: false };
+      return { ...actor, ...entry, moving: entry.entering || actor.moving };
+    });
+
+    // Try single-pass WebGPU / WebGL GPU rendering first.
+    let drawnOnGpu = false;
+    if (gpu && recorder && gpu.active() && gpuFallbackFrames <= 0) {
+      const groundRendered = gpu.render({
+        backgroundColor: theme.ground,
+        width: viewWidth,
+        height: viewHeight,
+        dpr: ratio,
+        zoom: pose.zoom,
+        time: entranceTime ?? time,
+        cameraX: pose.x,
+        cameraY: pose.y,
+        tiles: [],
+        sprites: ground.width > 0 ? [{
+          source: ground,
+          left: origin.x / pose.zoom,
+          top: origin.y / pose.zoom,
+          width: WORLD_W,
+          height: WORLD_H,
+        }] : [],
+      });
+      if (groundRendered) {
+        const backend = gpu.activeRenderer?.() ?? gpu.renderer;
+        recorder.begin(ctx, gpu.spritePaths?.() ?? false);
+        setWebGPUSpriteRecording(backend === "webgpu");
+        let recorded = true;
+        try {
+          paintActorsAndEffects(recorder.context, actors, time, showNames, entranceTime, pose, project);
+        } catch (error) {
+          recorded = false;
+          if (!(error instanceof SpriteRecorderUnsupported)) throw error;
+          gpuFallbackFrames = 120;
+        } finally {
+          setWebGPUSpriteRecording(false);
+        }
+        if (recorded && !recorder.failure()) {
+          drawnOnGpu = Boolean(gpu.drawSprites?.(recorder.finish()));
+        } else {
+          if (recorder.failure()) gpuFallbackFrames = 120;
+          gpu.endFrame?.();
+        }
+      }
+    } else if (gpuFallbackFrames > 0) {
+      gpuFallbackFrames -= 1;
+    }
+
+    if (drawnOnGpu) {
+      if (canvasHasPixels) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        canvasHasPixels = false;
+      }
+      return actors;
+    }
+
+    // Seamless Canvas 2D fallback (also covers frames before async WebGPU init settles).
+    gpu?.hide();
+    canvasHasPixels = true;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.fillStyle = theme.ground;
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
+    ctx.drawImage(ground, origin.x, origin.y, WORLD_W * pose.zoom, WORLD_H * pose.zoom);
+    paintActorsAndEffects(ctx, actors, time, showNames, entranceTime, pose, project);
     return actors;
   }
 
@@ -285,6 +393,12 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
       if (!sized) resize();
       camera.zoomAroundScreen(factor, screenX, screenY, currentViewport());
     },
-    dispose() { labels.dispose(); ground.width = 0; ground.height = 0; },
+    dispose() {
+      disposed = true;
+      gpu?.destroy?.();
+      labels.dispose();
+      ground.width = 0;
+      ground.height = 0;
+    },
   };
 }

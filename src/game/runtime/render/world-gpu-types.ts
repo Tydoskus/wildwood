@@ -98,6 +98,8 @@ export type StaticWorldLayer = {
   setWanted?: (on: boolean) => void;
   /** Explicit Graphics Renderer setting ("auto" | "webgl" | "canvas"). */
   setRendererMode?: (mode: WorldRendererSetting) => void;
+  /** Permanently releases GPU resources and removes the backing canvas (used by isolated replay views). */
+  destroy?: () => void;
 };
 
 /**

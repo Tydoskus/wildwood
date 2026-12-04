@@ -214,19 +214,22 @@ export function parseHexColor(color: string): [number, number, number] {
   return parseHexColorOrNull(color) ?? [0, 0, 0];
 }
 
-export function createWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement): StaticWorldLayer | null {
+export function createWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, options: { isolated?: boolean } = {}): StaticWorldLayer | null {
   if (!webGLWorldRequested(window.location.search)) return null;
+  const isolated = Boolean(options.isolated);
   let layer: WebGLWorldLayer | null | undefined;
   let prepared = false, wanted = webGLWorldWanted();
   const overlay: WebGLWorldLayer["overlay"] = { draw: null };
   const prepare = () => {
     prepared = true;
     if (!wanted) return false;
-    if (layer === undefined) layer = initializeWebGLStaticWorldLayer(overlayCanvas, overlay);
+    if (layer === undefined) layer = initializeWebGLStaticWorldLayer(overlayCanvas, overlay, isolated);
     return Boolean(layer?.active());
   };
   /** Draws every ground tile again, on whichever of WebGL and the canvas now draws them. */
-  const redraw = () => window.dispatchEvent(new CustomEvent(STATIC_WORLD_LAYER_RESET_EVENT, { detail: "lost" }));
+  const redraw = () => {
+    if (!isolated) window.dispatchEvent(new CustomEvent(STATIC_WORLD_LAYER_RESET_EVENT, { detail: "lost" }));
+  };
   return {
     setGroundOverlay: (draw) => { overlay.draw = draw; },
     prepare,
@@ -259,6 +262,11 @@ export function createWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement): S
       layer = undefined;
       if (prepared) prepare();
       redraw();
+    },
+    destroy() {
+      layer?.destroy();
+      layer = undefined;
+      prepared = false;
     },
   };
 }
@@ -306,9 +314,10 @@ function createProgram(gl: WebGLRenderingContext, vertexSource = VERTEX_SHADER, 
  * upload, or context failure immediately returns the whole world layer to
  * Canvas2D.
  */
-function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overlay: WebGLWorldLayer["overlay"] = { draw: null }): WebGLWorldLayer | null {
+function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overlay: WebGLWorldLayer["overlay"] = { draw: null }, isolated = false): WebGLWorldLayer | null {
   const canvas = document.createElement("canvas");
-  canvas.id = "gameGpu";
+  if (isolated) canvas.className = "guild-replay-gpu";
+  else canvas.id = "gameGpu";
   canvas.setAttribute("aria-hidden", "true");
   overlayCanvas.before(canvas);
 
@@ -325,7 +334,7 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
   });
   if (!context) {
     canvas.remove();
-    document.documentElement.dataset.worldRenderer = "canvas2d";
+    if (!isolated) document.documentElement.dataset.worldRenderer = "canvas2d";
     return null;
   }
   const gl: WebGLRenderingContext = context;
@@ -337,7 +346,7 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
     if (spriteProgram) gl.deleteProgram(spriteProgram);
     if (colorProgram) gl.deleteProgram(colorProgram);
     canvas.remove();
-    document.documentElement.dataset.worldRenderer = "canvas2d";
+    if (!isolated) document.documentElement.dataset.worldRenderer = "canvas2d";
     return null;
   }
 
@@ -363,7 +372,7 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
     gl.deleteProgram(spriteProgram);
     gl.deleteProgram(colorProgram);
     canvas.remove();
-    document.documentElement.dataset.worldRenderer = "canvas2d";
+    if (!isolated) document.documentElement.dataset.worldRenderer = "canvas2d";
     return null;
   }
 
@@ -431,8 +440,10 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
     enabled = false;
     try { clearTextures(); } catch { textures.clear(); }
     canvas.hidden = true;
-    document.body.classList.remove("has-webgl-world");
-    document.documentElement.dataset.worldRenderer = "canvas2d";
+    if (!isolated) {
+      document.body.classList.remove("has-webgl-world");
+      document.documentElement.dataset.worldRenderer = "canvas2d";
+    }
   }
 
   function textureFor(source: HTMLCanvasElement | ImageBitmap) {
@@ -543,7 +554,9 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
   }
 
   let lost = false;
-  const reset = (detail: "lost" | "restored") => window.dispatchEvent(new CustomEvent(STATIC_WORLD_LAYER_RESET_EVENT, { detail }));
+  const reset = (detail: "lost" | "restored") => {
+    if (!isolated) window.dispatchEvent(new CustomEvent(STATIC_WORLD_LAYER_RESET_EVENT, { detail }));
+  };
   function loseContext() {
     if (lost) return;
     lost = true;
@@ -666,8 +679,10 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
     loseContext();
   });
   canvas.addEventListener("webglcontextrestored", () => reset("restored"));
-  document.body.classList.add("has-webgl-world");
-  document.documentElement.dataset.worldRenderer = "webgl";
+  if (!isolated) {
+    document.body.classList.add("has-webgl-world");
+    document.documentElement.dataset.worldRenderer = "webgl";
+  }
 
   return {
     prepare: () => enabled,

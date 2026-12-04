@@ -724,6 +724,7 @@ export function createWorldRenderer(options: WorldRendererOptions) {
   function drawGround() {
     const visible = visibleSize();
     if (options.isArenaScene()) {
+      options.staticWorldLayer?.hide();
       if (options.duelSpaceBackground.complete && options.duelSpaceBackground.naturalWidth > 0) {
         ctx.fillStyle = "#050713";
         ctx.fillRect(0, 0, visible.width, visible.height);

@@ -56,7 +56,7 @@ export function isWebGPUFallbackAdapter(adapter: GPUAdapter): boolean {
 export async function initializeWebGPUWorldLayer(
   overlayCanvas: HTMLCanvasElement,
   overlay: { draw: WebGPUGroundOverlay | null } = { draw: null },
-  options: { isCancelled?: () => boolean } = {},
+  options: { isCancelled?: () => boolean; isolated?: boolean } = {},
 ): Promise<WebGPUWorldLayerInstance | null> {
   if (typeof navigator === "undefined" || !navigator.gpu) return null;
 
@@ -83,8 +83,10 @@ export async function initializeWebGPUWorldLayer(
     return null;
   }
 
+  const isolated = Boolean(options.isolated);
   const canvas = document.createElement("canvas");
-  canvas.id = "gameGpu";
+  if (isolated) canvas.className = "guild-replay-gpu";
+  else canvas.id = "gameGpu";
   canvas.setAttribute("aria-hidden", "true");
   const rawContext = canvas.getContext("webgpu");
   if (!rawContext) {
@@ -536,13 +538,17 @@ export async function initializeWebGPUWorldLayer(
     discardPending();
     try { clearTextures(); } catch { /* device already lost */ }
     canvas.hidden = true;
-    document.body.classList.remove("has-webgl-world");
-    if (document.documentElement.dataset.worldRenderer === "webgpu") {
-      document.documentElement.dataset.worldRenderer = "canvas2d";
+    if (!isolated) {
+      document.body.classList.remove("has-webgl-world");
+      if (document.documentElement.dataset.worldRenderer === "webgpu") {
+        document.documentElement.dataset.worldRenderer = "canvas2d";
+      }
     }
   }
 
-  const reset = (detail: "lost" | "restored") => window.dispatchEvent(new CustomEvent(STATIC_WORLD_LAYER_RESET_EVENT, { detail }));
+  const reset = (detail: "lost" | "restored") => {
+    if (!isolated) window.dispatchEvent(new CustomEvent(STATIC_WORLD_LAYER_RESET_EVENT, { detail }));
+  };
   const failWebGPU = (reason: string) => {
     if (lost) return;
     lost = true;
@@ -684,8 +690,10 @@ export async function initializeWebGPUWorldLayer(
     .map(value => (value ?? "").trim())
     .find(Boolean) ?? "";
 
-  document.body.classList.add("has-webgl-world");
-  document.documentElement.dataset.worldRenderer = "webgpu";
+  if (!isolated) {
+    document.body.classList.add("has-webgl-world");
+    document.documentElement.dataset.worldRenderer = "webgpu";
+  }
 
   return {
     prepare: () => enabled && !lost,

@@ -240,8 +240,9 @@ export function createWorldFrameRenderer(worldRendering: ReturnType<typeof creat
     duelResultHeld: () => deps.playerController.isDuelResultHeld(),
     setRenderedDuelScene: deps.setRenderedDuelScene,
     setDuelCountdown: deps.setDuelCountdown,
-    worldOccluded: () => !deps.settingsPanel.hidden || !deps.inventoryPanel.hidden || deps.leaderboard.isOpen()
-      || Boolean(document.getElementById("chatPanel")?.classList.contains("is-large")),
+    worldOccluded: () => !duelRuntime.isReplayActive() && !deps.isDueling() && !deps.playerController.isDuelResultHeld()
+      && (!deps.settingsPanel.hidden || !deps.inventoryPanel.hidden || deps.leaderboard.isOpen()
+        || Boolean(document.getElementById("chatPanel")?.classList.contains("is-large"))),
     drawProfileCharacterPreview: () => {
       if (!deps.settingsPanel.hidden) return;
       deps.profileWindow.drawPreview();
