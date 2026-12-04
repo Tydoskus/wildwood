@@ -395,6 +395,7 @@ export function createGuildPanel(options: Options) {
         snapshot: snapshot!,
         busy,
         draft: warDraft,
+        applyPortrait: applyProfileIcon,
         onDraftChange: next => { warDraft = next; render(); },
         onSave: draft => act({ kind: "warSetup", ...draft }),
       });
