@@ -5,7 +5,7 @@ export const RELEASE_NOTES: Record<string, string[]> = {
     "New Setup tab in Guild Battles: pick your Battle Build (Current or any Saved Build), see your guild lineup, and keep your strongest stats this week if you Prestige.",
     "Guild Ranks & Fair Matches: guilds now climb 6 Ranks (Iron to Eternal) with metallic Rank borders, matched opponents by Rank and Size, Upset bonuses, defense payouts, and a +10% Rally boost after 2 losses in a row.",
     "New Guild Shop & Guild Seals: every guild battle pays Guild Seals and Guild Hall Fund, plus a Monday weekly Rank payout you can spend on Starshards, Mithril Ore, Arcane Crystals, Crafted Arrows, Card Packs, and Gold.",
-    "Added a Stats breakdown and MVP highlight to Guild Battle replays.",
+    "Added a Stats breakdown, MVP highlight, and an upgraded uniform-aspect battle replay camera (smooth action auto-framing, drag-to-pan, pinch/wheel zoom, and Auto/Full toggle).",
   ],
   "0.922.7": [
     "Fixed iOS Safari repeatedly crashing and Back buttons turning black under WebGPU by defaulting iOS/iPadOS to WebGL in Auto mode, preventing WebGPU device-loss retry loops, lowering WebGPU texture/tile memory usage, keeping mobile High Resolution off (2x DPR cap) by default, and adding a solid red fallback behind Back button gradients.",

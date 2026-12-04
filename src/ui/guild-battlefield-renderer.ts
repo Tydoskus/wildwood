@@ -15,14 +15,20 @@ import { mapVisualTheme } from "../game/map-design";
 import type { WorldDecor } from "../game/world";
 import { playerDeathPose } from "../game/runtime/player-death-animation";
 import { replayEventIndex, type GuildReplayTimeline } from "./guild-replay-timeline";
+import {
+  createGuildReplayCamera, projectWorldPoint,
+  type GuildCameraMode, type GuildCameraViewport,
+} from "./guild-replay-camera";
 
 export type GuildReplayAssets = { player: PlayerAppearanceAssets; prepare: () => Promise<void>; trees: HTMLImageElement; treeBounds: () => StaticTileTreeBounds[] };
-const WIDTH = 1000, HEIGHT = 640;
 const DAMAGE_POPUP_SECONDS = .8;
-const ARENA_ZOOM = .86;
+// Oversized world-space arena canvas so smooth camera pan/zoom never exposes bare edges.
+const WORLD_MIN_X = -320, WORLD_MIN_Y = -260;
+const WORLD_W = 1640, WORLD_H = 1160;
+const GROUND_PIXEL_SCALE = 1.25;
 
-/** Ground is cached at the display's resolution. Characters and equipped weapons
- * use the live renderer directly, with continuous aiming and attack clocks. */
+/** World-space cached battlefield ground paired with a smooth uniform-aspect action camera.
+ * Characters and equipped weapons use the live renderer directly, with continuous aiming and attack clocks. */
 export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, timeline: GuildReplayTimeline, split: number, assets: GuildReplayAssets, entrance?: GuildReplayEntrance) {
   const doc = canvas.ownerDocument;
   const ground = doc.createElement("canvas");
@@ -52,67 +58,97 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
     bounds.minX = Math.min(bounds.minX, actor.x); bounds.maxX = Math.max(bounds.maxX, actor.x);
     bounds.minY = Math.min(bounds.minY, actor.y); bounds.maxY = Math.max(bounds.maxY, actor.y);
   }
-  let viewWidth = 900, viewHeight = 576, ratio = 1;
-  let horizontalScale = 1;
-  const actorScale = 1;
-  let project = (point: { x: number; y: number }) => point;
+  const camera = createGuildReplayCamera(timeline, bounds, stagger);
+  let viewWidth = 900, viewHeight = 576, safeTop = 0, ratio = 1;
+  let groundBuilt = false;
 
   let seed = 73421;
   const random = () => { seed = Math.imul(seed, 1664525) + 1013904223 | 0; return (seed >>> 0) / 4294967296; };
-  for (let i = 0; i < 450; i++) {
-    const x = random() * WIDTH, y = random() * HEIGHT;
+  for (let i = 0; i < 650; i++) {
+    const x = random() * WORLD_W, y = random() * WORLD_H;
     decor.push({ type: "grass", x, y, variant: i % 4, color: i % 3 ? "#30844d" : "#4a9a57" });
-    if ((x < 80 || x > 920 || y < 80 || y > 570) && i % 3 === 0) decor.push({ type: "petal", x: x + 8, y: y + 4, variant: i % 3 });
+    const wx = x + WORLD_MIN_X, wy = y + WORLD_MIN_Y;
+    if ((wx < 90 || wx > 910 || wy < 90 || wy > 550) && i % 3 === 0) decor.push({ type: "petal", x: x + 8, y: y + 4, variant: i % 3 });
   }
-  for (const [x, y, size] of [[48, 145, .8], [955, 493, .9], [840, 588, .6], [154, 58, .7], [44, 418, .55], [925, 103, .5]]) decor.push({ type: "rock", x, y, s: size, variant: 0 });
-  function resize() {
-    const width = Math.max(1, canvas.clientWidth || 900), height = Math.max(1, canvas.clientHeight || width * HEIGHT / WIDTH);
-    const dpr = canvasRenderPixelRatio(doc.defaultView?.devicePixelRatio || 1);
-    const pixelWidth = Math.round(width * dpr), pixelHeight = Math.round(height * dpr);
-    if (canvas.width === pixelWidth && canvas.height === pixelHeight && ground.width === pixelWidth) return;
-    viewWidth = width; viewHeight = height; ratio = dpr;
-    const parent = canvas.parentElement;
-    const safeTop = parent && doc.defaultView ? parseFloat(doc.defaultView.getComputedStyle(parent).paddingTop) || 0 : 0;
-    const left = Math.min(54, width * .14), top = Math.min(155 + safeTop, height * .4);
-    const fieldW = Math.max(1, width - left * 2), fieldH = Math.max(1, height - top - Math.min(180, height * .32));
-    // Keep attackers left and defenders right at every screen orientation.
-    const spanX = Math.max(620, bounds.maxX - bounds.minX);
-    const spanY = Math.max(344, bounds.maxY - bounds.minY);
-    const centerX = (bounds.minX + bounds.maxX) / 2;
-    const centerY = (bounds.minY + bounds.maxY) / 2;
-    // Fit the battlefield to the available screen, not the character art.
-    // Portrait replays use their height rather than squeezing the whole fight
-    // into a short strip. This projection is fixed for the entire replay and
-    // shared by movement, aiming, projectiles, and hit effects.
-    horizontalScale = fieldW / spanX * ARENA_ZOOM;
-    const verticalScale = fieldH / spanY * ARENA_ZOOM;
-    project = point => ({ x: width / 2 + (point.x - centerX) * horizontalScale,
-      y: top + fieldH / 2 + (point.y - centerY) * verticalScale });
-    canvas.width = pixelWidth; canvas.height = pixelHeight; ground.width = pixelWidth; ground.height = pixelHeight;
-    if (!groundContext) return;
-    const groundScale = Math.max(pixelWidth / WIDTH, pixelHeight / HEIGHT);
-    groundContext.setTransform(groundScale, 0, 0, groundScale, (pixelWidth - WIDTH * groundScale) / 2, (pixelHeight - HEIGHT * groundScale) / 2);
-    paintStaticTile(groundContext, { tileSize: WIDTH, colors: mapVisualTheme("tutorial_forest"), paths: [], decor,
-      treeBounds: [], treeShadowsVisible: false, snowPineAspect: 1 }, 0, 0);
-    groundContext.imageSmoothingEnabled = true; groundContext.imageSmoothingQuality = "high";
-    const trees = [[12, 142, 155], [965, 109, 140], [18, 365, 135], [995, 400, 165], [56, 656, 150], [972, 660, 145]];
-    trees.forEach(([x, y, height], i) => {
+  for (const [wx, wy, size] of [
+    [-40, 120, .9], [48, 145, .8], [955, 493, .9], [1060, 290, .85],
+    [840, 588, .6], [154, 58, .7], [44, 418, .55], [925, 103, .5], [510, -25, .65], [490, 675, .75],
+  ]) {
+    decor.push({ type: "rock", x: wx - WORLD_MIN_X, y: wy - WORLD_MIN_Y, s: size, variant: 0 });
+  }
+
+  function buildGround() {
+    if (groundBuilt || !groundContext) return;
+    groundBuilt = true;
+    ground.width = Math.round(WORLD_W * GROUND_PIXEL_SCALE);
+    ground.height = Math.round(WORLD_H * GROUND_PIXEL_SCALE);
+    groundContext.setTransform(GROUND_PIXEL_SCALE, 0, 0, GROUND_PIXEL_SCALE, 0, 0);
+    paintStaticTile(groundContext, {
+      tileSize: Math.max(WORLD_W, WORLD_H),
+      colors: mapVisualTheme("tutorial_forest"),
+      paths: [],
+      decor,
+      treeBounds: [],
+      treeShadowsVisible: false,
+      snowPineAspect: 1,
+    }, 0, 0);
+    groundContext.imageSmoothingEnabled = true;
+    groundContext.imageSmoothingQuality = "high";
+    // Frame the battlefield clearing with perimeter forest trees in world coordinates.
+    const trees = [
+      [-110, 80, 165], [12, 130, 155], [140, -35, 150], [490, -55, 160], [855, -30, 150], [975, 105, 145], [1110, 140, 165],
+      [-95, 360, 155], [18, 365, 140], [995, 400, 165], [1120, 420, 155],
+      [-85, 650, 160], [56, 675, 150], [320, 725, 155], [685, 730, 150], [972, 670, 148], [1105, 690, 160],
+    ];
+    trees.forEach(([wx, wy, height], i) => {
       const source = assets.treeBounds()[i % assets.treeBounds().length];
       if (!source || !assets.trees.naturalWidth) return;
-      groundContext.fillStyle = "#163c2826"; groundContext.beginPath(); groundContext.ellipse(x + 12, y + 5, height * .35, height * .11, -.2, 0, Math.PI * 2); groundContext.fill();
+      const x = wx - WORLD_MIN_X, y = wy - WORLD_MIN_Y;
+      groundContext.fillStyle = "#163c2826";
+      groundContext.beginPath();
+      groundContext.ellipse(x + 12, y + 5, height * .35, height * .11, -.2, 0, Math.PI * 2);
+      groundContext.fill();
       const width = height * source.w / source.h;
       groundContext.drawImage(assets.trees, source.x, source.y, source.w, source.h, x - width / 2, y - height, width, height);
     });
   }
+
+  function currentViewport(): GuildCameraViewport {
+    return { width: viewWidth, height: viewHeight, safeTop };
+  }
+
+  function resize() {
+    const width = Math.max(1, canvas.clientWidth || 900), height = Math.max(1, canvas.clientHeight || width * 640 / 1000);
+    const dpr = canvasRenderPixelRatio(doc.defaultView?.devicePixelRatio || 1);
+    const pixelWidth = Math.round(width * dpr), pixelHeight = Math.round(height * dpr);
+    const parent = canvas.parentElement;
+    safeTop = parent && doc.defaultView ? parseFloat(doc.defaultView.getComputedStyle(parent).paddingTop) || 0 : 0;
+    viewWidth = width; viewHeight = height; ratio = dpr;
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth; canvas.height = pixelHeight;
+    }
+    buildGround();
+  }
+
   function draw(time: number, showNames: boolean, entranceTime?: number) {
     resize();
+    const pose = camera.computePose(time, currentViewport());
+    const project = (point: { x: number; y: number }) => projectWorldPoint(pose, point);
+    const actorScale = pose.actorScale;
+
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(ground, 0, 0, viewWidth, viewHeight);
+    ctx.fillStyle = "#266a3c";
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+    // Draw world-space ground using the exact same uniform camera transform.
+    const origin = project({ x: WORLD_MIN_X, y: WORLD_MIN_Y });
+    ctx.drawImage(ground, origin.x, origin.y, WORLD_W * pose.zoom, WORLD_H * pose.zoom);
+
     const entering = entrance !== undefined && entranceTime !== undefined && entranceTime < entrance.duration;
     const actors = timeline.sample(time).map((actor, i) => {
       const position = project(stagger(actor, i));
-      const walkSpeed = (timeline.fighters[i].moveSpeed ?? GUILD_MOVE_SPEED) * horizontalScale;
+      const walkSpeed = (timeline.fighters[i].moveSpeed ?? GUILD_MOVE_SPEED) * pose.zoom;
       const entry = entering ? guildEntrancePosition(entrance.arrivals[i], entranceTime, position, i < split ? 0 : 1, viewWidth, entrance.walking ? walkSpeed : undefined)
         : { ...position, visible: true, entering: false };
       return { ...actor, ...entry, moving: entry.entering || actor.moving };
@@ -132,8 +168,8 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
       ctx.save();
       let alpha = 1;
       if (deathAge >= 0) {
-        const pose = playerDeathPose(diedAt * 1000, time * 1000, fighter.identity);
-        ctx.translate(actor.x, actor.y + 24 * actorScale); ctx.rotate(pose.bodyRotation); ctx.scale(1, pose.bodyScaleY); ctx.translate(-actor.x, -actor.y - 24 * actorScale);
+        const poseDeath = playerDeathPose(diedAt * 1000, time * 1000, fighter.identity);
+        ctx.translate(actor.x, actor.y + 24 * actorScale); ctx.rotate(poseDeath.bodyRotation); ctx.scale(1, poseDeath.bodyScaleY); ctx.translate(-actor.x, -actor.y - 24 * actorScale);
         alpha = Math.max(0, 1 - Math.max(0, deathAge - .6) / .5);
       }
       drawStartingPlayer(ctx, assets.player, { ...fighter.appearance, weaponItem: fighter.weaponItem, x: actor.x, y: actor.y - 5 * actorScale,
@@ -146,8 +182,8 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
     for (const [i, actor] of actors.entries()) {
       if (!actor.visible || actor.hp <= 0) continue;
       const fighter = timeline.fighters[i];
-      const barW = Math.min(80, Math.max(48, viewWidth / 5 - 14)), barH = WORLD_HEALTH_BAR_HEIGHT;
-      const barY = actor.y - Math.max(24, 50 * actorScale), barX = actor.x - barW / 2;
+      const barW = Math.min(76, Math.max(42, Math.round(64 * actorScale))), barH = WORLD_HEALTH_BAR_HEIGHT;
+      const barY = actor.y - Math.max(24, 48 * actorScale), barX = actor.x - barW / 2;
       const fill = Math.round(barW * Math.max(0, Math.min(1, actor.hp / fighter.fighter.maxHp)));
       ctx.fillStyle = "rgba(0,0,0,.88)"; ctx.fillRect(barX - 2, barY - 2, barW + 4, barH + 4);
       ctx.fillStyle = "#000"; ctx.fillRect(barX, barY, barW, barH);
@@ -193,7 +229,7 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
       ctx.save();
       ctx.globalAlpha = Math.max(0, 1 - age);
       if (fx.kind === "whirlwind" || fx.kind === "frostNova" || fx.kind === "meteor" || fx.kind === "arrowStorm") {
-        const radius = (fx.kind === "meteor" ? 56 : fx.kind === "frostNova" ? 48 : fx.kind === "arrowStorm" ? 42 : 44) * horizontalScale * (.45 + age * .75);
+        const radius = (fx.kind === "meteor" ? 56 : fx.kind === "frostNova" ? 48 : fx.kind === "arrowStorm" ? 42 : 44) * pose.zoom * (.45 + age * .75);
         ctx.strokeStyle = fx.kind === "meteor" ? "#ff7a33" : fx.kind === "frostNova" ? "#7ce4ff" : fx.kind === "arrowStorm" ? "#ffe484" : "#ffd65c";
         ctx.lineWidth = fx.kind === "meteor" ? 4 : 2.5;
         ctx.beginPath(); ctx.arc(from.x, from.y, Math.max(8, radius), 0, Math.PI * 2); ctx.stroke();
@@ -202,29 +238,30 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
         ctx.lineWidth = fx.kind === "shockwave" ? 4 : 2.5;
         ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
       } else if (fx.kind === "backstab") {
-        const s = 12 * (1 - age * .3);
+        const s = 12 * actorScale * (1 - age * .3);
         ctx.strokeStyle = "#ff4558"; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.moveTo(from.x - s, from.y - s); ctx.lineTo(from.x + s, from.y + s);
         ctx.moveTo(from.x + s, from.y - s); ctx.lineTo(from.x - s, from.y + s); ctx.stroke();
       } else if (fx.kind === "shield" || fx.kind === "heal" || fx.kind === "lastStand") {
         ctx.strokeStyle = fx.kind === "shield" ? "#6ee3ff" : fx.kind === "lastStand" ? "#ffd84d" : "#56f07e";
         ctx.lineWidth = fx.kind === "lastStand" ? 3.5 : 2;
-        ctx.beginPath(); ctx.arc(from.x, from.y - 6, 18 + age * 10, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(from.x, from.y - 6 * actorScale, (18 + age * 10) * actorScale, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.restore();
     }
     // Time-based events remain correct when seeking, restarting, or skipping frames.
     const damageStart = replayEventIndex(timeline.damage, time - DAMAGE_POPUP_SECONDS, event => event.time);
     ctx.save();
-    ctx.font = '900 14px "Arial Rounded MT Bold", "Arial Rounded MT", Arial, sans-serif';
+    const fontSize = Math.max(11, Math.round(14 * actorScale));
+    ctx.font = `900 ${fontSize}px "Arial Rounded MT Bold", "Arial Rounded MT", Arial, sans-serif`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
     ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
     for (let i = damageStart; i < timeline.damage.length; i++) {
       const hit = timeline.damage[i]; if (hit.time > time) break;
       const age = (time - hit.time) / DAMAGE_POPUP_SECONDS;
       const point = project(stagger(hit, hit.target));
-      const x = point.x + ((hit.target % 3) - 1) * 9;
-      const y = point.y - 28 - age * 30;
+      const x = point.x + ((hit.target % 3) - 1) * 9 * actorScale;
+      const y = point.y - (28 + age * 30) * actorScale;
       ctx.globalAlpha = Math.min(1, (1 - age) * 3);
       const label = formatCompactNumber(Math.round(hit.amount));
       ctx.strokeText(label, x, y); ctx.fillText(label, x, y);
@@ -232,5 +269,16 @@ export function createGuildBattlefieldRenderer(canvas: HTMLCanvasElement, ctx: C
     ctx.restore();
     return actors;
   }
-  return { draw, dispose() { labels.dispose(); ground.width = 0; ground.height = 0; } };
+
+  return {
+    draw,
+    cameraMode: (): GuildCameraMode => camera.mode,
+    toggleCamera: (): GuildCameraMode => camera.toggleMode(),
+    panBy: (dx: number, dy: number) => { camera.panByScreen(dx, dy); },
+    zoomAt: (factor: number, screenX: number, screenY: number) => {
+      resize();
+      camera.zoomAroundScreen(factor, screenX, screenY, currentViewport());
+    },
+    dispose() { labels.dispose(); ground.width = 0; ground.height = 0; },
+  };
 }

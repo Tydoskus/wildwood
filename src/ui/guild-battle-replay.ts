@@ -25,9 +25,10 @@ export function createGuildBattleReplay(parent: HTMLElement, battle: GuildBattle
   const play = doc.createElement("button"); play.type = "button"; play.className = "guild-button"; play.textContent = "Pause";
   const restart = doc.createElement("button"); restart.type = "button"; restart.className = "guild-button"; restart.textContent = "Restart";
   const speed = doc.createElement("button"); speed.type = "button"; speed.className = "guild-button"; speed.textContent = "1×"; speed.setAttribute("aria-label", "Replay speed");
+  const cameraBtn = doc.createElement("button"); cameraBtn.type = "button"; cameraBtn.className = "guild-button"; cameraBtn.textContent = "Auto"; cameraBtn.setAttribute("aria-label", "Camera view");
   const breakdown = doc.createElement("button"); breakdown.type = "button"; breakdown.className = "guild-button"; breakdown.textContent = "Stats"; breakdown.setAttribute("aria-pressed", "false");
   const seek = doc.createElement("input"); seek.type = "range"; seek.min = "0"; seek.max = String(endTime); seek.step = ".1"; seek.value = "0"; seek.setAttribute("aria-label", "Replay time");
-  controls.append(seek, play, restart, speed, breakdown);
+  controls.append(seek, play, restart, speed, cameraBtn, breakdown);
   const footer = doc.createElement("footer"); footer.className = "window-back-footer"; footer.append(back);
   root.append(title, status, controls, canvas, ledgerHost, footer); parent.append(root);
   const fighters = [...battle.attackers, ...battle.defenders], split = battle.attackers.length;
@@ -73,6 +74,67 @@ export function createGuildBattleReplay(parent: HTMLElement, battle: GuildBattle
     draw();
     schedule();
   }
+  function syncCameraButton() {
+    const mode = renderer?.cameraMode() ?? "auto";
+    cameraBtn.textContent = mode === "auto" ? "Auto" : mode === "full" ? "Full" : "Reset";
+  }
+  cameraBtn.onclick = () => {
+    if (!renderer) return;
+    renderer.toggleCamera();
+    syncCameraButton();
+    draw();
+  };
+  // Drag to pan, wheel or two-finger pinch to zoom cleanly on the battlefield canvas.
+  const pointers = new Map<number, { x: number; y: number }>();
+  let lastPinchDist = 0;
+  const pointerPos = (event: PointerEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+  const onPointerDown = (event: PointerEvent) => {
+    if (!renderer || showingLedger) return;
+    canvas.setPointerCapture?.(event.pointerId);
+    pointers.set(event.pointerId, pointerPos(event));
+    lastPinchDist = 0;
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    if (!renderer || !pointers.has(event.pointerId)) return;
+    const prev = pointers.get(event.pointerId)!;
+    const next = pointerPos(event);
+    pointers.set(event.pointerId, next);
+    if (pointers.size === 1) {
+      renderer.panBy(next.x - prev.x, next.y - prev.y);
+      syncCameraButton();
+      draw();
+    } else if (pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = Math.hypot(b.x - a.x, b.y - a.y);
+      if (lastPinchDist > 10 && dist > 10) {
+        renderer.zoomAt(dist / lastPinchDist, (a.x + b.x) / 2, (a.y + b.y) / 2);
+        syncCameraButton();
+        draw();
+      }
+      lastPinchDist = dist;
+    }
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    pointers.delete(event.pointerId);
+    lastPinchDist = 0;
+  };
+  const onWheel = (event: WheelEvent) => {
+    if (!renderer || showingLedger) return;
+    event.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const factor = event.deltaY < 0 ? 1.14 : 1 / 1.14;
+    renderer.zoomAt(factor, event.clientX - rect.left, event.clientY - rect.top);
+    syncCameraButton();
+    draw();
+  };
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerUp);
+  canvas.addEventListener("wheel", onWheel, { passive: false });
   play.onclick = () => { if (showingLedger) setLedgerVisible(false); if (elapsed >= endTime) elapsed = 0; playing = !playing; last = 0; draw(); schedule(); };
   restart.onclick = () => { if (showingLedger) setLedgerVisible(false); elapsed = 0; playing = true; last = 0; draw(); schedule(); };
   speed.onclick = () => { rate = rate === 1 ? 2 : rate === 2 ? 4 : 1; speed.textContent = `${rate}×`; };
@@ -97,5 +159,5 @@ export function createGuildBattleReplay(parent: HTMLElement, battle: GuildBattle
     // Paused or finished, the frame holds still; a galaxy piece on the field still moves.
     if (timeline.fighters.some(fighter => appearanceHasGalaxyFinish(fighter.appearance))) keepCanvasMoving(canvas, () => { if (!playing && !showingLedger) draw(); });
   }).catch(() => { if (!disposed) status.textContent = "Could not load the replay. Close it and try again."; });
-  return { dispose() { disposed = true; if (request) win?.cancelAnimationFrame(request); doc.removeEventListener("visibilitychange", visibility); win?.removeEventListener("resize", resize); observer?.disconnect(); renderer?.dispose(); timeline = undefined; root.remove(); } };
+  return { dispose() { disposed = true; if (request) win?.cancelAnimationFrame(request); doc.removeEventListener("visibilitychange", visibility); win?.removeEventListener("resize", resize); observer?.disconnect(); canvas.removeEventListener("pointerdown", onPointerDown); canvas.removeEventListener("pointermove", onPointerMove); canvas.removeEventListener("pointerup", onPointerUp); canvas.removeEventListener("pointercancel", onPointerUp); canvas.removeEventListener("wheel", onWheel); renderer?.dispose(); timeline = undefined; root.remove(); } };
 }
