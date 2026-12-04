@@ -5,11 +5,11 @@ Maincloud (`wildwood-coop`, one database — sharding was removed in 0.766).
 
 ## Shipping a version
 
-**Rymel runs the command that ships. Every time.** Claude works on a branch, gets it
-green, hands over the exact command and stops. That covers committing to `main`
-(the post-commit hook pushes and deploys straight to players), the server publish,
-and any production `spacetime sql` write. Rymel can waive it for one change by
-saying so; the waiver does not carry to the next one.
+Agents may merge to `main`, push releases, and publish the server (`npm run ship` or
+`npm run spacetime:publish:live` + `git push origin main`) when Rymel explicitly asks to
+ship. Never ship from a worktree, never run production `spacetime sql` writes without
+explicit instruction, and always run the full pre-push verification suite first.
+After pushing a requested release, do not wait for hosted builds to go live (`AGENTS.md`).
 
 **The ship command.** Once main holds the release:
 
@@ -26,15 +26,14 @@ ships it in the order that keeps players playing:
   `--allow-client-break`; then the client is pushed and live first and the server
   is published last, so the reload lands on a client that is already there.
 
-`npm run ship -- --dry-run` prints the plan and ships nothing. Claude hands over
-`npm run ship` (with the flag when needed) instead of the separate commands below.
+`npm run ship -- --dry-run` prints the plan and ships nothing.
 
 The client and the server deploy by completely separate routes. A commit ships the
 client by itself; it never touches the server.
 
 **Client.** Committing to `main` auto-pushes — `.githooks/post-commit`,
-main only, not branches. That is why Claude does not commit there: the commit *is*
-the deploy. The push triggers `.github/workflows/pages.yml`: the site build, both
+main only, not branches. Prefer developing on a branch and fast-forwarding `main` when
+ready to ship. The push triggers `.github/workflows/pages.yml`: the site build, both
 typechecks and the unit tests (in four parallel parts) run side by side, then the
 signed Android update feed, then the deploy of the same `dist` to wildstatmmo.com
 (the Cloudflare Worker `wildstat`, deployed by the workflow since 2026-10-10; the
@@ -45,9 +44,8 @@ dashboard's Git build is off) and to GitHub Pages. About two minutes. Check
 committed `src/module_bindings` match it. It never deploys anything.
 
 **Server.** Changes under `spacetimedb/` or `shared/` do nothing until published:
-`npm run ship` does it, or by hand `npm run spacetime:publish:live`. Rymel runs
-either himself in his terminal — never run them from an agent session, and never
-publish to `wildwood-coop`, `wildwood-balance-local`, or maincloud from a worktree.
+`npm run ship` does it, or by hand `npm run spacetime:publish:live`. Never publish to
+`wildwood-coop`, `wildwood-balance-local`, or maincloud from a worktree.
 
 **Version bump.** For a client-only release the one-shot helper is:
 
