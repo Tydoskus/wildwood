@@ -1,7 +1,7 @@
-// SpacetimeDB's server RNG (verified through 2.15.0) seeds with a signed shift: `xorshifted >> rot`.
-// The sign spills into the seed, and a transaction's first ctx.random() lands under 0.001 about 28% of the
-// time (a 1% roll comes up 34%). An unsigned shift makes every draw fair. This rewrites that one line in the
-// installed copies, does nothing when already done, and fails when the line moved so a new SDK is looked at.
+// SpacetimeDB's server RNG (fixed upstream by 2.17.0; earlier 2.15.0 seeded with signed `xorshifted >> rot`).
+// The sign spilled into the seed, and a transaction's first ctx.random() landed under 0.001 about 28% of the
+// time (a 1% roll came up 34%). An unsigned shift makes every draw fair. This keeps the guard in place so
+// any regression is caught immediately while still patching the fast hex conversion below.
 //
 // Its identity and connection hex (u256ToHexString/u128ToHexString) writes the number to bytes and maps each byte
 // to a string: about 5 µs a call, and toHexString and isEqual run on every guarded reducer, 14 times a kill report.

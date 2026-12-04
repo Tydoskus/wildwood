@@ -1,4 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.11": [
+    "Upgraded SpacetimeDB client and server SDK to 2.17.0 for much lower client subscription memory usage (lazy indexes and flat unique maps), faster startup sync, and forward-compatible schema reads.",
+  ],
   "0.922.10": [
     "Fixed Water Reach (Map 6) WebGPU shader falling back to WebGL on Android by replacing its fragment storage buffer with a uniform buffer and optimizing shoreline foam math; Diagnostics now shows the fallback reason if WebGPU ever drops.",
   ],
@@ -4220,6 +4223,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.11": "2026-12-04",
   "0.922.10": "2026-12-04",
   "0.922.9": "2026-12-04",
   "0.922.8": "2026-12-03",
