@@ -11,6 +11,7 @@ import {
   type GuildSupplyTotals, type GuildTrophyView, type GuildWeeklyBonusView,
 } from "../../shared/guild-coop";
 import { guildRankById, type GuildRankId } from "../../shared/guild-league";
+import { isGuildFormationShape, normalizeGuildFormationShape, type GuildFormationShape } from "../../shared/guild-formations";
 import { guildDay, guildWeek, resolveGuildBattle, type GuildFighter, type GuildSnapshot } from "../../shared/guilds";
 import { creditGuildHallDirect } from "./guild-hall";
 import { addGuildSeals } from "./guild-league";
@@ -233,7 +234,10 @@ export function runGuildSkirmishFor(
   const attacking = applyGuildSupplies(params.teamFor(guild.id, attSquad.map(entry => entry.row)), attTotals);
   const defending = applyGuildSupplies(params.teamFor(opponent.id, defSquad.map(entry => entry.row)), defTotals);
 
-  const result = resolveGuildBattle(attacking, defending);
+  const result = resolveGuildBattle(attacking, defending, undefined, undefined, {
+    attackerFormation: guildFormationShapeFor(ctx, guild.id),
+    defenderFormation: guildFormationShapeFor(ctx, opponent.id),
+  });
   const seals = result.outcome === "VICTORY"
     ? GUILD_SKIRMISH_WIN_SEALS
     : result.outcome === "DRAW"
@@ -382,8 +386,26 @@ export function guildTrophyViewFor(ctx: Ctx, guildId: bigint, currentRank: Guild
   return guildTrophyView(bestRank, row?.totalWins ?? 0, row?.totalBattles ?? 0);
 }
 
+export function guildFormationShapeFor(ctx: Ctx, guildId: bigint): GuildFormationShape {
+  return normalizeGuildFormationShape(ctx.db.guildFormation?.guildId.find(guildId)?.shape);
+}
+
+export function setGuildFormationFor(ctx: Ctx, identity: Identity, shapeRaw: string) {
+  if (!isGuildFormationShape(shapeRaw)) throw new SenderError("Choose a valid formation shape.");
+  const member = ctx.db.guildMember.identity.find(identity);
+  if (!member) throw new SenderError("Join a guild first.");
+  const guild = ctx.db.guild.id.find(member.guildId);
+  if (!guild) throw new SenderError("Guild no longer exists.");
+  const allowed = guild.leader.equals(identity) || member.vicePresident || isGuildCaptain(ctx, identity);
+  if (!allowed) throw new SenderError("Only the President, Vice President, or Captain can set the formation.");
+  const existing = ctx.db.guildFormation.guildId.find(guild.id);
+  if (existing) ctx.db.guildFormation.guildId.update({ guildId: guild.id, shape: shapeRaw });
+  else ctx.db.guildFormation.insert({ guildId: guild.id, shape: shapeRaw });
+}
+
 export function deleteGuildCoopState(ctx: Ctx, guildId: bigint) {
   ctx.db.guildWeeklyBonus?.guildId.delete(guildId);
+  ctx.db.guildFormation?.guildId.delete(guildId);
   if (ctx.db.guildOfficer) {
     for (const row of [...ctx.db.guildOfficer.guildId.filter(guildId)]) {
       ctx.db.guildOfficer.identity.delete(row.identity);

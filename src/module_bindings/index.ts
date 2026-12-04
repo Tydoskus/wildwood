@@ -199,6 +199,7 @@ import SetEquipmentLockedReducer from "./set_equipment_locked_reducer";
 import SetGatherPicksReducer from "./set_gather_picks_reducer";
 import SetGenderReducer from "./set_gender_reducer";
 import SetGuildEmblemReducer from "./set_guild_emblem_reducer";
+import SetGuildFormationReducer from "./set_guild_formation_reducer";
 import SetGuildOfficerReducer from "./set_guild_officer_reducer";
 import SetGuildVicePresidentReducer from "./set_guild_vice_president_reducer";
 import SetGuildWarSetupReducer from "./set_guild_war_setup_reducer";
@@ -2119,6 +2120,7 @@ const reducersSchema = __reducers(
   __reducerSchema("set_gather_picks", SetGatherPicksReducer),
   __reducerSchema("set_gender", SetGenderReducer),
   __reducerSchema("set_guild_emblem", SetGuildEmblemReducer),
+  __reducerSchema("set_guild_formation", SetGuildFormationReducer),
   __reducerSchema("set_guild_officer", SetGuildOfficerReducer),
   __reducerSchema("set_guild_vice_president", SetGuildVicePresidentReducer),
   __reducerSchema("set_guild_war_setup", SetGuildWarSetupReducer),

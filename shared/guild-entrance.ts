@@ -1,14 +1,32 @@
 import { guildFormationPositions } from "./guild-combat-v5";
+import { guildShapePositions, type GuildFormationShape } from "./guild-formations";
 import { GUILD_MOVE_SPEED, type GuildFighter } from "./guild-war";
 
 export { GUILD_MOVE_SPEED };
 
+/** Unified simultaneous formation march-in duration (seconds) for Combat v6+. */
+export const GUILD_V6_MARCH_SECONDS = 1.4;
+
 /** Shared arrival schedule: deterministic for server resolution and replay.
  * Excludes names/identities so moderation or deletion cannot change saved fights. */
-export function buildGuildEntrance(battle: { attackers: GuildFighter[]; defenders: GuildFighter[]; version?: 2 | 3 | 4 | 5 }) {
+export function buildGuildEntrance(battle: {
+  attackers: GuildFighter[];
+  defenders: GuildFighter[];
+  version?: 2 | 3 | 4 | 5 | 6;
+  attackerFormation?: GuildFormationShape;
+  defenderFormation?: GuildFormationShape;
+}) {
   const version = battle.version ?? 5;
-  const walking = version >= 4;
   const fighters = [...battle.attackers, ...battle.defenders];
+
+  // Combat v6+: the entire guild marches onto the field together in its chosen formation shape,
+  // arriving in unison so full armies clash at once with zero 1-by-1 trickle stalls.
+  if (version >= 6) {
+    const arrivals = fighters.map(() => ({ start: 0, travel: GUILD_V6_MARCH_SECONDS, lane: 0 }));
+    return { arrivals, duration: GUILD_V6_MARCH_SECONDS, walking: true };
+  }
+
+  const walking = version >= 4;
   const positions = version >= 5
     ? [...guildFormationPositions(battle.attackers, 0), ...guildFormationPositions(battle.defenders, 1)]
     : null;
@@ -54,3 +72,4 @@ export function buildGuildEntrance(battle: { attackers: GuildFighter[]; defender
   const duration = Math.ceil(Math.max(...arrivals.map(arrival => arrival.start + arrival.travel)) * 10) / 10;
   return { arrivals, duration, walking };
 }
+export { guildShapePositions };

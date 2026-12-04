@@ -31,6 +31,7 @@ const setGuildOfficer = spacetimedb.reducer({ identity: t.identity(), role: t.st
 const donateGuildSupply = spacetimedb.reducer({ oreId: t.string() }, (ctx, { oreId }) => { requireGuildPlayer(ctx); guildService.donateSupply(ctx, oreId); });
 const skirmishGuild = spacetimedb.reducer({ opponentGuildId: t.u64() }, (ctx, { opponentGuildId }) => { requireGuildPlayer(ctx); guildService.skirmish(ctx, opponentGuildId); });
 const setGuildWeeklyBonus = spacetimedb.reducer({ bonusId: t.string() }, (ctx, { bonusId }) => { requireGuildPlayer(ctx); guildService.setWeeklyBonus(ctx, bonusId); });
+const setGuildFormation = spacetimedb.reducer({ shape: t.string() }, (ctx, { shape }) => { requireGuildPlayer(ctx); guildService.setFormation(ctx, shape); });
 const setGuildEmblem = spacetimedb.reducer({ emblem: t.u8() }, (ctx, { emblem }) => { requireGuildPlayer(ctx); guildService.setEmblem(ctx, emblem); });
 const setGuildWarSetup = spacetimedb.reducer({ buildSlot: t.i8(), formation: t.string(), doctrine: t.string() }, (ctx, { buildSlot, formation, doctrine }) => { requireGuildPlayer(ctx); guildService.setWarSetup(ctx, buildSlot, formation, doctrine); });
 const buyGuildShopItem = spacetimedb.reducer({ itemId: t.string() }, (ctx, { itemId }) => { requireGuildPlayer(ctx); guildService.buyShopItem(ctx, itemId); });
@@ -44,5 +45,5 @@ const getGuildBattleBadges = spacetimedb.procedure({ reportKey: t.string() }, t.
   deps.requireGuildConnection(tx);
   return JSON.stringify(guildService.battleBadges(tx, reportKey));
 }));
-  return { createGuild, joinGuild, leaveGuild, transferGuildLeadership, setGuildVicePresident, setGuildOfficer, donateGuildSupply, skirmishGuild, setGuildWeeklyBonus, setGuildEmblem, setGuildWarSetup, buyGuildShopItem, claimGuildWeeklyReward, kickGuildMember, challengeGuild, guildAdmission, shareGuildBattle, getGuildBattleBadges };
+  return { createGuild, joinGuild, leaveGuild, transferGuildLeadership, setGuildVicePresident, setGuildOfficer, donateGuildSupply, skirmishGuild, setGuildWeeklyBonus, setGuildFormation, setGuildEmblem, setGuildWarSetup, buyGuildShopItem, claimGuildWeeklyReward, kickGuildMember, challengeGuild, guildAdmission, shareGuildBattle, getGuildBattleBadges };
 }

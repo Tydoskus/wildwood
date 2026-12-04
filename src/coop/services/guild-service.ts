@@ -1,5 +1,5 @@
 import { Identity } from "spacetimedb";
-import type { GuildDoctrine, GuildFormation, GuildOfficerRole, GuildSnapshot, GuildReport, GuildPreview, GuildWeeklyBonusId } from "../../../shared/guilds";
+import type { GuildDoctrine, GuildFormation, GuildFormationShape, GuildOfficerRole, GuildSnapshot, GuildReport, GuildPreview, GuildWeeklyBonusId } from "../../../shared/guilds";
 import type { CrossingChoice, GuildCrossingSnapshot } from "../../../shared/guild-crossing";
 import type { ReducerPort } from "../ports";
 
@@ -12,6 +12,7 @@ export type GuildAction =
   | { kind: "donateSupply"; oreId: string }
   | { kind: "skirmish"; opponentGuildId: string }
   | { kind: "weeklyBonus"; bonusId: GuildWeeklyBonusId }
+  | { kind: "formation"; shape: GuildFormationShape }
   | { kind: "emblem"; emblem: number }
   | { kind: "warSetup"; buildSlot: number; formation: GuildFormation; doctrine: GuildDoctrine }
   | { kind: "buyShop"; itemId: string }
@@ -114,6 +115,7 @@ export function createGuildService(deps: Dependencies) {
           case "donateSupply": return connection.reducers.donateGuildSupply({ oreId: action.oreId });
           case "skirmish": return connection.reducers.skirmishGuild({ opponentGuildId: BigInt(action.opponentGuildId) });
           case "weeklyBonus": return connection.reducers.setGuildWeeklyBonus({ bonusId: action.bonusId });
+          case "formation": return connection.reducers.setGuildFormation({ shape: action.shape });
           case "kick": return connection.reducers.kickGuildMember({ identity: Identity.fromString(action.identity) });
           case "challenge": return connection.reducers.challengeGuild({ opponentGuildId: BigInt(action.opponentGuildId) });
           case "shareBattle": return connection.reducers.shareGuildBattle({ battleId: action.battleId });

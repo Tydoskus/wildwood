@@ -36,11 +36,11 @@ describe("whole-guild combat", () => {
   });
   it("uses the identical tick function for an independently played replay", () => {
     const attackers = team(4), defenders = team(7, "b", { ...fighter, attackRate: .37 });
-    const frames: GuildCombatFrame[] = []; simulateGuildBattle(attackers, defenders, frame => frames.push(frame));
-    const arrivals = buildGuildEntrance({ attackers, defenders }).arrivals.map(entry => entry.start + entry.travel);
+    const frames: GuildCombatFrame[] = []; simulateGuildBattle(attackers, defenders, frame => frames.push(frame), 4);
+    const arrivals = buildGuildEntrance({ attackers, defenders, version: 4 }).arrivals.map(entry => entry.start + entry.travel);
     let replay = initialGuildCombat(attackers, defenders);
     for (const expected of frames.slice(1)) {
-      replay = advanceGuildCombat([...attackers, ...defenders], attackers.length, replay, arrivals);
+      replay = advanceGuildCombat([...attackers, ...defenders], attackers.length, replay, arrivals, 4);
       expect(replay).toEqual(expected);
     }
   });
@@ -53,11 +53,11 @@ describe("whole-guild combat", () => {
   });
 });
 
-it("starts fighting before all arrivals and never targets a pending fighter", () => {
+it("starts fighting before all arrivals and never targets a pending fighter in saved v5 fights", () => {
   const attackers = team(20), defenders = team(20, "b"), frames: GuildCombatFrame[] = [];
-  const arrival = buildGuildEntrance({ attackers, defenders });
+  const arrival = buildGuildEntrance({ attackers, defenders, version: 5 });
   const ready = arrival.arrivals.map(entry => entry.start + entry.travel);
-  simulateGuildBattle(attackers, defenders, frame => frames.push(frame));
+  simulateGuildBattle(attackers, defenders, frame => frames.push(frame), 5);
   expect(frames.some(frame => frame.time < arrival.duration && frame.actors.some(actor => actor.attacks > 0))).toBe(true);
   for (const frame of frames) for (const [i, actor] of frame.actors.entries()) {
     if (frame.time < ready[i]) {
@@ -68,12 +68,12 @@ it("starts fighting before all arrivals and never targets a pending fighter", ()
     if (actor.target >= 0) expect(frame.time).toBeGreaterThan(ready[actor.target]);
   }
 });
-it("keeps reserves alive when all currently arrived teammates have fallen", () => {
+it("keeps reserves alive when all currently arrived teammates have fallen in saved v5 fights", () => {
   const attackers = team(20, "a", { ...fighter, maxHp: 1, damage: 1000 });
   const defenders = team(20, "b", { ...fighter, maxHp: 1, damage: 1000 });
-  const ready = buildGuildEntrance({ attackers, defenders }).arrivals.map(entry => entry.start + entry.travel);
+  const ready = buildGuildEntrance({ attackers, defenders, version: 5 }).arrivals.map(entry => entry.start + entry.travel);
   const frames: GuildCombatFrame[] = [];
-  const result = simulateGuildBattle(attackers, defenders, frame => frames.push(frame));
+  const result = simulateGuildBattle(attackers, defenders, frame => frames.push(frame), 5);
   expect(result.duration).toBeGreaterThan(Math.max(...ready));
   expect(frames.some(frame => frame.actors.some(actor => actor.hp === 0) && frame.actors.some((actor, i) => actor.hp > 0 && frame.time < ready[i]))).toBe(true);
 });
@@ -148,6 +148,15 @@ describe("guild combat v5 tactical depth", () => {
     expect(result.outcome).toBe("DRAW");
     expect(result.attackerSurvivors).toBe(result.defenderSurvivors);
     expect(ledger.attackerTotals).toEqual(ledger.defenderTotals);
+
+    // Combat v6: simultaneous march-in + exact mirror symmetry across formation shapes.
+    const v6Entrance = buildGuildEntrance({ attackers: mixed("a"), defenders: mixed("b"), version: 6, attackerFormation: "wedge", defenderFormation: "wedge" });
+    expect(new Set(v6Entrance.arrivals.map(a => a.start + a.travel)).size).toBe(1);
+    const v6 = simulateGuildBattleWithLedger({ attackers: mixed("a"), defenders: mixed("b"), version: 6, attackerFormation: "wedge", defenderFormation: "wedge" });
+    expect(v6.result.version).toBe(6);
+    expect(v6.result.outcome).toBe("DRAW");
+    expect(v6.result.attackerSurvivors).toBe(v6.result.defenderSurvivors);
+    expect(v6.ledger.attackerTotals).toEqual(v6.ledger.defenderTotals);
     expect(ledger.entries.filter(e => e.mvp)).toHaveLength(1);
   });
 

@@ -1,4 +1,9 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.13": [
+    "Guild Battles Combat v6: entire guilds now march onto the field together in formation and clash at once instead of trickling in one by one, with distance-aware targeting, ranged formation holding, and cleaner spacing.",
+    "New Formation tab & Sandbox under Guilds → Battles: choose between 6 formation shapes (Line, Wedge, Crescent, Split, Box, Phalanx) with live animated layout previews, optional Front/Side/Back slot overrides in Setup, and unlimited client-side Test Battles in the full battle replay.",
+    "Fixed Galaxy and Diamond Galaxy gear starfields sliding awkwardly when zooming in or out, and removed the layout jump when donating to Weekly Guild Supplies.",
+  ],
   "0.922.12": [
     "New Guild Officer roles: Presidents can now appoint a Captain (can start guild battles and choose the Weekly Bonus) and a Steward (can manage join requests and upgrade the Guild Hall).",
     "Weekly Guild Supplies in Battles → Setup: members can donate Fish, Ore, Arrows, and Logs from their bag for up to +6% HP, +6% Damage, and +6% Armor in guild battles, while earning up to 15 personal Guild Seals per day and Guild Hall Fund.",
@@ -4229,6 +4234,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.13": "2026-12-04",
   "0.922.12": "2026-12-04",
   "0.922.11": "2026-12-04",
   "0.922.10": "2026-12-04",

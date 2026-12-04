@@ -6,6 +6,7 @@ import { DEFAULT_ATTACK_RANGE } from "./rules";
 import { attackRangeWithResearch } from "./utility-research";
 import { PRESTIGE_PERKS, PRESTIGE_PERK_MAX_RANK } from "./prestige-perks";
 import { initialGuildCombatV5, simulateGuildBattleV5, type GuildV5TickHooks } from "./guild-combat-v5";
+import type { GuildFormationShape } from "./guild-formations";
 import {
   DEFAULT_GUILD_DOCTRINE, DEFAULT_GUILD_FORMATION,
   type GuildActorState, type GuildAppearance, type GuildBattleLedger, type GuildBattleLedgerEntry,
@@ -20,7 +21,7 @@ export type { GuildActorState, GuildAppearance, GuildBattleLedger, GuildBattleLe
  */
 export const GUILD_MAX_RANGE = attackRangeWithResearch(Number.MAX_SAFE_INTEGER) + PRESTIGE_PERK_MAX_RANK * PRESTIGE_PERKS.longShot.perRank;
 
-export const GUILD_COMBAT_VERSION = 5;
+export const GUILD_COMBAT_VERSION = 6;
 export const GUILD_COMBAT_STEP = .1;
 export const GUILD_COMBAT_LIMIT = 60;
 
@@ -31,9 +32,11 @@ export function guildWeaponRange(item: string | undefined, rangedRange: number) 
 }
 
 export type GuildBattleResult = {
-  version: 2 | 3 | 4 | 5;
+  version: 2 | 3 | 4 | 5 | 6;
   attackers: GuildFighter[];
   defenders: GuildFighter[];
+  attackerFormation?: GuildFormationShape;
+  defenderFormation?: GuildFormationShape;
   outcome: "VICTORY" | "DEFEAT" | "DRAW";
   duration: number;
   attackerSurvivors: number;
@@ -41,7 +44,7 @@ export type GuildBattleResult = {
 };
 
 export function isWholeGuildBattle(result: { version?: number } | null | undefined): result is GuildBattleResult {
-  return result?.version === 2 || result?.version === 3 || result?.version === 4 || result?.version === 5;
+  return result?.version === 2 || result?.version === 3 || result?.version === 4 || result?.version === 5 || result?.version === 6;
 }
 
 function validateTeam(team: GuildFighter[]) {
@@ -135,11 +138,25 @@ export function advanceGuildCombat(fighters: GuildFighter[], split: number, prev
   return { time, actors };
 }
 
-export function simulateGuildBattle(attackers: GuildFighter[], defenders: GuildFighter[], onFrame?: (frame: GuildCombatFrame) => void, version: GuildBattleResult["version"] = GUILD_COMBAT_VERSION): GuildBattleResult {
+export function simulateGuildBattle(
+  attackers: GuildFighter[],
+  defenders: GuildFighter[],
+  onFrame?: (frame: GuildCombatFrame) => void,
+  version: GuildBattleResult["version"] = GUILD_COMBAT_VERSION,
+  formations?: { attackerFormation?: GuildFormationShape; defenderFormation?: GuildFormationShape },
+): GuildBattleResult {
   validateTeam(attackers); validateTeam(defenders);
   if (version >= 5) {
-    const arrivals = buildGuildEntrance({ attackers, defenders, version }).arrivals.map(entry => entry.start + entry.travel);
-    return simulateGuildBattleV5(attackers, defenders, arrivals, onFrame ? { onFrame } : undefined).result;
+    const arrivals = buildGuildEntrance({
+      attackers, defenders, version,
+      attackerFormation: formations?.attackerFormation,
+      defenderFormation: formations?.defenderFormation,
+    }).arrivals.map(entry => entry.start + entry.travel);
+    return simulateGuildBattleV5(attackers, defenders, arrivals, onFrame ? { onFrame } : undefined, {
+      version: version >= 6 ? 6 : 5,
+      attackerFormation: formations?.attackerFormation,
+      defenderFormation: formations?.defenderFormation,
+    }).result;
   }
   const fighters = [...attackers, ...defenders], split = attackers.length;
   let frame = initialGuildCombat(attackers, defenders);
@@ -153,12 +170,19 @@ export function simulateGuildBattle(attackers: GuildFighter[], defenders: GuildF
   return { version, attackers, defenders, outcome, duration: frame.time, attackerSurvivors, defenderSurvivors };
 }
 
-/** Deterministic full simulation with post-battle ledger & replay hooks (works for v5 and legacy v2–v4 reports). */
-export function simulateGuildBattleWithLedger(battle: Pick<GuildBattleResult, "attackers" | "defenders" | "version">, hooks?: GuildV5TickHooks): { result: GuildBattleResult; ledger: GuildBattleLedger } {
+/** Deterministic full simulation with post-battle ledger & replay hooks (works for v5/v6 and legacy v2–v4 reports). */
+export function simulateGuildBattleWithLedger(
+  battle: Pick<GuildBattleResult, "attackers" | "defenders" | "version" | "attackerFormation" | "defenderFormation">,
+  hooks?: GuildV5TickHooks,
+): { result: GuildBattleResult; ledger: GuildBattleLedger } {
   validateTeam(battle.attackers); validateTeam(battle.defenders);
   if (battle.version >= 5) {
     const arrivals = buildGuildEntrance(battle).arrivals.map(entry => entry.start + entry.travel);
-    return simulateGuildBattleV5(battle.attackers, battle.defenders, arrivals, hooks);
+    return simulateGuildBattleV5(battle.attackers, battle.defenders, arrivals, hooks, {
+      version: battle.version >= 6 ? 6 : 5,
+      attackerFormation: battle.attackerFormation,
+      defenderFormation: battle.defenderFormation,
+    });
   }
   // Legacy v2–v4 report: replay with original rules and derive basic damage/mitigated/healing/KO ledger.
   const fighters = [...battle.attackers, ...battle.defenders], split = battle.attackers.length;

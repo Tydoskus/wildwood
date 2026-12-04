@@ -17,10 +17,10 @@ import { applyGuildSupplies } from "../../shared/guild-coop";
 import { isWholeGuildBattle } from "../../shared/guild-combat";
 import type { GuildCrossingSummary } from "../../shared/guild-crossing";
 import {
-  clearGuildOfficer, deleteGuildCoopState, donateGuildSupplyFor, guildOfficersOf,
+  clearGuildOfficer, deleteGuildCoopState, donateGuildSupplyFor, guildFormationShapeFor, guildOfficersOf,
   guildSkirmishViewFor, guildSuppliesViewFor, guildSupplyTotalsFor, guildTrophyViewFor,
   guildWeeklyBonusViewFor, isGuildCaptain, mergeGuildCoopAccount, recordGuildBattleTrophy,
-  removeGuildCoopAccount, runGuildSkirmishFor, setGuildOfficerFor, setGuildWeeklyBonusFor,
+  removeGuildCoopAccount, runGuildSkirmishFor, setGuildFormationFor, setGuildOfficerFor, setGuildWeeklyBonusFor,
 } from "./guild-coop";
 import {
   buyGuildShopItemFor, claimGuildWeeklyRewardFor, deleteGuildLeague,
@@ -307,6 +307,9 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
       const league = guildLeagueInfo(ctx, guild.id, guild.members);
       setGuildWeeklyBonusFor(ctx, ctx.sender, bonusId, weekBattlesCount(ctx, guild), league.rank);
     },
+    setFormation(ctx: Ctx, shape: string) {
+      setGuildFormationFor(ctx, ctx.sender, shape);
+    },
     challenge(ctx: Ctx, opponentId: bigint) {
       const member = requireMember(ctx);
       const stored = ctx.db.guild.id.find(member.guildId) ?? fail("Guild no longer exists.");
@@ -341,7 +344,10 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
       );
       const participatingIdentities = new Map([...actors, ...defenderRoster]
         .map(member => [key(member.identity), member.identity]));
-      const result = resolveGuildBattle(attacking, defending);
+      const result = resolveGuildBattle(attacking, defending, undefined, undefined, {
+        attackerFormation: guildFormationShapeFor(ctx, guild.id),
+        defenderFormation: guildFormationShapeFor(ctx, opponent.id),
+      });
       const rewards = settleGuildBattleRewards(ctx, {
         attackerGuildId: guild.id,
         defenderGuildId: opponent.id,
@@ -437,6 +443,7 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
         captain: officers.captain,
         steward: officers.steward,
         trophies: guildTrophyViewFor(ctx, guild.id, league.rank),
+        formation: guildFormationShapeFor(ctx, guild.id),
         members: roster.map(row => {
           const profile = deps.profileFor?.(ctx, row.identity);
           return { identity: key(row.identity), name: profile?.displayName ?? row.name,
@@ -512,6 +519,7 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
           skirmish: guildSkirmishViewFor(ctx, ctx.sender, guild.id),
           weeklyBonus: guildWeeklyBonusViewFor(ctx, guild.id, weekBattlesCount(ctx, guild), canChooseBonus),
           trophies: guildTrophyViewFor(ctx, guild.id, ownLeague!.rank),
+          formation: guildFormationShapeFor(ctx, guild.id),
           requests: [...ctx.db.guildJoinRequest.guildId.filter(guild.id)].sort((a, b) => a.requestedAt < b.requestedAt ? -1 : 1).map(row => ({
             identity: key(row.identity), name: deps.profileFor?.(ctx, row.identity)?.displayName ?? deps.fighterFor(ctx, row.identity).name,
             power: memberPower(row.identity), prestige: deps.prestigeFor?.(ctx, row.identity) ?? 0,

@@ -4,9 +4,11 @@ import { guildMemberPresence } from './guild-presence';
 import { createGuildBattleReplay, type GuildReplayAssets } from "./guild-battle-replay";
 import { createGuildCrossingView } from "./guild-crossing";
 import { renderGuildShop } from "./guild-shop";
+import { renderGuildFormationSandbox, type FormationSandboxState } from "./guild-formation-sandbox";
 import { renderGuildWarSetup, type GuildWarDraft } from "./guild-war-setup";
 import { createGuildEmblem, guildEmblemFor } from '../game/guild-emblems';
 import { isWholeGuildBattle } from "../../shared/guild-combat";
+import { DEFAULT_GUILD_FORMATION_SHAPE } from "../../shared/guild-formations";
 import { guildRankById, guildSizeGroupLabel } from "../../shared/guild-league";
 import { GUILD_CREATION_MIN_POWER, GUILD_EMBLEMS, GUILD_MEMBER_LIMIT, type GuildRankId, type GuildSnapshot, type GuildReport } from "../../shared/guilds";
 import type { GuildAction, GuildApi } from "../coop/services/guild-service";
@@ -66,8 +68,9 @@ export function createGuildPanel(options: Options) {
   let error = "", notice = "", page = "0", session = "", draftName = "";
   let serial = 0, clockOffset = 0;
   let creating = false, choosingEmblem = false;
-  let battleView: "opponents" | "war" | "history" | null = null;
+  let battleView: "opponents" | "war" | "formation" | "history" | null = null;
   let warDraft: GuildWarDraft | null = null;
+  let sandboxState: FormationSandboxState | null = null;
   let managedMember: string | null = null;
   let confirmation: { title: string; detail: string; label: string; action: GuildAction } | null = null;
   let previousFocus: HTMLElement | null = null;
@@ -131,8 +134,11 @@ export function createGuildPanel(options: Options) {
       if (action?.kind === "claimWeekly") notice = "Weekly Guild Seals claimed.";
       if (action?.kind === "buyShop") notice = "Purchased from the Guild Shop.";
       if (action?.kind === "officer") notice = action.enabled ? `${action.role === "captain" ? "Captain" : "Steward"} appointed.` : "Officer role removed.";
-      if (action?.kind === "donateSupply") notice = "Donated to Weekly Supplies.";
       if (action?.kind === "weeklyBonus") notice = "Weekly Guild Bonus activated.";
+      if (action?.kind === "formation") {
+        if (sandboxState) sandboxState = { ...sandboxState, myShape: action.shape };
+        notice = "Guild formation saved.";
+      }
       if (action?.kind === "skirmish") {
         section = "battles"; battleView = "opponents";
         const last = next.guild?.skirmish?.lastSkirmish;
@@ -466,7 +472,7 @@ export function createGuildPanel(options: Options) {
     const view = battleView ?? (canStartBattles() ? "opponents" : "history");
     const tabs = element("div", undefined, "guild-battle-tabs");
     tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "Guild battles");
-    for (const [key, label] of [["war", "Setup"], ["opponents", "Opponents"], ["history", "History"]] as const) {
+    for (const [key, label] of [["war", "Setup"], ["formation", "Formation"], ["opponents", "Opponents"], ["history", "History"]] as const) {
       const tab = button(label, () => { battleView = key; render(); }, "quiet", false, `battle-${key}`);
       tab.setAttribute("aria-pressed", String(view === key)); tabs.append(tab);
     }
@@ -482,6 +488,25 @@ export function createGuildPanel(options: Options) {
         onSave: draft => act({ kind: "warSetup", ...draft }),
         onDonateSupply: oreId => act({ kind: "donateSupply", oreId }),
         onSelectWeeklyBonus: bonusId => act({ kind: "weeklyBonus", bonusId }),
+      });
+    } else if (view === "formation") {
+      const savedShape = own.formation ?? DEFAULT_GUILD_FORMATION_SHAPE;
+      const initialSandbox: FormationSandboxState = sandboxState ?? {
+        myShape: savedShape,
+        enemyShape: "line",
+        mode: own.members.length >= 4 ? "guild" : "demo",
+      };
+      sandboxState = initialSandbox;
+      renderGuildFormationSandbox(body, {
+        doc,
+        snapshot: snapshot!,
+        busy,
+        canSave: canStartBattles(),
+        state: initialSandbox,
+        applyPortrait: applyProfileIcon,
+        onStateChange: next => { sandboxState = next; },
+        onSaveFormation: shape => act({ kind: "formation", shape }),
+        onTestBattle: report => { activeReplay = report; replayFromChat = false; render(); },
       });
     } else {
       if (own.skirmish) {

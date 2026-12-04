@@ -171,6 +171,7 @@ import SetEquipmentLockedReducer from "../set_equipment_locked_reducer";
 import SetGatherPicksReducer from "../set_gather_picks_reducer";
 import SetGenderReducer from "../set_gender_reducer";
 import SetGuildEmblemReducer from "../set_guild_emblem_reducer";
+import SetGuildFormationReducer from "../set_guild_formation_reducer";
 import SetGuildOfficerReducer from "../set_guild_officer_reducer";
 import SetGuildVicePresidentReducer from "../set_guild_vice_president_reducer";
 import SetGuildWarSetupReducer from "../set_guild_war_setup_reducer";
@@ -387,6 +388,7 @@ export type SetEquipmentLockedParams = __Infer<typeof SetEquipmentLockedReducer>
 export type SetGatherPicksParams = __Infer<typeof SetGatherPicksReducer>;
 export type SetGenderParams = __Infer<typeof SetGenderReducer>;
 export type SetGuildEmblemParams = __Infer<typeof SetGuildEmblemReducer>;
+export type SetGuildFormationParams = __Infer<typeof SetGuildFormationReducer>;
 export type SetGuildOfficerParams = __Infer<typeof SetGuildOfficerReducer>;
 export type SetGuildVicePresidentParams = __Infer<typeof SetGuildVicePresidentReducer>;
 export type SetGuildWarSetupParams = __Infer<typeof SetGuildWarSetupReducer>;

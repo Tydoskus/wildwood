@@ -390,7 +390,9 @@ fn galaxy_material(texel: vec4<f32>, frag_pos: vec2<f32>, tint: vec4<f32>, diamo
   let lum = dot(base_rgb, vec3<f32>(0.299, 0.587, 0.114));
   let outline_mask = smoothstep(0.14, 0.27, lum);
   let t = u_pass.time;
-  let parallax = (frag_pos / max(u_pass.dpr, 1.0) + u_pass.camera * u_pass.zoom * 0.35) * 0.032;
+  // Convert fragment pixels into zoom-invariant world space so zooming scales the cosmos cleanly with the gear.
+  let world_scale = max(u_pass.dpr * u_pass.zoom, 0.001);
+  let parallax = (frag_pos / world_scale + u_pass.camera) * 0.032;
   let n_a = fbm2(parallax + vec2<f32>(t * 0.07, t * 0.03));
   let n_b = fbm2(parallax * 1.65 + vec2<f32>(-t * 0.09, t * 0.05) + vec2<f32>(4.2, 8.7));
   let s1 = star_layer(parallax * 3.1 + vec2<f32>(t * 0.18, -t * 0.07), t, diamond);

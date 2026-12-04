@@ -46,7 +46,7 @@ export function renderGuildWarSetup(parent: HTMLElement, options: WarSetupOption
     formation: serverSetup?.formation ?? DEFAULT_GUILD_FORMATION,
     doctrine: serverSetup?.doctrine ?? DEFAULT_GUILD_DOCTRINE,
   };
-  const dirty = Boolean(serverSetup && current.buildSlot !== serverSetup.buildSlot);
+  const dirty = Boolean(serverSetup && (current.buildSlot !== serverSetup.buildSlot || current.formation !== serverSetup.formation));
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string) => {
     const node = doc.createElement(tag);
@@ -113,8 +113,29 @@ export function renderGuildWarSetup(parent: HTMLElement, options: WarSetupOption
     parent.append(inlineBuild);
   }
 
-  // 3. Save / Sync Button (green ONLY when a different build is selected).
-  const save = el("button", dirty ? "Save Build" : "Sync Stats", `guild-button guild-button--${dirty ? "primary" : "secondary"} guild-setup-save`);
+  // 2b. Personal Formation Row Override (Auto uses weapon: Swords Front, Daggers Side, Bows/Staffs Back).
+  const roleGroup = el("div", undefined, "guild-setup-group");
+  roleGroup.append(el("span", "Formation Slot", "guild-setup-kicker"));
+  const roleStrip = el("div", undefined, "guild-role-strip");
+  for (const [roleId, roleLabel] of [
+    ["midline", "Auto"],
+    ["vanguard", "Front"],
+    ["flank", "Side"],
+    ["backline", "Back"],
+  ] as const) {
+    const selected = current.formation === roleId;
+    const btn = el("button", roleLabel, `guild-button guild-role-chip${selected ? " is-active" : ""}`);
+    btn.type = "button";
+    btn.disabled = busy;
+    btn.setAttribute("aria-pressed", String(selected));
+    btn.addEventListener("click", () => onDraftChange({ ...current, formation: roleId }));
+    roleStrip.append(btn);
+  }
+  roleGroup.append(roleStrip);
+  parent.append(roleGroup);
+
+  // 3. Save / Sync Button (green ONLY when a different build or row is selected).
+  const save = el("button", dirty ? "Save Setup" : "Sync Stats", `guild-button guild-button--${dirty ? "primary" : "secondary"} guild-setup-save`);
   save.type = "button";
   save.disabled = busy;
   save.dataset.focusKey = "save-war-setup";

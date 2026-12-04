@@ -13,6 +13,10 @@ import { regularEnemySeededUnit } from "./regular-enemy-simulation";
 import { CHAIN_DAMAGE_SHARE, CHAIN_MAX_JUMPS, CHAIN_RANGE, FROST_NOVA_RADIUS, FROST_NOVA_SECONDS, FROST_NOVA_SLOW, METEOR_DAMAGE_SHARE, METEOR_MAX_TARGETS, METEOR_RADIUS, STAFF_SPLASH_MAX_TARGETS, STAFF_SPLASH_RADIUS, isStaff } from "./staff-skills";
 import { SHOCKWAVE_DAMAGE_SHARE, SHOCKWAVE_MAX_TARGETS, SHOCKWAVE_RANGE, WHIRLWIND_DAMAGE_SHARE, WHIRLWIND_MAX_TARGETS, WHIRLWIND_TICKS, whirlwindRadius } from "./sword-skills";
 import {
+  DEFAULT_GUILD_FORMATION_SHAPE, guildFighterRole, guildShapePositions,
+  type GuildFormationShape,
+} from "./guild-formations";
+import {
   DEFAULT_GUILD_DOCTRINE, DEFAULT_GUILD_FORMATION, GUILD_MOVE_SPEED,
   type GuildActorState, type GuildBattleLedger, type GuildBattleLedgerEntry, type GuildCombatEffectEvent,
   type GuildCombatFrame, type GuildDoctrine, type GuildFighter, type GuildFormation,
@@ -102,9 +106,24 @@ export function guildFormationPositions(team: readonly GuildFighter[], side: 0 |
   return positions;
 }
 
-export function initialGuildCombatV5(attackers: GuildFighter[], defenders: GuildFighter[]): GuildCombatFrame {
-  const left = guildFormationPositions(attackers, 0);
-  const right = guildFormationPositions(defenders, 1);
+export type GuildV5Options = {
+  version?: 5 | 6;
+  attackerFormation?: GuildFormationShape;
+  defenderFormation?: GuildFormationShape;
+};
+
+export function initialGuildCombatV5(
+  attackers: GuildFighter[],
+  defenders: GuildFighter[],
+  options?: GuildV5Options,
+): GuildCombatFrame {
+  const isV6 = (options?.version ?? 5) >= 6;
+  const left = isV6
+    ? guildShapePositions(attackers, 0, options?.attackerFormation ?? DEFAULT_GUILD_FORMATION_SHAPE)
+    : guildFormationPositions(attackers, 0);
+  const right = isV6
+    ? guildShapePositions(defenders, 1, options?.defenderFormation ?? DEFAULT_GUILD_FORMATION_SHAPE)
+    : guildFormationPositions(defenders, 1);
   const actors: GuildActorState[] = [
     ...attackers.map((member, i) => ({ x: left[i].x, y: left[i].y, hp: member.fighter.maxHp, target: -1, cooldown: member.fighter.attackRate, attacks: 0, hitAt: -10 })),
     ...defenders.map((member, i) => ({ x: right[i].x, y: right[i].y, hp: member.fighter.maxHp, target: -1, cooldown: member.fighter.attackRate, attacks: 0, hitAt: -10 })),
@@ -227,15 +246,66 @@ function applyWeaken(target: ActorRuntime, share: number, seconds: number, now: 
   target.weaken = { share: Math.max(currentShare, Math.min(.75, share)), until: Math.max(target.weaken.until, now + seconds) };
 }
 
-/** Runs the full deterministic v5 guild battle, returning both the combat result and the per-fighter ledger. */
+/** Distance-aware, role-smart target selection for Combat v6: eliminates cross-map jogging and keeps ranged firing from formation. */
+function selectTargetV6(
+  i: number, split: number, fighters: readonly GuildFighter[], previous: readonly GuildActorState[],
+  assigned: Uint8Array, active: (index: number) => boolean, time: number,
+): number {
+  const from = i < split ? split : 0, to = i < split ? previous.length : split;
+  const self = previous[i];
+  const member = fighters[i];
+  const selfRole = guildFighterRole(member);
+  const selfRanged = isRanged(member.weaponItem);
+  const reach = member.range ?? 72;
+  const doctrine = doctrineOf(member);
+  const localI = i < split ? i : i - split;
+  let best = -1, bestScore = Infinity;
+  for (let j = from; j < to; j++) {
+    const cand = previous[j];
+    if (cand.hp <= 0 || !active(j)) continue;
+    const localJ = j - from;
+    const dist = Math.hypot(cand.x - self.x, cand.y - self.y);
+    let seed = Math.imul(localI + 1, 73856093) ^ Math.imul(localJ + 1, 19349663) ^ Math.imul(Math.round(time * 10), 83492791);
+    seed = Math.imul(seed ^ seed >>> 16, 2246822507);
+    const jitter = ((seed ^ seed >>> 13) >>> 0) / 4294967296;
+    const candRole = guildFighterRole(fighters[j]);
+    const candRanged = isRanged(fighters[j].weaponItem);
+
+    // Euclidean distance is the primary driver; crowding distributes engagements cleanly across the line.
+    let score = dist + assigned[j] * 55 + jitter * 6;
+    // Ranged units strongly prefer targets already within firing range so they hold formation instead of walking into melee.
+    if (selfRanged && dist <= reach + 12) score -= 220;
+    // Natural flankers (daggers / flank override) curve around for exposed backlines.
+    if (selfRole === "flank" && (candRole === "back" || candRanged)) score -= 140;
+
+    if (doctrine === "hold") {
+      if (candRole === "front") score -= 40;
+    } else if (doctrine === "focus_backline") {
+      if (candRole === "back" || candRanged) score -= 180;
+    } else if (doctrine === "focus_fire") {
+      const hpFrac = cand.hp / Math.max(1, fighters[j].fighter.maxHp);
+      score -= (1 - hpFrac) * 180;
+    } else if (doctrine === "counter_ranged") {
+      if (candRanged) score -= 170;
+    }
+    if (score < bestScore - 1e-8) { bestScore = score; best = j; }
+  }
+  return best;
+}
+
+/** Runs the full deterministic v5/v6 guild battle, returning both the combat result and the per-fighter ledger. */
 export function simulateGuildBattleV5(
-  attackers: GuildFighter[], defenders: GuildFighter[], arrivals: readonly number[] | undefined, hooks?: GuildV5TickHooks,
+  attackers: GuildFighter[], defenders: GuildFighter[], arrivals: readonly number[] | undefined, hooks?: GuildV5TickHooks, options?: GuildV5Options,
 ) {
+  const version: 5 | 6 = (options?.version ?? 5) >= 6 ? 6 : 5;
+  const isV6 = version >= 6;
+  const attackerFormation = options?.attackerFormation ?? DEFAULT_GUILD_FORMATION_SHAPE;
+  const defenderFormation = options?.defenderFormation ?? DEFAULT_GUILD_FORMATION_SHAPE;
   const fighters = [...attackers, ...defenders];
   const split = attackers.length;
   const runtime = makeRuntime(fighters);
   const seedHash = String(battleSeedHash(fighters));
-  let frame = initialGuildCombatV5(attackers, defenders);
+  let frame = initialGuildCombatV5(attackers, defenders, options);
   hooks?.onFrame?.(frame);
 
   const livingCount = (actors: GuildActorState[], from: number, to: number) => actors.slice(from, to).filter(a => a.hp > 0).length;
@@ -424,9 +494,21 @@ export function simulateGuildBattleV5(
       // Focus Fire can switch onto a critically wounded target if its current target is healthy.
       const focusSwitch = doctrineOf(member) === "focus_fire" && actor.target >= from && actor.target < to
         && previous.actors[actor.target].hp / Math.max(1, fighters[actor.target].fighter.maxHp) > .65;
-      if (newWave || actor.target < from || actor.target >= to || previous.actors[actor.target].hp <= 0 || !active(actor.target) || focusSwitch) {
-        const chosen = selectTargetV5(i, split, fighters, previous.actors, assigned, active, time);
-        if (!focusSwitch || (chosen >= 0 && previous.actors[chosen].hp / Math.max(1, fighters[chosen].fighter.maxHp) < .35)) {
+      // In v6, melee fighters jogging toward a far target intercept a much closer enemy stepping into their path.
+      const currentTargetDist = actor.target >= from && actor.target < to && previous.actors[actor.target].hp > 0
+        ? Math.hypot(previous.actors[actor.target].x - before.x, previous.actors[actor.target].y - before.y)
+        : Infinity;
+      const meleeIntercept = isV6 && !isRanged(member.weaponItem) && currentTargetDist > (member.range ?? 72) + 45;
+      if (newWave || actor.target < from || actor.target >= to || previous.actors[actor.target].hp <= 0 || !active(actor.target) || focusSwitch || meleeIntercept) {
+        const chosen = isV6
+          ? selectTargetV6(i, split, fighters, previous.actors, assigned, active, time)
+          : selectTargetV5(i, split, fighters, previous.actors, assigned, active, time);
+        if (meleeIntercept && !focusSwitch && actor.target >= from && actor.target < to && previous.actors[actor.target].hp > 0 && active(actor.target)) {
+          if (chosen >= 0 && chosen !== actor.target) {
+            const chosenDist = Math.hypot(previous.actors[chosen].x - before.x, previous.actors[chosen].y - before.y);
+            if (chosenDist <= 95 && chosenDist < currentTargetDist - 40) actor.target = chosen;
+          }
+        } else if (!focusSwitch || (chosen >= 0 && previous.actors[chosen].hp / Math.max(1, fighters[chosen].fighter.maxHp) < .35)) {
           actor.target = chosen;
         }
       }
@@ -632,14 +714,15 @@ export function simulateGuildBattleV5(
       }
     }
 
-    // 3. Simultaneous actor spacing (same mirror-safe separation as v4).
+    // 3. Simultaneous actor spacing (slightly wider in v6 so formation silhouettes remain readable during clashes).
+    const minSep = isV6 ? 34 : 28;
     const spacing = actors.map(() => ({ x: 0, y: 0 }));
     for (let i = 0; i < actors.length; i++) for (let j = i + 1; j < actors.length; j++) {
       const a = actors[i], b = actors[j];
       if (a.hp <= 0 || b.hp <= 0 || !active(i) || !active(j)) continue;
       const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy);
-      if (length >= 28) continue;
-      const push = (28 - length) * .25, nx = length ? dx / length : 0, ny = length ? dy / length : 1;
+      if (length >= minSep) continue;
+      const push = (minSep - length) * .25, nx = length ? dx / length : 0, ny = length ? dy / length : 1;
       spacing[i].x -= nx * push; spacing[i].y -= ny * push;
       spacing[j].x += nx * push; spacing[j].y += ny * push;
     }
@@ -736,7 +819,16 @@ export function simulateGuildBattleV5(
   };
 
   return {
-    result: { version: 5 as const, attackers, defenders, outcome, duration: frame.time, attackerSurvivors, defenderSurvivors },
+    result: {
+      version,
+      attackers,
+      defenders,
+      ...(isV6 ? { attackerFormation, defenderFormation } : {}),
+      outcome,
+      duration: frame.time,
+      attackerSurvivors,
+      defenderSurvivors,
+    },
     ledger,
   };
 }

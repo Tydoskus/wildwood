@@ -744,6 +744,12 @@ export const GuildCrossingWeek = __t.object("GuildCrossingWeek", {
 });
 export type GuildCrossingWeek = __Infer<typeof GuildCrossingWeek>;
 
+export const GuildFormation = __t.object("GuildFormation", {
+  guildId: __t.u64(),
+  shape: __t.string(),
+});
+export type GuildFormation = __Infer<typeof GuildFormation>;
+
 export const GuildHall = __t.object("GuildHall", {
   guildId: __t.u64(),
   fund: __t.u32(),

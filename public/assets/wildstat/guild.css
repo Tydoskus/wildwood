@@ -320,3 +320,39 @@ body.guild-overlay-open #profileIconPicker { z-index: 14; }
 .guild-window .guild-bonus-chip.is-active { border-color: #fff; background: linear-gradient(#3b3b3b, #242424); color: #fff; opacity: 1; }
 .guild-bonus-chip strong { font-size: 12px; line-height: 1.15; }
 .guild-bonus-chip small { color: var(--guild-muted); font-size: 10px; font-weight: 700; line-height: 1.25; }
+
+/* Phase 4: Formation Role Override, Live Formation Board & Sandbox (matte charcoal; white = active). */
+.guild-role-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.guild-window .guild-role-chip { min-height: 36px; padding: 5px 6px; font-size: 11px; }
+.guild-window .guild-role-chip.is-active { border-color: #fff; background: linear-gradient(#3b3b3b, #242424); color: #fff; }
+
+.guild-formation-head { align-items: center; margin-top: 2px; margin-bottom: 10px; }
+.guild-formation-mode { display: inline-flex; gap: 5px; }
+.guild-window .guild-formation-mode-btn { min-height: 30px; padding: 4px 8px; font-size: 10px; }
+.guild-window .guild-formation-mode-btn.is-active { border-color: #fff; background: linear-gradient(#3b3b3b, #242424); color: #fff; }
+
+.guild-formation-board { position: relative; width: 100%; aspect-ratio: 16 / 10; border: 2px solid #0d1610; border-radius: 8px; background: #171c19; overflow: hidden; margin-bottom: 8px; }
+.guild-formation-midline { position: absolute; top: 8%; bottom: 8%; left: 50%; width: 1px; background: #ffffff1f; }
+.guild-formation-tag { position: absolute; top: 6px; z-index: 2; font-size: 10px; font-weight: 800; color: var(--guild-muted); pointer-events: none; }
+.guild-formation-tag--left { left: 9px; }
+.guild-formation-tag--right { right: 9px; }
+.guild-formation-units { position: absolute; inset: 0; }
+.guild-formation-unit { position: absolute; width: 24px; height: 24px; transform: translate(-50%, -50%); transition: left .24s ease, top .24s ease; display: grid; place-items: center; }
+.guild-formation-unit--ally .guild-avatar { width: 24px; height: 24px; flex: none; border-radius: 5px; overflow: hidden; box-shadow: 0 0 0 1.5px #0d1610; }
+.guild-formation-unit--ally.is-self .guild-avatar { box-shadow: 0 0 0 2px #fff; }
+.guild-formation-unit--enemy { width: 18px; height: 18px; border-radius: 4px; background: #4a2626; border: 1.5px solid #9c5252; }
+.guild-formation-role { position: absolute; right: -4px; bottom: -4px; width: 13px; height: 13px; border-radius: 3px; border: 1px solid #000; background: #262a28; color: #fff; font: 900 8px/11px var(--font-rounded); font-style: normal; text-align: center; }
+.guild-formation-unit--enemy .guild-formation-role { position: static; width: auto; height: auto; border: 0; background: transparent; font-size: 9px; line-height: 1; color: #f0c2c2; }
+
+.guild-formation-summary { margin: 0 0 10px; font-size: 11px; color: var(--guild-muted); }
+.guild-formation-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.guild-window .guild-formation-chip { min-height: 38px; padding: 6px 8px; font-size: 11px; }
+.guild-window .guild-formation-chip.is-active { border-color: #fff; background: linear-gradient(#3b3b3b, #242424); color: #fff; }
+
+.guild-formation-cta { display: flex; gap: 8px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--guild-line); }
+.guild-formation-cta .guild-button { flex: 1; }
+
+.guild-formation-enemy-group { display: grid; gap: 6px; }
+.guild-formation-enemy-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.guild-window .guild-formation-enemy-chip { min-height: 34px; padding: 4px 6px; font-size: 10px; }
+.guild-window .guild-formation-enemy-chip.is-active { border-color: #fff; background: linear-gradient(#3b3b3b, #242424); color: #fff; }

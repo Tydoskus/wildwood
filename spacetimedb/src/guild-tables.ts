@@ -126,8 +126,13 @@ const guildWeeklyBonus = table({ name: "guild_weekly_bonus", public: false }, {
   totalWins: t.u32(),
   totalBattles: t.u32(),
 });
+// Guild-wide combat formation shape ("line" | "wedge" | "crescent" | "split" | "box" | "phalanx").
+const guildFormation = table({ name: "guild_formation", public: false }, {
+  guildId: t.u64().primaryKey(),
+  shape: t.string(),
+});
 export const guildTables = {
   guildAdmissionPolicy, guildJoinRequest, guildWarSetup, guildLeague, playerGuildSeals, guildShopPurchase,
-  guildOfficer, guildSupplies, playerGuildSupplyDay, playerGuildSkirmish, guildSkirmishDay, guildWeeklyBonus,
+  guildOfficer, guildSupplies, playerGuildSupplyDay, playerGuildSkirmish, guildSkirmishDay, guildWeeklyBonus, guildFormation,
   playerNameTag, guild, guildMember, guildAccount, guildRejoin, guildRank, guildStanding, guildBattleReport, guildReportParticipant, guildBattleCounter,
 };
