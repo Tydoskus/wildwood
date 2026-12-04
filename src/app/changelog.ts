@@ -1,4 +1,10 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.12": [
+    "New Guild Officer roles: Presidents can now appoint a Captain (can start guild battles and choose the Weekly Bonus) and a Steward (can manage join requests and upgrade the Guild Hall).",
+    "Weekly Guild Supplies in Battles → Setup: members can donate Fish, Ore, Arrows, and Logs from their bag for up to +6% HP, +6% Damage, and +6% Armor in guild battles, while earning up to 15 personal Guild Seals per day and Guild Hall Fund.",
+    "Daily 3v3 Member Skirmishes: every guild member can fight 1 daily 3v3 squad battle with a full battle replay to earn Guild Seals, Hall Fund, and up to +6 daily guild score without affecting guild Rating.",
+    "Weekly Guild Bonus & Trophies: guilds with 3+ battles in a week unlock a week-long non-combat bonus (Gold Drops +8%, Gathering +6%, Mastery XP +8%, or Offline Speed +15%) and now display their all-time Best Rank and W–L record.",
+  ],
   "0.922.11": [
     "Upgraded SpacetimeDB client and server SDK to 2.17.0 for much lower client subscription memory usage (lazy indexes and flat unique maps), faster startup sync, and forward-compatible schema reads.",
   ],
@@ -4223,6 +4229,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.12": "2026-12-04",
   "0.922.11": "2026-12-04",
   "0.922.10": "2026-12-04",
   "0.922.9": "2026-12-04",
