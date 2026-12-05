@@ -91,9 +91,10 @@ describe("Guild battle replays", () => {
     expect(JSON.stringify(mutual.frames)).toBe(saved);
   });
 
-  it("whole guilds walk on two at a time in a fair, bounded entrance that fighting does not wait for", () => {
+  it("whole guilds march in together for v6 battles while saved v5 fights keep their two-at-a-time entrance", () => {
     const tough = { maxHp: 10_000, damage: 10 };
-    const battle = simulateGuildBattle(team("A", 20, tough), team("B", 20, tough));
+    // Saved v5 fights retain their two-at-a-time entrance schedule.
+    const battle = simulateGuildBattle(team("A", 20, tough), team("B", 20, tough), undefined, 5);
     const plan = buildGuildReplayEntrance(battle);
     const waves = new Map<number, number>();
     for (const arrival of plan.arrivals) waves.set(arrival.start, (waves.get(arrival.start) ?? 0) + 1);
@@ -105,6 +106,12 @@ describe("Guild battle replays", () => {
     expect(buildGuildReplayEntrance(battle)).toEqual(plan);
     // Uneven teams: everyone once.
     expect(buildGuildReplayEntrance(simulateGuildBattle(team("A", 1), team("B", 20))).arrivals).toHaveLength(21);
+    // Combat v6: entire guilds march onto the field together in unison.
+    const v6Battle = simulateGuildBattle(team("A", 20, tough), team("B", 20, tough));
+    const v6Plan = buildGuildReplayEntrance(v6Battle);
+    expect(v6Battle.version).toBe(6);
+    expect(v6Plan.arrivals.every(a => a.start === 0 && a.travel === v6Plan.duration)).toBe(true);
+    expect(v6Plan.duration).toBeLessThanOrEqual(2);
     // Shots start only once both fighters are on, and the end matches the recorded survivors.
     const timeline = buildGuildReplayTimeline(battle), entrance = buildGuildEntrance(battle);
     expect(timeline.shots[0].impact).toBeLessThan(entrance.duration);

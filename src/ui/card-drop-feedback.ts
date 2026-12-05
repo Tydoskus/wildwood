@@ -24,8 +24,10 @@ export function watchCardDrops(coop: CardDropSource | null | undefined, options:
   let queue = Promise.resolve();
   const settle = options.settle ?? (done => { setTimeout(done, 0); });
   coop?.setOnCardDrop?.(({ cardIds }) => {
-    // Switched off, a find goes straight to the Cards tab with no popup.
-    if (!cardFoundPopupsEnabled()) return;
+    const guildOverlay = typeof document !== "undefined" ? document.getElementById("guildOverlay") : null;
+    const inGuildShop = Boolean(guildOverlay && !guildOverlay.hidden);
+    // Switched off, a find goes straight to the Cards tab with no popup (except explicit Guild Shop card pack opens).
+    if (!inGuildShop && !cardFoundPopupsEnabled()) return;
     const found = cardIds.filter(cardId => cardDefinition(cardId));
     if (!found.length) return;
     settle(() => {
@@ -33,10 +35,11 @@ export function watchCardDrops(coop: CardDropSource | null | undefined, options:
       const dropped = new Map<string, number>();
       for (const cardId of found) dropped.set(cardId, (dropped.get(cardId) ?? 0) + 1);
       // New: every copy owned now came in this find. Its first copy gets the moment; any more are lines.
+      // Guild Shop card pack opens always play the full card reveal above the Guild window.
       const fresh = new Set([...dropped].filter(([cardId, count]) => (owned[cardId] ?? 0) <= count).map(([cardId]) => cardId));
       for (const cardId of found) {
         const card = cardDefinition(cardId)!;
-        if (fresh.delete(cardId) || !options.duplicate) {
+        if (inGuildShop || fresh.delete(cardId) || !options.duplicate) {
           announce ??= createCardFoundOverlay().show;
           queue = queue.then(() => cardPortrait(cardId)).then(artSource => announce!({ cardId, artSource })).catch(() => undefined);
         } else {

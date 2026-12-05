@@ -1,4 +1,8 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.14": [
+    "Guild Shop Card Packs now play the full card reveal animation (rarity rays, art, name, and effects) immediately over the Guild Shop.",
+    "Future-proofed Guild Battle replay detection and fixed a CI test so Combat v6 battles replay cleanly on live clients.",
+  ],
   "0.922.13": [
     "Guild Battles Combat v6: entire guilds now march onto the field together in formation and clash at once instead of trickling in one by one, with distance-aware targeting, ranged formation holding, and cleaner spacing.",
     "New Formation tab & Sandbox under Guilds → Battles: choose between 6 formation shapes (Line, Wedge, Crescent, Split, Box, Phalanx) with live animated layout previews, optional Front/Side/Back slot overrides in Setup, and unlimited client-side Test Battles in the full battle replay.",
@@ -4234,6 +4238,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.14": "2026-12-04",
   "0.922.13": "2026-12-04",
   "0.922.12": "2026-12-04",
   "0.922.11": "2026-12-04",

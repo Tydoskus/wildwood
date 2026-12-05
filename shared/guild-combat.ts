@@ -44,7 +44,7 @@ export type GuildBattleResult = {
 };
 
 export function isWholeGuildBattle(result: { version?: number } | null | undefined): result is GuildBattleResult {
-  return result?.version === 2 || result?.version === 3 || result?.version === 4 || result?.version === 5 || result?.version === 6;
+  return typeof result?.version === "number" && result.version >= 2;
 }
 
 function validateTeam(team: GuildFighter[]) {

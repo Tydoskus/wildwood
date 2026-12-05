@@ -246,6 +246,13 @@ export function buyGuildShopItemFor(ctx: Ctx, identity: Identity, itemId: string
         const roll = typeof ctx.random === "function" ? ctx.random() : 0;
         const picked = pool[Math.floor(Math.max(0, Math.min(0.9999999, roll)) * pool.length)];
         addCard(ctx, identity, picked.id, item.reward.count);
+        if (ctx.db.playerCardDrop) {
+          const cardIds = Array.from({ length: item.reward.count }, () => picked.id);
+          const previous = ctx.db.playerCardDrop.identity.find(identity);
+          const next = { identity, cardIds, sequence: (previous?.sequence ?? 0n) + BigInt(cardIds.length), droppedAt: ctx.timestamp };
+          if (previous) ctx.db.playerCardDrop.identity.update(next);
+          else ctx.db.playerCardDrop.insert(next);
+        }
       }
     }
   }
