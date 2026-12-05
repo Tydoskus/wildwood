@@ -276,6 +276,10 @@ export function createGuildCrossingRuntime(deps: {
     const near = deps.player.hp > 0 && Math.hypot(feetX - GUILD_HALL_CROSSING_PORTAL.x, feetY - GUILD_HALL_CROSSING_PORTAL.y) <= HALL_PORTAL_REACH;
     if (near && !hallPortalEntered) {
       hallPortalEntered = true;
+      if (guildHallShown.isVisitor) {
+        deps.showMessage?.("Only this guild's members can enter its Glass Crossing.", "#ffd38a");
+        return;
+      }
       const guildId = guildHallGuildId(mapId);
       if (guildId !== null) {
         deps.clearInput?.();

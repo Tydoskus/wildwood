@@ -6,7 +6,7 @@ import { WORLD_WIDTH, WORLD_HEIGHT, MAP_IDS, INTERMEDIATE_SNOWLANDS_MAP_ID, BOSS
 import { HOME_EXTERIOR_MAP_ID, HOME_TRAVEL_PORTAL } from "../../shared/home";
 import { isProceduralMap, PROCEDURAL_ENTRY_BOSS, generateMap, PROCEDURAL_ENTRY_MAP, proceduralMapId } from "../../shared/procedural-maps";
 import { isSoulMap, soulReturnOpenFor, worldBoundsFor, requireSoulDimensionOpen, SOUL_TOWN_PORTAL, SOUL_ARRIVAL } from "./soul-dimension";
-import { isGuildHallMap, guildHallMember, enterGuildHall, guildHallReturnPointFor } from "./guild-hall";
+import { isGuildHallMap, guildHallExists, enterGuildHall, guildHallReturnPointFor } from "./guild-hall";
 import { isGuildCrossingMap, guildCrossingMember, enterGuildCrossing, guildCrossingSpawnFor } from "./guild-crossing";
 import { isTownMap, TOWN_MAP_ID, TOWN_ARRIVAL, townPortalUsePoints } from "./town";
 import { TOWN_DOORS, TOWN_RESEARCH_POSITION } from "../../shared/town";
@@ -59,7 +59,7 @@ export function changePlayerMap(ctx: ModuleReducerCtx, { mapId, x, y }: { mapId:
       const progress = readPlayerProgress(ctx, ctx.sender);
       const savedMapIndex = saved ? MAP_IDS.indexOf(saved.mapId) : -1;
       // Fight only goes back to a map this run has open: a challenge run (or a reset) must not land on the main run's map 15, or its Soul Dimension.
-      const permitted = (!isSoulMap(saved?.mapId) || soulReturnOpenFor(ctx, ctx.sender)) && (!isGuildHallMap(saved?.mapId) || guildHallMember(ctx, ctx.sender, saved!.mapId)) && (!isGuildCrossingMap(saved?.mapId) || guildCrossingMember(ctx, ctx.sender, saved!.mapId)) && Boolean(saved && (isProceduralMap(saved.mapId)
+      const permitted = (!isSoulMap(saved?.mapId) || soulReturnOpenFor(ctx, ctx.sender)) && (!isGuildHallMap(saved?.mapId) || guildHallExists(ctx, saved!.mapId)) && (!isGuildCrossingMap(saved?.mapId) || guildCrossingMember(ctx, ctx.sender, saved!.mapId)) && Boolean(saved && (isProceduralMap(saved.mapId)
         ? hasEndlessTravelAccess(ctx, ctx.sender) || generatedMapUnlocked(saved.mapId, ctx.db.proceduralProgress.identity.find(ctx.sender)?.completed ?? 0,
           Boolean((progress?.bossRewardClaims ?? 0) & BOSS_REWARD_CLAIM_BITS[PROCEDURAL_ENTRY_BOSS]))
         : savedMapIndex <= 0 || Boolean(progress?.[CAMPAIGN_UNLOCK_FIELDS[savedMapIndex - 1]])));

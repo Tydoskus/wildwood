@@ -78,7 +78,7 @@ import { playerLuckResearch } from "./luck-research";
 import { playerResearchRank, registerResearchRanks } from "./research-rank";
 import { registerBonusToggleReducers } from "./bonus-toggles-reducer";
 import { playerNameColor, registerProfileLookReducers } from "./profile-look";
-import { playerPrestige, playerPrestigePerk, prestigeExpansion, playerPrestigeExpansionPerk, playerPrestigeCardPerk, playerFreeRespec } from "./prestige-expansion";
+import { playerPrestige, playerPrestigePerk, prestigeExpansion, playerPrestigeExpansionPerk, playerPrestigeCardPerk, playerPrestigeUtilityPerk, playerFreeRespec } from "./prestige-expansion";
 import { earlierTimestamp } from "./timestamp-utils";
 import { createCosmeticConversion } from "./cosmetic-conversion";
 import { playerCosmeticRefine, registerCosmeticRefine } from "./cosmetic-refine";
@@ -99,7 +99,7 @@ import { allowedAvatarFrame, isAvatarFrame } from "../../shared/avatar-frames";
 import { createGemPurchaseService } from "./gem-purchase-service";
 import { HOME_EXTERIOR_MAP_ID } from "../../shared/home";
 import { registerTown, TOWN_ARRIVAL, TOWN_MAP_ID } from "./town";
-import { guildHallMember, guildHallReturnPointFor, memberEnteredWorld, guildHallMemberLeft, guildHallTables, isGuildHallMap, registerGuildHall } from "./guild-hall";
+import { guildHallExists, guildHallReturnPointFor, memberEnteredWorld, guildHallMemberLeft, guildHallTables, isGuildHallMap, registerGuildHall } from "./guild-hall";
 import { isSoulMap, noteEnemyDefeats, registerSoulDimension, soulDimensionOpenFor, soulDimensionTables, wideMotionMap, worldBoundsFor } from "./soul-dimension";
 import { insertSnapshotRow, updateSnapshotRow } from "./snapshot-row-writes";
 import { createPlayerMotionFrameSampler } from "../../shared/player-motion-sample";
@@ -1469,7 +1469,7 @@ const spacetimedb = schema({
   playerPrestige,
   playerPrestigePerk,
   playerPrestigeChallenge, prestigeChallengeBackup, prestigeChallengeRun, playerPrestigeChallengeParked, playerAggroChallenge, aggroChallengeRun, playerAggroChallengeParked, playerAutoFarmPuppet, playerFreeRespec, playerDailyQuest, guildQuestWeek, guildMemberQuestWeek, soloQuestWeek, playerQuestWeekTotal, playerInventory, playerWideStats, playerCombatRating, duelWideStats, duelReplayWideStats, prestigeExpansion,
-  playerPrestigeExpansionPerk, playerPrestigeCardPerk, playerActiveCard,
+  playerPrestigeExpansionPerk, playerPrestigeCardPerk, playerPrestigeUtilityPerk, playerActiveCard,
   playerBonusToggle, playerNameColor,
   duelRiposte, duelCombatSnapshot, duelStaffSkill,
   playerSessionAnalytics,
@@ -1970,7 +1970,7 @@ function enterWorldPresence(ctx: any, tabId: string, forceTakeover = false, supp
     }
     const normalizedMapId = canonicalMapId(existing.mapId);
     const entryMapId = VALID_MAP_IDS.has(normalizedMapId) && normalizedMapId !== HOME_EXTERIOR_MAP_ID && (!isSoulMap(normalizedMapId) || soulDimensionOpenFor(ctx, ctx.sender))
-      && (!isGuildHallMap(normalizedMapId) || guildHallMember(ctx, ctx.sender, normalizedMapId))
+      && (!isGuildHallMap(normalizedMapId) || guildHallExists(ctx, normalizedMapId))
       && (!isGuildCrossingMap(normalizedMapId) || guildCrossingMember(ctx, ctx.sender, normalizedMapId)) ? normalizedMapId // Home is retired: its players arrive in the Town.
       : isSoulMap(normalizedMapId) || isGuildHallMap(normalizedMapId) || isGuildCrossingMap(normalizedMapId) || normalizedMapId === HOME_EXTERIOR_MAP_ID ? TOWN_MAP_ID : TUTORIAL_FOREST_MAP_ID;
     const fallbackPosition = entryMapId === TOWN_MAP_ID ? TOWN_ARRIVAL : MAP_ARRIVALS[entryMapId as keyof typeof MAP_ARRIVALS] ?? PLAYER_SPAWN;

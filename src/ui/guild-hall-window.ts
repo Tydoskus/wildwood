@@ -8,6 +8,8 @@ export type GuildHallWindowState = {
   levels: GuildHallLevels;
   /** Whether the player is in the hall already: the window then has no way in. */
   inHall: boolean;
+  /** True when inspecting another guild's hall as a visitor (read-only). */
+  visiting?: boolean;
 };
 
 /**
@@ -108,9 +110,11 @@ export function createGuildHallWindow(deps: {
     fund.textContent = `Hall Fund: ${state.fund} Quest Points`;
     const note = document.createElement("p");
     note.className = "soul-note";
-    note.textContent = state.guild.canUpgrade
-      ? "Guild quests fill the fund as they are finished. Each upgrade changes the hall and gives every member a small bonus."
-      : "Guild quests fill the fund as they are finished. The President and Vice Presidents choose the upgrades; every member gets their bonuses.";
+    note.textContent = state.visiting
+      ? "Visiting this guild's hall. Only its members can upgrade it or receive its bonuses."
+      : state.guild.canUpgrade
+        ? "Guild quests fill the fund as they are finished. Each upgrade changes the hall and gives every member a small bonus."
+        : "Guild quests fill the fund as they are finished. The President and Vice Presidents choose the upgrades; every member gets their bonuses.";
     body.append(note);
     for (const part of GUILD_HALL_PARTS) partRow(part, state);
     enter.hidden = state.inHall;

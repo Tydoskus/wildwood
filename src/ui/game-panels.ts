@@ -48,6 +48,7 @@ export type GamePanelsDeps = {
   clearInput: () => void;
   lowPerformanceMode: () => boolean;
   openGuildHall: () => void;
+  visitGuildHall?: (guildId: string) => void;
   enterGuildCrossing?: (guildId?: string) => void;
   assets: BootstrapAssets["assets"];
   playerAppearanceAssets: BootstrapAssets["playerAppearanceAssets"];
@@ -107,7 +108,7 @@ export function createGamePanels(deps: GamePanelsDeps) {
   const openProfile = (identity: string, name: string) => { void deps.profileWindow.open(identity, name); };
   const guildPanel = createGuildPanel({
     onOpenPlayer: openProfile,
-    lowPerformanceMode: deps.lowPerformanceMode, questStanding: () => guildQuestStandingFrom(client), openHall: deps.openGuildHall, enterCrossing: deps.enterGuildCrossing,
+    lowPerformanceMode: deps.lowPerformanceMode, questStanding: () => guildQuestStandingFrom(client), openHall: deps.openGuildHall, visitHall: deps.visitGuildHall, enterCrossing: deps.enterGuildCrossing,
     replayAssets: {
       player: deps.playerAppearanceAssets, prepare: () => deps.assets.ensureMapAssets("home_exterior"),
       trees: deps.assets.treeSpritesheet, treeBounds: deps.assets.treeSpriteBounds,

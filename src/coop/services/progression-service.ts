@@ -196,6 +196,7 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
   let localPrestigePerks: PlayerPrestigePerks | null = null;
   let expansionPerks = { bossSlayer: 0, secondWind: 0, longShot: 0, fleetFoot: 0, quickDraw: 0 };
   let cardPerks = { weaponCards: 0, helmetCards: 0, armorCards: 0 };
+  let utilityPerks = { keepProgress: 0 };
   /** The bonuses switched off (shared/bonus-toggles.ts). Kept through a disconnect: only this player's own reducer changes them. */
   let bonusOff: ReadonlySet<string> = new Set();
   let prestigeChallenge: PrestigeChallenge = { active: false, completed: 0 };
@@ -206,7 +207,7 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
   let keptResearch: { from: PlayerResearch | null; off: ReadonlySet<string> | null; value: PlayerResearch } = { from: null, off: null, value: createEmptyResearchRanks() };
   let keptBonusOff: { from: ReadonlySet<string> | null; value: string[] } = { from: null, value: [] };
   let keptAggro: { from: AggroChallenge | null; value: AggroChallenge & { parked: boolean } } = { from: null, value: { active: false, completed: 0, parked: false } };
-  let keptPerks: { aggro: AggroChallenge; perks: PlayerPrestigePerks | null; expansion: typeof expansionPerks; cards: typeof cardPerks; off: ReadonlySet<string>; value: PlayerPrestigePerks } | null = null;
+  let keptPerks: { aggro: AggroChallenge; perks: PlayerPrestigePerks | null; expansion: typeof expansionPerks; cards: typeof cardPerks; utility: typeof utilityPerks; off: ReadonlySet<string>; value: PlayerPrestigePerks } | null = null;
   let freeRespecUsed = false;
   // Null until the server's history row arrives; set once the player opens the Quest Board.
   let questBoardSeen: boolean | null = null;
@@ -769,6 +770,16 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
     dependencies.notify();
   }
 
+  function upsertPrestigeUtilityPerk(row: { identity: Identity; keepProgress: number }) {
+    if (row.identity.toHexString() === dependencies.localIdentity()) utilityPerks = { keepProgress: row.keepProgress };
+    dependencies.notify();
+  }
+
+  function removePrestigeUtilityPerk(row: { identity: Identity }) {
+    if (row.identity.toHexString() === dependencies.localIdentity()) utilityPerks = { keepProgress: 0 };
+    dependencies.notify();
+  }
+
   function removePrestigeExpansionPerk(row: { identity: Identity }) {
     if (row.identity.toHexString() === dependencies.localIdentity()) expansionPerks = { bossSlayer: 0, secondWind: 0, longShot: 0, fleetFoot: 0, quickDraw: 0 };
     dependencies.notify();
@@ -934,7 +945,7 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
       upsertAggroChallengeParked, removeAggroChallengeParked,
       upsertFreeRespec, removeFreeRespec,
       upsertDailyQuest, removeDailyQuest, upsertGuildQuestWeek, removeGuildQuestWeek,
-      upsertPrestigeExpansionPerk, removePrestigeExpansionPerk, upsertPrestigeCardPerk, removePrestigeCardPerk,
+      upsertPrestigeExpansionPerk, removePrestigeExpansionPerk, upsertPrestigeCardPerk, removePrestigeCardPerk, upsertPrestigeUtilityPerk, removePrestigeUtilityPerk,
       upsertBonusToggle, removeBonusToggle,
       removePrestigePerk,
       upsertItemUpgrade,
@@ -1153,15 +1164,15 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
       /** The ranks in play: none during an Aggro run, which plays without prestige bonuses, and each switched-off perk zero. */
       prestigePerks: (): PlayerPrestigePerks => {
         const kept = keptPerks;
-        if (kept && kept.aggro === aggroChallenge && kept.perks === localPrestigePerks && kept.expansion === expansionPerks && kept.cards === cardPerks && kept.off === bonusOff) return kept.value;
+        if (kept && kept.aggro === aggroChallenge && kept.perks === localPrestigePerks && kept.expansion === expansionPerks && kept.cards === cardPerks && kept.utility === utilityPerks && kept.off === bonusOff) return kept.value;
         const value = prestigeBonusesOff(aggroChallenge)
-          ? { keenEdge: 0, doubleStrike: 0, splitShot: 0, riposte: 0, bossSlayer: 0, secondWind: 0, longShot: 0, fleetFoot: 0, quickDraw: 0, weaponCards: 0, helmetCards: 0, armorCards: 0 }
-          : perksInPlayFor({ keenEdge: 0, doubleStrike: 0, splitShot: 0, riposte: 0, ...localPrestigePerks, ...expansionPerks, ...cardPerks }, bonusOff);
-        keptPerks = { aggro: aggroChallenge, perks: localPrestigePerks, expansion: expansionPerks, cards: cardPerks, off: bonusOff, value };
+          ? { keenEdge: 0, doubleStrike: 0, splitShot: 0, riposte: 0, bossSlayer: 0, secondWind: 0, longShot: 0, fleetFoot: 0, quickDraw: 0, weaponCards: 0, helmetCards: 0, armorCards: 0, keepProgress: 0 }
+          : perksInPlayFor({ keenEdge: 0, doubleStrike: 0, splitShot: 0, riposte: 0, ...localPrestigePerks, ...expansionPerks, ...cardPerks, ...utilityPerks }, bonusOff);
+        keptPerks = { aggro: aggroChallenge, perks: localPrestigePerks, expansion: expansionPerks, cards: cardPerks, utility: utilityPerks, off: bonusOff, value };
         return value;
       },
       /** The ranks the player owns, for the Prestige window. */
-      storedPrestigePerks: (): PlayerPrestigePerks => ({ keenEdge: 0, doubleStrike: 0, splitShot: 0, riposte: 0, ...localPrestigePerks, ...expansionPerks, ...cardPerks }),
+      storedPrestigePerks: (): PlayerPrestigePerks => ({ keenEdge: 0, doubleStrike: 0, splitShot: 0, riposte: 0, ...localPrestigePerks, ...expansionPerks, ...cardPerks, ...utilityPerks }),
       /** The tier that applies to an item: whatever its slot has earned. */
       itemUpgradeLevel(itemId: string, identity = dependencies.localIdentity()) {
         const slot = upgradeSlotForItem(itemId);
@@ -1516,6 +1527,7 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
       localPrestigePerks = null;
       expansionPerks = { bossSlayer: 0, secondWind: 0, longShot: 0, fleetFoot: 0, quickDraw: 0 };
       cardPerks = { weaponCards: 0, helmetCards: 0, armorCards: 0 };
+      utilityPerks = { keepProgress: 0 };
       bonusOff = new Set();
       activeItemUpgrades.clear();
       balanceApologyGiftAmount = 0n;
@@ -1570,6 +1582,7 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
       localPrestigePerks = null;
       expansionPerks = { bossSlayer: 0, secondWind: 0, longShot: 0, fleetFoot: 0, quickDraw: 0 };
       cardPerks = { weaponCards: 0, helmetCards: 0, armorCards: 0 };
+      utilityPerks = { keepProgress: 0 };
       activeItemUpgrades.clear();
       balanceApologyGiftAmount = 0n;
       itemGifts.clear();

@@ -1,4 +1,14 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.17": [
+    "Added the Keep Stats & Maps prestige perk (10 prestige perk points): prestiging keeps your stats, map unlocks, Endless stage, and location instead of resetting them.",
+    "You can now visit other guilds' halls: tap Visit Hall from any guild preview to tour their courtyard, upgraded Great Hall, crest banners, fishing pond, and stockpiles.",
+    "Added Guild Hall Stockpiles graphics on the east courtyard lawn (Food barrels/fish crates, Ore bin/bars, and Wood timber stack) that visually fill up as your guild donates weekly supplies.",
+    "Fixed Guild Supplies hiding Ore and Wood donation buttons whenever your bag held 12+ fish types (now shows up to 4 options per category: Food, Ore, and Wood).",
+    "Upgraded the Guild Hall Glass Crossing portal (and Glass Crossing victory/return portals) to the 60 FPS WebGPU procedural swirling vortex.",
+    "Fixed stat gain popups appearing over Inventory, Slot Upgrades, and other fullscreen windows.",
+    "Unified UI buttons across menus to the clean flat single-outline pencil-button style with inset bottom bevel.",
+    "Fixed Card Found popups still firing while disabled when the Guilds window was open, removed the heavy 84vmax rotating conic-gradient mask to eliminate card-drop lag, and equalized consecutive grouped chat message spacing.",
+  ],
   "0.922.16": [
     "Expanded the Guild Battle arena (~2× wider/taller with 82px fighter separation, up to 2.8× manual zoom, and a white ring under your own character) so you can zoom in and follow yourself cleanly without crowding.",
     "Scattered fallen weapons and armor across the Guild Battle meadow, and replaced the cycle speed button with a smooth 0.25×–4× Replay Speed slider (tap the speed value to snap back to 1×).",
@@ -4250,6 +4260,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.17": "2026-12-04",
   "0.922.16": "2026-12-04",
   "0.922.15": "2026-12-04",
   "0.922.14": "2026-12-04",

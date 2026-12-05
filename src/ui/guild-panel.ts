@@ -2,11 +2,13 @@ import { renderGuildMemberName } from "./guild-member-name";
 import { formatCompactNumber, formatPercentMultiplier } from "./number-format";
 import { guildMemberPresence } from './guild-presence';
 import { createGuildBattleReplay, type GuildReplayAssets } from "./guild-battle-replay";
+import { markGuildCardPackReveal } from "./card-drop-feedback";
 import { createGuildCrossingView } from "./guild-crossing";
 import { renderGuildShop } from "./guild-shop";
 import { renderGuildFormationSandbox, type FormationSandboxState } from "./guild-formation-sandbox";
 import { renderGuildWarSetup, type GuildWarDraft } from "./guild-war-setup";
 import { createGuildEmblem, guildEmblemFor } from '../game/guild-emblems';
+import { guildHallShown } from '../game/guild-hall';
 import { isWholeGuildBattle } from "../../shared/guild-combat";
 import { DEFAULT_GUILD_FORMATION_SHAPE } from "../../shared/guild-formations";
 import { guildRankById, guildSizeGroupLabel } from "../../shared/guild-league";
@@ -33,6 +35,8 @@ type Options = {
   questStanding?: () => GuildQuestStanding;
   /** Opens the Guild Hall window: the hall's upgrades and the way in. */
   openHall?: () => void;
+  /** Teleports directly into another guild's hall to visit. */
+  visitHall?: (guildId: string) => void;
   /** Teleports directly into the playable in-world Glass Crossing map. */
   enterCrossing?: (guildId?: string) => void;
 };
@@ -56,6 +60,7 @@ export function createGuildPanel(options: Options) {
   const otherGuild = createGuildPreview({ document: doc,
     load: id => { const api = options.api(); if (!api) return Promise.reject(new Error('Connect to view this guild.')); return api.loadGuildPreview(id); },
     openPlayer: (identity, name) => options.onOpenPlayer?.(identity, name),
+    visitHall: options.visitHall ? id => { close(); options.visitHall?.(id); } : undefined,
   });
   let replay: ReturnType<typeof createGuildBattleReplay> | undefined;
   let crossingView: ReturnType<typeof createGuildCrossingView> | undefined;
@@ -123,11 +128,23 @@ export function createGuildPanel(options: Options) {
     busy = true; error = ""; notice = ""; confirmation = null; render();
     let saved = false;
     try {
-      if (action) { await api.guildAction(action); saved = true; }
+      if (action) {
+        if (action.kind === "buyShop" && action.itemId === "card_pack") markGuildCardPackReveal();
+        await api.guildAction(action);
+        saved = true;
+      }
       if (!current(id)) return;
       const next = await api.loadGuild(page, section === "battles");
       if (!current(id)) return;
       snapshot = next;
+      if (next.guild?.supplies) {
+        guildHallShown.supplies = {
+          food: next.guild.supplies.food,
+          ore: next.guild.supplies.ore,
+          wood: next.guild.supplies.wood,
+          goal: next.guild.supplies.goal,
+        };
+      }
       if (action?.kind === "collectQuests") notice = "Collected. They are on your Quest Board in the Town Inn.";
       if (action?.kind === "shareBattle") notice = "Shared to the Guilds chat.";
       if (action?.kind === "warSetup") { warDraft = null; notice = "Battle setup saved."; }

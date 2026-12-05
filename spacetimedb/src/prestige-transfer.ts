@@ -1,6 +1,6 @@
 import { mergePrestigeChallenges } from "./prestige-challenge";
 import { mergeAggroChallenges } from "./aggro-challenge";
-import { PRESTIGE_PERK_IDS, prestigePerkMaxRank, type PrestigePerkRanks } from "../../shared/prestige-perks";
+import { PRESTIGE_PERK_IDS, prestigePerkCost, prestigePerkMaxRank, type PrestigePerkRanks } from "../../shared/prestige-perks";
 import { writePrestigePerkRanks } from "./prestige";
 
 /** Move permanent prestige credit when a guest save is claimed by an account. */
@@ -29,10 +29,11 @@ export function mergeLinkedPrestige(ctx: any, guest: any, account: any) {
   const guestOriginal = ctx.db.playerPrestigePerk.identity.find(guest);
   const guestExpansion = ctx.db.playerPrestigeExpansionPerk.identity.find(guest);
   const guestCards = ctx.db.playerPrestigeCardPerk?.identity.find(guest);
-  if (!guestOriginal && !guestExpansion && !guestCards) return;
-  const guestPerks = { ...guestOriginal, ...guestExpansion, ...guestCards };
+  const guestUtility = ctx.db.playerPrestigeUtilityPerk?.identity.find(guest);
+  if (!guestOriginal && !guestExpansion && !guestCards && !guestUtility) return;
+  const guestPerks = { ...guestOriginal, ...guestExpansion, ...guestCards, ...guestUtility };
   const accountPerks = { ...ctx.db.playerPrestigePerk.identity.find(account), ...ctx.db.playerPrestigeExpansionPerk.identity.find(account),
-    ...ctx.db.playerPrestigeCardPerk?.identity.find(account) };
+    ...ctx.db.playerPrestigeCardPerk?.identity.find(account), ...ctx.db.playerPrestigeUtilityPerk?.identity.find(account) };
   const mergedPerks = {} as PrestigePerkRanks;
   let refundedPoints = 0;
   // Challenges merged first, so Reflect's cap reflects the wins of both saves.
@@ -40,12 +41,13 @@ export function mergeLinkedPrestige(ctx: any, guest: any, account: any) {
   for (const perk of PRESTIGE_PERK_IDS) {
     const total = (guestPerks[perk] ?? 0) + (accountPerks?.[perk] ?? 0);
     mergedPerks[perk] = Math.min(prestigePerkMaxRank(perk, wins), total);
-    refundedPoints += Math.max(0, total - prestigePerkMaxRank(perk, wins));
+    refundedPoints += Math.max(0, total - prestigePerkMaxRank(perk, wins)) * prestigePerkCost(perk);
   }
   writePrestigePerkRanks(ctx, account, mergedPerks);
   if (guestOriginal) ctx.db.playerPrestigePerk.identity.delete(guest);
   if (guestExpansion) ctx.db.playerPrestigeExpansionPerk.identity.delete(guest);
   if (guestCards) ctx.db.playerPrestigeCardPerk.identity.delete(guest);
+  if (guestUtility) ctx.db.playerPrestigeUtilityPerk.identity.delete(guest);
   if (refundedPoints) {
     const prestige = ctx.db.playerPrestige.identity.find(account);
     if (prestige) ctx.db.playerPrestige.identity.update({ ...prestige, perkPoints: prestige.perkPoints + refundedPoints });

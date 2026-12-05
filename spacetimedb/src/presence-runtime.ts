@@ -9,7 +9,7 @@
 // contract test reads its source there. Helpers that still live in index.ts
 // arrive through createPresenceRuntime's deps so the moved code reads exactly
 // as it did.
-import { GUILD_HALL_ARRIVAL, guildHallMember, guildHallReturnPointFor, isGuildHallMap } from "./guild-hall";
+import { GUILD_HALL_ARRIVAL, guildHallExists, guildHallReturnPointFor, isGuildHallMap } from "./guild-hall";
 import { GUILD_CROSSING_ARRIVAL, guildCrossingMember, guildCrossingSpawnFor, isGuildCrossingMap } from "./guild-crossing";
 import { isTownMap, TOWN_ARRIVAL, TOWN_MAP_ID } from "../../shared/town";
 import { ScheduleAt } from "spacetimedb";
@@ -449,7 +449,7 @@ export function createPresenceRuntime(deps: PresenceRuntimeDeps) {
     let mapId = requestedMap;
     mapId = accessibleCampaignMap(mapId, progress);
     if (isSoulMap(mapId) && !soulDimensionOpenFor(ctx, identity)) mapId = TOWN_MAP_ID;
-    if (isGuildHallMap(mapId) && !guildHallMember(ctx, identity, mapId)) mapId = TOWN_MAP_ID;
+    if (isGuildHallMap(mapId) && !guildHallExists(ctx, mapId)) mapId = TOWN_MAP_ID;
     if (isGuildCrossingMap(mapId) && !guildCrossingMember(ctx, identity, mapId)) mapId = TOWN_MAP_ID;
     if (isProceduralMap(mapId) && !hasEndlessTravelAccess(ctx, identity) && !generatedMapUnlocked(mapId, ctx.db.proceduralProgress.identity.find(identity)?.completed ?? 0, Boolean(progress.bossRewardClaims & BOSS_REWARD_CLAIM_BITS[PROCEDURAL_ENTRY_BOSS]))) mapId = TUTORIAL_FOREST_MAP_ID;
     const fallback = isProceduralMap(mapId) ? generateMap(mapId).arrival : isSoulMap(mapId) ? SOUL_ARRIVAL : isGuildHallMap(mapId) ? GUILD_HALL_ARRIVAL : isGuildCrossingMap(mapId) ? GUILD_CROSSING_ARRIVAL : isTownMap(mapId) ? TOWN_ARRIVAL : mapId === TUTORIAL_FOREST_MAP_ID ? PLAYER_SPAWN : MAP_ARRIVALS[mapId as keyof typeof MAP_ARRIVALS];

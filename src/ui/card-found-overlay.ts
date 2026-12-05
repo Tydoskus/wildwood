@@ -6,7 +6,7 @@ import { fillCardEffect } from "./card-effect-line";
 export type CardFound = { cardId: string; artSource: string };
 
 const KICKERS: Readonly<Record<CardRarity, string>> = { regular: "Card Found", elite: "Elite Card Found", boss: "Boss Card Found" };
-const SPARKS = 14;
+const SPARKS = 8;
 /** How long each card found stays on screen. */
 export const CARD_FOUND_SHOW_MS = 3_500;
 

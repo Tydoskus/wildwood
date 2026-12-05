@@ -389,3 +389,29 @@ it("keeps respec out of a running challenge", () => {
   expect(() => f.run(server.useFreePrestigeRespec, {})).toThrow("challenge");
   expect(f.db.playerFreeRespec.identity.find(f.ctx.sender)).toBeNull();
 });
+
+it("Keep Stats & Maps costs 10 perk points, refunds 10 on respec, and skips resetting stats, maps, and Endless on prestige", () => {
+  const f = crystalFixture();
+  f.seed("playerPrestige", { identity: f.ctx.sender, level: 10, perkPoints: 9, peakPower: 0, prestigedAt: f.ctx.timestamp });
+  expect(() => f.run(server.spendPrestigePerkPoint, { perk: "keepProgress" })).toThrow("Requires 10 perk points");
+  f.db.playerPrestige.identity.update({ ...prestigeRow(f), perkPoints: 10 });
+  f.run(server.spendPrestigePerkPoint, { perk: "keepProgress" });
+  expect(prestigeRow(f).perkPoints).toBe(0);
+  expect(f.db.playerPrestigeUtilityPerk.identity.find(f.ctx.sender)).toMatchObject({ keepProgress: 1 });
+  expect(() => f.run(server.spendPrestigePerkPoint, { perk: "keepProgress" })).toThrow("Requires 10 perk points");
+
+  // Prestige with Keep Stats & Maps active preserves stats, boss claims (map unlocks), Endless progress, and location.
+  f.patch("playerProgress", { bossRewardClaims: CAMPAIGN_COMPLETE, maxHp: 9_876, damage: 5_432 });
+  f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 12 });
+  f.patch("player", { mapId: "void_end", x: 777, y: 888 });
+  f.run(server.prestigeAccount, {});
+  expect(prestigeRow(f)).toMatchObject({ level: 11, perkPoints: 1 });
+  expect(progressOf(f, f.ctx.sender)).toMatchObject({ bossRewardClaims: CAMPAIGN_COMPLETE, maxHp: 9_876, damage: 5_432 });
+  expect(f.db.proceduralProgress.identity.find(f.ctx.sender)).toMatchObject({ completed: 12 });
+  expect(f.db.player.identity.find(f.ctx.sender)).toMatchObject({ mapId: "void_end", x: 777, y: 888 });
+
+  // Respeccing refunds all 10 perk points.
+  f.run(server.respecPrestigePerks, {});
+  expect(prestigeRow(f).perkPoints).toBe(11);
+  expect(f.db.playerPrestigeUtilityPerk.identity.find(f.ctx.sender)).toBeFalsy();
+});

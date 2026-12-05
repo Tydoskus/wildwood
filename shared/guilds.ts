@@ -4,6 +4,7 @@ import type { GuildCrossingSummary } from "./guild-crossing";
 import type { GuildMemberWarSummary, GuildWarSetupView } from "./guild-war";
 import type { GuildBattleRewards, GuildRankId, GuildShopItemView, GuildSizeGroup, GuildWeeklyRewardView } from "./guild-league";
 import type { GuildSkirmishView, GuildSuppliesView, GuildTrophyView, GuildWeeklyBonusView } from "./guild-coop";
+import type { GuildHallLevels } from "./guild-hall";
 import type { GuildFormationShape } from "./guild-formations";
 export type { GuildFighter } from "./guild-combat";
 export type { GuildDoctrine, GuildFormation, GuildMemberWarSummary, GuildWarSetupView } from "./guild-war";
@@ -41,7 +42,10 @@ export type GuildReport = { id: string; attackerId: string; defenderId: string; 
   /** Rating, Guild Seal, and Hall Fund rewards paid for this battle. */
   rewards?: GuildBattleRewards };
 export type GuildStanding = { id: string; name: string; emblem?: number; members: number; score: number; wins: number; battles: number; rating?: number; rank?: GuildRankId; sizeGroup?: GuildSizeGroup };
-export type GuildPreview = Pick<NonNullable<GuildSnapshot['guild']>, 'id' | 'name' | 'emblem' | 'leader' | 'vicePresident' | 'captain' | 'steward' | 'score' | 'members' | 'requestOnly' | 'rating' | 'rank' | 'sizeGroup' | 'trophies' | 'formation'>;
+export type GuildPreview = Pick<NonNullable<GuildSnapshot['guild']>, 'id' | 'name' | 'emblem' | 'leader' | 'vicePresident' | 'captain' | 'steward' | 'score' | 'members' | 'requestOnly' | 'rating' | 'rank' | 'sizeGroup' | 'trophies' | 'formation'> & {
+  hall?: { fund: number; levels: GuildHallLevels };
+  supplies?: { food: number; ore: number; wood: number; goal: number };
+};
 export type GuildSnapshot = {
   identity: string; serverNow: string; week: number; nextWeekAt: string; joinAfter: string; signedIn: boolean;
   /** Player's personal Guild Seals balance (spent in the Guild Shop). */

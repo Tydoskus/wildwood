@@ -44,8 +44,8 @@ export function createGuildHallRuntime(deps: {
   fadeToWorld?: (onBlack: () => void, durationMs?: number) => void;
   clearInput?: () => void;
   openBoard: () => void;
-  /** The guild's badge, fetched when a member arrives (-1 until it is known). */
-  loadEmblem: () => Promise<number>;
+  /** The guild's badge, fetched when arriving at a hall (-1 until it is known). */
+  loadEmblem: (mapId: string) => Promise<number>;
 }) {
   let shownKey = "";
   let solids: readonly SoulSolid[] = [];
@@ -77,7 +77,7 @@ export function createGuildHallRuntime(deps: {
     if (emblemFor === mapId) return;
     emblemFor = mapId;
     guildHallShown.emblem = -1;
-    void deps.loadEmblem().then(emblem => { if (emblemFor === mapId) guildHallShown.emblem = emblem; }, () => { emblemFor = ""; });
+    void deps.loadEmblem(mapId).then(emblem => { if (emblemFor === mapId) guildHallShown.emblem = emblem; }, () => { emblemFor = ""; });
   }
 
   function resolveCollision() {
@@ -163,7 +163,7 @@ export function createGuildHallRuntime(deps: {
     update(dt: number) {
       const mapId = deps.currentMapId();
       if (!isGuildHallMap(mapId)) {
-        if (shownKey) { shownKey = ""; guildHallShown.seats = []; guildHallShown.pond = 0; guildHallDoorState.open = false; doorway = null; emblemFor = ""; }
+        if (shownKey) { shownKey = ""; guildHallShown.seats = []; guildHallShown.pond = 0; guildHallShown.isVisitor = false; guildHallDoorState.open = false; doorway = null; emblemFor = ""; }
         return;
       }
       refresh(mapId);

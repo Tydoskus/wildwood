@@ -100,8 +100,11 @@ export function catchFishFor(ctx: Ctx, args: { spot: number; site: number }, dep
   const nowMs = millisOf(ctx.timestamp);
   let pondLevel = 0, pondBonus = 0;
   if (args.spot === GUILD_POND_SPOT && args.site === 0) {
-    if (!isGuildHallMap(player.mapId) || !guildHallMember(ctx, ctx.sender, player.mapId)) {
+    if (!isGuildHallMap(player.mapId)) {
       throw new SenderError("There is no fishing pond here.");
+    }
+    if (!guildHallMember(ctx, ctx.sender, player.mapId)) {
+      throw new SenderError("Only this guild's members can fish in this pond.");
     }
     const hall = ctx.db.guildHall.guildId.find(guildHallGuildId(player.mapId));
     const levels = parseGuildHallLevels(hall?.levels);

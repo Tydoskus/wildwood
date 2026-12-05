@@ -2349,6 +2349,12 @@ export const PlayerPrestigePerk = __t.object("PlayerPrestigePerk", {
 });
 export type PlayerPrestigePerk = __Infer<typeof PlayerPrestigePerk>;
 
+export const PlayerPrestigeUtilityPerk = __t.object("PlayerPrestigeUtilityPerk", {
+  identity: __t.identity(),
+  keepProgress: __t.u32(),
+});
+export type PlayerPrestigeUtilityPerk = __Infer<typeof PlayerPrestigeUtilityPerk>;
+
 export const PlayerProfile = __t.object("PlayerProfile", {
   identity: __t.identity(),
   displayName: __t.string(),

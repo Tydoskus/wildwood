@@ -13,7 +13,8 @@ import {
   type GuildFighter, type GuildMemberWarSummary, type GuildSnapshot, type GuildStanding, type GuildWarSetupView,
 } from "../../shared/guilds";
 import { applyGuildRally, guildOpponentPreview } from "../../shared/guild-league";
-import { applyGuildSupplies } from "../../shared/guild-coop";
+import { applyGuildSupplies, GUILD_SUPPLY_GOAL } from "../../shared/guild-coop";
+import { parseGuildHallLevels } from "../../shared/guild-hall";
 import { isWholeGuildBattle } from "../../shared/guild-combat";
 import type { GuildCrossingSummary } from "../../shared/guild-crossing";
 import {
@@ -437,6 +438,8 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
       const guild = currentGuild(ctx, stored), roster = members(ctx, guildId);
       const league = guildLeagueInfo(ctx, guild.id, roster.length);
       const officers = guildOfficersOf(ctx, guild.id);
+      const hallRow = ctx.db.guildHall?.guildId.find(guild.id) ?? null;
+      const supplyTotals = guildSupplyTotalsFor(ctx, guild.id, guildWeek(now(ctx)));
       return { id: String(guild.id), name: guild.name, emblem: guild.emblem, requestOnly: guildRequestOnly(ctx, guild.id), leader: key(guild.leader), score: guild.score,
         rating: league.rating, rank: league.rank, sizeGroup: league.sizeGroup,
         vicePresident: roster.find(row => row.vicePresident)?.identity.toHexString() ?? null,
@@ -444,6 +447,13 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
         steward: officers.steward,
         trophies: guildTrophyViewFor(ctx, guild.id, league.rank),
         formation: guildFormationShapeFor(ctx, guild.id),
+        hall: { fund: hallRow?.fund ?? 0, levels: parseGuildHallLevels(hallRow?.levels) },
+        supplies: {
+          food: Math.min(GUILD_SUPPLY_GOAL, supplyTotals.food),
+          ore: Math.min(GUILD_SUPPLY_GOAL, supplyTotals.ore),
+          wood: Math.min(GUILD_SUPPLY_GOAL, supplyTotals.wood),
+          goal: GUILD_SUPPLY_GOAL,
+        },
         members: roster.map(row => {
           const profile = deps.profileFor?.(ctx, row.identity);
           return { identity: key(row.identity), name: profile?.displayName ?? row.name,

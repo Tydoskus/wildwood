@@ -156,7 +156,7 @@ const PLAYER_STATE_TABLES: ReadonlySet<string> = new Set([
   "playerCosmeticRefine", "playerClientHost",
   "playerDailyQuest", "playerEndlessRebaseBackup", "playerFreeRespec",
   "playerOfflinePreference", "playerPrestige", "playerPrestigeChallenge",
-  "playerPrestigeChallengeParked", "playerPrestigeExpansionPerk", "playerPrestigeCardPerk", "playerPrestigePerk", "playerQuestWeekTotal",
+  "playerPrestigeChallengeParked", "playerPrestigeExpansionPerk", "playerPrestigeCardPerk", "playerPrestigeUtilityPerk", "playerPrestigePerk", "playerQuestWeekTotal",
   "presenceChatCooldown", "prestigeChallengeBackup", "prestigeChallengeRun",
   "proceduralContribution", "proceduralInstanceContribution", "proceduralProgress",
   "releaseAcknowledgement", "soloQuestWeek", "startupTelemetryRateLimit", "virtualPlayerLoad", "virtualPlayerRun",

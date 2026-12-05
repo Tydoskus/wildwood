@@ -43,6 +43,15 @@ export const GUILD_HALL_PARTS: readonly { id: GuildHallPart; name: string; level
 ];
 /** Permanent guild courtyard fishing pond: on the open east lawn beside the arrival path, never moves. */
 export const GUILD_HALL_POND = Object.freeze({ x: 2140, y: 2360, rx: 108, ry: 74 });
+/** Guild courtyard weekly supply stockpiles (Food, Ore, Wood): on the open east lawn north of the Fishing Pond. */
+export const GUILD_HALL_STOCKPILES = Object.freeze({ x: 2145, y: 2115, halfW: 94, halfH: 36 });
+/** Rectangular footprint of the guild hall supply depot so players stop cleanly at its timber deck. */
+export function guildHallStockpilesSolid() {
+  const { x, y, halfW, halfH } = GUILD_HALL_STOCKPILES;
+  const xs = [x - halfW, x + halfW, x + halfW, x - halfW];
+  const ys = [y - halfH, y - halfH, y + halfH, y + halfH];
+  return { xs, ys, left: x - halfW, top: y - halfH, right: x + halfW, bottom: y + halfH };
+}
 /** Octagonal water footprint of the guild hall pond so feet stop cleanly at its stone rim. */
 export function guildHallPondSolid() {
   const { x, y, rx, ry } = GUILD_HALL_POND;

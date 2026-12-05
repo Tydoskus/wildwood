@@ -10,7 +10,7 @@ vi.mock("spacetimedb/server", () => import("../../tests/helpers/spacetime-module
 function fixture() {
   const f = crystalFixture();
   f.seed("playerPrestige", { identity: f.ctx.sender, level: 1, perkPoints: 8, peakPower: 0, prestigedAt: f.ctx.timestamp });
-  writePrestigePerkRanks(f.ctx, f.ctx.sender, { keenEdge: 2, doubleStrike: 1, splitShot: 0, riposte: 1, bossSlayer: 3, secondWind: 2, longShot: 4, fleetFoot: 3, quickDraw: 0, weaponCards: 0, helmetCards: 0, armorCards: 0 });
+  writePrestigePerkRanks(f.ctx, f.ctx.sender, { keenEdge: 2, doubleStrike: 1, splitShot: 0, riposte: 1, bossSlayer: 3, secondWind: 2, longShot: 4, fleetFoot: 3, quickDraw: 0, weaponCards: 0, helmetCards: 0, armorCards: 0, keepProgress: 0 });
   f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime, damage: 12345, attackRate: MIN_ATTACK_INTERVAL });
   f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 12 });
   const saved = { ...progressOf(f, f.ctx.sender) };

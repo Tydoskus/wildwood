@@ -33,10 +33,15 @@ export const guildHall = table({ name: "guild_hall", public: false }, {
 export const guildHallTables = { guildHall };
 
 const guildOf = (ctx: any, identity: any): bigint | null => ctx.db.guildMember.identity.find(identity)?.guildId ?? null;
-/** Whether this player may be in this hall: only its guild's members. */
+/** Whether this player is a member of this hall's guild (for member-only perks like pond fishing). */
 export function guildHallMember(ctx: any, identity: any, mapId: string) {
   const id = guildHallGuildId(mapId);
   return id !== null && guildOf(ctx, identity) === id;
+}
+/** Whether this hall's guild exists (anyone may visit an existing guild's hall). */
+export function guildHallExists(ctx: any, mapId: string) {
+  const id = guildHallGuildId(mapId);
+  return id !== null && Boolean(ctx.db.guild.id.find(id));
 }
 
 /** The quest points a guild still has on record (this week's and last week's; older weeks are pruned): a new hall's fund starts with them. */
@@ -119,7 +124,7 @@ export function registerGuildHall(spacetimedb: typeof spacetimedbType, deps: Gui
    */
   const useGuildHallDoor = spacetimedb.reducer({}, (ctx: any) => {
     const player = deps.requireControllingPlayer(ctx);
-    if (!isGuildHallMap(player.mapId) || !guildHallMember(ctx, ctx.sender, player.mapId)) throw new SenderError("There is no door here.");
+    if (!isGuildHallMap(player.mapId) || !guildHallExists(ctx, player.mapId)) throw new SenderError("There is no door here.");
     const hall = ctx.db.guildHall.guildId.find(guildHallGuildId(player.mapId));
     const moving = deps.playerWithMotion(ctx, player);
     const size = parseGuildHallLevels(hall?.levels).size;
@@ -145,7 +150,7 @@ export function guildHallReturnPointFor(ctx: any, mapId: string, x: number, y: n
  * enemies, that place is kept as where "Fight" from the Town returns, as going to the Town keeps it.
  */
 export function enterGuildHall(ctx: any, current: any, mapId: string, x: number, y: number, deps: Pick<GuildHallDeps, "transitionPlayerMap" | "persistWorldLocation">) {
-  if (!guildHallMember(ctx, ctx.sender, mapId)) throw new SenderError("Only the guild's members can enter its hall.");
+  if (!guildHallExists(ctx, mapId)) throw new SenderError("That guild hall no longer exists.");
   if (current.hp <= 0) throw new SenderError("Respawn before travelling.");
   if (current.mapId !== HOME_EXTERIOR_MAP_ID && !isGuildHallMap(current.mapId) && !isGuildCrossingMap(current.mapId) && !isTownMap(current.mapId) && [x, y].every(Number.isFinite)) {
     const saved = { identity: ctx.sender, mapId: current.mapId, x, y, facing: current.facing };
@@ -159,7 +164,7 @@ export function enterGuildHall(ctx: any, current: any, mapId: string, x: number,
 
 /**
  * A member left (or was removed from) a guild: out of its hall if they are in it, and no way back through
- * the Town's "Fight". The last member leaving deletes the guild, and its hall with it.
+ * the Town's "Fight". The last member leaving deletes the guild, its hall, and sends any visitors to Town.
  */
 export function guildHallMemberLeft(ctx: any, identity: any, guildId: bigint, guildDeleted: boolean, deps: Pick<GuildHallDeps, "transitionPlayerMap" | "persistWorldLocation">) {
   const hallMap = guildHallMapId(guildId);
@@ -169,7 +174,15 @@ export function guildHallMemberLeft(ctx: any, identity: any, guildId: bigint, gu
     deps.persistWorldLocation({ ...ctx, sender: identity }, ctx.db.player.identity.find(identity));
   }
   if (ctx.db.homeReturnLocation.identity.find(identity)?.mapId === hallMap) ctx.db.homeReturnLocation.identity.delete(identity);
-  if (guildDeleted && ctx.db.guildHall.guildId.find(guildId)) ctx.db.guildHall.guildId.delete(guildId);
+  if (guildDeleted) {
+    for (const visitor of [...ctx.db.player.iter()]) {
+      if (visitor.mapId !== hallMap) continue;
+      deps.transitionPlayerMap({ ...ctx, sender: visitor.identity }, visitor, TOWN_MAP_ID, TOWN_ARRIVAL);
+      deps.persistWorldLocation({ ...ctx, sender: visitor.identity }, ctx.db.player.identity.find(visitor.identity));
+      if (ctx.db.homeReturnLocation.identity.find(visitor.identity)?.mapId === hallMap) ctx.db.homeReturnLocation.identity.delete(visitor.identity);
+    }
+    if (ctx.db.guildHall.guildId.find(guildId)) ctx.db.guildHall.guildId.delete(guildId);
+  }
 }
 
 // index.ts has no lines to spare, so what it needs from the shared module comes through here.

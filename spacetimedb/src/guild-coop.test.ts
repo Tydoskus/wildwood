@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { schema, table, t } from "../../tests/helpers/spacetime-module";
 import { Identity, Timestamp, createMemoryDatabase } from "../../tests/helpers/spacetime-memory-db";
 import { guildTables } from "./guild-tables";
-import { guildHallTables } from "./guild-hall";
+import { enterGuildHall, guildHallExists, guildHallMember, guildHallMemberLeft, guildHallTables } from "./guild-hall";
+import { guildHallMapId } from "../../shared/guild-hall";
 import { socialTables } from "./social-tables";
 import { addOres, playerOre } from "./item-refine";
 import { playerGold } from "./gold";
@@ -258,5 +259,86 @@ describe("guild phase 3: officers, weekly supplies, daily skirmishes, weekly bon
     expect(after.skirmish?.usedToday).toBe(false);
     expect(() => f.run(1, c => f.service.challenge(c, beta))).not.toThrow();
     expect(() => f.run(1, c => f.service.skirmish(c, beta))).not.toThrow();
+  });
+
+  it("returns food, ore, and wood donation options even when holding many fish kinds", () => {
+    const f = createFixture();
+    f.run(1, c => f.service.create(c, "ALPH"));
+    const manyFish = [
+      "raw_minnow", "cooked_minnow", "raw_perch", "cooked_perch", "raw_trout", "cooked_trout",
+      "raw_bass", "cooked_bass", "raw_pike", "cooked_pike", "raw_salmon", "cooked_salmon",
+      "raw_catfish", "cooked_catfish",
+    ];
+    f.run(1, c => {
+      for (const fish of manyFish) addOres(c, id(1), fish as any, 5);
+      addOres(c, id(1), "copper_ore", 10);
+      addOres(c, id(1), "pine_log", 10);
+    });
+    const options = f.run(1, c => f.service.snapshot(c)).guild!.supplies!.bagOptions;
+    const kinds = new Set(options.map(option => option.kind));
+    expect(kinds.has("food")).toBe(true);
+    expect(kinds.has("ore")).toBe(true);
+    expect(kinds.has("wood")).toBe(true);
+  });
+
+  it("includes hall upgrades and weekly supplies in guild preview and lets non-members visit other guild halls", () => {
+    const f = createFixture();
+    const alpha = f.makeGuild(1, "Alph");
+    const hallMap = guildHallMapId(alpha);
+
+    f.run(1, c => {
+      c.db.guildHall.insert({ guildId: alpha, fund: 320, spent: 400, levels: JSON.stringify({ size: 2, pond: 2, courtyard: 1 }) });
+      addOres(c, id(1), "copper_ore", 10);
+      f.service.donateSupply(c, "copper_ore");
+    });
+
+    // Another player (non-member 9) previews Alph and receives its hall upgrades & supplies.
+    const preview = f.run(9, c => f.service.preview(c, alpha));
+    expect(preview.hall?.fund).toBeGreaterThanOrEqual(320);
+    expect(preview.hall?.levels.size).toBe(2);
+    expect(preview.hall?.levels.pond).toBe(2);
+    expect(preview.hall?.levels.courtyard).toBe(1);
+    expect(preview.supplies?.ore).toBeGreaterThan(0);
+
+    // Non-member 9 is not a member of Alph, but Alph's hall exists and enterGuildHall lets them visit.
+    expect(f.run(9, c => guildHallMember(c, id(9), hallMap))).toBe(false);
+    expect(f.run(9, c => guildHallExists(c, hallMap))).toBe(true);
+    expect(f.run(9, c => guildHallExists(c, guildHallMapId(999999n)))).toBe(false);
+
+    const movedTo: { who: string; mapId: string }[] = [];
+    const players = new Map<string, any>([
+      [id(9).toHexString(), { identity: id(9), mapId: "town", x: 100, y: 100, hp: 50, facing: 0 }],
+    ]);
+    const visitCtx = {
+      ...f.ctx,
+      sender: id(9),
+      db: {
+        ...f.db,
+        player: {
+          identity: { find: (who: any) => players.get(who.toHexString()) ?? null },
+          iter: () => players.values(),
+        },
+        homeReturnLocation: {
+          identity: { find: () => null, insert: () => {}, update: () => {}, delete: () => {} },
+        },
+      },
+    };
+    const deps = {
+      transitionPlayerMap: (_c: any, current: any, mapId: string) => {
+        current.mapId = mapId;
+        movedTo.push({ who: current.identity.toHexString(), mapId });
+        return current;
+      },
+      persistWorldLocation: () => {},
+    };
+
+    enterGuildHall(visitCtx, players.get(id(9).toHexString()), hallMap, 100, 100, deps);
+    expect(players.get(id(9).toHexString()).mapId).toBe(hallMap);
+    expect(() => enterGuildHall(visitCtx, players.get(id(9).toHexString()), guildHallMapId(999999n), 100, 100, deps)).toThrow(/no longer exists/i);
+
+    // Disbanding the guild evicts visitors back to Town.
+    guildHallMemberLeft(visitCtx, id(1), alpha, true, deps);
+    expect(players.get(id(9).toHexString()).mapId).toBe("town");
+    expect(movedTo.at(-1)?.mapId).toBe("town");
   });
 });

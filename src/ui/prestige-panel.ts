@@ -1,6 +1,6 @@
 import { formatCompactNumber, formatPercentMultiplier } from './number-format';
 import { PRESTIGE_PERK_POINTS_PER_LEVEL, PRESTIGE_STAT_GAIN_PER_LEVEL, prestigeCapped, prestigeEndlessRequirement, prestigeRequirementHint, prestigeStatMultiplier } from '../../shared/prestige';
-import { PRESTIGE_PERKS, PRESTIGE_PERK_IDS, prestigePerkEffectLabel, prestigePerkMaxRank, prestigePerkRank,
+import { PRESTIGE_PERKS, PRESTIGE_PERK_IDS, prestigePerkCost, prestigePerkEffectLabel, prestigePerkMaxRank, prestigePerkPointsSpent, prestigePerkRank,
   type PrestigePerkId, type PrestigePerkRanks } from '../../shared/prestige-perks';
 import { PRESTIGE_EXPANSION_PERK_IDS } from '../../shared/prestige-expansion';
 
@@ -12,8 +12,10 @@ const LOCKED_HINT = 'Defeat Aegis Prime to unlock Prestige.';
 export const PRESTIGE_COST = 'Prestige resets your stats and map unlocks. '
   + 'You keep your equipment, still worn. '
   + 'Tech research, slot upgrade levels, ongoing research and upgrades, lifetime kills, name, gems and bought slots all stay.';
+export const PRESTIGE_KEEP_COST = 'Keep Stats & Maps active: Prestige keeps your stats, map unlocks, Endless stage, and location.';
 /** The warning shown once a prestige button is armed and the next press resets. */
 export const PRESTIGE_ARMED_WARNING = 'This cannot be undone.';
+export const PRESTIGE_KEEP_ARMED_WARNING = 'Prestige now? Your stats and map unlocks will stay.';
 /** What a respec costs, spelled out before the press that does it. */
 export const RESPEC_ARMED_WARNING = 'Refunds every spent perk point. Your stats, map and gear stay.';
 
@@ -205,9 +207,12 @@ export function createPrestigeController(options: {
         // Read the rank now rather than closing over the one this row was
         // built with, which a rank bought since would have left stale.
         const rank = prestigePerkRank(options.perks(), id);
+        const cost = prestigePerkCost(id);
         disarm();
         pending = true; spend.disabled = true;
-        status.textContent = `Spending a point on ${PRESTIGE_PERKS[id].title}…`;
+        status.textContent = cost > 1
+          ? `Spending ${cost} points on ${PRESTIGE_PERKS[id].title}…`
+          : `Spending a point on ${PRESTIGE_PERKS[id].title}…`;
         try {
           const result = await options.spendPerk(id);
           const ok = typeof result === 'boolean' ? result : result?.ok === true;
@@ -235,17 +240,18 @@ export function createPrestigeController(options: {
       const rank = prestigePerkRank(ranks, id);
       const coming = !expanded() && (PRESTIGE_EXPANSION_PERK_IDS as readonly string[]).includes(id);
       const cap = prestigePerkMaxRank(id, options.challengesWon?.() ?? 0);
+      const cost = prestigePerkCost(id);
       const maxed = rank >= cap;
       row.rank.textContent = `${rank}/${cap}`;
       row.element.classList.toggle('is-unowned', rank < 1);
       // Unowned, the line says what the first point gives instead of "+0%".
-      row.value.textContent = rank > 0 ? prestigePerkEffectLabel(id, rank) : `Rank 1: ${prestigePerkEffectLabel(id, 1)}`;
-      row.next.textContent = maxed ? 'Fully upgraded.' : `Next rank: ${prestigePerkEffectLabel(id, rank + 1)}`;
-      row.spend.textContent = coming ? 'Coming soon' : maxed ? 'Maxed' : 'Spend';
-      row.spend.disabled = Boolean(options.challenge?.()) || coming || pending || maxed || points < 1;
+      row.value.textContent = rank > 0 ? prestigePerkEffectLabel(id, rank) : `${cost > 1 ? `${cost} pts: ` : 'Rank 1: '}${prestigePerkEffectLabel(id, 1)}`;
+      row.next.textContent = maxed ? 'Fully upgraded.' : cost > 1 ? `Costs ${cost} perk points.` : `Next rank: ${prestigePerkEffectLabel(id, rank + 1)}`;
+      row.spend.textContent = coming ? 'Coming soon' : maxed ? 'Maxed' : cost > 1 ? `Spend (${cost})` : 'Spend';
+      row.spend.disabled = Boolean(options.challenge?.()) || coming || pending || maxed || points < cost;
     }
     if (respecRow) {
-      const spent = PRESTIGE_PERK_IDS.reduce((sum, id) => sum + prestigePerkRank(ranks, id), 0);
+      const spent = prestigePerkPointsSpent(ranks);
       respecRow.row.hidden = !options.respec || spent < 1;
       respecRow.text.textContent = respecLabel(spent);
       respecRow.button.textContent = respecArmed ? 'Yes, Respec' : 'Respec';
@@ -262,8 +268,9 @@ export function createPrestigeController(options: {
     options.bonus.textContent = formatPercentMultiplier(Math.round(level * PRESTIGE_STAT_GAIN_PER_LEVEL * 100));
     options.points.textContent = String(row?.perkPoints ?? 0);
     options.peak.textContent = row?.peakPower ? formatCompactNumber(row.peakPower) : '—';
+    const keepProgress = prestigePerkRank(options.perks(), 'keepProgress') > 0;
     options.cost.textContent = unlocked()
-      ? `${PRESTIGE_COST} You would earn ${prestigeRewardLabel(level)}.`
+      ? `${keepProgress ? PRESTIGE_KEEP_COST : PRESTIGE_COST} You would earn ${prestigeRewardLabel(level)}.`
       : `Spend the points you have banked. ${hint()}`;
     const challengeGoal = goal();
     if (challengeGoal) options.cost.textContent = `${challengeGoal.name ?? 'Reflect Only'} goal: ${challengeGoal.label}. Then press Prestige to win ${challengeGoal.reward ?? '+0.5 attacks/sec'} and restore your saved run.`;
@@ -317,7 +324,8 @@ export function createPrestigeController(options: {
       armed = true;
       confirmButton.textContent = 'Yes, prestige';
       confirmButton.classList.add('is-armed');
-      status.textContent = challengeGoal ? `Win ${challengeGoal.name ?? 'Reflect Only'} and restore your saved run.` : PRESTIGE_ARMED_WARNING;
+      const keepProgress = prestigePerkRank(options.perks(), 'keepProgress') > 0;
+      status.textContent = challengeGoal ? `Win ${challengeGoal.name ?? 'Reflect Only'} and restore your saved run.` : keepProgress ? PRESTIGE_KEEP_ARMED_WARNING : PRESTIGE_ARMED_WARNING;
       render();   // repaints a respec this press disarmed
       return;
     }

@@ -605,7 +605,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
   let offlineProgressSummary: ReturnType<typeof createCoopSessionWiring>["offlineProgressSummary"] | undefined;
   let offlineProgressSetting: { refresh: () => void } | undefined;
   const expansionNotice = createPrestigeExpansionRuntime({
-    coop, mapName: () => MAP_CONFIG[currentMapId].name, mapLabel: gameElements.minimapMapNameEl,
+    coop, mapName: () => guildHall.mapName() ?? MAP_CONFIG[currentMapId].name, mapLabel: gameElements.minimapMapNameEl,
   });
   const prestigeUnlock = createPrestigeUnlockRuntime({
     coop, expanded: expansionNotice.unlocked, showMessage, runPrestige, playing: () => session?.hasStarted() && !inTutorial(),
@@ -639,6 +639,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     showProgressCompletion: (kind, detail, icon, color) => runtimeHud.showProgressCompletion(kind, detail, icon, color),
     profileWindow, closeIconPicker: closeProfileIconPicker, clearInput: playerInput.clear,
     lowPerformanceMode: appShell.lowPerformanceMode, openGuildHall: () => guildHall.openWindow(),
+    visitGuildHall: id => { void guildHall.visitHall(id); },
     enterGuildCrossing: id => { void guildHall.enterCrossing(id); },
     assets, playerAppearanceAssets, leaderboardPodiumPreview,
     paintProfileIconCanvas, previewPrestigeUnlock: prestigeUnlock.preview,

@@ -14,6 +14,7 @@ import { createFishingLine } from "../town/fishing-line";
 import { activeSkillBadge, paintSkillBadge, SKILL_BADGE_HEIGHT } from "../town/fishing-badge";
 import { createFishingSpotRenderer } from "../town/fishing-spot-renderer";
 import { createGuildHallPondRenderer } from "../guild-hall/guild-hall-pond";
+import { createGuildHallStockpilesRenderer } from "../guild-hall/guild-hall-stockpiles";
 import { guildHallShown } from "../../guild-hall";
 import { createWoodTreeRenderer } from "../town/wood-tree-renderer";
 import { createStarterChestRenderer } from "./starter-chest-renderer";
@@ -451,6 +452,10 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       hallProps: () => options.assets.guildHallProps, marketProps: () => options.assets.townMarketSprites,
       drawCrest: createGuildCrestDrawer(() => options.assets.guildEmblemSheets) });
     const drawGuildHallPond = createGuildHallPondRenderer({ ctx: options.ctx, camera: options.camera, time: options.gameTime });
+    const drawGuildHallStockpiles = createGuildHallStockpilesRenderer({
+      ctx: options.ctx, camera: options.camera, time: options.gameTime,
+      active: () => isGuildHallMap(options.currentMapId()),
+    });
     const drawHallCrossingPortal = createGuildHallCrossingPortalRenderer({
       ctx: options.ctx, camera: options.camera, time: options.gameTime,
       active: () => isGuildHallMap(options.currentMapId()) && !guildHallShown.indoors,
@@ -482,7 +487,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       interiors: () => undefined, drawRooms: createGuildHallRoomsDrawer({ ctx: options.ctx, camera: options.camera, rooms: () => options.assets.guildHallRooms,
         devicePixelRatio: options.devicePixelRatio }),
       drawUnder: createGuildHallUnderDrawer({ ctx: options.ctx, camera: options.camera }),
-      drawWater: () => { drawGuildHallPond(); drawHallCrossingPortal(); drawFishingSpots(); },
+      drawWater: () => { drawGuildHallPond(); drawGuildHallStockpiles(); drawHallCrossingPortal(); drawFishingSpots(); },
       decor: options.decor, drawProp: drawSoulProp, viewport: options.viewport, devicePixelRatio: options.devicePixelRatio, active: () => isGuildHallMap(options.currentMapId()) });
     // The Town's ground, rooms, flat props and shadows are baked into the static world's tiles: only its water moves.
     // The GPU world layer (WebGPU or WebGL) draws the river with its tiles when it can; the canvas draws it otherwise.

@@ -15,6 +15,11 @@ export const playerPrestigeCardPerk = table({ name: "player_prestige_card_perk",
   identity: t.identity().primaryKey(), weaponCards: t.u32(), helmetCards: t.u32(), armorCards: t.u32(),
 });
 
+/** Utility prestige perks (e.g. Keep Stats & Maps), in a table of their own so no subscribed row changes shape. */
+export const playerPrestigeUtilityPerk = table({ name: "player_prestige_utility_perk", public: true }, {
+  identity: t.identity().primaryKey(), keepProgress: t.u32(),
+});
+
 /** Every account gets one respec that refunds perk points but keeps the run's stats. A row means it is spent. */
 export const playerFreeRespec = table({ name: "player_free_respec", public: true }, {
   identity: t.identity().primaryKey(), usedAt: t.timestamp(),

@@ -1105,6 +1105,10 @@
       "peakPower:f64",
       "prestigedAt:timestamp"
     ],
+    "player_prestige_utility_perk": [
+      "identity:identity",
+      "keepProgress:u32"
+    ],
     "player_profile_snapshot": [
       "identity:identity",
       "skinTone:u8",

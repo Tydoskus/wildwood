@@ -99,7 +99,7 @@ export function resetProgressToDefaults(ctx: any, activePlayer: any, keep: { res
  * challenge wins included, as its "Everything resets" warning says. Gems, purchases, cosmetics and mail stay.
  */
 const RESET_SAVE_TABLES = [
-  "playerPrestige", "playerPrestigePerk", "playerPrestigeExpansionPerk", "playerPrestigeCardPerk", "playerFreeRespec",
+  "playerPrestige", "playerPrestigePerk", "playerPrestigeExpansionPerk", "playerPrestigeCardPerk", "playerPrestigeUtilityPerk", "playerFreeRespec",
   "playerPrestigeChallenge", "prestigeChallengeBackup", "prestigeChallengeRun", "playerPrestigeChallengeParked",
   "playerAggroChallenge", "aggroChallengeRun", "playerAggroChallengeParked",
   "playerSoulStats", "playerSoulLevel", "playerRewardKills", "playerBonusToggle", "playerGold", "playerStarterWeapon",

@@ -16,7 +16,7 @@ import type { WoodTreeKind } from "../../shared/woodcutting";
 
 /** Portrait size in CSS pixels; drawn at twice this. */
 export const CARD_PORTRAIT = Object.freeze({ width: 96, height: 120 });
-const SCALE = 2, SCRATCH = 640, ORIGIN = { x: SCRATCH / 2, y: SCRATCH * .62 };
+const SCALE = 2, SCRATCH = 320, ORIGIN = { x: SCRATCH / 2, y: SCRATCH * .62 };
 const ENEMY_SPRITE_Y_OFFSET = -3;
 /** The scale that fits a boss pose standing on the origin inside the scratch canvas. */
 const bossFit = (w: number, h: number) => Math.min((SCRATCH * .9) / w, (ORIGIN.y * .9) / h);

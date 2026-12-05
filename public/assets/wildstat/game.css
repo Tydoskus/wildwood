@@ -417,9 +417,10 @@
   /* Panels are children of the toolbar; hide only its navigation and chrome. */
   .has-fullscreen-window #toolbar { background: transparent; box-shadow: none; pointer-events: none; }
   .has-fullscreen-window #toolbar > .settings-button { display: none; }
-  /* Portal/respawn fades and power popups stay behind fullscreen windows (chat, bag, settings) while Auto Farm runs. */
+  /* Portal/respawn fades, power popups, and stat/pickup toasts stay behind fullscreen windows (chat, bag, settings) while Auto Farm runs. */
   .has-fullscreen-window #sceneFade,
   .has-fullscreen-window .power-jump-gain,
+  .has-fullscreen-window #pickupLog,
   #hud.chat-large #pickupLog { display: none; }
 
 
@@ -515,8 +516,8 @@
   .settings-panel .setting-toggle[aria-pressed="true"]::after { background: #fff; transform: translateX(22px); }
   .settings-panel .setting-toggle[aria-pressed]:hover, .settings-panel .setting-toggle[aria-pressed]:active { background: none; filter: none; transform: none; }
   .settings-panel .setting-toggle[aria-pressed]:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offset: 0; border-radius: 18px; }
-  /* Buttons that act (Enter, Sign In, Replay): the chat send green, not the bright one. */
-  .settings-panel .setting-toggle:not([aria-pressed]):not(.danger) { border-color: #18371b; background: linear-gradient(#63ad5c, #347536); box-shadow: 0 3px 0 #18371b; }
+  /* Buttons that act (Enter, Sign In, Replay): flat matte green in the pencil button style. */
+  .settings-panel .setting-toggle:not([aria-pressed]):not(.danger) { border-color: var(--ui-outline); background: #468c48; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
   .settings-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; padding-bottom: 8px; }
   .settings-tabs [hidden] { display: none; }
   .map-guide-collected-count { margin-left: 8px; font-size: 13px; font-weight: 700; color: rgba(255,255,255,.7); }
@@ -526,11 +527,11 @@
   .controls-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 6px; font-size: 13px; }
   .controls-header { font-size: 13px; opacity: .7; }
   .controls-list { display: flex; flex-direction: column; gap: 6px; }
-  .controls-settings .controls-bind { min-width: 0; min-height: 40px; font-size: 13px; background: linear-gradient(#3a3a3a, #262626); border-color: #555; color: #fff; box-shadow: none; text-shadow: none; }
+  .controls-settings .controls-bind { min-width: 0; min-height: 40px; font-size: 13px; border: 2px solid var(--ui-outline); border-radius: 9px; background: #3a3d40; color: #fff; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); text-shadow: none; }
   .controls-settings .controls-bind:disabled { opacity: .55; cursor: default; }
   .controls-settings .controls-bind.is-listening { border-color: var(--gold); color: var(--gold); }
   .controls-help { margin: 6px 0 0; font-size: 13px; line-height: 1.4; opacity: .75; }
-  .controls-settings .controls-reset { background: linear-gradient(#3a3a3a, #262626); border-color: #555; color: #fff; box-shadow: none; text-shadow: none; }
+  .controls-settings .controls-reset { border: 2px solid var(--ui-outline); border-radius: 9px; background: #3a3d40; color: #fff; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); text-shadow: none; }
   .controls-settings .controls-reset { align-self: flex-start; min-height: 44px; margin-top: 8px; font-size: 13px; }
   /* A controller moves focus without a keyboard, so its highlight is drawn whenever one is in use. */
   html[data-input="gamepad"] .pad-focus { outline: 3px solid var(--gold) !important; outline-offset: 2px; }
@@ -705,8 +706,8 @@
   .inventory-filter, .inventory-equip-best { flex: 0 0 auto; min-width: 0; min-height: 30px; margin: 0; padding: 4px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font: 800 10px/1 var(--font-rounded); white-space: nowrap; }
   .inventory-filter { color: #aeb9b2; border-bottom: 2px solid transparent; }
   .inventory-filter[aria-pressed="true"] { color: #fff; border-bottom-color: #e8c45f; }
-  .inventory-equip-best { display: flex; align-items: center; justify-content: center; height: 30px; padding: 0 8px 1px; border: 2px solid #18371e; border-radius: 6px; background: linear-gradient(#61a763, #356a3d); box-shadow: 0 2px 0 #152e1a; color: #fff; font-weight: 900; -webkit-text-stroke: var(--text-outline-width) #000; paint-order: stroke fill; text-shadow: var(--text-shadow); }
-  .inventory-equip-best:active { transform: translateY(1px); box-shadow: 0 1px 0 #152e1a; }
+  .inventory-equip-best { display: flex; align-items: center; justify-content: center; height: 30px; padding: 0 8px 2px; border: 2px solid var(--ui-outline); border-radius: 7px; background: #468c48; box-shadow: inset 0 -3px 0 rgba(0,0,0,.35); color: #fff; font-weight: 900; -webkit-text-stroke: var(--text-outline-width) #000; paint-order: stroke fill; text-shadow: var(--text-shadow); }
+  .inventory-equip-best:active { padding: 2px 8px 0; box-shadow: inset 0 2px 0 rgba(0,0,0,.35); }
   .inventory-equip-best[hidden] { display: none; }
   .inventory-filter:focus-visible, .inventory-equip-best:focus-visible { outline: 1px solid #fff; outline-offset: 2px; }
   /*
@@ -718,12 +719,12 @@
   .inventory-delete-controls[hidden] { display: none; }
   .inventory-delete-toggle {
     display: flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 5px;
-    min-width: 30px; height: 30px; min-height: 30px; margin: 0; padding: 0 6px;
-    border: 2px solid #351010; border-radius: 6px; background: linear-gradient(#c85050, #842f34); box-shadow: 0 2px 0 #351519;
+    min-width: 30px; height: 30px; min-height: 30px; margin: 0; padding: 0 6px 2px;
+    border: 2px solid var(--ui-outline); border-radius: 7px; background: #a84246; box-shadow: inset 0 -3px 0 rgba(0,0,0,.35);
     color: #fff; font: 900 10px/1 var(--font-rounded); white-space: nowrap;
     -webkit-text-stroke: var(--text-outline-width) #000; paint-order: stroke fill; text-shadow: var(--text-shadow);
   }
-  .inventory-delete-toggle:active { transform: translateY(1px); box-shadow: 0 1px 0 #351519; }
+  .inventory-delete-toggle:active { padding: 2px 6px 0; box-shadow: inset 0 2px 0 rgba(0,0,0,.35); }
   .inventory-delete-toggle:disabled { opacity: .6; }
   .inventory-delete-toggle svg { flex: none; -webkit-text-stroke: 0; }
   .inventory-delete-label:empty { display: none; }
@@ -856,14 +857,15 @@
   .slot-upgrades-stat-row[data-stat-kind="regen"] strong, .slot-upgrades-stat-row[data-stat-kind="regen"] span,
   .slot-upgrades-picker-stat[data-stat-kind="regen"], .slot-upgrades-picker-stat[data-stat-kind="regen"] span { color: var(--stat-regen); }
   .slot-upgrades-timer { min-height: 20px; color: #f3cf70; font-size: var(--font-readable-body); font-weight: 900; letter-spacing: .04em; }
-  .slot-upgrades-action { display: flex; align-items: center; justify-content: center; width: min(220px, 80vw); height: 44px; min-height: 44px; margin: 0; padding: 0 8px 2px; border-color: #15371b; border-radius: 8px; background: linear-gradient(#72d977, #3e9f48); box-shadow: 0 3px 0 #17361c; color: #fff; font-size: var(--font-readable-body); line-height: 1; }
+  .slot-upgrades-action { display: flex; align-items: center; justify-content: center; width: min(220px, 80vw); height: 44px; min-height: 44px; margin: 0; padding: 0 8px 3px; border: 2px solid var(--ui-outline); border-radius: 9px; background: #468c48; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); color: #fff; font-size: var(--font-readable-body); line-height: 1; }
   .slot-upgrades-action[hidden] { display: none; }
-  .slot-upgrades-action.is-cancel { border-color: #492020; background: linear-gradient(#cf6868, #953c3c); box-shadow: 0 3px 0 #431d1d; }
-  .slot-upgrades-speed-up { display: flex; align-items: center; justify-content: center; gap: 6px; border-color: #65354f; background: linear-gradient(#d86f9f, #a84573); box-shadow: 0 3px 0 #53243d; }
+  .slot-upgrades-action.is-cancel { border-color: var(--ui-outline); background: #a84246; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
+  .slot-upgrades-speed-up { display: flex; align-items: center; justify-content: center; gap: 6px; border-color: var(--ui-outline); background: #bd5a8a; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
   .slot-upgrades-speed-up img { display: block; width: 20px; height: 20px; object-fit: contain; }
   .slot-upgrades-speed-up strong { font: inherit; }
-  .slot-upgrades-action:disabled { border-color: #373737; background: #4b554f; box-shadow: none; color: #9ba49e; }
-  .slot-upgrades-back { position: absolute; right: 0; bottom: var(--window-back-bottom-gap); left: 0; display: flex; align-items: center; justify-content: center; width: min(220px, 80vw); height: 44px; min-height: 44px; margin: 0 auto; padding: 0 8px 2px; border-color: #351010; border-radius: 8px; background: #a63f42 linear-gradient(#c85050, #842f34); box-shadow: 0 3px 0 #351519; color: #fff; font-size: var(--font-readable-body); line-height: 1; }
+  .slot-upgrades-action:disabled { border-color: var(--ui-outline); background: #3a3d40; box-shadow: none; color: #9ba49e; }
+  .slot-upgrades-action:active:not(:disabled) { padding: 3px 8px 0; box-shadow: inset 0 2px 0 rgba(0,0,0,.35); }
+  .slot-upgrades-back { position: absolute; right: 0; bottom: var(--window-back-bottom-gap); left: 0; display: flex; align-items: center; justify-content: center; width: min(220px, 80vw); height: 44px; min-height: 44px; margin: 0 auto; padding: 0 8px 3px; border: 2px solid var(--ui-outline); border-radius: 9px; background: #a84246; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); color: #fff; font-size: var(--font-readable-body); line-height: 1; }
   .slot-upgrades-back[hidden] { display: none; }
   .slot-upgrades-picker { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 16px; background: rgba(4,8,6,.76); }
   .slot-upgrades-picker[hidden] { display: none; }
@@ -924,10 +926,10 @@
   .item-inspection-actions-host { padding: 8px 16px 0; }
   .item-inspection-actions-host:empty { display: none; }
   .item-inspection-actions-host > .item-inspection-actions { margin-top: 0; }
-  .item-inspection-actions button { min-width: 0; min-height: 44px; margin: 0; padding: 8px; border: 2px solid #312a22; border-radius: 8px; box-shadow: 0 3px 0 rgba(59,46,31,.36); color: #fff; font-size: var(--font-readable-min); line-height: 1.15; }
-  .item-inspection-actions button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(59,46,31,.36); }
-  .item-inspection-action-primary { background: linear-gradient(#507c51, #315c38); }
-  .item-inspection-action-secondary { background: linear-gradient(#918473, #655b4e); }
+  .item-inspection-actions button { min-width: 0; min-height: 44px; margin: 0; padding: 6px 8px 9px; border: 2px solid var(--ui-outline); border-radius: 9px; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); color: #fff; font-size: var(--font-readable-min); line-height: 1.15; }
+  .item-inspection-actions button:active:not(:disabled) { padding: 9px 8px 6px; box-shadow: inset 0 2px 0 rgba(0,0,0,.35); }
+  .item-inspection-action-primary { background: #468c48; }
+  .item-inspection-action-secondary { background: #3a3d40; }
   .item-inspection-actions button:disabled { border-color: #a39786; background: #d4cab9; box-shadow: none; color: #827766; cursor: default; }
 
   @keyframes inventory-equipped-pop {
@@ -1090,11 +1092,15 @@
   }
 
   .setting-toggle.danger {
-    background: linear-gradient(#b95c54, #803c38);
+    border-color: var(--ui-outline);
+    background: #a84246;
+    box-shadow: inset 0 -4px 0 rgba(0,0,0,.35);
   }
 
   .setting-toggle.is-off {
-    background: linear-gradient(#8c5555, #683334);
+    border-color: var(--ui-outline);
+    background: #7c4244;
+    box-shadow: inset 0 -4px 0 rgba(0,0,0,.35);
   }
 
   .connection-status {
@@ -1509,8 +1515,8 @@
   .respawn-ad-prompt-card p { margin: 0; color: rgba(255,255,255,.82); font-size: 13px; line-height: 1.4; -webkit-text-stroke: 0; text-shadow: none; }
   .respawn-ad-prompt-actions { display: grid; width: min(240px, 100%); gap: 9px; margin-top: 4px; }
   .respawn-ad-prompt-actions button { width: 100%; min-height: 46px; margin: 0; padding: 9px 15px; border-width: 2px; border-radius: 8px; font-size: 15px; line-height: 1; }
-  .respawn-ad-prompt-confirm { border-color: #102d14; background: linear-gradient(#72ef58, #31bd34); box-shadow: 0 3px 0 #163c1b; }
-  .respawn-ad-prompt-cancel { border-color: rgba(255,255,255,.22); background: #313131; box-shadow: none; color: rgba(255,255,255,.88); }
+  .respawn-ad-prompt-confirm { border-color: var(--ui-outline); background: #468c48; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
+  .respawn-ad-prompt-cancel { border-color: var(--ui-outline); background: #3a3d40; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); color: rgba(255,255,255,.92); }
   .respawn-ad-prompt-actions button:focus-visible { border-color: #fff; outline: 2px solid rgba(114,239,88,.62); outline-offset: 2px; }
   .respawn-ad-prompt-actions button:active { transform: translateY(1px); }
 
@@ -1816,7 +1822,7 @@
   .claim-art img { position: relative; display: block; width: 70px; height: 70px; object-fit: contain; animation: claim-float 1.6s ease-in-out infinite alternate; }
   .claim-card h2 { margin: -3px 0 0; color: #fff; font-size: 29px; line-height: 1; letter-spacing: .04em; }
   .claim-card p { margin: 0 0 6px; color: #d9cbd2; font-size: 9px; letter-spacing: .12em; }
-  .claim-button { justify-self: center; min-width: 164px; min-height: 44px; margin: 0; border: 2px solid #ffd1e7; border-radius: 8px; background: linear-gradient(#e971aa, #a33f78); box-shadow: 0 4px 0 #55233f; color: #fff; font-size: 13px; letter-spacing: .08em; }
+  .claim-button { justify-self: center; min-width: 164px; min-height: 44px; margin: 0; padding: 0 14px 3px; border: 2px solid var(--ui-outline); border-radius: 9px; background: #bd5a8a; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); color: #fff; font-size: 13px; letter-spacing: .08em; }
   .claim-button:hover:not(:disabled), .claim-button:focus-visible { border-color: #fff; background: linear-gradient(#f58abd, #bd4a8b); outline: 0; }
   .claim-button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #55233f; }
   .claim-overlay.is-claimed .claim-art img { animation: claim-pop .72s cubic-bezier(.2,.9,.24,1.3); }
@@ -2011,6 +2017,7 @@
   #chatPanel.is-large .chat-size-icon { inset: 12px; }
   #chatPanel.is-large .chat-line { flex: 0 0 auto; grid-template-columns: 66px minmax(0, 1fr); grid-template-rows: auto; width: 100%; min-height: 93px; padding: 27px 0 0; column-gap: 9px; align-self: start; }
   #chatPanel.is-large .chat-line.is-grouped { min-height: 0; padding-top: 2px; }
+  #chatPanel.is-large .chat-line:not(.is-grouped):not(.has-reactions) + .chat-line.is-grouped { margin-top: -6px; }
   #chatPanel.is-large .chat-line.is-grouped .chat-profile-icon { visibility: hidden; height: 0; border-width: 0; pointer-events: none; }
   #chatPanel.is-large .chat-line.is-grouped .chat-name,
   #chatPanel.is-large .chat-line.is-grouped .chat-time { display: none; }
@@ -2080,18 +2087,20 @@
   .chat-reply-composer-copy span { overflow: hidden; color: rgba(235,232,226,.52); font-size: 10px; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; -webkit-text-stroke: 0; text-shadow: none; }
   #chatReplyCancelBtn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: rgba(255,255,255,.72); font-size: 19px; box-shadow: none; }
 
-  #chatForm #chatSendBtn { flex: 0 0 53px; width: 53px; margin: 0; border-color: #18371b; background: linear-gradient(#63ad5c, #347536); box-shadow: 0 3px 0 #18371b; }
+  #chatForm #chatSendBtn { flex: 0 0 53px; width: 53px; margin: 0; border-color: var(--ui-outline); background: #468c48; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
   #chatBackBtn[hidden] { display: none; }
 
   .window-back-footer { display: grid; flex: 0 0 auto; place-items: center; min-height: 60px; padding: 7px max(10px, env(safe-area-inset-right)) var(--window-back-bottom-gap) max(10px, env(safe-area-inset-left)); }
   .settings-panel > .window-back-footer { margin-top: auto; }
   #chatForm button.window-back-button,
-  .window-back-button { display: flex; align-items: center; justify-content: center; width: min(150px, 44vw); min-width: 0; height: 44px; min-height: 44px; margin: 0 auto; padding: 0 8px 2px; border: 2px solid #351010; border-radius: 8px; background: #a63f42 linear-gradient(#c85050, #842f34); box-shadow: 0 3px 0 #351519; color: #fff; font: 900 11px/1 var(--font-rounded); -webkit-text-stroke: var(--text-outline-width) #000; paint-order: stroke fill; text-shadow: var(--text-shadow); }
+  .window-back-button { display: flex; align-items: center; justify-content: center; width: min(150px, 44vw); min-width: 0; height: 44px; min-height: 44px; margin: 0 auto; padding: 0 8px 3px; border: 2px solid var(--ui-outline); border-radius: 9px; background: #a84246; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); color: #fff; font: 900 11px/1 var(--font-rounded); -webkit-text-stroke: var(--text-outline-width) #000; paint-order: stroke fill; text-shadow: var(--text-shadow); }
+  #chatForm button.window-back-button:active:not(:disabled),
+  .window-back-button:active:not(:disabled) { padding: 3px 8px 0; box-shadow: inset 0 2px 0 rgba(0,0,0,.35); }
 
   .item-inspection-tools button.item-inspection-destroy {
-    width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 8px;
+    width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 7px 8px 10px;
   }
-  .item-inspection-tools button.item-inspection-destroy:active { transform: translateY(2px); box-shadow: 0 1px 0 #351519; }
+  .item-inspection-tools button.item-inspection-destroy:active:not(:disabled) { padding: 10px 8px 7px; box-shadow: inset 0 2px 0 rgba(0,0,0,.35); }
   .item-inspection-tools button.item-inspection-destroy:disabled,
   .item-inspection-tools button.item-inspection-destroy[aria-disabled="true"] { opacity: .55; }
   .item-inspection-destroy svg { flex: none; }
@@ -3138,7 +3147,7 @@
   .prestige-respec[hidden] { display: none; }
   .prestige-respec-text { color: #8c94a1; font-size: 10px; line-height: 1.4; }
   .prestige-respec-btn { min-height: 36px; padding: 0 12px; font-size: 11px; }
-  .prestige-respec-btn.is-armed { border-color: #8a3a1e; background: linear-gradient(#e08a3c, #a04f1c); color: #fff; }
+  .prestige-respec-btn.is-armed { border-color: var(--ui-outline); background: #c6722d; color: #fff; }
   .prestige-respec-btn:disabled { filter: grayscale(.8); opacity: .5; }
   /* The free respec costs nothing, so it reads as a safe green beside the costly one. */
   /* Reflect Only: one card, amber while a run is under way. */
@@ -3165,16 +3174,16 @@
   .prestige-challenge-earned { margin: 0; color: #8c94a1; font-size: 10px; text-align: center; }
   .prestige-challenge-earned:empty, .prestige-challenge-status:empty, .prestige-challenge-terms:empty,
   .prestige-challenge-goal[hidden], .prestige-challenge-reward[hidden] { display: none; }
-  .prestige-challenge-action { min-height: 44px; font-size: 12px; border-color: #2c4d7a; background: linear-gradient(#4f86c9, #2f5a91); color: #fff; }
-  .prestige-challenge-action.is-abandon { border-color: #5a4a2a; background: linear-gradient(#7a6a4a, #4f4230); }
+  .prestige-challenge-action { min-height: 44px; font-size: 12px; border-color: var(--ui-outline); background: #496ba8; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); color: #fff; }
+  .prestige-challenge-action.is-abandon { border-color: var(--ui-outline); background: #6b5d44; }
   .prestige-challenge-action:disabled { filter: grayscale(.8); opacity: .5; }
   .prestige-challenge-status { margin: 0; color: #f0c674; font-size: 11px; text-align: center; }
   .prestige-cost { margin: 0; color: #c2c7ce; font-size: 11px; line-height: 1.5; text-align: center; }
   .prestige-status { min-height: 16px; color: #f0c674; font-size: 11px; text-align: center; }
   .prestige-footer { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
   .prestige-footer button { min-height: 44px; margin: 0; font-size: 12px; }
-  .prestige-confirm { border-color: #67272b; background: linear-gradient(#c85050, #842f34); color: #fff; }
-  .prestige-confirm.is-armed { border-color: #8a3a1e; background: linear-gradient(#e08a3c, #a04f1c); }
+  .prestige-confirm { border-color: var(--ui-outline); background: #a84246; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); color: #fff; }
+  .prestige-confirm.is-armed { border-color: var(--ui-outline); background: #c6722d; }
   .prestige-confirm:disabled { filter: grayscale(.7); opacity: .6; }
   /* "Prestige N unlocked": the prestige window's frame, footer and confirm,
      raised by itself when a level opens. Same layer and dimming as that window;
@@ -3200,7 +3209,7 @@
   .profile-own-actions[hidden] { display: none; }
   /* The back button's shape, in the tab row's own blue. It is the one action on
      the row, so it anchors right while STATS and INFO stay left. */
-  .profile-prestige-button { width: auto; min-width: 96px; height: 38px; min-height: 38px; margin: 0; padding: 0 14px 2px; border-color: #24365a; background: linear-gradient(#5f7fc0, #35508a); box-shadow: 0 3px 0 #1b2b47; }
+  .profile-prestige-button { width: auto; min-width: 96px; height: 38px; min-height: 38px; margin: 0; padding: 0 14px 3px; border-color: var(--ui-outline); background: #496ba8; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
   .profile-prestige-button:disabled { filter: grayscale(.8); opacity: .55; }
   .profile-tabs-with-action { align-items: flex-end; }
   .profile-tab-list { display: flex; gap: 7px; min-width: 0; }
@@ -4007,8 +4016,8 @@
   .dev-load-test-actions input { width: 66px; min-height: 32px; padding: 0 6px; border: 1px solid rgba(145,207,160,.32); border-radius: 4px; color: var(--cream); background: #171717; font: inherit; font-size: 8px; }
   .dev-load-test-actions input:disabled { opacity: .5; }
   .dev-audit-help { margin: 4px 0 9px; font-size: 8px; }
-  .profile-duel-button { display: flex; align-items: center; justify-content: center; width: min(150px, 44vw); height: 44px; min-height: 44px; margin: 7px auto 0; padding: 0 8px 2px; border: 2px solid #18371b; border-radius: 8px; background: linear-gradient(#63ad5c, #347536); box-shadow: 0 3px 0 #18371b; color: #fff; font: 900 11px/1 var(--font-rounded); -webkit-text-stroke: var(--text-outline-width) #000; paint-order: stroke fill; text-shadow: var(--text-shadow); }
-  .profile-duel-button.is-cooling-down { border-color: #2d2d2d; background: linear-gradient(#5d6a61, #3e3e3e); box-shadow: none; color: rgba(236,240,236,.62); cursor: not-allowed; }
+  .profile-duel-button { display: flex; align-items: center; justify-content: center; width: min(150px, 44vw); height: 44px; min-height: 44px; margin: 7px auto 0; padding: 0 8px 3px; border: 2px solid var(--ui-outline); border-radius: 9px; background: #468c48; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); color: #fff; font: 900 11px/1 var(--font-rounded); -webkit-text-stroke: var(--text-outline-width) #000; paint-order: stroke fill; text-shadow: var(--text-shadow); }
+  .profile-duel-button.is-cooling-down { border-color: var(--ui-outline); background: #3a3d40; box-shadow: none; color: rgba(236,240,236,.62); cursor: not-allowed; }
   .profile-duel-button[hidden] { display: none; }
   /* Half the height and roughly half the width of the full-size pair they
      replaced: these are rarely used, and they live inside the INFO tab now. */
@@ -4112,8 +4121,9 @@
   body.is-replaying #duelReplayHud { pointer-events: auto; z-index: 11; }
   .secondary-button {
     margin-left: 6px;
-    background: linear-gradient(170deg, #676969 0%, #505d5e 52%, #425052 100%);
-    box-shadow: inset 1px 2px 3px rgba(255, 255, 255, .42), 0 3px 0 var(--ui-outline), 0 7px 14px rgba(0, 0, 0, .28);
+    border-color: var(--ui-outline);
+    background: #3a3d40;
+    box-shadow: inset 0 -4px 0 rgba(0,0,0,.35);
   }
   .chat-replay { display: inline-grid; place-items: center; width: 25px; min-width: 25px; height: 25px; margin: 0 0 0 3px; padding: 0; border: 0; border-radius: 4px; background: transparent; line-height: 1; vertical-align: middle; }
   .chat-replay-icon { width: 25px; height: 25px; background: center / contain no-repeat url("replay-play.svg"); -webkit-text-stroke: 0; text-shadow: none; }
@@ -4194,12 +4204,13 @@
 
   button {
     pointer-events: auto;
-    border: 4px solid #0a0a0a;
-    border-radius: 10px;
-    background: linear-gradient(#72ef58, #31bd34);
+    border: 2px solid var(--ui-outline);
+    border-radius: 9px;
+    background: #468c48;
+    box-shadow: inset 0 -4px 0 rgba(0,0,0,.35);
     color: white;
     font: 900 20px var(--font-rounded);
-    padding: 12px 24px;
+    padding: 11px 24px 14px;
     margin-top: 12px;
     cursor: pointer;
     text-shadow: var(--text-shadow);
@@ -4443,7 +4454,7 @@
 .chat-private-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; margin-top: 6px; }
 .chat-private-picker[hidden] { display: none; }
 .chat-private-picker input { min-width: 0; min-height: 40px; padding: 7px; border: 1px solid #73667c; border-radius: 6px; background: #29252d; color: #fff; font-size: 14px; }
-.chat-private-picker > button { min-height: 40px; margin: 0; font-size: 14px; border-color: #18371b; background: linear-gradient(#63ad5c, #347536); box-shadow: 0 3px 0 #18371b; }
+.chat-private-picker > button { min-height: 40px; margin: 0; font-size: 14px; border-color: var(--ui-outline); background: #468c48; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
 /* Player search: the recipient field in private chat and the leaderboard's magnifier. Names come from one load and filter as they are typed. */
 .player-search { position: relative; min-width: 0; }
 .player-search-field { position: relative; display: flex; align-items: center; min-width: 0; }
@@ -4499,7 +4510,7 @@
 .chat-guild-invite { display: grid; gap: 8px; padding: 10px; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; background: rgba(0,0,0,.38); }
 .chat-guild-invite p { margin: 0; color: #fff; font: 800 14px/1.3 var(--font-rounded); -webkit-text-stroke: 0; text-shadow: none; }
 .chat-guild-invite-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.chat-guild-invite-actions button { min-height: 40px; margin: 0; padding: 0 10px; border: 2px solid var(--ui-outline); border-radius: 8px; background: #3a3a3a; box-shadow: 0 3px 0 var(--ui-outline); color: #fff; font: 900 14px/1 var(--font-rounded); -webkit-text-stroke: 0; text-shadow: none; }
+.chat-guild-invite-actions button { min-height: 40px; margin: 0; padding: 0 10px 3px; border: 2px solid var(--ui-outline); border-radius: 9px; background: #3a3d40; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); color: #fff; font: 900 14px/1 var(--font-rounded); -webkit-text-stroke: 0; text-shadow: none; }
 .chat-guild-invite-actions button.is-primary { border-color: #18371b; background: linear-gradient(#63ad5c, #347536); box-shadow: 0 3px 0 #18371b; -webkit-text-stroke: initial; text-shadow: initial; }
 .chat-guild-invite-actions button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ui-outline); }
 .chat-guild-invite-actions button:disabled { opacity: .6; }
@@ -4980,12 +4991,12 @@ button.chat-bubble-reaction:hover { border-color: #fff; background: rgba(255,255
 .game-confirm-detail[data-detail-kind="after"] { --confirm-detail-color: #72ef58; }
 .game-confirm-actions { display: flex; justify-content: center; gap: 10px; margin: 16px 0 0; }
 .game-confirm-actions .window-back-button { width: auto; min-width: 104px; flex: 0 1 auto; margin: 0; }
-.game-confirm-cancel { border-color: #2d2d2d; background: linear-gradient(#5d6a61, #3e3e3e); box-shadow: 0 3px 0 #252525; }
+.game-confirm-cancel { border-color: var(--ui-outline); background: #3a3d40; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
 /* The Back-button shape sets display, which would show a hidden Cancel as a blank button. */
 .game-confirm-actions [hidden] { display: none; }
 /* Going ahead is green; only a dangerous confirm turns it red, below. */
-.game-confirm-accept { border-color: #18371b; background: linear-gradient(#63ad5c, #347536); box-shadow: 0 3px 0 #18371b; }
-.game-confirm-modal.is-danger .game-confirm-accept { border-color: #4a1414; background: linear-gradient(#d9544a, #8f2b25); box-shadow: 0 3px 0 #3d1512; }
+.game-confirm-accept { border-color: var(--ui-outline); background: #468c48; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
+.game-confirm-modal.is-danger .game-confirm-accept { border-color: var(--ui-outline); background: #a84246; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
 
 .dev-offline-progress { flex-wrap: wrap; gap: 8px; }
 .dev-offline-progress-actions { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }

@@ -29,10 +29,15 @@ export const PRESTIGE_PERKS = {
   weaponCards: { title: "Weapon Card Slots", perRank: 1, detail: "One more active weapon card in the Cards tab." },
   helmetCards: { title: "Helmet Card Slots", perRank: 1, detail: "One more active helmet card in the Cards tab." },
   armorCards: { title: "Armor Card Slots", perRank: 1, detail: "One more active armor card in the Cards tab." },
+  keepProgress: { title: "Keep Stats & Maps", perRank: 1,
+    detail: "Prestiging keeps your stats, map unlocks, Endless stage, and location instead of resetting them." },
 } as const;
 
 /** The card slot perks stop at three ranks: four active cards of a type. */
 export const CARD_SLOT_PERK_MAX_RANK = 3;
+/** Keep Stats & Maps is a single 10-point unlock. */
+export const KEEP_PROGRESS_PERK_MAX_RANK = 1;
+export const KEEP_PROGRESS_PERK_COST = 10;
 const CARD_SLOT_PERK_IDS: ReadonlySet<string> = new Set(["weaponCards", "helmetCards", "armorCards"]);
 
 /**
@@ -81,8 +86,19 @@ export const REFLECT_RANKS_PER_CHALLENGE = 1;
  */
 export function prestigePerkMaxRank(perk: PrestigePerkId, challengesWon = PRESTIGE_CHALLENGE_LIMIT) {
   const wins = Math.max(0, Math.min(PRESTIGE_CHALLENGE_LIMIT, Math.floor(Number.isFinite(challengesWon) ? challengesWon : 0)));
+  if (perk === "keepProgress") return KEEP_PROGRESS_PERK_MAX_RANK;
   if (CARD_SLOT_PERK_IDS.has(perk)) return CARD_SLOT_PERK_MAX_RANK;
   return PRESTIGE_PERK_MAX_RANK + (perk === "riposte" ? wins * REFLECT_RANKS_PER_CHALLENGE : 0);
+}
+
+/** How many prestige perk points one rank of `perk` costs. */
+export function prestigePerkCost(perk: PrestigePerkId) {
+  return perk === "keepProgress" ? KEEP_PROGRESS_PERK_COST : 1;
+}
+
+/** Total prestige perk points invested across all ranks. */
+export function prestigePerkPointsSpent(ranks: Partial<PrestigePerkRanks> | null | undefined) {
+  return PRESTIGE_PERK_IDS.reduce((sum, perk) => sum + prestigePerkRank(ranks, perk) * prestigePerkCost(perk), 0);
 }
 
 export function isPrestigePerkId(value: string): value is PrestigePerkId {
@@ -124,6 +140,7 @@ export function prestigePerkEffectLabel(perk: PrestigePerkId, rank: number) {
     const slots = 1 + prestigePerkRank(ranks, perk);
     return `${slots} active ${perk === "weaponCards" ? "weapon" : perk === "helmetCards" ? "helmet" : "armor"} card${slots === 1 ? "" : "s"}`;
   }
+  if (perk === "keepProgress") return "Prestiging keeps stats & maps";
   return `${chance} chance to reflect a hit`;
 }
 

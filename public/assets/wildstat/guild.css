@@ -10,10 +10,12 @@
 .guild-header, .guild-tabs, .guild-content { width: min(100%, var(--window-content-max-width)); min-width: 0; margin-inline: auto; }
 .guild-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; min-height: 36px; flex-shrink: 0; }
 .guild-heading { min-width: 0; color: var(--guild-muted); font-size: 12px; }
-.guild-window .guild-button { min-height: 44px; margin: 0; padding: 8px 12px; border: 2px solid #ffffff2b; border-radius: 8px; background: linear-gradient(#2d2d2d, #1b1b1b); box-shadow: inset 0 -3px 0 #0004; color: #fff; font: 900 11px/1.25 var(--font-rounded); cursor: pointer; }
-.guild-window .guild-button:hover:not(:disabled) { border-color: var(--guild-accent); }
-.guild-window .guild-button--primary { background: linear-gradient(#4b9952, #286737); border-color: #193922; }
-.guild-window .guild-button--quiet, .guild-window .guild-button--danger, .guild-window .guild-button--icon { background: transparent; border-color: transparent; box-shadow: none; }
+.guild-window .guild-button { min-height: 44px; margin: 0; padding: 7px 12px 10px; border: 2px solid var(--ui-outline, #0f0f0f); border-radius: 9px; background: #3a3d40; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); color: #fff; font: 900 11px/1.25 var(--font-rounded); cursor: pointer; }
+.guild-window .guild-button:active:not(:disabled) { padding: 10px 12px 7px; box-shadow: inset 0 2px 0 rgba(0,0,0,.35); }
+.guild-window .guild-button:hover:not(:disabled) { filter: brightness(1.06); }
+.guild-window .guild-button--primary { background: #468c48; border-color: var(--ui-outline, #0f0f0f); }
+.guild-window .guild-button--quiet, .guild-window .guild-button--danger, .guild-window .guild-button--icon { padding: 8px 12px; background: transparent; border-color: transparent; box-shadow: none; }
+.guild-window .guild-button--quiet:active:not(:disabled), .guild-window .guild-button--danger:active:not(:disabled), .guild-window .guild-button--icon:active:not(:disabled) { padding: 8px 12px; box-shadow: none; }
 .guild-window .guild-button--quiet { color: var(--guild-muted); }
 .guild-window .guild-button--danger { color: #efaaa4; }
 .guild-window .guild-button--icon { width: 44px; flex: 0 0 44px; padding: 0; font-size: 22px; }
@@ -320,19 +322,19 @@ body.guild-overlay-open #profileIconPicker { z-index: 14; }
 
 .guild-bonus-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .guild-window .guild-bonus-chip { min-height: 48px; padding: 7px 10px; display: grid; gap: 2px; text-align: left; }
-.guild-window .guild-bonus-chip.is-active { border-color: #fff; background: linear-gradient(#3b3b3b, #242424); color: #fff; opacity: 1; }
+.guild-window .guild-bonus-chip.is-active { border-color: #fff; background: #3a3d40; color: #fff; opacity: 1; }
 .guild-bonus-chip strong { font-size: 12px; line-height: 1.15; }
 .guild-bonus-chip small { color: var(--guild-muted); font-size: 10px; font-weight: 700; line-height: 1.25; }
 
 /* Phase 4: Formation Role Override, Live Formation Board & Sandbox (matte charcoal; white = active). */
 .guild-role-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .guild-window .guild-role-chip { min-height: 36px; padding: 5px 6px; font-size: 11px; }
-.guild-window .guild-role-chip.is-active { border-color: #fff; background: linear-gradient(#3b3b3b, #242424); color: #fff; }
+.guild-window .guild-role-chip.is-active { border-color: #fff; background: #3a3d40; color: #fff; }
 
 .guild-formation-head { align-items: center; margin-top: 2px; margin-bottom: 10px; }
 .guild-formation-mode { display: inline-flex; gap: 5px; }
 .guild-window .guild-formation-mode-btn { min-height: 30px; padding: 4px 8px; font-size: 10px; }
-.guild-window .guild-formation-mode-btn.is-active { border-color: #fff; background: linear-gradient(#3b3b3b, #242424); color: #fff; }
+.guild-window .guild-formation-mode-btn.is-active { border-color: #fff; background: #3a3d40; color: #fff; }
 
 .guild-formation-board { position: relative; width: 100%; aspect-ratio: 16 / 10; border: 2px solid #0d1610; border-radius: 8px; background: #171c19; overflow: hidden; margin-bottom: 8px; }
 .guild-formation-midline { position: absolute; top: 8%; bottom: 8%; left: 50%; width: 1px; background: #ffffff1f; }
@@ -350,7 +352,7 @@ body.guild-overlay-open #profileIconPicker { z-index: 14; }
 .guild-formation-summary { margin: 0 0 10px; font-size: 11px; color: var(--guild-muted); }
 .guild-formation-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
 .guild-window .guild-formation-chip { min-height: 38px; padding: 6px 8px; font-size: 11px; }
-.guild-window .guild-formation-chip.is-active { border-color: #fff; background: linear-gradient(#3b3b3b, #242424); color: #fff; }
+.guild-window .guild-formation-chip.is-active { border-color: #fff; background: #3a3d40; color: #fff; }
 
 .guild-formation-cta { display: flex; gap: 8px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--guild-line); }
 .guild-formation-cta .guild-button { flex: 1; }
@@ -358,4 +360,4 @@ body.guild-overlay-open #profileIconPicker { z-index: 14; }
 .guild-formation-enemy-group { display: grid; gap: 6px; }
 .guild-formation-enemy-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .guild-window .guild-formation-enemy-chip { min-height: 34px; padding: 4px 6px; font-size: 10px; }
-.guild-window .guild-formation-enemy-chip.is-active { border-color: #fff; background: linear-gradient(#3b3b3b, #242424); color: #fff; }
+.guild-window .guild-formation-enemy-chip.is-active { border-color: #fff; background: #3a3d40; color: #fff; }

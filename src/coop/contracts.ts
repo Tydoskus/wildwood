@@ -128,6 +128,7 @@ export type PlayerPrestigePerks = {
   weaponCards?: number;
   helmetCards?: number;
   armorCards?: number;
+  keepProgress?: number;
 };
 
 export type SlotUpgradeQueue = 1 | 2 | 3;

@@ -499,9 +499,12 @@ export function installGameShell(doc: Document = document) {
         <small>Report bugs with /bug in chat. For player concerns, use Report or Block on their profile.</small>
       </div>`);
   }
-  // Settings opens above the profile, outside the toolbar’s lower stacking context.
-  const settingsPanel = doc.getElementById("settingsPanel");
-  if (settingsPanel && settingsPanel.parentElement !== doc.body) doc.body.append(settingsPanel);
+  // Fullscreen panels open outside the toolbar’s lower stacking context (z-index: 7 inside #hud),
+  // so #pickupLog and #itemDropReveal never paint over Settings, Inventory, or Slot Upgrades.
+  for (const id of ["settingsPanel", "inventoryPanel", "slotUpgradesPanel"]) {
+    const panel = doc.getElementById(id);
+    if (panel && panel.parentElement !== doc.body) doc.body.append(panel);
+  }
   installFeedbackControls(doc);
   if (!doc.getElementById("questTrackerToggle")) {
     doc.getElementById("statTrackerToggle")?.closest(".setting-row")?.insertAdjacentHTML("afterend", `

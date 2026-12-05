@@ -231,6 +231,7 @@ export function createChatRowElement(params: {
         active: activeReactions,
         onToggle: interactiveReactions ? reaction => onToggleReaction(actionTarget, reaction) : undefined,
       });
+      if (text.classList.contains("has-reactions")) line.classList.add("has-reactions");
     }
     text.classList.add("is-actionable");
     text.setAttribute("role", "button");

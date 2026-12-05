@@ -151,7 +151,7 @@ export function createTownRuntime(deps: {
       capacity: bagSlotCapacity(current.inventorySlotsUnlocked?.() ?? 0, current.research?.().inventorySlots ?? 0),
     };
   };
-  const guildPondLevel = () => isGuildHallMap(deps.currentMapId()) && !guildHallShown.indoors ? guildHallShown.pond : 0;
+  const guildPondLevel = () => isGuildHallMap(deps.currentMapId()) && !guildHallShown.indoors && !guildHallShown.isVisitor ? guildHallShown.pond : 0;
   const mining = createMiningRuntime({ source, player: deps.player, message: deps.message, logPickup: deps.logPickup, burst: deps.burst, bag });
   const woodcutting = createWoodcuttingRuntime({ source, player: deps.player, message: deps.message, logPickup: deps.logPickup, burst: deps.burst, bag });
   const fishing = createFishingRuntime({ source, equipment: deps.inventory, player: deps.player, message: deps.message, logPickup: deps.logPickup, burst: deps.burst, bag, guildPondLevel, clearInput: deps.clearInput });

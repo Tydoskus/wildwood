@@ -8,7 +8,7 @@ import { SenderError } from "spacetimedb/server";
 import { researchStatRewardMultiplier } from "../../shared/research";
 import { playerPowerForStats } from "../../shared/player-power";
 import { PRESTIGE_CAP_HINT, PRESTIGE_PERK_POINTS_PER_LEVEL, prestigeCapped, prestigeCampaignTarget, prestigeCampaignComplete, prestigeEndlessRequirement, prestigeStatMultiplier, prestigeUnlocked } from "../../shared/prestige";
-import { PRESTIGE_PERK_IDS, isPrestigePerkId, playerAttackCap, prestigePerkMaxRank, type PrestigePerkRanks } from "../../shared/prestige-perks";
+import { PRESTIGE_PERK_IDS, isPrestigePerkId, playerAttackCap, prestigePerkCost, prestigePerkMaxRank, prestigePerkPointsSpent, prestigePerkRank, type PrestigePerkRanks } from "../../shared/prestige-perks";
 import { readPlayerProgress } from "./wide-stats";
 import { activeCardTotalsFor } from "./active-cards";
 import { cardStatFactors, cardStatGainFactor, type CardTotals } from "../../shared/card-effects";
@@ -88,10 +88,12 @@ export function storedPrestigePerkRanks(ctx: any, identity: any): PrestigePerkRa
   const row = ctx.db.playerPrestigePerk.identity.find(identity);
   const expansion = ctx.db.playerPrestigeExpansionPerk.identity.find(identity);
   const cards = ctx.db.playerPrestigeCardPerk?.identity.find(identity);
+  const utility = ctx.db.playerPrestigeUtilityPerk?.identity.find(identity);
   return { keenEdge: row?.keenEdge ?? 0, doubleStrike: row?.doubleStrike ?? 0, splitShot: row?.splitShot ?? 0, riposte: row?.riposte ?? 0,
     bossSlayer: expansion?.bossSlayer ?? 0, secondWind: expansion?.secondWind ?? 0, longShot: expansion?.longShot ?? 0, fleetFoot: expansion?.fleetFoot ?? 0,
     quickDraw: expansion?.quickDraw ?? 0,
-    weaponCards: cards?.weaponCards ?? 0, helmetCards: cards?.helmetCards ?? 0, armorCards: cards?.armorCards ?? 0 };
+    weaponCards: cards?.weaponCards ?? 0, helmetCards: cards?.helmetCards ?? 0, armorCards: cards?.armorCards ?? 0,
+    keepProgress: utility?.keepProgress ?? 0 };
 }
 
 /** Preserve the original public row's wire shape; expansion ranks live beside it. */
@@ -106,6 +108,13 @@ export function writePrestigePerkRanks(ctx: any, identity: any, ranks: PrestigeP
   if (!cards.weaponCards && !cards.helmetCards && !cards.armorCards) { if (cardRow) ctx.db.playerPrestigeCardPerk.identity.delete(identity); }
   else if (cardRow) ctx.db.playerPrestigeCardPerk.identity.update(cards);
   else ctx.db.playerPrestigeCardPerk.insert(cards);
+  if (ctx.db.playerPrestigeUtilityPerk) {
+    const utility = { identity, keepProgress: ranks.keepProgress ?? 0 };
+    const utilityRow = ctx.db.playerPrestigeUtilityPerk.identity.find(identity);
+    if (!utility.keepProgress) { if (utilityRow) ctx.db.playerPrestigeUtilityPerk.identity.delete(identity); }
+    else if (utilityRow) ctx.db.playerPrestigeUtilityPerk.identity.update(utility);
+    else ctx.db.playerPrestigeUtilityPerk.insert(utility);
+  }
 }
 
 /**
@@ -181,23 +190,29 @@ export function createPrestige(deps: PrestigeDeps) {
     if (current) ctx.db.playerPrestige.identity.update(next); else ctx.db.playerPrestige.insert(next);
     startRunTiming(ctx, ctx.sender, next.level);
     recordPrestige(ctx);
-    resetProgressToDefaults(ctx, activePlayer, { research: true, lifetimeKills: true, slotTiers: true, items: true });
+    const skipReset = prestigePerkRank(prestigePerkRanks(ctx, ctx.sender), "keepProgress") > 0;
+    if (!skipReset) {
+      resetProgressToDefaults(ctx, activePlayer, { research: true, lifetimeKills: true, slotTiers: true, items: true });
+    }
     return next;
   }
 
-  /** Spend one banked point on one rank; unspent points have no gameplay cap. */
+  /** Spend banked points on one rank; unspent points have no gameplay cap. */
   function spendPerkPoint(ctx: any, perk: string) {
     const activePlayer = requireControllingPlayer(ctx);
     if (challengeActive(ctx, ctx.sender)) throw new SenderError("Finish or abandon the prestige challenge before spending perk points.");
     if (!isPrestigePerkId(perk)) throw new SenderError("Unknown prestige perk.");
     const current = ctx.db.playerPrestige.identity.find(ctx.sender);
-    if (!current || current.perkPoints < 1) throw new SenderError("No perk points to spend.");
+    const cost = prestigePerkCost(perk);
+    if (!current || current.perkPoints < cost) {
+      throw new SenderError(cost > 1 ? `Requires ${cost} perk points.` : "No perk points to spend.");
+    }
     const ranks = storedPrestigePerkRanks(ctx, ctx.sender);
     if (ranks[perk] >= prestigePerkMaxRank(perk, ctx.db.playerPrestigeChallenge.identity.find(ctx.sender)?.completed ?? 0)) {
       throw new SenderError(perk === "riposte" ? "Reflect is at its cap. Each Reflect Only win raises it by one." : "That perk is already at its highest rank.");
     }
     writeRanksKeepingAttackRating(ctx, ctx.sender, ranks, { ...ranks, [perk]: ranks[perk] + 1 });
-    ctx.db.playerPrestige.identity.update({ ...current, perkPoints: current.perkPoints - 1 });
+    ctx.db.playerPrestige.identity.update({ ...current, perkPoints: current.perkPoints - cost });
     deps.refreshPerkEffects(ctx, activePlayer);
   }
 
@@ -213,7 +228,7 @@ export function createPrestige(deps: PrestigeDeps) {
     if (challengeActive(ctx, ctx.sender)) throw new SenderError("Finish or abandon the prestige challenge before respeccing.");
     const current = ctx.db.playerPrestige.identity.find(ctx.sender);
     const ranks = storedPrestigePerkRanks(ctx, ctx.sender);
-    const spent = PRESTIGE_PERK_IDS.reduce((sum, perk) => sum + ranks[perk], 0);
+    const spent = prestigePerkPointsSpent(ranks);
     if (!current || spent < 1) throw new SenderError("No perk points to respec.");
     writeRanksKeepingAttackRating(ctx, ctx.sender, ranks, Object.fromEntries(PRESTIGE_PERK_IDS.map(perk => [perk, 0])) as PrestigePerkRanks);
     ctx.db.playerPrestige.identity.update({ ...current, perkPoints: current.perkPoints + spent });

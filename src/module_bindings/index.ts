@@ -432,6 +432,7 @@ import PlayerPrestigeChallengeRow from "./player_prestige_challenge_table";
 import PlayerPrestigeChallengeParkedRow from "./player_prestige_challenge_parked_table";
 import PlayerPrestigeExpansionPerkRow from "./player_prestige_expansion_perk_table";
 import PlayerPrestigePerkRow from "./player_prestige_perk_table";
+import PlayerPrestigeUtilityPerkRow from "./player_prestige_utility_perk_table";
 import PlayerProfileRow from "./player_profile_table";
 import PlayerProfileSnapshotRow from "./player_profile_snapshot_table";
 import PlayerProgressRow from "./player_progress_table";
@@ -1164,6 +1165,17 @@ const tablesSchema = __schema({
       { name: 'player_prestige_perk_identity_key', constraint: 'unique', columns: ['identity'] },
     ],
   }, PlayerPrestigePerkRow),
+  playerPrestigeUtilityPerk: __table({
+    name: 'player_prestige_utility_perk',
+    indexes: [
+      { accessor: 'identity', name: 'player_prestige_utility_perk_identity_idx_btree', algorithm: 'btree', columns: [
+        'identity',
+      ] },
+    ],
+    constraints: [
+      { name: 'player_prestige_utility_perk_identity_key', constraint: 'unique', columns: ['identity'] },
+    ],
+  }, PlayerPrestigeUtilityPerkRow),
   playerProfile: __table({
     name: 'player_profile',
     indexes: [

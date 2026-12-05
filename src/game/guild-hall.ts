@@ -1,4 +1,4 @@
-import { GUILD_HALL_POND, GUILD_HALL_WORLD, guildHallPondSolid, type GuildHallLevels, type GuildHallPart } from "../../shared/guild-hall";
+import { GUILD_HALL_POND, GUILD_HALL_WORLD, guildHallPondSolid, guildHallStockpilesSolid, type GuildHallLevels, type GuildHallPart } from "../../shared/guild-hall";
 import scene from "./guild-hall-scene.json";
 import type { SoulSolid } from "./town-village";
 import type { WorldDecor } from "./world";
@@ -48,8 +48,17 @@ export const guildHallDoorState = { open: false };
  * The hall's badge (its index in GUILD_EMBLEMS, -1 until the guild is known), seats, and whether the player is
  * indoors now: set by the runtime, drawn by the renderer.
  */
-export const guildHallShown: { emblem: number; size: number; pond: number; seats: readonly GuildHallSeat[]; indoors: boolean } = {
-  emblem: -1, size: 0, pond: 0, seats: [], indoors: false,
+export const guildHallShown: {
+  emblem: number;
+  size: number;
+  pond: number;
+  seats: readonly GuildHallSeat[];
+  indoors: boolean;
+  isVisitor: boolean;
+  supplies: { food: number; ore: number; wood: number; goal: number };
+} = {
+  emblem: -1, size: 0, pond: 0, seats: [], indoors: false, isVisitor: false,
+  supplies: { food: 0, ore: 0, wood: 0, goal: 100 },
 };
 /**
  * How close a standing player's feet must be to a seat to be sitting in it. Sitting is drawn, never moved: every
@@ -126,9 +135,11 @@ function solid(flat: readonly number[]): SoulSolid {
 }
 const SOLIDS = (scene.solids as { points: number[]; when?: Condition }[]).map(entry => ({ when: entry.when, solid: solid(entry.points) }));
 const POND_SOLID: SoulSolid = guildHallPondSolid();
-/** What nobody walks through at these levels: the building, trees, walls, pond and furniture. */
+const STOCKPILES_SOLID: SoulSolid = guildHallStockpilesSolid();
+/** What nobody walks through at these levels: the building, trees, walls, pond, stockpiles and furniture. */
 export const guildHallSolids = (levels: GuildHallLevels) => [
   ...SOLIDS.filter(entry => shownAt(levels, entry.when)).map(entry => entry.solid),
+  STOCKPILES_SOLID,
   ...(levels.pond >= 1 ? [POND_SOLID] : []),
 ];
 

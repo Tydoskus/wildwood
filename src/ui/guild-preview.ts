@@ -11,6 +11,7 @@ export function createGuildPreview(options: {
   document: Document;
   load: (id: string) => Promise<GuildPreview>;
   openPlayer: (identity: string, name: string) => void;
+  visitHall?: (guildId: string) => void;
 }) {
   const doc = options.document;
   const root = doc.createElement('div'); root.className = 'guild-overlay guild-overlay--overview'; root.hidden = true;
@@ -70,6 +71,14 @@ export function createGuildPreview(options: {
       const powerIcon = doc.createElement('img'); powerIcon.className = 'power-icon';
       powerIcon.src = 'assets/wildstat/icons/Icon_Battle_Candy_v2.webp'; powerIcon.alt = '';
       power.append(node('span', 'Power:'), node('span', amount, 'power-value'), powerIcon); body.append(power);
+      if (options.visitHall) {
+        const visit = doc.createElement('button');
+        visit.type = 'button';
+        visit.className = 'guild-button guild-button--primary guild-hall-button';
+        visit.textContent = 'Visit Hall';
+        visit.addEventListener('click', () => { close(); options.visitHall?.(guild.id); });
+        body.append(visit);
+      }
       const leadership = node('section', '', 'guild-leadership'); leadership.setAttribute('aria-label', 'Guild leadership');
       const offices = node('div', '', 'guild-offices');
       for (const [role, identity] of [['President', guild.leader], ['Vice President', guild.vicePresident], ['Captain', guild.captain], ['Steward', guild.steward]] as const) {

@@ -167,6 +167,13 @@ export function guildSuppliesViewFor(ctx: Ctx, identity: Identity, guildId: bigi
     || b.held - a.held
     || b.points - a.points
     || a.oreId.localeCompare(b.oreId));
+  // Cap per category (4 food, 4 ore, 4 wood) so holding many fish kinds never crowds out ore or wood.
+  const perKind: Record<GuildSupplyKind, number> = { food: 0, ore: 0, wood: 0 };
+  const selectedOptions = bagOptions.filter(option => {
+    if (perKind[option.kind] >= 4) return false;
+    perKind[option.kind] += 1;
+    return true;
+  });
   return {
     week,
     food: Math.min(GUILD_SUPPLY_GOAL, totals.food),
@@ -178,7 +185,7 @@ export function guildSuppliesViewFor(ctx: Ctx, identity: Identity, guildId: bigi
     armorBonusPct: bonus.armorPct,
     dailySealsEarned,
     dailySealsCap: GUILD_SUPPLY_DAILY_SEALS_CAP,
-    bagOptions: bagOptions.slice(0, 12),
+    bagOptions: selectedOptions,
   };
 }
 
