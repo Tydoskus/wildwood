@@ -1,4 +1,9 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.15": [
+    "Guild Battles now use consistent battlefield move speeds (115 px/s base, 140 px/s for Daggers/Flankers) with a uniform formation march-in so armies clash at a readable battle pace regardless of overworld farm speed.",
+    "Guild Battle replays now run at native 60+ FPS with tick-speed pacing (clamped to 1/60s per frame) so heavy 20v20 battles slow smoothly instead of skipping or lagging.",
+    "Fixed Galaxy and Diamond Galaxy armor shader coordinates inside Guild Battle replays during camera pans and zooms.",
+  ],
   "0.922.14": [
     "Guild Shop Card Packs now play the full card reveal animation (rarity rays, art, name, and effects) immediately over the Guild Shop.",
     "Future-proofed Guild Battle replay detection and fixed a CI test so Combat v6 battles replay cleanly on live clients.",
@@ -4238,6 +4243,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.15": "2026-12-04",
   "0.922.14": "2026-12-04",
   "0.922.13": "2026-12-04",
   "0.922.12": "2026-12-04",

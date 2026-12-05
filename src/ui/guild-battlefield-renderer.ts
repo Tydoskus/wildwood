@@ -291,7 +291,8 @@ export function createGuildBattlefieldRenderer(
     const entering = entrance !== undefined && entranceTime !== undefined && entranceTime < entrance.duration;
     const actors = timeline.sample(time).map((actor, i) => {
       const position = project(stagger(actor, i));
-      const walkSpeed = (timeline.fighters[i].moveSpeed ?? GUILD_MOVE_SPEED) * pose.zoom;
+      const baseSpeed = timeline.version >= 6 ? 155 : (timeline.fighters[i].moveSpeed ?? GUILD_MOVE_SPEED);
+      const walkSpeed = baseSpeed * pose.zoom;
       const entry = entering ? guildEntrancePosition(entrance.arrivals[i], entranceTime, position, i < split ? 0 : 1, viewWidth, entrance.walking ? walkSpeed : undefined)
         : { ...position, visible: true, entering: false };
       return { ...actor, ...entry, moving: entry.entering || actor.moving };
@@ -307,8 +308,9 @@ export function createGuildBattlefieldRenderer(
         dpr: ratio,
         zoom: pose.zoom,
         time: entranceTime ?? time,
-        cameraX: pose.x,
-        cameraY: pose.y,
+        // Match the world top-left coordinate convention expected by WGSL shaders (e.g. Galaxy armor).
+        cameraX: pose.x - pose.screenCenterX / pose.zoom,
+        cameraY: pose.y - pose.screenCenterY / pose.zoom,
         tiles: [],
         sprites: ground.width > 0 ? [{
           source: ground,

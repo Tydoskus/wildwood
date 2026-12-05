@@ -55,7 +55,7 @@ export function buildGuildReplayTimeline(battle: GuildBattleResult) {
     }
   }
   const shots = attacks.flat().sort((a, b) => a.launch - b.launch);
-  return { fighters, frames, deaths, attacks, shots, damage, effects, ledger, sample };
+  return { version: battle.version, fighters, frames, deaths, attacks, shots, damage, effects, ledger, sample };
 }
 export type GuildReplayTimeline = ReturnType<typeof buildGuildReplayTimeline>;
 

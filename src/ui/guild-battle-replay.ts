@@ -66,9 +66,17 @@ export function createGuildBattleReplay(parent: HTMLElement, battle: GuildBattle
   function tick(timestamp: number) {
     request = 0;
     if (disposed || !playing || showingLedger || doc.hidden) { last = 0; return; }
-    if (!frameDeadlineReached(timestamp, nextFrameAt)) { schedule(); return; }
-    nextFrameAt = nextPresentationDeadline(timestamp, nextFrameAt, lowPerformanceMode() ? 30 : 60);
-    if (last) elapsed = Math.min(endTime, elapsed + Math.min(.25, (timestamp - last) / 1000) * rate);
+    const lowPerf = lowPerformanceMode();
+    if (lowPerf) {
+      if (!frameDeadlineReached(timestamp, nextFrameAt)) { schedule(); return; }
+      nextFrameAt = nextPresentationDeadline(timestamp, nextFrameAt, 30);
+    } else {
+      nextFrameAt = 0;
+    }
+    // Tick-speed simulation: aim for 60+ FPS (native 60/120/144Hz), and if heavy 20v20 frames run
+    // slower than 60fps, cap each step to 1/60s so combat slows down smoothly instead of skipping/lagging.
+    const maxStep = lowPerf ? 1 / 30 : 1 / 60;
+    if (last) elapsed = Math.min(endTime, elapsed + Math.min(maxStep, Math.max(0, (timestamp - last) / 1000)) * rate);
     last = timestamp;
     if (elapsed >= endTime) playing = false;
     draw();

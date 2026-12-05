@@ -4,6 +4,7 @@ import type { GuildReplayTimeline } from "./guild-replay-timeline";
 
 function makeTimeline(samples: (t: number) => { x: number; y: number; hp: number }[], deaths: number[]): GuildReplayTimeline {
   return {
+    version: 6,
     fighters: [],
     frames: [{ time: 0, actors: [] }, { time: 10, actors: [] }],
     shots: [],

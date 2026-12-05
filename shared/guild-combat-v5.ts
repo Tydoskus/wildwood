@@ -28,6 +28,9 @@ const STAFF_SECONDARY_SPLASH_SHARE = .5;
 const METEOR_SECONDARY_SHARE = 1;
 const WHIRLWIND_SECONDARY_SHARE = WHIRLWIND_DAMAGE_SHARE * 2;
 const BACKSTAB_FLANK_BONUS = 1.5;
+/** Fixed battlefield move speeds for Combat v6 so battles have crisp, readable pacing regardless of overworld farm speed. */
+const GUILD_V6_BASE_SPEED = 115;
+const GUILD_V6_FLANK_SPEED = 140;
 
 type DotState = { dps: number; until: number; source: number };
 type ActorRuntime = {
@@ -526,8 +529,11 @@ export function simulateGuildBattleV5(
       const dx = target.x - before.x, dy = target.y - before.y, distance = Math.hypot(dx, dy);
       const reach = member.range ?? 72;
       let moved = false;
+      const moveSpeed = isV6
+        ? (guildFighterRole(member) === "flank" ? GUILD_V6_FLANK_SPEED : GUILD_V6_BASE_SPEED)
+        : (member.moveSpeed ?? GUILD_MOVE_SPEED);
       if (distance > reach) {
-        const step = Math.min(distance - reach, (member.moveSpeed ?? GUILD_MOVE_SPEED) * slowFactor * STEP);
+        const step = Math.min(distance - reach, moveSpeed * slowFactor * STEP);
         if (step > 1e-6) {
           actor.x += dx / distance * step;
           actor.y += dy / distance * step;
