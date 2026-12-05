@@ -717,14 +717,17 @@ describe("The Guild Hall", () => {
     expect(await tab.until(() => at().mapId === TOWN_MAP_ID, 5_000)).toBe(true);
   });
 
-  it("only members get in; the door lets a member through only from where she could have walked; officers spend the fund, which quest points fill", () => {
+  it("visitors and members can enter an existing hall; the door lets someone through only from where she could have walked; officers spend the fund, which quest points fill", () => {
     const world = scenarioWorld();
     const [ann, bob, cara] = ["Ann", "Bob", "Cara"].map(name => world.join(name));
     const guildId = foundGuild(world, ann, "Rose", [bob]);
     const hall = guildHallMapId(guildId);
-    expect(cara.refusal("changeMap", { mapId: hall, x: 4050, y: 4050 })).not.toBeNull();
     expect(ann.refusal("changeMap", { mapId: guildHallMapId(guildId + 99n), x: 4050, y: 4050 })).not.toBeNull();
     giveQuestPoints(world, guildId, 50);
+    // Non-member Cara can visit Rose's hall, but cannot spend its fund.
+    cara.call("changeMap", { mapId: hall, x: 4050, y: 4050 });
+    expect(world.db.player.identity.find(cara.identity)?.mapId).toBe(hall);
+    expect(cara.refusal("upgradeGuildHall", { part: "lights" })).not.toBeNull();
     ann.call("changeMap", { mapId: hall, x: 4050, y: 4050 });
     expect(world.db.guildHall.guildId.find(guildId).fund).toBe(50);
     // The door from the arrival is a walk away: refused at once, through once she could have walked there.
