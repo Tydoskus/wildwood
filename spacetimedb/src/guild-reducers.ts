@@ -5,6 +5,8 @@ import type { createGuildService } from "./guild-service";
 import { GUILD_CREATION_MIN_POWER } from "../../shared/guilds";
 import { formatCompactNumber } from "../../shared/compact-number";
 import { readPlayerProgress } from "./wide-stats";
+import { isDatabaseOwnerIdentity, requireDeveloper } from "./session-guards";
+import { resetGuildDailyBattlesFor } from "./guild-coop";
 
 export function registerGuildReducers(spacetimedb: typeof spacetimedbType, deps: {
   guildService: ReturnType<typeof createGuildService>;
@@ -40,10 +42,14 @@ const kickGuildMember = spacetimedb.reducer({ identity: t.identity() }, (ctx, { 
 const challengeGuild = spacetimedb.reducer({ opponentGuildId: t.u64() }, (ctx, { opponentGuildId }) => { requireGuildPlayer(ctx); guildService.challenge(ctx, opponentGuildId); });
 const shareGuildBattle = spacetimedb.reducer({ battleId: t.string() }, (ctx, { battleId }) => { requireGuildPlayer(ctx); guildService.shareBattle(ctx, battleId); });
 const guildAdmission = spacetimedb.reducer({ action: t.string(), guildId: t.u64(), identity: t.identity(), note: t.string() }, (ctx, { action, guildId, identity, note }) => { requireGuildPlayer(ctx); guildService.admission(ctx, action, guildId, identity, note); });
+const devResetGuildDailyBattles = spacetimedb.reducer({ guildId: t.u64() }, (ctx, { guildId }) => {
+  if (!isDatabaseOwnerIdentity(ctx.sender)) requireDeveloper(ctx, "dev_reset_guild_daily_battles");
+  resetGuildDailyBattlesFor(ctx, guildId);
+});
 /** Both guilds' names and badges, for chat to show beside a battle a member shared. */
 const getGuildBattleBadges = spacetimedb.procedure({ reportKey: t.string() }, t.string(), (ctx, { reportKey }) => ctx.withTx(tx => {
   deps.requireGuildConnection(tx);
   return JSON.stringify(guildService.battleBadges(tx, reportKey));
 }));
-  return { createGuild, joinGuild, leaveGuild, transferGuildLeadership, setGuildVicePresident, setGuildOfficer, donateGuildSupply, skirmishGuild, setGuildWeeklyBonus, setGuildFormation, setGuildEmblem, setGuildWarSetup, buyGuildShopItem, claimGuildWeeklyReward, kickGuildMember, challengeGuild, guildAdmission, shareGuildBattle, getGuildBattleBadges };
+  return { createGuild, joinGuild, leaveGuild, transferGuildLeadership, setGuildVicePresident, setGuildOfficer, donateGuildSupply, skirmishGuild, setGuildWeeklyBonus, setGuildFormation, setGuildEmblem, setGuildWarSetup, buyGuildShopItem, claimGuildWeeklyReward, kickGuildMember, challengeGuild, guildAdmission, shareGuildBattle, devResetGuildDailyBattles, getGuildBattleBadges };
 }

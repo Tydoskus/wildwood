@@ -9,6 +9,7 @@ import { playerGold } from "./gold";
 import { playerCard } from "./gear-cards";
 import { playerMail } from "./dev-review-mail";
 import { createGuildService } from "./guild-service";
+import { resetGuildDailyBattlesFor } from "./guild-coop";
 import { guildHallBonusFor } from "./guild-hall-bonus";
 import { GUILD_DAY_MICROS } from "../../shared/guilds";
 import type { DuelFighter } from "../../shared/duel-combat";
@@ -230,8 +231,32 @@ describe("guild phase 3: officers, weekly supplies, daily skirmishes, weekly bon
 
     f.run(2, c => f.service.challenge(c, beta));
     const report = f.run(1, c => f.service.snapshot(c)).battles[0];
-    expect("version" in report.result && report.result.version).toBe(6);
+    expect("version" in report.result && report.result.version).toBe(7);
     expect("attackerFormation" in report.result && report.result.attackerFormation).toBe("crescent");
     expect("defenderFormation" in report.result && report.result.defenderFormation).toBe("box");
+  });
+
+  it("resets daily guild attacks, opponents, and skirmish locks for testing", () => {
+    const f = createFixture();
+    f.run(1, c => f.service.create(c, "ALPH"));
+    const alpha = BigInt(f.run(1, c => f.service.snapshot(c)).guild!.id);
+    f.run(10, c => f.service.create(c, "BETA"));
+    const beta = BigInt(f.run(10, c => f.service.snapshot(c)).guild!.id);
+    f.advanceDays(1);
+
+    f.run(1, c => f.service.challenge(c, beta));
+    f.run(1, c => f.service.skirmish(c, beta));
+    const before = f.run(1, c => f.service.snapshot(c)).guild!;
+    expect(before.attacksRemaining).toBe(2);
+    expect(before.skirmish?.usedToday).toBe(true);
+    expect(() => f.run(1, c => f.service.challenge(c, beta))).toThrow(/already challenged/i);
+    expect(() => f.run(1, c => f.service.skirmish(c, beta))).toThrow(/already completed/i);
+
+    f.run(1, c => resetGuildDailyBattlesFor(c, alpha));
+    const after = f.run(1, c => f.service.snapshot(c)).guild!;
+    expect(after.attacksRemaining).toBe(3);
+    expect(after.skirmish?.usedToday).toBe(false);
+    expect(() => f.run(1, c => f.service.challenge(c, beta))).not.toThrow();
+    expect(() => f.run(1, c => f.service.skirmish(c, beta))).not.toThrow();
   });
 });

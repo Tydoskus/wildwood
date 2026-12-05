@@ -729,8 +729,9 @@ export function createGuildPanel(options: Options) {
     if (!root.hidden && session !== options.sessionKey()) close();
   }
   function render() {
-    replay?.dispose(); replay = undefined;
-    crossingView?.dispose(); crossingView = undefined;
+    const wasReplay = Boolean(replay);
+    try { replay?.dispose(); } finally { replay = undefined; }
+    try { crossingView?.dispose(); } finally { crossingView = undefined; }
     dialog.classList.toggle("guild-window--replay", Boolean(activeReplay));
     root.classList.toggle("guild-overlay--replay", Boolean(activeReplay));
     const active = doc.activeElement as HTMLElement | null;
@@ -754,7 +755,7 @@ export function createGuildPanel(options: Options) {
     }
     if (isWholeGuildBattle(activeReplay?.result)) {
       const battle = activeReplay!;
-      replay = createGuildBattleReplay(dialog, battle.result as import("../../shared/guild-combat").GuildBattleResult, [battle.attacker, battle.defender], options.replayAssets, backFromReplay, options.lowPerformanceMode);
+      replay = createGuildBattleReplay(dialog, battle.result as import("../../shared/guild-combat").GuildBattleResult, [battle.attacker, battle.defender], options.replayAssets, backFromReplay, options.lowPerformanceMode, snapshot?.identity);
       dialog.querySelector("h3")!.id = "guildTitle";
       return;
     }
@@ -800,6 +801,14 @@ export function createGuildPanel(options: Options) {
     if (wasInside && !root.hidden) {
       const restored = [...dialog.querySelectorAll<HTMLElement>("[data-focus-key]")].find(node => node.dataset.focusKey === focusKey && !(node as HTMLButtonElement).disabled);
       (restored ?? dialog).focus();
+    }
+    if (wasReplay && !activeReplay && !root.hidden) {
+      // Nudge the compositor to repaint immediately after detaching a fullscreen WebGPU replay canvas.
+      const view = doc.defaultView;
+      if (view?.requestAnimationFrame) {
+        root.style.opacity = "0.999";
+        view.requestAnimationFrame(() => { root.style.opacity = ""; });
+      }
     }
   }
   function close() {

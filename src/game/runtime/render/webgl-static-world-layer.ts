@@ -409,7 +409,7 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
   // The world sprites (sprite-recorder.ts), drawn over everything else on this layer.
   const spritePass = createWebGLSpritePass(gl, (vertex, fragment) => createProgram(gl, vertex, fragment), (...slots) => useAttributes(...slots));
   const attributeSlots = [...new Set([position, spritePosition, spriteTexturePosition, colorPosition, colorValue, ...(spritePass?.slots ?? [])])];
-  if (spritePass) (window as unknown as { __worldSpriteTextures?: unknown }).__worldSpriteTextures = spritePass.stats;
+  if (!isolated && spritePass) (window as unknown as { __worldSpriteTextures?: unknown }).__worldSpriteTextures = spritePass.stats;
   const spritePaths = Boolean(spritePass) && (gl.getContextAttributes()?.stencil ?? false) && gl.getParameter(gl.STENCIL_BITS) >= 8;
 
   function useAttributes(...slots: number[]) {
@@ -674,11 +674,13 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
     }
   }
 
+  let destroyed = false;
   canvas.addEventListener("webglcontextlost", (event) => {
+    if (destroyed) return;
     event.preventDefault();
     loseContext();
   });
-  canvas.addEventListener("webglcontextrestored", () => reset("restored"));
+  canvas.addEventListener("webglcontextrestored", () => { if (!destroyed) reset("restored"); });
   if (!isolated) {
     document.body.classList.add("has-webgl-world");
     document.documentElement.dataset.worldRenderer = "webgl";
@@ -695,7 +697,20 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
     renderer: "webgl",
     lost: () => lost,
     // Hands the world back to the 2D canvas before it goes, as a failure does.
-    destroy: () => { disable(); canvas.remove(); },
+    destroy: () => {
+      if (destroyed) return;
+      destroyed = true;
+      disable();
+      canvas.remove();
+      if (isolated && !gl.isContextLost()) {
+        const lose = gl.getExtension("WEBGL_lose_context");
+        if (lose) {
+          const release = () => { try { lose.loseContext(); } catch { /* ignore */ } };
+          if (typeof setTimeout === "function") setTimeout(release, 0);
+          else release();
+        }
+      }
+    },
     overlay,
   };
 }

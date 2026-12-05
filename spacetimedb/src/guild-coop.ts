@@ -464,3 +464,37 @@ export function mergeGuildCoopAccount(ctx: Ctx, guest: Identity, accountIdentity
     }
   }
 }
+
+/** Developer/owner helper: clears today's guild battle attack counters, challenged opponents, and daily skirmish locks. Pass guildId=0n to reset every guild. */
+export function resetGuildDailyBattlesFor(ctx: Ctx, guildId: bigint) {
+  const all = guildId === 0n;
+  const guilds = all ? [...ctx.db.guild.iter()] : [ctx.db.guild.id.find(guildId)].filter(Boolean);
+  for (const guild of guilds) {
+    ctx.db.guild.id.update({ ...guild, attacks: 0, opponents: "[]" });
+    if (ctx.db.guildSkirmishDay) {
+      for (const row of [...ctx.db.guildSkirmishDay.guildId.filter(guild.id)]) {
+        if (row.scoreEarned !== 0) ctx.db.guildSkirmishDay.key.update({ ...row, scoreEarned: 0 });
+      }
+    }
+    for (const member of [...ctx.db.guildMember.guildId.filter(guild.id)]) {
+      const account = ctx.db.guildAccount?.identity.find(member.identity);
+      if (account && (account.lastAttackDay !== 0 || account.attackGuild !== 0n)) {
+        ctx.db.guildAccount.identity.update({ ...account, lastAttackDay: 0, attackGuild: 0n });
+      }
+      const skirmish = ctx.db.playerGuildSkirmish?.identity.find(member.identity);
+      if (skirmish && skirmish.day !== 0) {
+        ctx.db.playerGuildSkirmish.identity.update({ ...skirmish, day: 0 });
+      }
+    }
+  }
+  if (all) {
+    for (const account of [...(ctx.db.guildAccount?.iter() ?? [])]) {
+      if (account.lastAttackDay !== 0 || account.attackGuild !== 0n) {
+        ctx.db.guildAccount.identity.update({ ...account, lastAttackDay: 0, attackGuild: 0n });
+      }
+    }
+    for (const skirmish of [...(ctx.db.playerGuildSkirmish?.iter() ?? [])]) {
+      if (skirmish.day !== 0) ctx.db.playerGuildSkirmish.identity.update({ ...skirmish, day: 0 });
+    }
+  }
+}

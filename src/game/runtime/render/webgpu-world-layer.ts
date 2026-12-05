@@ -283,7 +283,7 @@ export async function initializeWebGPUWorldLayer(
   let lost = false;
   let pending: PendingFrame | null = null;
 
-  if (spritePass) {
+  if (!isolated && spritePass) {
     (window as unknown as { __worldSpriteTextures?: unknown }).__worldSpriteTextures = spritePass.stats;
   }
 
@@ -540,11 +540,13 @@ export async function initializeWebGPUWorldLayer(
     spritePass?.clear();
   }
 
-  function disable() {
+  function disable(deferClear = false) {
     if (!enabled) return;
     enabled = false;
     discardPending();
-    try { clearTextures(); } catch { /* device already lost */ }
+    if (!deferClear) {
+      try { clearTextures(); } catch { /* device already lost */ }
+    }
     canvas.hidden = true;
     if (!isolated) {
       document.body.classList.remove("has-webgl-world");
@@ -682,20 +684,45 @@ export async function initializeWebGPUWorldLayer(
     }
   }
 
+  let destroyed = false;
   function destroy() {
-    disable();
-    tilePool.destroy();
-    spritePass?.destroy();
-    stencilTexture?.destroy();
-    emptyTexture.destroy();
-    frameUniformBuffer.destroy();
-    tileStorageBuffer.destroy();
-    instancedSpriteBuffer.destroy();
-    colorQuadBuffer.destroy();
-    bridge.dispose();
-    try { context.unconfigure(); } catch { /* ignore */ }
-    device.destroy();
+    if (destroyed) return;
+    destroyed = true;
+    disable(true);
     canvas.remove();
+    bridge.dispose();
+    const finishDestroy = () => {
+      try { clearTextures(); } catch { /* ignore */ }
+      try { tilePool.destroy(); } catch { /* ignore */ }
+      try { spritePass?.destroy(); } catch { /* ignore */ }
+      try { stencilTexture?.destroy(); } catch { /* ignore */ }
+      try { emptyTexture.destroy(); } catch { /* ignore */ }
+      try { frameUniformBuffer.destroy(); } catch { /* ignore */ }
+      try { tileStorageBuffer.destroy(); } catch { /* ignore */ }
+      try { instancedSpriteBuffer.destroy(); } catch { /* ignore */ }
+      try { colorQuadBuffer.destroy(); } catch { /* ignore */ }
+      try { context.unconfigure(); } catch { /* ignore */ }
+      try { device.destroy(); } catch { /* ignore */ }
+    };
+    // Detach the canvas first and let submitted GPU work + the current compositor frame
+    // settle before unconfiguring/destroying the WebGPU device; synchronous teardown while
+    // a swapchain is presenting can stall Chromium's compositor until the user switches tabs.
+    let finished = false;
+    const runOnce = () => { if (!finished) { finished = true; finishDestroy(); } };
+    const fallback = typeof setTimeout === "function" ? setTimeout(runOnce, 120) : undefined;
+    const clearFallback = () => { if (fallback !== undefined) clearTimeout(fallback); };
+    const queue = device.queue as { onSubmittedWorkDone?: () => Promise<void> } | undefined;
+    const workDone = typeof queue?.onSubmittedWorkDone === "function"
+      ? queue.onSubmittedWorkDone().catch(() => undefined)
+      : Promise.resolve();
+    void workDone.then(() => {
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(() => { clearFallback(); runOnce(); });
+      } else {
+        clearFallback();
+        runOnce();
+      }
+    });
   }
 
   const info = adapter.info;

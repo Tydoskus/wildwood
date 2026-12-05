@@ -111,6 +111,7 @@ import DevRepairDisplayNameReducer from "./dev_repair_display_name_reducer";
 import DevRepairPlayerJoinedAtReducer from "./dev_repair_player_joined_at_reducer";
 import DevResetDailyGemBonusReducer from "./dev_reset_daily_gem_bonus_reducer";
 import DevResetDisplayNameReducer from "./dev_reset_display_name_reducer";
+import DevResetGuildDailyBattlesReducer from "./dev_reset_guild_daily_battles_reducer";
 import DevReviewBugReducer from "./dev_review_bug_reducer";
 import DevReviewReportReducer from "./dev_review_report_reducer";
 import DevRollbackPlayerProgressionReducer from "./dev_rollback_player_progression_reducer";
@@ -2032,6 +2033,7 @@ const reducersSchema = __reducers(
   __reducerSchema("dev_repair_player_joined_at", DevRepairPlayerJoinedAtReducer),
   __reducerSchema("dev_reset_daily_gem_bonus", DevResetDailyGemBonusReducer),
   __reducerSchema("dev_reset_display_name", DevResetDisplayNameReducer),
+  __reducerSchema("dev_reset_guild_daily_battles", DevResetGuildDailyBattlesReducer),
   __reducerSchema("dev_review_bug", DevReviewBugReducer),
   __reducerSchema("dev_review_report", DevReviewReportReducer),
   __reducerSchema("dev_rollback_player_progression", DevRollbackPlayerProgressionReducer),

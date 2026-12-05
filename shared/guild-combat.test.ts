@@ -157,6 +157,14 @@ describe("guild combat v5 tactical depth", () => {
     expect(v6.result.outcome).toBe("DRAW");
     expect(v6.result.attackerSurvivors).toBe(v6.result.defenderSurvivors);
     expect(v6.ledger.attackerTotals).toEqual(v6.ledger.defenderTotals);
+
+    // Combat v6 preserves saved raw moveSpeed; Combat v7 uses fixed battlefield pacing.
+    const fast = (prefix: string): GuildFighter[] => [{ identity: `${prefix}0`, name: `${prefix}0`, weaponItem: "wooden_sword", range: 75, moveSpeed: 900, fighter: { maxHp: 100, damage: 200, armor: 0, regen: 0, attackRate: 1 } }];
+    const v6Fast = simulateGuildBattle(fast("a"), fast("b"), undefined, 6);
+    const v7Fixed = simulateGuildBattle(fast("a"), fast("b"), undefined, 7);
+    expect(v6Fast.version).toBe(6);
+    expect(v7Fixed.version).toBe(7);
+    expect(v7Fixed.duration).toBeGreaterThan(v6Fast.duration);
     expect(ledger.entries.filter(e => e.mvp)).toHaveLength(1);
   });
 

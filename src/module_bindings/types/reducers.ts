@@ -83,6 +83,7 @@ import DevRepairDisplayNameReducer from "../dev_repair_display_name_reducer";
 import DevRepairPlayerJoinedAtReducer from "../dev_repair_player_joined_at_reducer";
 import DevResetDailyGemBonusReducer from "../dev_reset_daily_gem_bonus_reducer";
 import DevResetDisplayNameReducer from "../dev_reset_display_name_reducer";
+import DevResetGuildDailyBattlesReducer from "../dev_reset_guild_daily_battles_reducer";
 import DevReviewBugReducer from "../dev_review_bug_reducer";
 import DevReviewReportReducer from "../dev_review_report_reducer";
 import DevRollbackPlayerProgressionReducer from "../dev_rollback_player_progression_reducer";
@@ -300,6 +301,7 @@ export type DevRepairDisplayNameParams = __Infer<typeof DevRepairDisplayNameRedu
 export type DevRepairPlayerJoinedAtParams = __Infer<typeof DevRepairPlayerJoinedAtReducer>;
 export type DevResetDailyGemBonusParams = __Infer<typeof DevResetDailyGemBonusReducer>;
 export type DevResetDisplayNameParams = __Infer<typeof DevResetDisplayNameReducer>;
+export type DevResetGuildDailyBattlesParams = __Infer<typeof DevResetGuildDailyBattlesReducer>;
 export type DevReviewBugParams = __Infer<typeof DevReviewBugReducer>;
 export type DevReviewReportParams = __Infer<typeof DevReviewReportReducer>;
 export type DevRollbackPlayerProgressionParams = __Infer<typeof DevRollbackPlayerProgressionReducer>;

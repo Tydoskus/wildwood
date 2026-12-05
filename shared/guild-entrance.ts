@@ -12,7 +12,7 @@ export const GUILD_V6_MARCH_SECONDS = 1.4;
 export function buildGuildEntrance(battle: {
   attackers: GuildFighter[];
   defenders: GuildFighter[];
-  version?: 2 | 3 | 4 | 5 | 6;
+  version?: 2 | 3 | 4 | 5 | 6 | 7;
   attackerFormation?: GuildFormationShape;
   defenderFormation?: GuildFormationShape;
 }) {

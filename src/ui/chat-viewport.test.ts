@@ -118,3 +118,17 @@ it("clears temporary scroll compensation when changing conversations", () => {
   expect(view.window(0, 500).top).toBe(0);
   expect(view.shifted()).toBe(false);
 });
+
+it("uses per-row height estimates before measurement and tracks measured rows", () => {
+  const view = createChatViewport();
+  view.select([
+    { id: 1n, estimatedHeight: 96 },
+    { id: 2n, estimatedHeight: 44 },
+    { id: 3n, estimatedHeight: 44 },
+  ], 360);
+  expect(view.restore({ id: 3n, offset: 0 }, 0)).toBe(140);
+  expect(view.hasMeasured(2n)).toBe(false);
+  view.measure([{ id: 2n, height: 50 }]);
+  expect(view.hasMeasured(2n)).toBe(true);
+  expect(view.restore({ id: 3n, offset: 0 }, 0)).toBe(146);
+});

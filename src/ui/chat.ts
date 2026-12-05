@@ -1,6 +1,5 @@
 import { createChatGuildRequests } from "./chat-guild-requests";
 import { createGuildRequestDot } from "./guild-request-dot";
-import { markChatAnnouncement } from "./chat-announcement-line";
 import type { ChatAnnouncementKind } from "../../shared/chat-announcement";
 import { CHAT_CLOSED_EVENT } from "./town-teleport-button";
 import type { GuildApi } from "../coop/services/guild-service";
@@ -8,27 +7,30 @@ import { createChatViewport } from "./chat-viewport";
 import { createChatScrollIdle } from "./chat-scroll-idle";
 import { applyAvatarFrame } from "../app/avatar-frames";
 import { applyProfileIcon } from "../app/profile-icons";
-import { normalizeProfileIcon } from "../../shared/profile-icons";
-import { appendChatReactions } from "./chat-reactions";
-import type { ChatReaction, ChatReactionState, ChatRole } from "../../shared/chat-reactions";
+import { type ChatReaction, type ChatReactionState, type ChatRole } from "../../shared/chat-reactions";
+import { createChatReactionCache } from "./chat-reactions";
 import { playerNamePrefix, playerNameTagsRevision } from "../app/player-name-tags";
 import {
   chatMessageDisplayTtlMs,
-  duelReplayIsInteractive,
-  formatChatReplyPreview,
-  formatChatStamp,
   shouldShowGlobalChatMessage,
 } from "./chat-presentation";
-import { chatTimestampsEnabled, onChatTimestampsChange } from "./chat-timestamp-setting";
-import { appendPlayerIdentity } from "./player-identity";
-import { PLAYER_GENDER_UNSET, normalizePlayerGender, type PlayerGender } from "../../shared/player-gender";
-import { MODERATED_CHAT_MESSAGE } from "../../shared/chat-message";
+import { onChatTimestampsChange } from "./chat-timestamp-setting";
+import { type PlayerGender } from "../../shared/player-gender";
 import { type ChatReportReason } from "../../shared/chat-report";
 import {
   createChatMessageActionsController,
   type ChatMessageActionElements,
   type ChatMessageActionTarget,
 } from "./chat-message-actions";
+import {
+  canGroupChatMessages,
+  countUnreadAfterId,
+  createChatRowElement,
+  inferLocalChatSender,
+  maxChatMessageId,
+  presentChatMessage,
+  type ChatMessage,
+} from "./chat-row";
 
 import { createChatUnreadTracker, formatChatUnreadCount, type ChatUnreadCounts } from "./chat-unread";
 import { createChatHistory, type ChatHistoryPage } from "./chat-history";
@@ -51,23 +53,6 @@ export function focusChatReplyInput(input: Pick<HTMLTextAreaElement, "focus" | "
   input.focus();
   input.setSelectionRange(input.value.length, input.value.length);
 }
-
-type ChatMessage = {
-  reactionCountsJson?: string;
-  guildReplayKey?: string;
-  id: bigint;
-  sender: string;
-  senderName: string;
-  message: string;
-  replayId: bigint;
-  powerLevel: number;
-  senderGender: PlayerGender;
-  moderated: boolean;
-  replyToMessageId: bigint;
-  replyToSenderName: string;
-  replyToMessage: string;
-  sentAtMs: number;
-};
 
 type CoopClient = {
   guild?: GuildApi;
@@ -151,8 +136,24 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
   let enabled = true;
   let large = false;
   let interactionUntil = 0;
-  let reactionRevision = 0;
-  const reactionOverrides = new Map<string, { source: string | undefined; value: string }>();
+  let pendingRevision = 0;
+  let nextPendingId = -1_000n;
+  const pendingMessages: Array<{ conversationKey: string; message: ChatMessage }> = [];
+  const reactions = createChatReactionCache({
+    getOwner: () => getCoop()?.localIdentity?.() ?? "",
+    load: (channelName, id) => {
+      const coop = getCoop();
+      if (!coop?.loadChatMessageReactions) throw new Error("Reconnect to react.");
+      return coop.loadChatMessageReactions(channelName, id);
+    },
+    set: (channelName, id, reaction, active) => {
+      const coop = getCoop();
+      if (!coop?.setChatMessageReaction) throw new Error("Reconnect to react.");
+      return coop.setChatMessageReaction(channelName, id, reaction, active);
+    },
+    onChange: () => refresh(),
+    onError: message => showMessage(message, "#ff9b91"),
+  });
   let renderedRevision = "", metadataRevision = "";
   let renderedRows = new Map<string, { signature: string; element: HTMLDivElement }>();
   // What the last full render drew, so a refresh can prove nothing changed
@@ -167,6 +168,7 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
   let guildContext = String(getCoop()?.social?.currentGuild()?.id ?? "");
   let submissionGeneration = 0;
   let submitting = false;
+  let scrolledUpSeenId: bigint | null = null;
   const unread = createChatUnreadTracker();
   const unreadBadge = document.createElement("span");
   unreadBadge.id = "chatUnreadBadge";
@@ -210,11 +212,26 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
   }
   function refreshLatestButton() {
     const distance = elements.messages.scrollHeight - elements.messages.clientHeight - elements.messages.scrollTop;
-    setChatHidden(latestButton, !large || !enabled || (channel === "private" && !privatePeer) || (distance <= 80 && !history.state().detached));
+    const hidden = !large || !enabled || (channel === "private" && !privatePeer) || (distance <= 80 && !history.state().detached);
+    setChatHidden(latestButton, hidden);
     if (latestButton.disabled !== history.state().loading) latestButton.disabled = history.state().loading;
+    if (hidden) {
+      if (atLatest && !history.state().frozen && !history.state().detached) scrolledUpSeenId = null;
+      latestButton.classList.remove("has-unread");
+      setChatText(latestButton, "↓");
+      setChatAttribute(latestButton, "aria-label", "Jump to latest messages");
+      return;
+    }
+    const live = currentMessages();
+    if (scrolledUpSeenId === null) scrolledUpSeenId = maxChatMessageId(live);
+    const unreadBelow = countUnreadAfterId({ rows: live, seenId: scrolledUpSeenId, localIdentity: sessionIdentity, channel, isBlocked: id => Boolean(getCoop()?.isPlayerBlocked?.(id)) });
+    latestButton.classList.toggle("has-unread", unreadBelow > 0);
+    setChatText(latestButton, unreadBelow > 0 ? `↓ ${unreadBelow > 99 ? "99+" : unreadBelow} new` : "↓");
+    setChatAttribute(latestButton, "aria-label", unreadBelow > 0 ? `Jump to ${unreadBelow} new messages` : "Jump to latest messages");
   }
   const channelPicker = createChatChannelPicker((nextChannel, username, identity) => {
     scrollIdle.reset();
+    scrolledUpSeenId = null;
     drafts.set(conversationKey(), elements.input.value);
     channel = nextChannel;
     privatePeer = username;
@@ -337,17 +354,21 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     loadReactions: async target => {
       const coop = getCoop();
       if (!coop?.loadChatMessageReactions) throw new Error("Reconnect to react.");
-      return coop.loadChatMessageReactions(target.channel ?? "public", target.id);
+      const targetChannel = target.channel ?? "public";
+      const state = await coop.loadChatMessageReactions(targetChannel, target.id);
+      reactions.applyState(targetChannel, target.id, target.reactionCountsJson, state);
+      refresh();
+      return state;
     },
     setReaction: async (target, reaction, active) => {
       const coop = getCoop(), owner = coop?.localIdentity?.();
       if (!coop?.setChatMessageReaction || !coop.loadChatMessageReactions) throw new Error("Reconnect to react.");
-      await coop.setChatMessageReaction(target.channel ?? "public", target.id, reaction, active);
-      const state = await coop.loadChatMessageReactions(target.channel ?? "public", target.id);
+      const targetChannel = target.channel ?? "public";
+      await coop.setChatMessageReaction(targetChannel, target.id, reaction, active);
+      const state = await coop.loadChatMessageReactions(targetChannel, target.id);
       if (owner !== getCoop()?.localIdentity?.()) throw new Error("Session changed.");
-      reactionOverrides.set(`${target.channel}:${target.id}`, { source: target.reactionCountsJson, value: JSON.stringify(state.counts) });
-      if (reactionOverrides.size > 500) reactionOverrides.delete(reactionOverrides.keys().next().value!);
-      reactionRevision++; refresh();
+      reactions.applyState(targetChannel, target.id, target.reactionCountsJson, state);
+      refresh();
       return state;
     },
     getLocalIdentity: () => getCoop()?.localIdentity?.() ?? "",
@@ -462,34 +483,15 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
   // Turning timestamps on or off redraws every row.
   onChatTimestampsChange(() => { renderedRevision = ""; refresh(); });
 
-  /** Everything a drawn row shows. An unchanged signature keeps its element. */
-  function presentMessage(coop: CoopClient | null, identity: string, message: ChatMessage) {
-    const cachedGender = normalizePlayerGender(coop?.playerGender?.(message.sender));
-    const displayedGender = cachedGender !== PLAYER_GENDER_UNSET ? cachedGender : message.senderGender;
-    const guest = !!coop?.isGuest?.(message.sender);
-    const iconIndex = normalizeProfileIcon(coop?.profileIcon?.(message.sender) ?? 0);
-    const nameColor = coop?.nameColor?.(message.sender) ?? 0;
-    const reactionChannel: "public" | "social" = channel === "public" ? "public" : "social";
-    const reactionOverride = reactionOverrides.get(`${reactionChannel}:${message.id}`);
-    const reactionCountsJson = reactionOverride?.source === message.reactionCountsJson ? reactionOverride?.value : message.reactionCountsJson;
-    const rowKey = `${identity}:${conversationKey()}:${large}:${message.id}`;
-    // Only the world channel's messages can be announcements; the mark is the server's, never the text.
-    const announcement = channel === "public" ? coop?.chatAnnouncement?.(message.id) ?? null : null;
-    const signature = JSON.stringify([announcement,
-      message.sender, message.senderName, message.message, String(message.replayId), message.guildReplayKey,
-      message.powerLevel, displayedGender, message.moderated, String(message.replyToMessageId),
-      message.replyToSenderName, message.replyToMessage, message.sentAtMs, guest, iconIndex, nameColor,
-      playerNamePrefix(message.sender), large ? reactionCountsJson : "", large && chatTimestampsEnabled(),
-    ]);
-    return { announcement, displayedGender, guest, iconIndex, nameColor, reactionChannel, reactionCountsJson, rowKey, signature };
-  }
-
   function refresh() {
     const coop = getCoop();
     const identity = coop?.localIdentity?.() ?? "";
     if (identity !== sessionIdentity) {
       sessionIdentity = identity;
-      reactionOverrides.clear();
+      reactions.clear();
+      pendingMessages.length = 0;
+      pendingRevision++;
+      scrolledUpSeenId = null;
       unread.reset();
       unreadInputs = "";
       submissionGeneration++;
@@ -530,7 +532,7 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     const readingLatest = enabled && large && !guildRequests.isSelected() && document.visibilityState !== "hidden"
       && (renderedRevision === "" || (!historyState.frozen && atLatest));
     // The name tags' revision moves when Show Guild Tags is switched, which no chat row does.
-    const revision = `${playerNameTagsRevision()}:${viewportRevision}:${Math.floor(now / 60_000)}:${reactionRevision}:${readingLatest}:${conversationKey()}:${coop?.chatRevision?.() ?? -1}:${coop?.chatAnnouncementRevision?.() ?? -1}:${coop?.social?.revision() ?? -1}:${coop?.localIdentity?.() ?? ""}:${enabled}:${large}:${historyState.revision}`;
+    const revision = `${playerNameTagsRevision()}:${viewportRevision}:${Math.floor(now / 60_000)}:${reactions.revision()}:${pendingRevision}:${readingLatest}:${conversationKey()}:${coop?.chatRevision?.() ?? -1}:${coop?.chatAnnouncementRevision?.() ?? -1}:${coop?.social?.revision() ?? -1}:${coop?.localIdentity?.() ?? ""}:${enabled}:${large}:${historyState.revision}`;
     if (revision === renderedRevision && now < nextExpiryAt) return;
     // Scrolling changes only the message window, not conversation metadata.
     const metadata = `${readingLatest}:${conversationKey()}:${coop?.chatRevision?.() ?? -1}:${coop?.social?.revision() ?? -1}:${identity}:${enabled}:${large}`;
@@ -575,22 +577,42 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     }
     const channelTtlMs = chatMessageDisplayTtlMs(channel);
     const channelMessages = history.messages(currentMessages());
-    const allMessages = (channelMessages ?? []).filter((message) =>
+    const liveFiltered = (channelMessages ?? []).filter((message) =>
       now - message.sentAtMs < channelTtlMs && !coop?.isPlayerBlocked?.(message.sender)
       && (channel !== "public" || shouldShowGlobalChatMessage(message.senderName))
     );
-    const expiresAt = Number.isFinite(channelTtlMs) && allMessages.length > 0 ? allMessages[0].sentAtMs + channelTtlMs : Number.POSITIVE_INFINITY;
+    const activeConvKey = conversationKey();
+    const optimistic = historyState.detached ? [] : pendingMessages
+      .filter(entry => entry.conversationKey === activeConvKey)
+      .map(entry => entry.message)
+      .filter(pending => !liveFiltered.some(live => live.sender === pending.sender && live.message === pending.message && Math.abs(live.sentAtMs - pending.sentAtMs) < 15_000));
+    const allMessages = optimistic.length ? [...liveFiltered, ...optimistic] : liveFiltered;
+    const expiresAt = Number.isFinite(channelTtlMs) && liveFiltered.length > 0 ? liveFiltered[0].sentAtMs + channelTtlMs : Number.POSITIVE_INFINITY;
+    const groupedFlags = allMessages.map((message, index) => {
+      if (!large || index === 0) return false;
+      const prev = allMessages[index - 1];
+      const prevAnn = channel === "public" && !prev.pending ? coop?.chatAnnouncement?.(prev.id) ?? null : null;
+      const curAnn = channel === "public" && !message.pending ? coop?.chatAnnouncement?.(message.id) ?? null : null;
+      return canGroupChatMessages(prev, message, prevAnn, curAnn);
+    });
+    const groupedIndex = new Map<bigint, boolean>();
+    for (let i = 0; i < allMessages.length; i++) groupedIndex.set(allMessages[i].id, groupedFlags[i]);
     // Profile, portrait, hub, other-channel and minute ticks all land here
     // without changing a drawn row. Prove that from data alone: reading scroll
     // metrics forces a page layout, and typing keeps the page dirty.
-    const viewKey = `${viewportRevision}:${readingLatest}:${conversationKey()}:${identity}:${enabled}:${large}:${historyState.revision}:${ageOk()}`;
+    const viewKey = `${viewportRevision}:${readingLatest}:${activeConvKey}:${identity}:${enabled}:${large}:${historyState.revision}:${pendingRevision}:${ageOk()}`;
     if (renderedRevision !== "" && originalTarget === null && viewKey === renderedViewKey && sameChatRows(renderedSource, allMessages)
       && renderedMessages.every(message => {
-        const row = presentMessage(coop, identity, message);
+        const row = presentChatMessage({
+          coop, identity, channel, conversationKey: activeConvKey, large, message,
+          grouped: groupedIndex.get(message.id) ?? false, namePrefix: playerNamePrefix(message.sender),
+          reactionOverrides: reactions.overrides, localReactions: reactions.local,
+        });
         return renderedRows.get(row.rowKey)?.signature === row.signature;
       })) {
       renderedRevision = revision;
       nextExpiryAt = expiresAt;
+      refreshLatestButton();
       return;
     }
     const context = `${identity}:${conversationKey()}:${large}`;
@@ -627,7 +649,11 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     // Mid-swipe, an older page landing above goes past the top instead of
     // moving scrollTop, which would stop the swipe; it settles once idle.
     const heldTop = holding ? viewport.restore(targetAnchor, previousScrollTop) : 0;
-    viewport.select(hasHistoryRow ? [{ id: historyRowId }, ...allMessages] : allMessages, elements.messages.clientWidth || 0);
+    const viewportRows = allMessages.map((row, index) => ({
+      id: row.id,
+      estimatedHeight: groupedFlags[index] ? 44 : 96,
+    }));
+    viewport.select(hasHistoryRow ? [{ id: historyRowId, estimatedHeight: historyRowHeight }, ...viewportRows] : viewportRows, elements.messages.clientWidth || 0);
     if (holding) viewport.preserve(targetAnchor, heldTop);
     const windowTop = viewport.restore(targetAnchor, previousScrollTop);
     const windowRange = viewport.window(windowTop, elements.messages.clientHeight || 600, followNewestMessage);
@@ -640,133 +666,33 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     // Social refreshes and incoming messages must not detach unchanged image
     // elements: recreating them makes gender/power icons flash while repainting.
     const nextRows = new Map<string, { signature: string; element: HTMLDivElement }>();
+    const newlyRendered = new Set<bigint>();
+    const muted = muteDisplay.isMuted();
     for (const message of messages) {
-      const { announcement, displayedGender, guest, iconIndex, nameColor, reactionChannel, reactionCountsJson, rowKey, signature } = presentMessage(coop, identity, message);
-      const previous = renderedRows.get(rowKey);
-      if (previous?.signature === signature) { nextRows.set(rowKey, previous); continue; }
-      const displayName = message.senderName || (message.replayId > 0n ? "DUEL" : "PLAYER");
-      const displayIdentity = message.sender;
-      const openPlayer = (event: Event) => {
-        event.stopPropagation();
-        if (!large) {
-          event.preventDefault();
-          setLarge(true);
-          return;
-        }
-        onOpenPlayer?.(displayIdentity, displayName);
-      };
-      const icon = document.createElement("span");
-      icon.className = "chat-profile-icon";
-      if (large) applyAvatarFrame(icon, displayIdentity);
-      icon.setAttribute("role", "button");
-      icon.setAttribute("tabindex", large ? "0" : "-1");
-      icon.setAttribute("aria-label", `View ${displayName}'s profile`);
-      icon.addEventListener("click", openPlayer);
-      icon.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        openPlayer(event);
+      const presented = presentChatMessage({
+        coop, identity, channel, conversationKey: activeConvKey, large, message,
+        grouped: groupedIndex.get(message.id) ?? false, namePrefix: playerNamePrefix(message.sender),
+        reactionOverrides: reactions.overrides, localReactions: reactions.local,
       });
-      applyProfileIcon(icon, iconIndex, displayIdentity);
-      const line = document.createElement("div");
-      line.className = "chat-line";
-      line.dataset.messageId = String(message.id);
-      const guildReplayKey = channel === "public" ? message.guildReplayKey : undefined;
-      const shownMessage = message.moderated ? MODERATED_CHAT_MESSAGE : message.message;
-      const text = document.createElement("span");
-      text.className = "chat-text";
-      text.classList.toggle("is-moderated", message.moderated);
-      if (message.replyToMessageId > 0n && message.replyToSenderName && message.replyToMessage) {
-        const replyPreview = document.createElement("span");
-        replyPreview.className = "chat-reply-preview";
-        replyPreview.textContent = formatChatReplyPreview(message.replyToSenderName, message.replyToMessage);
-        text.appendChild(replyPreview);
-      }
-      const messageBody = document.createElement("span");
-      messageBody.className = "chat-message-body";
-      // The words in their own span: crests draw into it once their badges arrive, and the expanded view's
-      // replay button, appended to the body, must not change the text they check against.
-      const messageWords = document.createElement("span");
-      messageWords.textContent = shownMessage;
-      messageBody.append(messageWords);
-      if (guildReplayKey && !message.moderated) guildCrests(messageWords, guildReplayKey);
-      if (!large && message.replyToMessageId > 0n) {
-        const replyPrefix = document.createElement("span");
-        replyPrefix.className = "chat-reply-prefix";
-        replyPrefix.textContent = "reply: ";
-        messageBody.prepend(replyPrefix);
-      }
-      text.appendChild(messageBody);
-      // A Server Boost line leaves power out so its label fits beside the name on a phone.
-      const displayedPower = announcement === "server-boost" ? undefined : message.powerLevel;
-      const name = document.createElement("span");
-      name.className = "chat-name";
-      appendPlayerIdentity(name, { identity: displayIdentity, name: displayName, power: displayedPower, gender: displayedGender, guest, nameColor }, { chat: true });
-      if (announcement) markChatAnnouncement(line, name, announcement);
-      const openMessageActions = (event: Event) => {
-        event.stopPropagation();
-        messageActions.open({
-          channel: reactionChannel, reactionCountsJson: message.reactionCountsJson, moderated: message.moderated,
-          id: message.id,
-          sender: message.sender,
-          senderName: displayName,
-          message: shownMessage,
-          sentAtMs: message.sentAtMs,
-          replayId: message.replayId,
-          guildReplayKey,
-          replyToMessageId: message.replyToMessageId,
-        });
-      };
-      const content = document.createElement("div");
-      content.className = "chat-message-content";
-      content.append(name, text);
-      if (large && chatTimestampsEnabled() && Number.isFinite(message.sentAtMs)) {
-        const time = document.createElement("time");
-        time.className = "chat-time";
-        time.dateTime = new Date(message.sentAtMs).toISOString();
-        time.textContent = formatChatStamp(new Date(message.sentAtMs));
-        name.after(time);
-        content.classList.add("has-time");
-      }
-      line.append(icon, content);
-      if (large) {
-        if (!message.moderated) appendChatReactions(text, reactionCountsJson);
-        text.classList.add("is-actionable");
-        text.setAttribute("role", "button");
-        text.setAttribute("tabindex", "0");
-        text.setAttribute("aria-label", `Message from ${displayName}. Open actions.`);
-        text.addEventListener("click", openMessageActions);
-        text.addEventListener("keydown", (event) => {
-          if (event.key !== "Enter" && event.key !== " ") return;
-          event.preventDefault();
-          openMessageActions(event);
-        });
-      }
-      if (duelReplayIsInteractive(message.replayId, large) || (guildReplayKey && large)) {
-        line.classList.add("has-replay");
-        line.setAttribute("role", "button");
-        line.setAttribute("tabindex", "0");
-        const replayLabel = guildReplayKey ? "Open guild battle replay actions" : "Open duel replay actions";
-        line.setAttribute("aria-label", replayLabel);
-        line.addEventListener("click", openMessageActions);
-        line.addEventListener("keydown", (event) => {
-          if (event.key !== "Enter" && event.key !== " ") return;
-          event.preventDefault();
-          openMessageActions(event);
-        });
-        const replay = document.createElement("button");
-        replay.className = "chat-replay";
-        replay.type = "button";
-        replay.title = replayLabel;
-        replay.setAttribute("aria-label", replayLabel);
-        const replayIcon = document.createElement("span");
-        replayIcon.className = "chat-replay-icon";
-        replayIcon.setAttribute("aria-hidden", "true");
-        replay.appendChild(replayIcon);
-        replay.addEventListener("click", openMessageActions);
-        messageBody.append(" ", replay);
-      }
-      nextRows.set(rowKey, { signature, element: line });
+      const previous = renderedRows.get(presented.rowKey);
+      if (previous?.signature === presented.signature) { nextRows.set(presented.rowKey, previous); continue; }
+      newlyRendered.add(message.id);
+      const line = createChatRowElement({
+        message,
+        presented,
+        channel,
+        large,
+        localIdentity: identity,
+        isMuted: muted,
+        applyAvatarFrame,
+        applyProfileIcon,
+        onExpand: () => setLarge(true),
+        onOpenPlayer,
+        onOpenActions: target => messageActions.open(target),
+        onToggleReaction: (target, reaction) => { void reactions.toggleQuick(target, reaction); },
+        applyGuildCrests: (node, reportKey) => guildCrests(node, reportKey),
+      });
+      nextRows.set(presented.rowKey, { signature: presented.signature, element: line });
     }
     const ordered = !large && !ageOk() ? [ageLine] : large ? [topSpacer, ...(showHistoryRow ? [historyRow] : []), ...[...nextRows.values()].map(row => row.element), bottomSpacer] : [...nextRows.values()].map(row => row.element);
     const retained = new Set(ordered);
@@ -780,10 +706,17 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     }
     // Keep only displayed rows, including when switching channels or accounts.
     renderedRows = nextRows;
-    if (large) setSpacers(viewport.measure([...(hasHistoryRow ? [{ id: historyRowId, height: historyRowHeight }] : []), ...messages.map(message => {
-      const element = nextRows.get(`${identity}:${conversationKey()}:${large}:${message.id}`)?.element;
-      return { id: message.id, height: element?.getBoundingClientRect().height || element?.offsetHeight || 0 };
-    })]));
+    if (large) {
+      const toMeasure: { id: bigint; height: number }[] = [];
+      if (hasHistoryRow && !viewport.hasMeasured(historyRowId)) toMeasure.push({ id: historyRowId, height: historyRowHeight });
+      for (const message of messages) {
+        if (!newlyRendered.has(message.id) && viewport.hasMeasured(message.id)) continue;
+        const element = nextRows.get(`${identity}:${activeConvKey}:${large}:${message.id}`)?.element;
+        const height = element?.getBoundingClientRect().height || element?.offsetHeight || 0;
+        if (height > 0) toMeasure.push({ id: message.id, height });
+      }
+      if (toMeasure.length) setSpacers(viewport.measure(toMeasure));
+    }
     if (large && !followNewestMessage && scrollIdle.active() && !revealHistoryBoundary) {
       setSpacers(viewport.preserve(targetAnchor, windowTop));
       if (viewport.shifted() && !settlingViewport) {
@@ -828,7 +761,15 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     elements.form.append(latestButton);
     elements.panel.append(unreadBadge);
     document.addEventListener("visibilitychange", refresh);
-    latestButton.addEventListener("click", () => { void loadHistory(true); });
+    latestButton.addEventListener("click", () => {
+      scrolledUpSeenId = null;
+      if (history.state().frozen || history.state().detached) void loadHistory(true);
+      else {
+        elements.messages.scrollTop = elements.messages.scrollHeight;
+        atLatest = true;
+        refreshLatestButton();
+      }
+    });
     elements.messages.addEventListener("scroll", () => {
       scrollIdle.activity();
       if (scrollFrame || !large || !enabled || (channel === "private" && !privatePeer)) return;
@@ -845,7 +786,12 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
         lastScrollTop = top;
         const distance = elements.messages.scrollHeight - elements.messages.clientHeight - top;
         atLatest = distance <= 16;
-        if (!atLatest) history.freeze(currentMessages());
+        if (!atLatest) {
+          if (scrolledUpSeenId === null) scrolledUpSeenId = maxChatMessageId(currentMessages());
+          history.freeze(currentMessages());
+        } else if (!history.state().detached) {
+          scrolledUpSeenId = null;
+        }
         refreshLatestButton();
         if (viewport.needsRender(top, elements.messages.clientHeight || 600) || (top <= 0 && viewport.shifted())) { viewportRevision++; refresh(); }
         // Fetch the older page well before the top, so a swipe up never meets the end.
@@ -919,18 +865,57 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
       const sentConversation = conversationKey();
       const sentIdentity = sessionIdentity;
       const generation = ++submissionGeneration;
-      const replyId = pendingReply?.id ?? 0n;
+      const replyTarget = pendingReply;
+      const replyId = replyTarget?.id ?? 0n;
+      const sentChannel = channel;
+      const sentPeer = privatePeerIdentity || privatePeer;
       submitting = true;
       muteDisplay.expectStrike();
-      updateChatCooldown();
+      // Optimistically clear input & show a local pending row immediately so sending feels instant.
+      let optimisticEntry: { conversationKey: string; message: ChatMessage } | null = null;
+      if (drafts.get(sentConversation)?.trim() === message) drafts.delete(sentConversation);
+      elements.input.value = "";
+      elements.input.style.height = "28px";
+      setPendingReply(null);
+      if (!bugCommand && sentIdentity) {
+        const sender = inferLocalChatSender([...currentMessages(), ...(coop?.chatMessages?.() ?? []), ...(coop?.social?.guildMessages() ?? [])], sentIdentity, coop?.playerGender);
+        optimisticEntry = {
+          conversationKey: sentConversation,
+          message: {
+            id: nextPendingId--,
+            sender: sentIdentity,
+            senderName: sender.senderName,
+            message,
+            replayId: 0n,
+            powerLevel: sender.powerLevel,
+            senderGender: sender.senderGender,
+            moderated: false,
+            replyToMessageId: replyId,
+            replyToSenderName: replyTarget?.senderName ?? "",
+            replyToMessage: replyTarget?.message ?? "",
+            sentAtMs: Date.now(),
+            pending: true,
+          },
+        };
+        pendingMessages.push(optimisticEntry);
+        pendingRevision++;
+        atLatest = true;
+        scrolledUpSeenId = null;
+      }
+      startChatCooldown();
+      refresh();
       let result: { ok: boolean; error?: string } | undefined;
       try {
-        result = channel === "public" ? await coop?.sendChatMessage?.(message, replyId)
-          : channel === "guild" ? await coop?.social?.sendGuildMessage(message, replyId)
-          : await coop?.social?.sendPrivateMessage(privatePeerIdentity || privatePeer, message, replyId);
+        result = sentChannel === "public" ? await coop?.sendChatMessage?.(message, replyId)
+          : sentChannel === "guild" ? await coop?.social?.sendGuildMessage(message, replyId)
+          : await coop?.social?.sendPrivateMessage(sentPeer, message, replyId);
       } catch {
         result = { ok: false, error: "MESSAGE FAILED" };
       } finally {
+        if (optimisticEntry) {
+          const index = pendingMessages.indexOf(optimisticEntry);
+          if (index >= 0) { pendingMessages.splice(index, 1); pendingRevision++; }
+        }
         if (generation === submissionGeneration) {
           submitting = false;
           updateChatCooldown();
@@ -938,16 +923,17 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
       }
       if (generation !== submissionGeneration || sentIdentity !== (getCoop()?.localIdentity?.() ?? "")) return;
       if (!result?.ok) {
+        chatCooldownUntil = 0;
+        updateChatCooldown();
+        if (conversationKey() === sentConversation && !elements.input.value.trim()) {
+          elements.input.value = message;
+          if (replyTarget) setPendingReply(replyTarget);
+        }
+        refresh();
         showMessage(result?.error || "MESSAGE FAILED", "#ff9b91");
         return;
       }
-      if (drafts.get(sentConversation)?.trim() === message) drafts.delete(sentConversation);
-      if (conversationKey() === sentConversation && elements.input.value.trim() === message) {
-        elements.input.value = "";
-        elements.input.style.height = "28px";
-        setPendingReply(null);
-      }
-      startChatCooldown();
+      refresh();
       if (bugCommand) showMessage("BUG REPORT SENT", "#c9f5c2");
     });
     let composing = false;

@@ -13,7 +13,7 @@ import { regularEnemySeededUnit } from "./regular-enemy-simulation";
 import { CHAIN_DAMAGE_SHARE, CHAIN_MAX_JUMPS, CHAIN_RANGE, FROST_NOVA_RADIUS, FROST_NOVA_SECONDS, FROST_NOVA_SLOW, METEOR_DAMAGE_SHARE, METEOR_MAX_TARGETS, METEOR_RADIUS, STAFF_SPLASH_MAX_TARGETS, STAFF_SPLASH_RADIUS, isStaff } from "./staff-skills";
 import { SHOCKWAVE_DAMAGE_SHARE, SHOCKWAVE_MAX_TARGETS, SHOCKWAVE_RANGE, WHIRLWIND_DAMAGE_SHARE, WHIRLWIND_MAX_TARGETS, WHIRLWIND_TICKS, whirlwindRadius } from "./sword-skills";
 import {
-  DEFAULT_GUILD_FORMATION_SHAPE, guildFighterRole, guildShapePositions,
+  DEFAULT_GUILD_FORMATION_SHAPE, guildFighterRole, guildShapePositions, guildShapePositionsV7,
   type GuildFormationShape,
 } from "./guild-formations";
 import {
@@ -28,9 +28,9 @@ const STAFF_SECONDARY_SPLASH_SHARE = .5;
 const METEOR_SECONDARY_SHARE = 1;
 const WHIRLWIND_SECONDARY_SHARE = WHIRLWIND_DAMAGE_SHARE * 2;
 const BACKSTAB_FLANK_BONUS = 1.5;
-/** Fixed battlefield move speeds for Combat v6 so battles have crisp, readable pacing regardless of overworld farm speed. */
-const GUILD_V6_BASE_SPEED = 115;
-const GUILD_V6_FLANK_SPEED = 140;
+/** Fixed battlefield move speeds for Combat v7 (spacious arena) so armies clash at a crisp, readable pace. */
+const GUILD_V7_BASE_SPEED = 145;
+const GUILD_V7_FLANK_SPEED = 175;
 
 type DotState = { dps: number; until: number; source: number };
 type ActorRuntime = {
@@ -110,7 +110,7 @@ export function guildFormationPositions(team: readonly GuildFighter[], side: 0 |
 }
 
 export type GuildV5Options = {
-  version?: 5 | 6;
+  version?: 5 | 6 | 7;
   attackerFormation?: GuildFormationShape;
   defenderFormation?: GuildFormationShape;
 };
@@ -120,13 +120,19 @@ export function initialGuildCombatV5(
   defenders: GuildFighter[],
   options?: GuildV5Options,
 ): GuildCombatFrame {
-  const isV6 = (options?.version ?? 5) >= 6;
-  const left = isV6
-    ? guildShapePositions(attackers, 0, options?.attackerFormation ?? DEFAULT_GUILD_FORMATION_SHAPE)
-    : guildFormationPositions(attackers, 0);
-  const right = isV6
-    ? guildShapePositions(defenders, 1, options?.defenderFormation ?? DEFAULT_GUILD_FORMATION_SHAPE)
-    : guildFormationPositions(defenders, 1);
+  const ver = options?.version ?? 5;
+  const attShape = options?.attackerFormation ?? DEFAULT_GUILD_FORMATION_SHAPE;
+  const defShape = options?.defenderFormation ?? DEFAULT_GUILD_FORMATION_SHAPE;
+  const left = ver >= 7
+    ? guildShapePositionsV7(attackers, 0, attShape)
+    : ver >= 6
+      ? guildShapePositions(attackers, 0, attShape)
+      : guildFormationPositions(attackers, 0);
+  const right = ver >= 7
+    ? guildShapePositionsV7(defenders, 1, defShape)
+    : ver >= 6
+      ? guildShapePositions(defenders, 1, defShape)
+      : guildFormationPositions(defenders, 1);
   const actors: GuildActorState[] = [
     ...attackers.map((member, i) => ({ x: left[i].x, y: left[i].y, hp: member.fighter.maxHp, target: -1, cooldown: member.fighter.attackRate, attacks: 0, hitAt: -10 })),
     ...defenders.map((member, i) => ({ x: right[i].x, y: right[i].y, hp: member.fighter.maxHp, target: -1, cooldown: member.fighter.attackRate, attacks: 0, hitAt: -10 })),
@@ -249,10 +255,10 @@ function applyWeaken(target: ActorRuntime, share: number, seconds: number, now: 
   target.weaken = { share: Math.max(currentShare, Math.min(.75, share)), until: Math.max(target.weaken.until, now + seconds) };
 }
 
-/** Distance-aware, role-smart target selection for Combat v6: eliminates cross-map jogging and keeps ranged firing from formation. */
+/** Distance-aware, role-smart target selection for Combat v6/v7: eliminates cross-map jogging and keeps ranged firing from formation. */
 function selectTargetV6(
   i: number, split: number, fighters: readonly GuildFighter[], previous: readonly GuildActorState[],
-  assigned: Uint8Array, active: (index: number) => boolean, time: number,
+  assigned: Uint8Array, active: (index: number) => boolean, time: number, crowdWeight = 55,
 ): number {
   const from = i < split ? split : 0, to = i < split ? previous.length : split;
   const self = previous[i];
@@ -275,7 +281,7 @@ function selectTargetV6(
     const candRanged = isRanged(fighters[j].weaponItem);
 
     // Euclidean distance is the primary driver; crowding distributes engagements cleanly across the line.
-    let score = dist + assigned[j] * 55 + jitter * 6;
+    let score = dist + assigned[j] * crowdWeight + jitter * 6;
     // Ranged units strongly prefer targets already within firing range so they hold formation instead of walking into melee.
     if (selfRanged && dist <= reach + 12) score -= 220;
     // Natural flankers (daggers / flank override) curve around for exposed backlines.
@@ -300,8 +306,9 @@ function selectTargetV6(
 export function simulateGuildBattleV5(
   attackers: GuildFighter[], defenders: GuildFighter[], arrivals: readonly number[] | undefined, hooks?: GuildV5TickHooks, options?: GuildV5Options,
 ) {
-  const version: 5 | 6 = (options?.version ?? 5) >= 6 ? 6 : 5;
+  const version: 5 | 6 | 7 = (options?.version ?? 5) >= 7 ? 7 : (options?.version ?? 5) >= 6 ? 6 : 5;
   const isV6 = version >= 6;
+  const isV7 = version >= 7;
   const attackerFormation = options?.attackerFormation ?? DEFAULT_GUILD_FORMATION_SHAPE;
   const defenderFormation = options?.defenderFormation ?? DEFAULT_GUILD_FORMATION_SHAPE;
   const fighters = [...attackers, ...defenders];
@@ -504,12 +511,12 @@ export function simulateGuildBattleV5(
       const meleeIntercept = isV6 && !isRanged(member.weaponItem) && currentTargetDist > (member.range ?? 72) + 45;
       if (newWave || actor.target < from || actor.target >= to || previous.actors[actor.target].hp <= 0 || !active(actor.target) || focusSwitch || meleeIntercept) {
         const chosen = isV6
-          ? selectTargetV6(i, split, fighters, previous.actors, assigned, active, time)
+          ? selectTargetV6(i, split, fighters, previous.actors, assigned, active, time, isV7 ? 110 : 55)
           : selectTargetV5(i, split, fighters, previous.actors, assigned, active, time);
         if (meleeIntercept && !focusSwitch && actor.target >= from && actor.target < to && previous.actors[actor.target].hp > 0 && active(actor.target)) {
           if (chosen >= 0 && chosen !== actor.target) {
             const chosenDist = Math.hypot(previous.actors[chosen].x - before.x, previous.actors[chosen].y - before.y);
-            if (chosenDist <= 95 && chosenDist < currentTargetDist - 40) actor.target = chosen;
+            if (chosenDist <= (isV7 ? 150 : 95) && chosenDist < currentTargetDist - 40) actor.target = chosen;
           }
         } else if (!focusSwitch || (chosen >= 0 && previous.actors[chosen].hp / Math.max(1, fighters[chosen].fighter.maxHp) < .35)) {
           actor.target = chosen;
@@ -529,8 +536,8 @@ export function simulateGuildBattleV5(
       const dx = target.x - before.x, dy = target.y - before.y, distance = Math.hypot(dx, dy);
       const reach = member.range ?? 72;
       let moved = false;
-      const moveSpeed = isV6
-        ? (guildFighterRole(member) === "flank" ? GUILD_V6_FLANK_SPEED : GUILD_V6_BASE_SPEED)
+      const moveSpeed = isV7
+        ? (guildFighterRole(member) === "flank" ? GUILD_V7_FLANK_SPEED : GUILD_V7_BASE_SPEED)
         : (member.moveSpeed ?? GUILD_MOVE_SPEED);
       if (distance > reach) {
         const step = Math.min(distance - reach, moveSpeed * slowFactor * STEP);
@@ -720,12 +727,14 @@ export function simulateGuildBattleV5(
       }
     }
 
-    // 3. Simultaneous actor spacing (slightly wider in v6 so formation silhouettes remain readable during clashes).
-    const minSep = isV6 ? 34 : 28;
+    // 3. Simultaneous actor spacing: in v7 keep teammates widely spaced (82px) so fighters never crowd each other,
+    // while opposing fighters stop face-to-face at 44px (comfortably inside 72px melee reach).
     const spacing = actors.map(() => ({ x: 0, y: 0 }));
     for (let i = 0; i < actors.length; i++) for (let j = i + 1; j < actors.length; j++) {
       const a = actors[i], b = actors[j];
       if (a.hp <= 0 || b.hp <= 0 || !active(i) || !active(j)) continue;
+      const sameSide = (i < split) === (j < split);
+      const minSep = isV7 ? (sameSide ? 82 : 44) : isV6 ? 34 : 28;
       const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy);
       if (length >= minSep) continue;
       const push = (minSep - length) * .25, nx = length ? dx / length : 0, ny = length ? dy / length : 1;

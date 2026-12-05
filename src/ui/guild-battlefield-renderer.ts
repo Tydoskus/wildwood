@@ -25,11 +25,17 @@ import {
 
 export type GuildReplayAssets = { player: PlayerAppearanceAssets; prepare: () => Promise<void>; trees: HTMLImageElement; treeBounds: () => StaticTileTreeBounds[] };
 const DAMAGE_POPUP_SECONDS = .8;
-// Oversized world-space arena canvas so smooth camera pan/zoom never exposes bare edges.
-const WORLD_MIN_X = -320, WORLD_MIN_Y = -260;
-const WORLD_W = 1640, WORLD_H = 1160;
-// Keep ground canvas <= 2048px on every GPU (1968 x 1392).
-const GROUND_PIXEL_SCALE = 1.2;
+// Oversized world-space arena canvas so the spacious v7 battlefield and smooth pan/zoom never expose bare edges.
+const WORLD_MIN_X = -920, WORLD_MIN_Y = -660;
+const WORLD_W = 2840, WORLD_H = 1960;
+// Keep ground canvas <= 2048px on every GPU (1988 x 1372).
+const GROUND_PIXEL_SCALE = 0.7;
+
+const SCATTERED_GEAR_IDS = [
+  "wooden_sword", "iron_sword", "starter_bow", "starter_staff", "common_dagger",
+  "common_sword", "fine_sword", "common_bow", "fine_bow", "common_staff",
+  "common_helmet", "fine_helmet", "common_armor", "fine_armor", "leather_helmet",
+] as const;
 
 /** World-space cached battlefield ground paired with a smooth uniform-aspect action camera,
  * rendered on the isolated WebGPU/WebGL sprite pipeline with automatic Canvas 2D fallback. */
@@ -41,6 +47,7 @@ export function createGuildBattlefieldRenderer(
   assets: GuildReplayAssets,
   entrance?: GuildReplayEntrance,
   onGpuReady?: () => void,
+  viewerIdentity?: string,
 ) {
   const doc = canvas.ownerDocument;
   const ground = doc.createElement("canvas");
@@ -88,17 +95,48 @@ export function createGuildBattlefieldRenderer(
 
   let seed = 73421;
   const random = () => { seed = Math.imul(seed, 1664525) + 1013904223 | 0; return (seed >>> 0) / 4294967296; };
-  for (let i = 0; i < 650; i++) {
+  for (let i = 0; i < 1200; i++) {
     const x = random() * WORLD_W, y = random() * WORLD_H;
     decor.push({ type: "grass", x, y, variant: i % 4, color: i % 3 ? "#30844d" : "#4a9a57" });
     const wx = x + WORLD_MIN_X, wy = y + WORLD_MIN_Y;
-    if ((wx < 90 || wx > 910 || wy < 90 || wy > 550) && i % 3 === 0) decor.push({ type: "petal", x: x + 8, y: y + 4, variant: i % 3 });
+    if ((wx < -280 || wx > 1280 || wy < -200 || wy > 840) && i % 3 === 0) decor.push({ type: "petal", x: x + 8, y: y + 4, variant: i % 3 });
   }
   for (const [wx, wy, size] of [
-    [-40, 120, .9], [48, 145, .8], [955, 493, .9], [1060, 290, .85],
-    [840, 588, .6], [154, 58, .7], [44, 418, .55], [925, 103, .5], [510, -25, .65], [490, 675, .75],
+    [-420, -180, .95], [-380, 820, .9], [1420, 840, .95], [1480, 280, .85],
+    [1360, -240, .7], [-340, 320, .75], [480, -320, .7], [520, 980, .8],
+    [120, -300, .65], [900, 960, .7], [-500, 120, .8], [1500, -60, .8],
   ]) {
     decor.push({ type: "rock", x: wx - WORLD_MIN_X, y: wy - WORLD_MIN_Y, s: size, variant: 0 });
+  }
+
+  function paintScatteredEquipment(target: CanvasRenderingContext2D) {
+    const equipment = assets.player?.equipment;
+    if (!equipment) return;
+    const pool = SCATTERED_GEAR_IDS
+      .map(id => equipment[id]?.sprite)
+      .filter((img): img is HTMLImageElement => Boolean(img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0));
+    if (!pool.length) return;
+    let propSeed = 918273;
+    const nextRand = () => { propSeed = (Math.imul(propSeed, 1664525) + 1013904223) >>> 0; return propSeed / 4294967296; };
+    for (let i = 0; i < 34; i++) {
+      const sprite = pool[Math.floor(nextRand() * pool.length)];
+      const gx = 240 + nextRand() * (WORLD_W - 480);
+      const gy = 180 + nextRand() * (WORLD_H - 360);
+      const angle = (nextRand() - 0.5) * Math.PI * 1.85;
+      const scale = 0.24 + nextRand() * 0.10;
+      const w = sprite.naturalWidth * scale;
+      const h = sprite.naturalHeight * scale;
+      target.save();
+      target.translate(gx, gy);
+      target.fillStyle = "rgba(8, 28, 18, 0.34)";
+      target.beginPath();
+      target.ellipse(0, 3, Math.max(10, w * 0.42), Math.max(4, h * 0.16), 0, 0, Math.PI * 2);
+      target.fill();
+      target.rotate(angle);
+      target.globalAlpha = 0.78;
+      target.drawImage(sprite, -w / 2, -h / 2, w, h);
+      target.restore();
+    }
   }
 
   function buildGround() {
@@ -116,6 +154,7 @@ export function createGuildBattlefieldRenderer(
       treeShadowsVisible: false,
       snowPineAspect: 1,
     }, 0, 0);
+    paintScatteredEquipment(groundContext);
   }
 
   function currentViewport(): GuildCameraViewport {
@@ -166,6 +205,13 @@ export function createGuildBattlefieldRenderer(
       target.beginPath();
       target.ellipse(actor.x, actor.y + 24 * actorScale, 17 * PLAYER_WORLD_SCALE * actorScale, 5 * PLAYER_WORLD_SCALE * actorScale, 0, 0, Math.PI * 2);
       target.fill();
+      if (viewerIdentity && (fighter.identity === viewerIdentity || fighter.identity === `att:${viewerIdentity}`)) {
+        target.strokeStyle = "rgba(255, 255, 255, 0.9)";
+        target.lineWidth = Math.max(1.5, 2 * actorScale);
+        target.beginPath();
+        target.ellipse(actor.x, actor.y + 24 * actorScale, 21 * PLAYER_WORLD_SCALE * actorScale, 7.5 * PLAYER_WORLD_SCALE * actorScale, 0, 0, Math.PI * 2);
+        target.stroke();
+      }
       target.save();
       let alpha = 1;
       if (deathAge >= 0) {
@@ -291,7 +337,7 @@ export function createGuildBattlefieldRenderer(
     const entering = entrance !== undefined && entranceTime !== undefined && entranceTime < entrance.duration;
     const actors = timeline.sample(time).map((actor, i) => {
       const position = project(stagger(actor, i));
-      const baseSpeed = timeline.version >= 6 ? 155 : (timeline.fighters[i].moveSpeed ?? GUILD_MOVE_SPEED);
+      const baseSpeed = timeline.version >= 7 ? 210 : (timeline.fighters[i].moveSpeed ?? GUILD_MOVE_SPEED);
       const walkSpeed = baseSpeed * pose.zoom;
       const entry = entering ? guildEntrancePosition(entrance.arrivals[i], entranceTime, position, i < split ? 0 : 1, viewWidth, entrance.walking ? walkSpeed : undefined)
         : { ...position, visible: true, entering: false };

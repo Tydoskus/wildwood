@@ -106,12 +106,12 @@ describe("Guild battle replays", () => {
     expect(buildGuildReplayEntrance(battle)).toEqual(plan);
     // Uneven teams: everyone once.
     expect(buildGuildReplayEntrance(simulateGuildBattle(team("A", 1), team("B", 20))).arrivals).toHaveLength(21);
-    // Combat v6: entire guilds march onto the field together in unison.
-    const v6Battle = simulateGuildBattle(team("A", 20, tough), team("B", 20, tough));
-    const v6Plan = buildGuildReplayEntrance(v6Battle);
-    expect(v6Battle.version).toBe(6);
-    expect(v6Plan.arrivals.every(a => a.start === 0 && a.travel === v6Plan.duration)).toBe(true);
-    expect(v6Plan.duration).toBeLessThanOrEqual(2);
+    // Combat v7: entire guilds march onto the field together in unison with fixed battle pacing.
+    const v7Battle = simulateGuildBattle(team("A", 20, tough), team("B", 20, tough));
+    const v7Plan = buildGuildReplayEntrance(v7Battle);
+    expect(v7Battle.version).toBe(7);
+    expect(v7Plan.arrivals.every(a => a.start === 0 && a.travel === v7Plan.duration)).toBe(true);
+    expect(v7Plan.duration).toBeLessThanOrEqual(2);
     // Shots start only once both fighters are on, and the end matches the recorded survivors.
     const timeline = buildGuildReplayTimeline(battle), entrance = buildGuildEntrance(battle);
     expect(timeline.shots[0].impact).toBeLessThan(entrance.duration);

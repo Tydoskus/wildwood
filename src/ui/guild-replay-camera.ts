@@ -141,7 +141,7 @@ export function createGuildReplayCamera(
     const minZoom = clamp(fullZoom * 0.8, 0.35, fullZoom);
     // Keep auto-zoom calm and readable (at most ~1.45x full overview).
     const maxAutoZoom = Math.min(fullZoom * 1.45, Math.min(fieldW / 320, fieldH / 240, 1.45));
-    const maxManualZoom = Math.max(maxAutoZoom * 1.5, 1.85);
+    const maxManualZoom = Math.max(maxAutoZoom * 2.2, 2.8);
     return { fullZoom, minZoom, maxAutoZoom: Math.max(fullZoom, maxAutoZoom), maxManualZoom };
   }
 
@@ -152,7 +152,7 @@ export function createGuildReplayCamera(
       zoom,
       screenCenterX,
       screenCenterY,
-      actorScale: clamp(zoom * 0.96, 0.74, 1.15),
+      actorScale: clamp(zoom * 0.96, 0.56, 1.15),
     };
   }
 

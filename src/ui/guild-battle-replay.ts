@@ -10,7 +10,7 @@ export type { GuildReplayAssets } from "./guild-battlefield-renderer";
 
 /** A single fitted canvas; deterministic frames are computed once, never from
  * the render loop. No world simulation, network polling, or per-actor DOM. */
-export function createGuildBattleReplay(parent: HTMLElement, battle: GuildBattleResult, names: [string, string], assets?: GuildReplayAssets, onBack?: () => void, lowPerformanceMode: () => boolean = () => false) {
+export function createGuildBattleReplay(parent: HTMLElement, battle: GuildBattleResult, names: [string, string], assets?: GuildReplayAssets, onBack?: () => void, lowPerformanceMode: () => boolean = () => false, viewerIdentity?: string) {
   const doc = parent.ownerDocument, win = doc.defaultView;
   const entrance = battle.version >= 3 ? buildGuildReplayEntrance(battle) : undefined;
   const endTime = Math.round((battle.duration + 1.1) * 10) / 10;
@@ -24,11 +24,14 @@ export function createGuildBattleReplay(parent: HTMLElement, battle: GuildBattle
   back.onclick = () => onBack?.();
   const play = doc.createElement("button"); play.type = "button"; play.className = "guild-button"; play.textContent = "Pause";
   const restart = doc.createElement("button"); restart.type = "button"; restart.className = "guild-button"; restart.textContent = "Restart";
-  const speed = doc.createElement("button"); speed.type = "button"; speed.className = "guild-button"; speed.textContent = "1×"; speed.setAttribute("aria-label", "Replay speed");
+  const speedWrap = doc.createElement("div"); speedWrap.className = "guild-replay-speed";
+  const speedReset = doc.createElement("button"); speedReset.type = "button"; speedReset.className = "guild-button guild-replay-speed-value"; speedReset.textContent = "1×"; speedReset.setAttribute("aria-label", "Reset replay speed to 1×");
+  const speedSlider = doc.createElement("input"); speedSlider.type = "range"; speedSlider.className = "guild-replay-speed-slider"; speedSlider.min = "0.25"; speedSlider.max = "4"; speedSlider.step = "0.25"; speedSlider.value = "1"; speedSlider.setAttribute("aria-label", "Replay speed");
+  speedWrap.append(speedReset, speedSlider);
   const cameraBtn = doc.createElement("button"); cameraBtn.type = "button"; cameraBtn.className = "guild-button"; cameraBtn.textContent = "Auto"; cameraBtn.setAttribute("aria-label", "Camera view");
   const breakdown = doc.createElement("button"); breakdown.type = "button"; breakdown.className = "guild-button"; breakdown.textContent = "Stats"; breakdown.setAttribute("aria-pressed", "false");
-  const seek = doc.createElement("input"); seek.type = "range"; seek.min = "0"; seek.max = String(endTime); seek.step = ".1"; seek.value = "0"; seek.setAttribute("aria-label", "Replay time");
-  controls.append(seek, play, restart, speed, cameraBtn, breakdown);
+  const seek = doc.createElement("input"); seek.type = "range"; seek.className = "guild-replay-seek"; seek.min = "0"; seek.max = String(endTime); seek.step = ".1"; seek.value = "0"; seek.setAttribute("aria-label", "Replay time");
+  controls.append(seek, speedWrap, play, restart, cameraBtn, breakdown);
   const footer = doc.createElement("footer"); footer.className = "window-back-footer"; footer.append(back);
   root.append(title, status, controls, canvas, ledgerHost, footer); parent.append(root);
   const fighters = [...battle.attackers, ...battle.defenders], split = battle.attackers.length;
@@ -145,7 +148,14 @@ export function createGuildBattleReplay(parent: HTMLElement, battle: GuildBattle
   canvas.addEventListener("wheel", onWheel, { passive: false });
   play.onclick = () => { if (showingLedger) setLedgerVisible(false); if (elapsed >= endTime) elapsed = 0; playing = !playing; last = 0; draw(); schedule(); };
   restart.onclick = () => { if (showingLedger) setLedgerVisible(false); elapsed = 0; playing = true; last = 0; draw(); schedule(); };
-  speed.onclick = () => { rate = rate === 1 ? 2 : rate === 2 ? 4 : 1; speed.textContent = `${rate}×`; };
+  const formatRate = (v: number) => `${Number(v.toFixed(2))}×`;
+  const applyRate = (next: number) => {
+    rate = Math.max(0.25, Math.min(4, Math.round(next * 4) / 4));
+    speedReset.textContent = formatRate(rate);
+    speedSlider.value = String(rate);
+  };
+  speedSlider.oninput = () => applyRate(Number(speedSlider.value));
+  speedReset.onclick = () => applyRate(1);
   seek.oninput = () => { if (showingLedger) setLedgerVisible(false); elapsed = Number(seek.value); last = 0; draw(); };
   const visibility = () => { last = 0; nextFrameAt = 0; schedule(); }; doc.addEventListener("visibilitychange", visibility);
   const resize = () => { renderer?.resize(); draw(); }; win?.addEventListener("resize", resize);
@@ -155,7 +165,7 @@ export function createGuildBattleReplay(parent: HTMLElement, battle: GuildBattle
     if (disposed) return;
     timeline = buildGuildReplayTimeline(battle);
     ledgerHost.replaceChildren(renderGuildBattleLedger(doc, timeline.ledger, names, battle.outcome));
-    if (ctx && assets) renderer = createGuildBattlefieldRenderer(canvas, ctx, timeline, split, assets, entrance, () => { if (!disposed && !showingLedger) draw(); });
+    if (ctx && assets) renderer = createGuildBattlefieldRenderer(canvas, ctx, timeline, split, assets, entrance, () => { if (!disposed && !showingLedger) draw(); }, viewerIdentity);
     ready = true;
     if (!ctx) {
       status.textContent = `${battle.attackers.length} vs ${battle.defenders.length} · ${battle.duration.toFixed(1)}s`;
@@ -167,5 +177,5 @@ export function createGuildBattleReplay(parent: HTMLElement, battle: GuildBattle
     // Paused or finished, the frame holds still; a galaxy piece on the field still moves.
     if (timeline.fighters.some(fighter => appearanceHasGalaxyFinish(fighter.appearance))) keepCanvasMoving(canvas, () => { if (!playing && !showingLedger) draw(); });
   }).catch(() => { if (!disposed) status.textContent = "Could not load the replay. Close it and try again."; });
-  return { dispose() { disposed = true; if (request) win?.cancelAnimationFrame(request); doc.removeEventListener("visibilitychange", visibility); win?.removeEventListener("resize", resize); observer?.disconnect(); canvas.removeEventListener("pointerdown", onPointerDown); canvas.removeEventListener("pointermove", onPointerMove); canvas.removeEventListener("pointerup", onPointerUp); canvas.removeEventListener("pointercancel", onPointerUp); canvas.removeEventListener("wheel", onWheel); renderer?.dispose(); timeline = undefined; root.remove(); } };
+  return { dispose() { disposed = true; keepCanvasMoving(canvas, null); if (request) win?.cancelAnimationFrame(request); doc.removeEventListener("visibilitychange", visibility); win?.removeEventListener("resize", resize); observer?.disconnect(); canvas.removeEventListener("pointerdown", onPointerDown); canvas.removeEventListener("pointermove", onPointerMove); canvas.removeEventListener("pointerup", onPointerUp); canvas.removeEventListener("pointercancel", onPointerUp); canvas.removeEventListener("wheel", onWheel); renderer?.dispose(); timeline = undefined; root.remove(); } };
 }

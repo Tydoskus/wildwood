@@ -1,4 +1,4 @@
-import { simulateGuildBattle } from "../../shared/guild-combat";
+import { GUILD_COMBAT_VERSION, simulateGuildBattle } from "../../shared/guild-combat";
 import {
   DEFAULT_GUILD_FORMATION_SHAPE, GUILD_FORMATION_SHAPE_LIST, GUILD_FORMATION_SHAPE_META,
   guildFighterRole, guildShapePositions,
@@ -320,7 +320,7 @@ export function renderGuildFormationSandbox(parent: HTMLElement, options: Format
   testBtn.addEventListener("click", () => {
     const attackers = teams.left.map(u => u.fighter);
     const defenders = teams.right.map(u => u.fighter);
-    const result = simulateGuildBattle(attackers, defenders, undefined, 6, {
+    const result = simulateGuildBattle(attackers, defenders, undefined, GUILD_COMBAT_VERSION, {
       attackerFormation: state.myShape,
       defenderFormation: state.enemyShape,
     });

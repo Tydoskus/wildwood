@@ -21,7 +21,7 @@ export type { GuildActorState, GuildAppearance, GuildBattleLedger, GuildBattleLe
  */
 export const GUILD_MAX_RANGE = attackRangeWithResearch(Number.MAX_SAFE_INTEGER) + PRESTIGE_PERK_MAX_RANK * PRESTIGE_PERKS.longShot.perRank;
 
-export const GUILD_COMBAT_VERSION = 6;
+export const GUILD_COMBAT_VERSION = 7;
 export const GUILD_COMBAT_STEP = .1;
 export const GUILD_COMBAT_LIMIT = 60;
 
@@ -32,7 +32,7 @@ export function guildWeaponRange(item: string | undefined, rangedRange: number) 
 }
 
 export type GuildBattleResult = {
-  version: 2 | 3 | 4 | 5 | 6;
+  version: 2 | 3 | 4 | 5 | 6 | 7;
   attackers: GuildFighter[];
   defenders: GuildFighter[];
   attackerFormation?: GuildFormationShape;
@@ -153,7 +153,7 @@ export function simulateGuildBattle(
       defenderFormation: formations?.defenderFormation,
     }).arrivals.map(entry => entry.start + entry.travel);
     return simulateGuildBattleV5(attackers, defenders, arrivals, onFrame ? { onFrame } : undefined, {
-      version: version >= 6 ? 6 : 5,
+      version: version >= 7 ? 7 : version >= 6 ? 6 : 5,
       attackerFormation: formations?.attackerFormation,
       defenderFormation: formations?.defenderFormation,
     }).result;
@@ -179,7 +179,7 @@ export function simulateGuildBattleWithLedger(
   if (battle.version >= 5) {
     const arrivals = buildGuildEntrance(battle).arrivals.map(entry => entry.start + entry.travel);
     return simulateGuildBattleV5(battle.attackers, battle.defenders, arrivals, hooks, {
-      version: battle.version >= 6 ? 6 : 5,
+      version: battle.version >= 7 ? 7 : battle.version >= 6 ? 6 : 5,
       attackerFormation: battle.attackerFormation,
       defenderFormation: battle.defenderFormation,
     });

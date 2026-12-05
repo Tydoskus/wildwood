@@ -1,4 +1,11 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.16": [
+    "Expanded the Guild Battle arena (~2× wider/taller with 82px fighter separation, up to 2.8× manual zoom, and a white ring under your own character) so you can zoom in and follow yourself cleanly without crowding.",
+    "Scattered fallen weapons and armor across the Guild Battle meadow, and replaced the cycle speed button with a smooth 0.25×–4× Replay Speed slider (tap the speed value to snap back to 1×).",
+    "Split the new spacious arena and fixed battlefield move speed into Combat v7 so previously saved v6 battle reports replay to their exact recorded finish.",
+    "Fixed Guild Battle and Daily Skirmish replays freezing on screen after clicking Back until switching browser tabs (deferred WebGPU device teardown after canvas detach + compositor repaint).",
+    "Upgraded Chat smoothness & feel: instant optimistic message send, consecutive same-sender message grouping, 1-tap reaction pill toggles, unread count on the ↓ jump-to-latest button, and adaptive virtualized row height estimates with reduced layout measurement.",
+  ],
   "0.922.15": [
     "Guild Battles now use consistent battlefield move speeds (115 px/s base, 140 px/s for Daggers/Flankers) with a uniform formation march-in so armies clash at a readable battle pace regardless of overworld farm speed.",
     "Guild Battle replays now run at native 60+ FPS with tick-speed pacing (clamped to 1/60s per frame) so heavy 20v20 battles slow smoothly instead of skipping or lagging.",
@@ -4243,6 +4250,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.16": "2026-12-04",
   "0.922.15": "2026-12-04",
   "0.922.14": "2026-12-04",
   "0.922.13": "2026-12-04",

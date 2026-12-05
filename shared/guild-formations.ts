@@ -245,3 +245,19 @@ export function guildShapePositions(
     ? positions
     : positions.map(pt => ({ x: Math.round((1000 - pt.x) * 10) / 10, y: pt.y }));
 }
+
+/**
+ * Spacious Combat v7 battlefield coordinates: scales the canonical formation geometry outward
+ * around arena center (500, 320) so 20v20 armies have generous breathing room between fighters.
+ */
+export function guildShapePositionsV7(
+  team: readonly GuildFighter[],
+  side: 0 | 1,
+  shape: GuildFormationShape = DEFAULT_GUILD_FORMATION_SHAPE,
+): { x: number; y: number }[] {
+  const base = guildShapePositions(team, side, shape);
+  return base.map(pt => ({
+    x: Math.round((500 + (pt.x - 500) * 1.9) * 10) / 10,
+    y: Math.round((320 + (pt.y - 320) * 2.0) * 10) / 10,
+  }));
+}

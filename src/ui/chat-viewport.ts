@@ -7,11 +7,14 @@ export function createChatViewport() {
   let renderedStart = 0, renderedEnd = 0;
   let origin = 0;
   const heights = new Map<bigint, number>();
-  const rebuild = () => { offsets = [0]; for (const id of ids) offsets.push(offsets[offsets.length - 1] + (heights.get(id) ?? 100)); };
-  function select(next: readonly { id: bigint }[], nextWidth: number) {
+  const estimates = new Map<bigint, number>();
+  const rebuild = () => { offsets = [0]; for (const id of ids) offsets.push(offsets[offsets.length - 1] + (heights.get(id) ?? estimates.get(id) ?? 100)); };
+  function select(next: readonly { id: bigint; estimatedHeight?: number }[], nextWidth: number) {
     if (width && nextWidth && Math.abs(width - nextWidth) > 1) heights.clear();
     width = nextWidth;
     ids = next.map(row => row.id);
+    estimates.clear();
+    for (const row of next) if (row.estimatedHeight && row.estimatedHeight > 0) estimates.set(row.id, row.estimatedHeight);
     const keep = new Set(ids);
     for (const id of heights.keys()) if (!keep.has(id)) heights.delete(id);
     rebuild();
@@ -65,12 +68,13 @@ export function createChatViewport() {
     },
     shifted: () => origin !== 0,
     settle() { origin = 0; },
+    hasMeasured: (id: bigint) => heights.has(id),
     measure(rows: readonly { id: bigint; height: number }[]) {
       let changed = false;
       for (const row of rows) if (row.height > 0 && heights.get(row.id) !== row.height) { heights.set(row.id, row.height); changed = true; }
       if (changed) rebuild();
       return { top: offsets[renderedStart] + origin, bottom: offsets[ids.length] - offsets[renderedEnd] };
     },
-    reset() { ids = []; offsets = [0]; heights.clear(); renderedStart = renderedEnd = 0; origin = 0; },
+    reset() { ids = []; offsets = [0]; heights.clear(); estimates.clear(); renderedStart = renderedEnd = 0; origin = 0; },
   };
 }

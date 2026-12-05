@@ -128,8 +128,11 @@
 .guild-replay canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; min-height: 0; background: transparent; image-rendering: auto; touch-action: none; cursor: grab; }
 .guild-replay canvas.guild-replay-gpu { pointer-events: none; cursor: default; }
 .guild-replay canvas:active { cursor: grabbing; }
-.guild-replay-controls { position: absolute; z-index: 1; left: 50%; bottom: calc(74px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; width: min(100% - 24px, 420px); }
-.guild-replay-controls input { flex: 0 0 100%; width: 100%; min-height: 26px; margin: 0; accent-color: var(--guild-accent); }
+.guild-replay-controls { position: absolute; z-index: 1; left: 50%; bottom: calc(74px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; width: min(100% - 24px, 440px); }
+.guild-replay-controls .guild-replay-seek { flex: 0 0 100%; width: 100%; min-height: 24px; margin: 0; accent-color: var(--guild-accent); }
+.guild-replay-speed { flex: 0 0 100%; display: flex; align-items: center; gap: 8px; padding: 0 2px; }
+.guild-window .guild-replay-speed-value { flex: 0 0 56px; min-width: 56px; min-height: 30px; padding: 3px 6px; font-size: 11px; }
+.guild-replay-speed-slider { flex: 1; width: 100%; min-height: 24px; margin: 0; accent-color: var(--guild-accent); }
 .guild-replay-controls[hidden] { display: none; }
 .guild-replay-controls .guild-button { min-width: 60px; padding-inline: 9px; background: #1f1f1fee; }
 .guild-replay > .window-back-footer { position: absolute; z-index: 1; bottom: 0; left: 0; right: 0; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--window-back-bottom-gap)); }
