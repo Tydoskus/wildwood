@@ -209,6 +209,9 @@ export function createAutoFarmController(options: {
   let selectedType: AutoFarmGroup | null = null;
   let selectedLabel = "";
   let active = false;
+  let questMode = false;
+  let questOverrideListener: (() => void) | null = null;
+  let suppressQuestOverride = false;
   let manualControl = false;
   let pendingResume = options.resumeStore?.read() ?? null;
   let startedMap = '';
@@ -448,7 +451,7 @@ export function createAutoFarmController(options: {
   }
   /** The next map's portal, once the build is ready for it with Move At's margin. */
   function exitPortal() {
-    if (!advance || options.reflectOnly?.()) return null;
+    if (questMode || !advance || options.reflectOnly?.()) return null;
     const portal = options.nextPortal?.();
     if (portal && refusedTrip && refusedTrip.from === options.mapId() && refusedTrip.to === portal.destination && now() < refusedTrip.until) return null;
     return portal && readyForMap(portal.destination).ready ? portal : null;
@@ -479,7 +482,7 @@ export function createAutoFarmController(options: {
       bossWin = null;
     }
     // Move On takes the boss in its way: there is no going on without it.
-    if (!advance || options.reflectOnly?.() || !boss || boss.dead || bossBeaten()) return false;
+    if (questMode || !advance || options.reflectOnly?.() || !boss || boss.dead || bossBeaten()) return false;
     // A fight under way goes on until the boss or the player is down.
     if (phase === 'boss') return true;
     return currentPower() >= (bossRetryPower.get(mapId) ?? 0) && readyForBoss().ready && healthyToSetOff();
@@ -604,6 +607,7 @@ export function createAutoFarmController(options: {
     }
     // Restored identity, map, unlocks and equipment are meaningful only after hydration settles.
     // A farm that finds itself on another map (however it got there) carries on there with the same sliders.
+    if (questMode && startedMap !== options.mapId()) return;
     if (!pendingResume && startedMap !== options.mapId() && startedIdentity)
       pendingResume = { identity: startedIdentity, map: options.mapId(), choice: encodeFarmPlan(readSavedShares(startedMap, options.priorityStorage) ?? shares) };
     const expectedIdentity = pendingResume?.identity ?? startedIdentity;
@@ -676,7 +680,7 @@ export function createAutoFarmController(options: {
     const weights = all.map(entry => ({ key: entry.key, alive: entry.alive,
       weight: switched.has(entry.key) && !pulledNow.has(entry.key) ? 0 : (shares[entry.key] ?? 0) * (entry.reward.type === 'damage' ? DAMAGE_FARM_WEIGHT : 1) }));
     const open = weights.map((entry, index) => ({ ...entry,
-      weight: entry.weight > 0 && !options.rewardCapped?.(all[index].reward, all[index].soul) ? entry.weight : 0 }));
+      weight: entry.weight > 0 && (questMode || !options.rewardCapped?.(all[index].reward, all[index].soul)) ? entry.weight : 0 }));
     // Every one capped: farm them anyway rather than stand idle.
     return open.some(entry => entry.weight > 0) ? open : weights;
   }
@@ -721,6 +725,7 @@ export function createAutoFarmController(options: {
     return started;
   }
   function start(next: FarmShares | readonly string[] | string, remember = true) {
+    if (remember && questMode && !suppressQuestOverride) questOverrideListener?.();
     followsPull = false; zeroWaiting = false;
     if (options.connection && options.connection() !== 'ready') { stop('Connect to the server to farm'); return false; }
     const reason = options.unavailable();
@@ -987,7 +992,20 @@ export function createAutoFarmController(options: {
     return check.ready ? waitsForHealth() ? 'Boss Once Healed' : 'Boss Next' : check.line;
   }
 
-  return { start, stop: (reason?: string) => { zeroWaiting = false; stop(reason); }, defeated, refresh,
+  return { start, stop: (reason?: string) => {
+      zeroWaiting = false;
+      if (questMode && !suppressQuestOverride) questOverrideListener?.();
+      stop(reason);
+    },
+    setQuestMode(enabled: boolean, onOverride?: () => void) {
+      questMode = enabled;
+      questOverrideListener = enabled ? (onOverride ?? null) : null;
+    },
+    pauseForQuestTravel(reason = 'Travelling to quest map') {
+      suppressQuestOverride = true;
+      try { zeroWaiting = false; stop(reason); } finally { suppressQuestOverride = false; }
+    },
+    defeated, refresh,
     // Copies for the window: the kept ones are recounted every frame.
     choices: () => choices().map(choice => ({ ...choice, kinds: [...choice.kinds], reward: { ...choice.reward } })), movement, travelStarted, travelRefused, mine, chop, fish,
     /** Whether it is walking to the portal for this map now (Move On). */

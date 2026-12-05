@@ -134,12 +134,17 @@ describe("prestige panel", () => {
     const none = setup({ unlocked: true, row: { level: 1, perkPoints: 0, peakPower: 0 }, perks: { keenEdge: 2 } });
     none.controller.open();
     const rows = () => [...none.pick("perks").querySelectorAll(".prestige-perk")] as any[];
-    expect(rows()).toHaveLength(13);
+    expect(rows()).toHaveLength(14);
     const keepRow = rows().find((row: any) => row.dataset.perk === "keepProgress");
     expect(keepRow.querySelector(".prestige-perk-title").textContent).toBe("Keep Stats & Maps");
     expect(keepRow.querySelector(".prestige-perk-rank").textContent).toBe("0/1");
     expect(keepRow.querySelector(".prestige-perk-spend").textContent).toBe("Spend (10)");
     expect(keepRow.querySelector(".prestige-perk-spend").disabled).toBe(true);
+    const questRow = rows().find((row: any) => row.dataset.perk === "questReduction");
+    expect(questRow.querySelector(".prestige-perk-title").textContent).toBe("Quick Quests");
+    expect(questRow.querySelector(".prestige-perk-rank").textContent).toBe("0/5");
+    expect(questRow.querySelector(".prestige-perk-spend").textContent).toBe("Spend");
+    expect(questRow.querySelector(".prestige-perk-value").textContent).toBe("Rank 1: -10% quest kills");
     // The Card Slots perks stop at three ranks; each opens one more active card of its type.
     const weapon = rows().find((row: any) => row.dataset.perk === "weaponCards");
     expect(weapon.querySelector(".prestige-perk-title").textContent).toBe("Weapon Card Slots");

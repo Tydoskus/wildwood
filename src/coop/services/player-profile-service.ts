@@ -123,10 +123,11 @@ export function createPlayerProfileService(dependencies: PlayerProfileServiceDep
         const expansion = id && db?.playerPrestigeExpansionPerk?.identity.find(id);
         const cards = id && db?.playerPrestigeCardPerk?.identity.find(id);
         const utility = id && db?.playerPrestigeUtilityPerk?.identity.find(id);
+        const quest = id && db?.playerPrestigeQuestPerk?.identity.find(id);
         return { keenEdge: row?.keenEdge ?? 0, doubleStrike: row?.doubleStrike ?? 0, splitShot: row?.splitShot ?? 0, riposte: row?.riposte ?? 0,
           bossSlayer: expansion?.bossSlayer ?? 0, secondWind: expansion?.secondWind ?? 0, longShot: expansion?.longShot ?? 0, fleetFoot: expansion?.fleetFoot ?? 0,
           quickDraw: expansion?.quickDraw ?? 0, weaponCards: cards?.weaponCards ?? 0, helmetCards: cards?.helmetCards ?? 0, armorCards: cards?.armorCards ?? 0,
-          keepProgress: utility?.keepProgress ?? 0 };
+          keepProgress: utility?.keepProgress ?? 0, questReduction: quest?.questReduction ?? 0 };
       })(),
       soulStats: (() => { const row = [...(db?.profileSoulStats?.iter() ?? [])].find(row => row.identity.toHexString() === identity); return row ? cleanSoulStats(row) : null; })(),
       bonusOff: (() => { const row = id && db?.playerBonusToggle?.identity.find(id); return [...parseBonusOff(row?.off)]; })(),
@@ -365,6 +366,7 @@ export function createPlayerProfileService(dependencies: PlayerProfileServiceDep
           tables.playerActiveCard.where(row => row.identity.eq(dbIdentity)),
           tables.playerPrestigeCardPerk.where(row => row.identity.eq(dbIdentity)),
           tables.playerPrestigeUtilityPerk.where(row => row.identity.eq(dbIdentity)),
+          tables.playerPrestigeQuestPerk.where(row => row.identity.eq(dbIdentity)),
           tables.playerBonusToggle.where(row => row.identity.eq(dbIdentity)),
           tables.playerWornSkill.where(row => row.identity.eq(dbIdentity)),
           tables.playerWornStaffSkill.where(row => row.identity.eq(dbIdentity)),

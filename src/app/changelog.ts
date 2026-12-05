@@ -1,4 +1,8 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.18": [
+    "Added the Quick Quests prestige perk (5 ranks, 1 point each): reduces weekly quest kill requirements by 10% per rank (up to 50%).",
+    "At max rank (5/5), Quick Quests adds an Auto Quests button to the Quest Tracker that automatically travels between unlocked campaign maps and farms your active quests until they are finished.",
+  ],
   "0.922.17": [
     "Added the Keep Stats & Maps prestige perk (10 prestige perk points): prestiging keeps your stats, map unlocks, Endless stage, and location instead of resetting them.",
     "You can now visit other guilds' halls: tap Visit Hall from any guild preview to tour their courtyard, upgraded Great Hall, crest banners, fishing pond, and stockpiles.",
@@ -4260,6 +4264,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.18": "2026-12-04",
   "0.922.17": "2026-12-04",
   "0.922.16": "2026-12-04",
   "0.922.15": "2026-12-04",

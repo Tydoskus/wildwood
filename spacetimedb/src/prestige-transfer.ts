@@ -30,10 +30,12 @@ export function mergeLinkedPrestige(ctx: any, guest: any, account: any) {
   const guestExpansion = ctx.db.playerPrestigeExpansionPerk.identity.find(guest);
   const guestCards = ctx.db.playerPrestigeCardPerk?.identity.find(guest);
   const guestUtility = ctx.db.playerPrestigeUtilityPerk?.identity.find(guest);
-  if (!guestOriginal && !guestExpansion && !guestCards && !guestUtility) return;
-  const guestPerks = { ...guestOriginal, ...guestExpansion, ...guestCards, ...guestUtility };
+  const guestQuest = ctx.db.playerPrestigeQuestPerk?.identity.find(guest);
+  if (!guestOriginal && !guestExpansion && !guestCards && !guestUtility && !guestQuest) return;
+  const guestPerks = { ...guestOriginal, ...guestExpansion, ...guestCards, ...guestUtility, ...guestQuest };
   const accountPerks = { ...ctx.db.playerPrestigePerk.identity.find(account), ...ctx.db.playerPrestigeExpansionPerk.identity.find(account),
-    ...ctx.db.playerPrestigeCardPerk?.identity.find(account), ...ctx.db.playerPrestigeUtilityPerk?.identity.find(account) };
+    ...ctx.db.playerPrestigeCardPerk?.identity.find(account), ...ctx.db.playerPrestigeUtilityPerk?.identity.find(account),
+    ...ctx.db.playerPrestigeQuestPerk?.identity.find(account) };
   const mergedPerks = {} as PrestigePerkRanks;
   let refundedPoints = 0;
   // Challenges merged first, so Reflect's cap reflects the wins of both saves.
@@ -48,6 +50,7 @@ export function mergeLinkedPrestige(ctx: any, guest: any, account: any) {
   if (guestExpansion) ctx.db.playerPrestigeExpansionPerk.identity.delete(guest);
   if (guestCards) ctx.db.playerPrestigeCardPerk.identity.delete(guest);
   if (guestUtility) ctx.db.playerPrestigeUtilityPerk.identity.delete(guest);
+  if (guestQuest) ctx.db.playerPrestigeQuestPerk.identity.delete(guest);
   if (refundedPoints) {
     const prestige = ctx.db.playerPrestige.identity.find(account);
     if (prestige) ctx.db.playerPrestige.identity.update({ ...prestige, perkPoints: prestige.perkPoints + refundedPoints });

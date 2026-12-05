@@ -78,13 +78,13 @@ import { playerLuckResearch } from "./luck-research";
 import { playerResearchRank, registerResearchRanks } from "./research-rank";
 import { registerBonusToggleReducers } from "./bonus-toggles-reducer";
 import { playerNameColor, registerProfileLookReducers } from "./profile-look";
-import { playerPrestige, playerPrestigePerk, prestigeExpansion, playerPrestigeExpansionPerk, playerPrestigeCardPerk, playerPrestigeUtilityPerk, playerFreeRespec } from "./prestige-expansion";
+import { playerPrestige, playerPrestigePerk, prestigeExpansion, playerPrestigeExpansionPerk, playerPrestigeCardPerk, playerPrestigeUtilityPerk, playerPrestigeQuestPerk, playerFreeRespec } from "./prestige-expansion";
 import { earlierTimestamp } from "./timestamp-utils";
 import { createCosmeticConversion } from "./cosmetic-conversion";
 import { playerCosmeticRefine, registerCosmeticRefine } from "./cosmetic-refine";
 import { publicChatCursor, readPublicChatPage } from "./public-chat-history";
 import { createKillGems, gemKillDaily, gemLedgerTrim } from "./kill-gems";
-import { createPrestige, statRewardMultiplierFor } from "./prestige";
+import { createPrestige, questReductionInPlay, statRewardMultiplierFor } from "./prestige";
 import { generateMap, proceduralMapId, PROCEDURAL_ENTRY_BOSS } from "../../shared/procedural-maps";
 import { proceduralMapTables, proceduralBossKey } from "./procedural-maps";
 import { ingestStoreEvent } from "./gem-store-events";
@@ -1469,7 +1469,7 @@ const spacetimedb = schema({
   playerPrestige,
   playerPrestigePerk,
   playerPrestigeChallenge, prestigeChallengeBackup, prestigeChallengeRun, playerPrestigeChallengeParked, playerAggroChallenge, aggroChallengeRun, playerAggroChallengeParked, playerAutoFarmPuppet, playerFreeRespec, playerDailyQuest, guildQuestWeek, guildMemberQuestWeek, soloQuestWeek, playerQuestWeekTotal, playerInventory, playerWideStats, playerCombatRating, duelWideStats, duelReplayWideStats, prestigeExpansion,
-  playerPrestigeExpansionPerk, playerPrestigeCardPerk, playerPrestigeUtilityPerk, playerActiveCard,
+  playerPrestigeExpansionPerk, playerPrestigeCardPerk, playerPrestigeUtilityPerk, playerPrestigeQuestPerk, playerActiveCard,
   playerBonusToggle, playerNameColor,
   duelRiposte, duelCombatSnapshot, duelStaffSkill,
   playerSessionAnalytics,
@@ -3324,7 +3324,7 @@ function recordEnemyDefeatsFor(ctx: any, batch: EnemyDefeatBatch, clocks?: Throt
       // Only an account's first kills can be its first kill day.
       if (lifetime.enemyKills === 0n) recordAnalyticsMilestone(ctx, "kill");
       killGems.grantKillGems(ctx, ctx.sender, accepted.count, enemyKills);
-      recordDailyQuestKills(ctx, ctx.sender, batch.mapId, accepted.kills, combat.bonuses().quest); noteEnemyDefeats(ctx, batch.mapId, accepted.rewards);
+      recordDailyQuestKills(ctx, ctx.sender, batch.mapId, accepted.kills, combat.bonuses().quest, questReductionInPlay(ctx, ctx.sender, combat.bonuses())); noteEnemyDefeats(ctx, batch.mapId, accepted.rewards);
     }
     awardKillGold(ctx, ctx.sender, accepted.count, Boolean(gate), worn, combat, batch.mapId);
     enforce();

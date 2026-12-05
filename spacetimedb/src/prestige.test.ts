@@ -415,3 +415,45 @@ it("Keep Stats & Maps costs 10 perk points, refunds 10 on respec, and skips rese
   expect(prestigeRow(f).perkPoints).toBe(11);
   expect(f.db.playerPrestigeUtilityPerk.identity.find(f.ctx.sender)).toBeFalsy();
 });
+
+it("Quick Quests costs 1 point per rank up to 5 (50% off), settles active quests past the reduced target, and refunds on respec without re-opening finished quests", () => {
+  const f = farmer();
+  f.seed("playerPrestige", { identity: f.ctx.sender, level: 6, perkPoints: 6, peakPower: 0, prestigedAt: f.ctx.timestamp });
+  // Seed an active weekly quest at 50/100 kills.
+  const day = Math.floor(Number(f.ctx.timestamp.microsSinceUnixEpoch / 86_400_000_000n));
+  f.seed("playerDailyQuest", {
+    identity: f.ctx.sender,
+    day,
+    questsJson: JSON.stringify([
+      { mapId: "tutorial_forest", stat: "damage", target: 100, progress: 50 },
+      { mapId: "tutorial_forest", stat: "health", target: 80, progress: 10 },
+    ]),
+    bonus: 1,
+    guildPoints: 0,
+    guildName: "",
+  });
+
+  // Spending 4 points (40% off => target 60): 50/60 is not done yet.
+  for (let i = 0; i < 4; i++) f.run(server.spendPrestigePerkPoint, { perk: "questReduction" });
+  expect(prestigeRow(f).perkPoints).toBe(2);
+  expect(f.db.playerPrestigeQuestPerk.identity.find(f.ctx.sender)).toMatchObject({ questReduction: 4 });
+  let quests = JSON.parse(f.db.playerDailyQuest.identity.find(f.ctx.sender).questsJson);
+  expect(quests[0].progress).toBe(50);
+
+  // Spending the 5th point (50% off => target 50): immediately settles quest 0 at progress = base target (100)!
+  f.run(server.spendPrestigePerkPoint, { perk: "questReduction" });
+  expect(prestigeRow(f).perkPoints).toBe(1);
+  expect(f.db.playerPrestigeQuestPerk.identity.find(f.ctx.sender)).toMatchObject({ questReduction: 5 });
+  expect(() => f.run(server.spendPrestigePerkPoint, { perk: "questReduction" })).toThrow("highest rank");
+
+  quests = JSON.parse(f.db.playerDailyQuest.identity.find(f.ctx.sender).questsJson);
+  expect(quests[0].progress).toBe(100);
+  expect(quests[1].progress).toBe(10);
+
+  // Respeccing refunds all 5 points, clears the table row, and leaves the already-completed quest completed.
+  f.run(server.respecPrestigePerks, {});
+  expect(prestigeRow(f).perkPoints).toBe(6);
+  expect(f.db.playerPrestigeQuestPerk.identity.find(f.ctx.sender)).toBeFalsy();
+  quests = JSON.parse(f.db.playerDailyQuest.identity.find(f.ctx.sender).questsJson);
+  expect(quests[0].progress).toBe(100);
+});

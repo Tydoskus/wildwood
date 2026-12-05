@@ -484,9 +484,13 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     onCutsceneFinished: () => bossController.onPortalCutsceneFinished(),
     onServerMove: (from, to) => onwardCue(coop?.activeCardStats?.().onward, from, to, showMessage),
   });
-  const { questTracker, quests, travel, soulDimension, guildHall } = createWorldPlaces({
+  const { questTracker, quests, travel, soulDimension, guildHall, autoQuest } = createWorldPlaces({
     coop: coopAccess, world: bootstrap, currentMapId: () => currentMapId, spawnFromSite, mapController, playerInput, playerCombat,
     research, regenerationPerSecond, autoFarm, logPickup, showMessage, spawnBurst, camera,
+    mapUnlocked: (mapId) => isProceduralMap(mapId)
+      ? Boolean(coop?.proceduralMapUnlocked(mapId))
+      : !CAMPAIGN_MAP_IDS.includes(mapId) || campaignMapUnlocked(CAMPAIGN_MAP_IDS.indexOf(mapId), coopAccess.savedProgress() ?? {}),
+    isBusy: () => isDueling() || inTutorial() || Boolean(session?.isPaused()) || !session?.isRunning(),
     later: {
       invalidateDepthOrder: () => worldRenderRuntime.invalidateDepthOrder(), fadeToWorld: (action, ms) => session.fadeToWorld(action, ms),
       showQuestProgress: (enemy, count, target) => runtimeHud.showQuestProgress(enemy, count, target),
@@ -701,7 +705,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     mapBalanceReady, appShell, playerInput, autoFarm, duelSession, duelRuntime, profileWindow, hideStartScreen: () => startup.hideStart(),
     deathScreen, bossFightMemory, recordLocalDeath, clearLocalDeath: () => { localPlayerDeath = null; }, playerController,
     hasSavedProgress: () => progress.hasSavedProgress(), mapController, syncMapMusic, bossController, stations: town,
-    places: [soulDimension, guildHall], enemySystems: [personalBosses, proceduralBoss, enemySimulation], playerCombat, updateRespawns,
+    places: [soulDimension, guildHall, autoQuest], enemySystems: [personalBosses, proceduralBoss, enemySimulation], playerCombat, updateRespawns,
     effects, updateHud, runtimeHud, presentation,
     beforeRender: () => {
       progressNotices.poll(techTree, slotUpgrades);
@@ -726,6 +730,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     criticalChance: research.criticalChance }) });
   installQuestTracker({ storage: localStorage, enabled: questTracker.enabled, set: questTracker.set, ensure: () => quests.refresh(),
     view: () => quests.trackerView(currentMapId),
+    autoQuest: { unlocked: autoQuest.unlocked, active: autoQuest.isActive, toggle: autoQuest.toggle },
     hiddenHere: () => !session.hasStarted() || inTutorial() || document.body.matches(".is-cutscene, .is-replaying, .is-dueling") });
   const giftsAndMail = createGiftsAndMail({
     coop: coopAccess, e: gameElements, playing: () => session.hasStarted() && !inTutorial(), guildPanel: () => guildPanel, showMessage,

@@ -33,18 +33,24 @@ export function installQuestTracker(options: {
   enabled: () => boolean;
   /** Turns it on or off; the × and the Settings row need it. */
   set?: (enabled: boolean) => void;
+  /** Max-rank Quick Quests perk: auto-travels and farms through active quests. */
+  autoQuest?: { unlocked: () => boolean; active: () => boolean; toggle: () => void };
 }) {
   const panel = document.createElement("section");
   panel.className = "quest-tracker";
   panel.hidden = true;
   panel.setAttribute("aria-label", "Quest tracker");
   panel.innerHTML = `<button type="button" class="quest-tracker-header" aria-expanded="true"><span class="quest-tracker-title">Quests</span><span class="quest-tracker-week"></span><span class="quest-tracker-chevron" aria-hidden="true"></span></button><button type="button" class="quest-tracker-hide" aria-label="Hide the quest tracker">×</button><ol class="quest-tracker-list"></ol>`
+    + `<div class="quest-tracker-footer" hidden><button type="button" class="quest-tracker-auto">Auto Quests</button></div>`
     + `<div class="quest-tracker-confirm" hidden><p>Hide the quest tracker? Turn it back on at the Quest Board or in Settings.</p>`
     + `<div class="quest-tracker-confirm-actions"><button type="button" class="quest-tracker-confirm-hide">Hide</button><button type="button" class="quest-tracker-confirm-keep">Keep</button></div></div>`;
   document.getElementById("hud")!.append(panel);
   const header = panel.querySelector<HTMLButtonElement>(".quest-tracker-header")!;
   const hide = panel.querySelector<HTMLButtonElement>(".quest-tracker-hide")!;
   const confirm = panel.querySelector<HTMLElement>(".quest-tracker-confirm")!;
+  const autoFooter = panel.querySelector<HTMLElement>(".quest-tracker-footer")!;
+  const autoButton = panel.querySelector<HTMLButtonElement>(".quest-tracker-auto")!;
+  autoButton.addEventListener("click", () => { options.autoQuest?.toggle(); render(); });
   // The Settings row turns it back on from anywhere; it and the × share the board's switch.
   const toggle = document.getElementById("questTrackerToggle");
   hide.hidden = !options.set;
@@ -83,6 +89,13 @@ export function installQuestTracker(options: {
     const wasHidden = panel.hidden;
     panel.hidden = false;
     if (wasHidden) movable.place();
+    const autoUnlocked = Boolean(options.autoQuest?.unlocked());
+    const autoRunning = autoUnlocked && Boolean(options.autoQuest?.active());
+    setHidden(autoFooter, !autoUnlocked);
+    panel.classList.toggle("is-auto-running", autoRunning);
+    autoButton.classList.toggle("is-running", autoRunning);
+    autoButton.setAttribute("aria-pressed", String(autoRunning));
+    autoButton.textContent = autoRunning ? "Stop Auto" : "Auto Quests";
     const next = JSON.stringify(view);
     if (next === signature) return;
     signature = next;

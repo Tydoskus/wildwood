@@ -31,6 +31,8 @@ export const PRESTIGE_PERKS = {
   armorCards: { title: "Armor Card Slots", perRank: 1, detail: "One more active armor card in the Cards tab." },
   keepProgress: { title: "Keep Stats & Maps", perRank: 1,
     detail: "Prestiging keeps your stats, map unlocks, Endless stage, and location instead of resetting them." },
+  questReduction: { title: "Quick Quests", perRank: .10,
+    detail: "Reduces weekly quest kill requirements by 10% per rank (up to 50%). Max rank unlocks Auto Quests on the Quest Tracker." },
 } as const;
 
 /** The card slot perks stop at three ranks: four active cards of a type. */
@@ -141,6 +143,11 @@ export function prestigePerkEffectLabel(perk: PrestigePerkId, rank: number) {
     return `${slots} active ${perk === "weaponCards" ? "weapon" : perk === "helmetCards" ? "helmet" : "armor"} card${slots === 1 ? "" : "s"}`;
   }
   if (perk === "keepProgress") return "Prestiging keeps stats & maps";
+  if (perk === "questReduction") {
+    return prestigePerkRank(ranks, perk) >= PRESTIGE_PERK_MAX_RANK
+      ? `-${chance} quest kills + Auto Quests`
+      : `-${chance} quest kills`;
+  }
   return `${chance} chance to reflect a hit`;
 }
 

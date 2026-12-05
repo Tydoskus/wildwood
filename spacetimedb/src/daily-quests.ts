@@ -1,5 +1,5 @@
 import { Range, table, t, SenderError } from "spacetimedb/server";
-import { WEEKLY_QUEST_COUNT, GUILD_QUEST_COLLECT_LIMIT, GUILD_WEEK_QUEST_CAP, applyQuestKills, weeklyQuestsFor, guildQuestBonus, ownQuest, parseWeeklyQuests, questDay, questDone, questOpen, questWeek, soloQuestBonus, type WeeklyQuest } from "../../shared/weekly-quests";
+import { WEEKLY_QUEST_COUNT, GUILD_QUEST_COLLECT_LIMIT, GUILD_WEEK_QUEST_CAP, applyQuestKills, settleQuestReduction, weeklyQuestsFor, guildQuestBonus, ownQuest, parseWeeklyQuests, questDay, questDone, questOpen, questWeek, soloQuestBonus, type WeeklyQuest } from "../../shared/weekly-quests";
 import { readPlayerProgress } from "./wide-stats";
 import { QUEST_BOARD_SEEN_BIT, unlockedPortalCutsceneMask } from "../../shared/portal-cutscenes";
 import { creditGuildHall } from "./guild-hall";
@@ -289,14 +289,7 @@ function dailyQuestsFor(ctx: Ctx, identity: any, known?: QuestStanding) {
   return { row, guild, quests: current && questsJson === existing.questsJson ? current : parseWeeklyQuests(questsJson) };
 }
 
-/**
- * Accepted kills move the player's quests on. Each quest a report finishes is
- * a point for their guild this week; without a guild it is finished for nothing.
- */
-export function recordDailyQuestKills(ctx: Ctx, identity: any, mapId: string, kills: { enemy: string; count: number }[], known?: QuestStanding) {
-  if (!kills.some(kill => kill.count > 0)) return 0;
-  const { row, guild: seat, quests: list } = dailyQuestsFor(ctx, identity, known);
-  const { quests, completed } = applyQuestKills(list, mapId, kills);
+function creditQuestCompletions(ctx: Ctx, identity: any, row: any, seat: ReturnType<typeof guildOf>, list: WeeklyQuest[], quests: WeeklyQuest[], completed: number) {
   if (completed) noteQuestsDone(ctx, identity, questWeek(row.day), completed);
   let guildPoints = row.guildPoints;
   // A member's quests count for their guild from the moment they join.
@@ -329,6 +322,26 @@ export function recordDailyQuestKills(ctx: Ctx, identity: any, mapId: string, ki
   const questsJson = quests.some((quest, index) => quest !== list[index]) ? JSON.stringify(quests) : row.questsJson;
   if (questsJson !== row.questsJson || guildPoints !== row.guildPoints) ctx.db.playerDailyQuest.identity.update({ ...row, questsJson, guildPoints });
   return completed;
+}
+
+/**
+ * Accepted kills move the player's quests on. Each quest a report finishes is
+ * a point for their guild this week; without a guild it is finished for nothing.
+ */
+export function recordDailyQuestKills(ctx: Ctx, identity: any, mapId: string, kills: { enemy: string; count: number }[], known?: QuestStanding, reduction = 0) {
+  if (!kills.some(kill => kill.count > 0)) return 0;
+  const { row, guild: seat, quests: list } = dailyQuestsFor(ctx, identity, known);
+  const { quests, completed } = applyQuestKills(list, mapId, kills, reduction);
+  return creditQuestCompletions(ctx, identity, row, seat, list, quests, completed);
+}
+
+/** Immediately completes any active quests whose progress already satisfies a newly raised Quick Quests rank. */
+export function settleReducedDailyQuests(ctx: Ctx, identity: any, reduction: number) {
+  if (!(reduction > 0) || !ctx.db.playerDailyQuest?.identity.find(identity)) return 0;
+  const { row, guild: seat, quests: list } = dailyQuestsFor(ctx, identity);
+  const { quests, completed } = settleQuestReduction(list, reduction);
+  if (!completed) return 0;
+  return creditQuestCompletions(ctx, identity, row, seat, list, quests, completed);
 }
 
 /** This week's quests for a player, or none when this week's have not been drawn yet. */

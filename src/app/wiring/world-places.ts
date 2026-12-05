@@ -12,6 +12,7 @@ import type { createPlayerInputController } from "../../game/runtime/player-inpu
 import type { Camera } from "../../game/runtime/render/camera";
 import type { createResearchController } from "../../game/runtime/research-controller";
 import { createSoulDimension } from "./soul-dimension";
+import { autoQuestUnlockedFor, createAutoQuestController, type AutoQuestFarm } from "../../game/runtime/auto-farm/auto-quest-controller";
 
 type RuntimeHud = ReturnType<typeof createGameRuntimeHud>;
 type FadeToWorld = (action: () => void | Promise<void>, durationMs?: number) => void;
@@ -26,7 +27,9 @@ export type WorldPlacesDeps = {
   playerCombat: PlayerCombatController;
   research: Pick<ReturnType<typeof createResearchController>, "effectiveArmor" | "criticalDamageMultiplier">;
   regenerationPerSecond: () => number;
-  autoFarm: { stop: (reason?: string) => void };
+  autoFarm: AutoQuestFarm;
+  mapUnlocked: (mapId: MapId) => boolean;
+  isBusy: () => boolean;
   logPickup: (text: string, color: string, value?: number) => void;
   showMessage: (text: string, color?: string) => void;
   spawnBurst: (x: number, y: number, color: string, count?: number, speed?: number) => void;
@@ -83,5 +86,19 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
     },
   });
 
-  return { questTracker, quests, travel, soulDimension, guildHall };
+  const autoQuest = createAutoQuestController({
+    unlocked: () => autoQuestUnlockedFor(coop.client?.prestigePerks?.()),
+    activeQuests: () => quests.trackerView(currentMapId())?.items ?? [],
+    currentMapId,
+    mapUnlocked: deps.mapUnlocked,
+    travelTo: mapId => currentMapId() === "town"
+      ? mapController.travelFromHome(mapId, true)
+      : mapController.teleportToMap(mapId, async () => Boolean(await coop.client?.travelToMap?.(mapId))),
+    isTraveling: () => mapController.isMapTransitioning() || mapController.isCutsceneActive() || mapController.isArrivalPending(),
+    isBusy: () => player.hp <= 0 || deps.isBusy(),
+    autoFarm: deps.autoFarm,
+    showMessage: deps.showMessage,
+  });
+
+  return { questTracker, quests, travel, soulDimension, guildHall, autoQuest };
 }

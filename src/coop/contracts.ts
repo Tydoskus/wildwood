@@ -129,6 +129,7 @@ export type PlayerPrestigePerks = {
   helmetCards?: number;
   armorCards?: number;
   keepProgress?: number;
+  questReduction?: number;
 };
 
 export type SlotUpgradeQueue = 1 | 2 | 3;

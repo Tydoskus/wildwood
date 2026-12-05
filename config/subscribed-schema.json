@@ -1098,6 +1098,10 @@
       "splitShot:u32",
       "riposte:u32"
     ],
+    "player_prestige_quest_perk": [
+      "identity:identity",
+      "questReduction:u32"
+    ],
     "player_prestige": [
       "identity:identity",
       "level:u32",

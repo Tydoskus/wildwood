@@ -24,7 +24,15 @@
   .quest-tracker.is-collapsed { height: 30px; }
   .quest-tracker.is-collapsed .quest-tracker-header { height: 100%; min-height: 0; padding: 0 8px; }
   .quest-tracker.is-collapsed .quest-tracker-chevron { transform: rotate(-90deg); }
-  .quest-tracker.is-collapsed .quest-tracker-list { display: none; }
+  .quest-tracker.is-collapsed .quest-tracker-list,
+  .quest-tracker.is-collapsed .quest-tracker-footer,
+  .quest-tracker.is-confirming .quest-tracker-footer { display: none; }
+  .quest-tracker.is-auto-running { border-color: #fff; }
+  .quest-tracker-footer { padding: 6px 8px 2px; }
+  .quest-tracker-footer[hidden] { display: none; }
+  .quest-tracker .quest-tracker-auto { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 30px; margin: 0; padding: 0 8px 2px; border: 2px solid var(--ui-outline); border-radius: 7px; background: #468c48; box-shadow: inset 0 -3px 0 rgba(0,0,0,.35); color: #fff; font: 900 11px/1 var(--font-rounded); letter-spacing: .02em; cursor: pointer; }
+  .quest-tracker .quest-tracker-auto.is-running { border-color: #fff; background: #a84246; }
+  .quest-tracker .quest-tracker-auto:active { padding: 2px 8px 0; box-shadow: inset 0 2px 0 rgba(0,0,0,.35); }
   .quest-tracker-list { display: grid; gap: 5px; margin: 0; padding: 0 8px; list-style: none; }
   /* The × that turns it off, over the header's right end; it asks first and says where to turn it back on. */
   .quest-tracker { --quest-hide-size: 30px; }

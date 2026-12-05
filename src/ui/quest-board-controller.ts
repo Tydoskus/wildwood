@@ -2,7 +2,8 @@ import { renderBooleanSetting } from "./settings";
 import { MAP_IDS } from "../../shared/rules";
 import { formatMultiplierChange } from "./number-format";
 import { ENEMY_TYPES, rewardStatLabel, type EnemyKind, type RewardType } from "../game/enemies";
-import { GUILD_QUEST_BONUS_PER_POINT, SOLO_QUEST_BONUS_PER_QUEST, WEEKLY_QUEST_COUNT, activeQuestIndices, applyQuestKills, ownQuest, questDay, questTarget, questDone, questOpen, questWeek, questWeekEndsAtMs, type WeeklyQuest } from "../../shared/weekly-quests";
+import { GUILD_QUEST_BONUS_PER_POINT, SOLO_QUEST_BONUS_PER_QUEST, WEEKLY_QUEST_COUNT, activeQuestIndices, applyQuestKills, effectiveQuestTarget, ownQuest, questDay, questTarget, questDone, questOpen, questWeek, questWeekEndsAtMs, type WeeklyQuest } from "../../shared/weekly-quests";
+import { prestigePerkValue, type PrestigePerkRanks } from "../../shared/prestige-perks";
 
 type QuestState = { day: number; quests: WeeklyQuest[]; bonus: number; guildPoints: number; guildName: string };
 type RankingRow = { guildId: string; guildName: string; points: number };
@@ -19,6 +20,8 @@ export type QuestBoardSource = {
   serverNowMs?: () => number;
   /** Kills on a map the server has not taken yet (the kill report queue). */
   pendingQuestKills?: (mapId: string) => readonly { enemy: string; count: number }[];
+  /** Active prestige perk ranks in play (for Quick Quests requirement reduction). */
+  prestigePerks?: () => Partial<PrestigePerkRanks> | null | undefined;
 } | null | undefined;
 
 const RANKING_ROWS = 8;
@@ -62,18 +65,22 @@ export function guildQuestStandingFrom(source: QuestBoardSource) {
  * The words on the board: the three quests in play, how many of the week's
  * fifteen are done, and when the next fifteen come.
  */
-export function questBoardView(state: QuestState | null, nowMs: number, mapName: (mapId: string) => string) {
+export function questBoardView(state: QuestState | null, nowMs: number, mapName: (mapId: string) => string, reduction = 0) {
   const all = state?.quests ?? [];
   const own = all.filter(ownQuest);
-  const quests = activeQuestIndices(all).map(index => all[index]).map(quest => ({
-    title: quest.stat ? `Defeat ${quest.target} ${rewardStatLabel({ type: quest.stat, amount: 0 })} Enemies` : `Defeat ${quest.target} ${quest.enemy}`,
-    // A collected quest names the member it was taken from; a taken one, who took it.
-    where: quest.takenBy ? `Taken by ${quest.takenBy}` : mapName(quest.mapId),
-    progress: `${Math.min(quest.progress, quest.target)}/${quest.target}`,
-    share: quest.target > 0 ? Math.min(1, quest.progress / quest.target) : 0,
-    done: quest.progress >= quest.target,
-    taken: Boolean(quest.takenBy) && quest.progress < quest.target,
-  }));
+  const quests = activeQuestIndices(all).map(index => all[index]).map(quest => {
+    const target = effectiveQuestTarget(quest.target, reduction);
+    const done = quest.progress >= quest.target || quest.progress >= target;
+    return {
+      title: quest.stat ? `Defeat ${target} ${rewardStatLabel({ type: quest.stat, amount: 0 })} Enemies` : `Defeat ${target} ${quest.enemy}`,
+      // A collected quest names the member it was taken from; a taken one, who took it.
+      where: quest.takenBy ? `Taken by ${quest.takenBy}` : mapName(quest.mapId),
+      progress: `${Math.min(quest.progress, target)}/${target}`,
+      share: target > 0 ? Math.min(1, quest.progress / target) : 0,
+      done,
+      taken: Boolean(quest.takenBy) && !done,
+    };
+  });
   const extra = all.filter(quest => !ownQuest(quest));
   return { quests, resetsIn: state ? formatQuestReset(questWeekEndsAtMs(state.day) - nowMs) : "",
     done: own.filter(questDone).length, total: own.length || WEEKLY_QUEST_COUNT,
@@ -86,7 +93,7 @@ export function questBoardView(state: QuestState | null, nowMs: number, mapName:
  * whether it is on the map the player is on, and the week's count for the
  * header. Null when there is nothing to track: no quests yet, or all done.
  */
-export function questTrackerView(state: QuestState | null, mapId: string, mapName: (mapId: string) => string) {
+export function questTrackerView(state: QuestState | null, mapId: string, mapName: (mapId: string) => string, reduction = 0) {
   if (!state?.quests.length) return null;
   const active = activeQuestIndices(state.quests);
   if (!active.length) return null;
@@ -95,12 +102,13 @@ export function questTrackerView(state: QuestState | null, mapId: string, mapNam
     // Later campaign areas first; stable ties keep quests in their original order.
     items: [...active].sort((a, b) => MAP_IDS.indexOf(state.quests[b].mapId) - MAP_IDS.indexOf(state.quests[a].mapId)).map(index => {
       const quest = state.quests[index];
-      const count = Math.min(quest.target, quest.progress);
+      const target = effectiveQuestTarget(quest.target, reduction);
+      const count = Math.min(target, quest.progress);
       // The stat a kill pays, so the tracker says what the quest is farming.
       // A stat quest names its stat alone; an older one, its enemy and the stat that enemy gives.
       const stat: RewardType | null = quest.stat ?? ENEMY_TYPES[quest.enemy as EnemyKind]?.reward.type ?? null;
-      return { key: `${index}:${quest.mapId}:${questTarget(quest)}`, enemy: quest.enemy ?? "", stat, where: mapName(quest.mapId), from: quest.from ?? "",
-        onMap: quest.mapId === mapId, count, target: quest.target, share: quest.target > 0 ? count / quest.target : 0 };
+      return { key: `${index}:${quest.mapId}:${questTarget(quest)}`, mapId: quest.mapId, enemy: quest.enemy ?? "", stat, where: mapName(quest.mapId), from: quest.from ?? "",
+        onMap: quest.mapId === mapId, count, target, share: target > 0 ? count / target : 0 };
     }),
   };
 }
@@ -156,8 +164,10 @@ export function createQuestBoardController(deps: {
   let ticker = 0;
 
   function render() {
-    const state = deps.source()?.weeklyQuests?.() ?? null;
-    const view = questBoardView(state, now(), deps.mapName);
+    const source = deps.source();
+    const state = source?.weeklyQuests?.() ?? null;
+    const reduction = prestigePerkValue(source?.prestigePerks?.(), "questReduction");
+    const view = questBoardView(state, now(), deps.mapName, reduction);
     // The week's count, then when the next fifteen come on a line of its own.
     if (state) reset.replaceChildren(`${view.done}/${view.total} done this week${view.collected ? ` · ${view.collected}` : ""}`, document.createElement("br"), `New quests in ${view.resetsIn}`);
     else reset.textContent = "Pinning up this week's quests…";
@@ -239,9 +249,10 @@ export function createQuestBoardRuntime(deps: Parameters<typeof createQuestBoard
   }
   // The server's counts with the kills it has not taken yet, counted as it will count them. Kills it refused are in
   // neither, so the tracker and the board never show more than the server will pay.
+  const reduction = () => prestigePerkValue(deps.source()?.prestigePerks?.(), "questReduction");
   const pendingOn = (mapId: string) => [...(deps.source()?.pendingQuestKills?.(mapId) ?? [])];
   const withPending = (quests: WeeklyQuest[], mapId: string, pending: { enemy: string; count: number }[]) =>
-    pending.length ? applyQuestKills(quests, mapId, pending).quests : quests;
+    pending.length ? applyQuestKills(quests, mapId, pending, reduction()).quests : quests;
   return {
     /** A regular enemy died (already queued for the server): pop up the quest it counts for, ahead of the report. */
     noteKill(mapId: string, enemy: string) {
@@ -255,7 +266,8 @@ export function createQuestBoardRuntime(deps: Parameters<typeof createQuestBoard
       const index = after.findIndex((quest, at) => quest.progress > before[at].progress);
       if (index < 0) return;
       const quest = after[index];
-      deps.showProgress?.(quest.stat ? rewardStatLabel({ type: quest.stat, amount: 0 }) : enemy, Math.min(quest.progress, quest.target), quest.target);
+      const target = effectiveQuestTarget(quest.target, reduction());
+      deps.showProgress?.(quest.stat ? rewardStatLabel({ type: quest.stat, amount: 0 }) : enemy, Math.min(quest.progress, target), target);
     },
     board,
     /**
@@ -266,7 +278,7 @@ export function createQuestBoardRuntime(deps: Parameters<typeof createQuestBoard
       // Nothing on the HUD until the player has found the board in Town.
       if (deps.source()?.questBoardSeen?.() !== true) return null;
       const state = deps.source()?.weeklyQuests?.() ?? null;
-      return questTrackerView(state && { ...state, quests: withPending(state.quests, mapId, pendingOn(mapId)) }, mapId, deps.mapName);
+      return questTrackerView(state && { ...state, quests: withPending(state.quests, mapId, pendingOn(mapId)) }, mapId, deps.mapName, reduction());
     },
     worldStatus: () => questBoardWorldStatus(deps.source()?.weeklyQuests?.() ?? null),
     refreshAtHome() { if (deps.atHome()) refresh(); },

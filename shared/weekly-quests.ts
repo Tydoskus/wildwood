@@ -47,6 +47,13 @@ export const GUILD_QUEST_COLLECT_LIMIT = 15;
  */
 export const GUILD_WEEK_QUEST_CAP = 20 * WEEKLY_QUEST_COUNT;
 
+/** Effective kill requirement for a quest after Quick Quests perk reduction (0 to 0.5). */
+export function effectiveQuestTarget(baseTarget: number, reduction = 0): number {
+  const safeTarget = Math.max(1, Math.floor(Number.isFinite(baseTarget) ? baseTarget : 1));
+  const clamped = Math.max(0, Math.min(0.5, Number.isFinite(reduction) ? reduction : 0));
+  return Math.max(1, Math.ceil(safeTarget * (1 - clamped)));
+}
+
 /** A quest of the player's own draw, not one they collected; a collected-away one still counts as theirs. */
 export const ownQuest = (quest: WeeklyQuest) => !quest.from;
 export const questDone = (quest: WeeklyQuest) => quest.progress >= quest.target;
@@ -161,7 +168,7 @@ export function parseWeeklyQuests(json: string): WeeklyQuest[] {
  * quests for the same stat kills for both. Returns the new list
  * and how many quests this report finished, each of which is a guild point.
  */
-export function applyQuestKills(quests: WeeklyQuest[], mapId: string, kills: { enemy: string; count: number }[]) {
+export function applyQuestKills(quests: WeeklyQuest[], mapId: string, kills: { enemy: string; count: number }[], reduction = 0) {
   let completed = 0;
   const left = new Map<string, number>();
   for (const kill of kills) left.set(kill.enemy, (left.get(kill.enemy) ?? 0) + Math.max(0, Math.floor(kill.count)));
@@ -169,7 +176,8 @@ export function applyQuestKills(quests: WeeklyQuest[], mapId: string, kills: { e
   const active = new Set(activeQuestIndices(quests));
   const next = quests.map((quest, index) => {
     if (!active.has(index) || quest.mapId !== mapId) return quest;
-    let need = quest.target - quest.progress, count = 0;
+    const effective = effectiveQuestTarget(quest.target, reduction);
+    let need = Math.max(0, effective - quest.progress), count = 0;
     for (const [enemy, available] of left) {
       if (need <= 0) break;
       if (!available || !questCounts(quest, mapId, enemy)) continue;
@@ -177,10 +185,29 @@ export function applyQuestKills(quests: WeeklyQuest[], mapId: string, kills: { e
       left.set(enemy, available - take);
       need -= take; count += take;
     }
-    if (count <= 0) return quest;
+    if (count <= 0 && quest.progress < effective) return quest;
     const progress = quest.progress + count;
-    if (progress >= quest.target) completed += 1;
+    if (progress >= effective) {
+      completed += 1;
+      // Record completed quests at their base target so respeccing never re-opens an already-credited quest.
+      return { ...quest, progress: Math.max(progress, quest.target) };
+    }
     return { ...quest, progress };
+  });
+  return { quests: next, completed };
+}
+
+/** Completes any active quests whose existing kill count already meets a newly reduced target. */
+export function settleQuestReduction(quests: WeeklyQuest[], reduction = 0) {
+  if (!(reduction > 0)) return { quests, completed: 0 };
+  let completed = 0;
+  const active = new Set(activeQuestIndices(quests));
+  const next = quests.map((quest, index) => {
+    if (!active.has(index)) return quest;
+    const effective = effectiveQuestTarget(quest.target, reduction);
+    if (quest.progress < effective) return quest;
+    completed += 1;
+    return { ...quest, progress: Math.max(quest.progress, quest.target) };
   });
   return { quests: next, completed };
 }

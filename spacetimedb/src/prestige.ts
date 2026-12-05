@@ -2,13 +2,13 @@ import { challengeActive, challengeWinReady, reflectRewardsInPlay, resumeParkedC
 import { startRunTiming } from "./run-timing";
 import { attackIntervalUnderNewCap } from "../../shared/stat-rating";
 import { updateSnapshotRow } from "./snapshot-row-writes";
-import { guildQuestBonusFor, questStandingFor, type QuestStanding } from "./daily-quests";
+import { guildQuestBonusFor, questStandingFor, settleReducedDailyQuests, type QuestStanding } from "./daily-quests";
 import { challengeGoal, challengeGoalMet } from "../../shared/prestige-challenge";
 import { SenderError } from "spacetimedb/server";
 import { researchStatRewardMultiplier } from "../../shared/research";
 import { playerPowerForStats } from "../../shared/player-power";
 import { PRESTIGE_CAP_HINT, PRESTIGE_PERK_POINTS_PER_LEVEL, prestigeCapped, prestigeCampaignTarget, prestigeCampaignComplete, prestigeEndlessRequirement, prestigeStatMultiplier, prestigeUnlocked } from "../../shared/prestige";
-import { PRESTIGE_PERK_IDS, isPrestigePerkId, playerAttackCap, prestigePerkCost, prestigePerkMaxRank, prestigePerkPointsSpent, prestigePerkRank, type PrestigePerkRanks } from "../../shared/prestige-perks";
+import { PRESTIGE_PERK_IDS, isPrestigePerkId, playerAttackCap, prestigePerkCost, prestigePerkMaxRank, prestigePerkPointsSpent, prestigePerkRank, prestigePerkValue, type PrestigePerkRanks } from "../../shared/prestige-perks";
 import { readPlayerProgress } from "./wide-stats";
 import { activeCardTotalsFor } from "./active-cards";
 import { cardStatFactors, cardStatGainFactor, type CardTotals } from "../../shared/card-effects";
@@ -70,6 +70,11 @@ export function prestigePerkRanks(ctx: any, identity: any, read?: BonusRows): Pr
   return perksInPlayFor(read?.stored ?? storedPrestigePerkRanks(ctx, identity), read?.off ?? bonusOffFor(ctx, identity));
 }
 
+/** Active Quick Quests reduction fraction (0 to 0.5) for the player. */
+export function questReductionInPlay(ctx: any, identity: any, read?: BonusRows) {
+  return prestigePerkValue(prestigePerkRanks(ctx, identity, read), "questReduction");
+}
+
 /**
  * The attack speed cap in play (playerAttackCap): Reflect Only's wins and Quick Draw, each unless switched off
  * (bonus-toggles.ts). An Aggro run keeps both, though it plays without every other prestige bonus.
@@ -89,11 +94,12 @@ export function storedPrestigePerkRanks(ctx: any, identity: any): PrestigePerkRa
   const expansion = ctx.db.playerPrestigeExpansionPerk.identity.find(identity);
   const cards = ctx.db.playerPrestigeCardPerk?.identity.find(identity);
   const utility = ctx.db.playerPrestigeUtilityPerk?.identity.find(identity);
+  const quest = ctx.db.playerPrestigeQuestPerk?.identity.find(identity);
   return { keenEdge: row?.keenEdge ?? 0, doubleStrike: row?.doubleStrike ?? 0, splitShot: row?.splitShot ?? 0, riposte: row?.riposte ?? 0,
     bossSlayer: expansion?.bossSlayer ?? 0, secondWind: expansion?.secondWind ?? 0, longShot: expansion?.longShot ?? 0, fleetFoot: expansion?.fleetFoot ?? 0,
     quickDraw: expansion?.quickDraw ?? 0,
     weaponCards: cards?.weaponCards ?? 0, helmetCards: cards?.helmetCards ?? 0, armorCards: cards?.armorCards ?? 0,
-    keepProgress: utility?.keepProgress ?? 0 };
+    keepProgress: utility?.keepProgress ?? 0, questReduction: quest?.questReduction ?? 0 };
 }
 
 /** Preserve the original public row's wire shape; expansion ranks live beside it. */
@@ -114,6 +120,13 @@ export function writePrestigePerkRanks(ctx: any, identity: any, ranks: PrestigeP
     if (!utility.keepProgress) { if (utilityRow) ctx.db.playerPrestigeUtilityPerk.identity.delete(identity); }
     else if (utilityRow) ctx.db.playerPrestigeUtilityPerk.identity.update(utility);
     else ctx.db.playerPrestigeUtilityPerk.insert(utility);
+  }
+  if (ctx.db.playerPrestigeQuestPerk) {
+    const quest = { identity, questReduction: ranks.questReduction ?? 0 };
+    const questRow = ctx.db.playerPrestigeQuestPerk.identity.find(identity);
+    if (!quest.questReduction) { if (questRow) ctx.db.playerPrestigeQuestPerk.identity.delete(identity); }
+    else if (questRow) ctx.db.playerPrestigeQuestPerk.identity.update(quest);
+    else ctx.db.playerPrestigeQuestPerk.insert(quest);
   }
 }
 
@@ -213,6 +226,7 @@ export function createPrestige(deps: PrestigeDeps) {
     }
     writeRanksKeepingAttackRating(ctx, ctx.sender, ranks, { ...ranks, [perk]: ranks[perk] + 1 });
     ctx.db.playerPrestige.identity.update({ ...current, perkPoints: current.perkPoints - cost });
+    if (perk === "questReduction") settleReducedDailyQuests(ctx, ctx.sender, questReductionInPlay(ctx, ctx.sender));
     deps.refreshPerkEffects(ctx, activePlayer);
   }
 

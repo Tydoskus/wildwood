@@ -4,10 +4,11 @@ import {
   prestigePerkMaxRank, prestigePerkRank, prestigePerkValue, prestigeReachMultiplier, prestigeSwingMultiplier,
 } from "../../shared/prestige-perks";
 
-it("names all thirteen perks and rejects anything else", () => {
+it("names all fourteen perks and rejects anything else", () => {
   expect(PRESTIGE_PERK_IDS).toEqual(["keenEdge", "doubleStrike", "splitShot", "riposte", "bossSlayer", "secondWind", "longShot", "fleetFoot", "quickDraw",
-    "weaponCards", "helmetCards", "armorCards", "keepProgress"]);
+    "weaponCards", "helmetCards", "armorCards", "keepProgress", "questReduction"]);
   expect(isPrestigePerkId("keenEdge")).toBe(true);
+  expect(isPrestigePerkId("questReduction")).toBe(true);
   expect(isPrestigePerkId("constructor")).toBe(false);
   expect(isPrestigePerkId("nope")).toBe(false);
 });
