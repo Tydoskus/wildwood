@@ -47,6 +47,8 @@ export type TownRuntimeDeps = {
   /** Reapplies speed and max health after Slot Upgrades changed what is equipped. */
   applyEquipmentStats: () => void;
   saveProgress: (immediate?: boolean) => void;
+  /** True while the "While You Were Away" summary is open, so stations don't auto-open over it. */
+  isOfflineProgressOpen?: () => boolean;
 };
 
 /**
@@ -185,10 +187,11 @@ export function createTownRuntimes(deps: TownRuntimeDeps) {
     },
     /** Opens a station the player walked up to, and moves the Starter Chest's prompt. */
     update() {
-      updateHomeStations();
+      const offlineOpen = Boolean(deps.isOfflineProgressOpen?.());
+      if (!offlineOpen) updateHomeStations();
       const fireDistance = inTown() && !deps.isMapTransitioning() ? Math.min(...COOK_FIRES.map(at =>
         Math.hypot(at.x - player.x, at.y - player.y - TOWN_FEET_OFFSET))) : Infinity;
-      if (fireLatch(fireDistance <= FIRE_REACH, fireDistance > FIRE_REACH + STATION_REARM_DISTANCE)) {
+      if (!offlineOpen && fireLatch(fireDistance <= FIRE_REACH, fireDistance > FIRE_REACH + STATION_REARM_DISTANCE)) {
         if (fire.hasFish()) { clearInput(); fire.open(); }
         else showMessage("Cooking Fire · Bring fish from the Town river.", "#ffd796");
       }

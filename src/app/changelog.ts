@@ -1,4 +1,8 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.19": [
+    "Fixed Cooking Fire opening as a blocking modal dialog: you can now use the toolbar, chat, inventory, profile, settings, and offline gains window freely while cooking.",
+    "Raised the While You Were Away offline gains window above station sheets and paused Town station auto-opening while offline gains is on screen.",
+  ],
   "0.922.18": [
     "Added the Quick Quests prestige perk (5 ranks, 1 point each): reduces weekly quest kill requirements by 10% per rank (up to 50%).",
     "At max rank (5/5), Quick Quests adds an Auto Quests button to the Quest Tracker that automatically travels between unlocked campaign maps and farms your active quests until they are finished.",
@@ -4264,6 +4268,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.19": "2026-12-06",
   "0.922.18": "2026-12-04",
   "0.922.17": "2026-12-04",
   "0.922.16": "2026-12-04",

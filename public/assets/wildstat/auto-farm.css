@@ -1071,4 +1071,18 @@ html.text-outline-shadow .inventory-stack-count { text-shadow: 1px 0 0 #080b08, 
 
 /* A zone's heading across the Cards grid: its name and found count between two hairlines fading out. */
 
+/* Non-modal Cooking Fire window: centered above the bottom toolbar so HUD, toolbar, chat,
+ * other windows, and the offline gains summary stay clickable while cooking. */
+.farm-sheet.cooking-fire,
+.farm-sheet.cook-sub-sheet {
+  position: fixed;
+  inset: var(--hud-safe-top, 0px) 0 var(--window-bottom-inset, 0px);
+  z-index: 6;
+  margin: auto;
+  height: fit-content;
+  max-height: min(640px, calc(100dvh - var(--hud-safe-top, 0px) - var(--window-bottom-inset, 0px) - 24px));
+  pointer-events: auto;
+}
+.has-fullscreen-window .farm-sheet.cooking-fire,
+.has-fullscreen-window .farm-sheet.cook-sub-sheet { display: none; }
 .cooking-fire [hidden], .cook-sub-sheet [hidden] { display:none !important; }

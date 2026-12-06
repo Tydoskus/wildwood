@@ -659,6 +659,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     clearInput: playerInput.clear, renderInventory, showMessage, techTree, quests,
     beforeUpgradesOpen: () => panels.closeAllExcept("slotUpgrades"), onUpgradeFinished: progressNotices.onUpgradeFinished,
     applyEquipmentStats, saveProgress, itemInspection: itemInspectionController,
+    isOfflineProgressOpen: () => Boolean(offlineProgressSummary?.isOpen()),
   });
   const { smith, cardSeller, gearSellers, slotUpgrades } = town;
 

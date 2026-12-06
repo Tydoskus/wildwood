@@ -4,10 +4,11 @@ import { createCookingFire } from "./cooking-fire";
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-function fixture(stock: Record<string, number>, xp = 0n, burn = false) {
+function fixture(stock: Record<string, number>, xp = 0n, burn = false, html = "<html><body></body></html>") {
   vi.useFakeTimers();
-  const { document } = parseHTML("<html><body></body></html>");
+  const { document, window } = parseHTML(html);
   vi.stubGlobal("document", document);
+  vi.stubGlobal("window", window);
   let curXp = xp;
   const cook = vi.fn(async (fish: string, recipe: string, begin: boolean) => {
     if (!begin) {
@@ -22,11 +23,17 @@ function fixture(stock: Record<string, number>, xp = 0n, burn = false) {
     return { ok: true };
   });
   const fire = createCookingFire({ ores: () => stock, xp: () => curXp, skillet: () => 2, cook });
-  const dialog = document.querySelector("dialog")!;
-  dialog.showModal = () => { dialog.open = true; };
-  dialog.close = () => { dialog.open = false; };
+  const dialogs = [...document.querySelectorAll("dialog")];
+  const show = vi.fn(function (this: HTMLDialogElement) { this.open = true; });
+  const showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true; });
+  for (const el of dialogs) {
+    el.show = show;
+    el.showModal = showModal;
+    el.close = () => { el.open = false; };
+  }
+  const dialog = dialogs[0]!;
   const click = (selector: string) => dialog.querySelector<HTMLButtonElement>(selector)!.click();
-  return { dialog, click, stock, fire, cook };
+  return { document, window, dialog, dialogs, show, showModal, click, stock, fire, cook };
 }
 
 it("dismisses the empty fire and picks up newly caught fish", () => {
@@ -99,4 +106,35 @@ it("renders fish images, locks high-level fish, opens secondary windows, and rep
   await vi.advanceTimersByTimeAsync(3000);
   expect(f.stock.minnow).toBe(0);
   expect(f.stock.cooked_minnow ?? 0).toBe(0);
+});
+
+it("opens non-modally inside #hud so other UI and offline gains stay interactive", () => {
+  const f = fixture({ minnow: 2 }, 0n, false, '<html><body><div id="hud"></div></body></html>');
+  const hud = f.document.getElementById("hud")!;
+  for (const el of f.dialogs) expect(el.parentElement).toBe(hud);
+
+  f.fire.open();
+  expect(f.fire.isOpen()).toBe(true);
+  expect(f.show).toHaveBeenCalledTimes(1);
+  expect(f.showModal).not.toHaveBeenCalled();
+
+  f.click(".cook-open-recipes");
+  const recipesDialog = f.document.querySelector<HTMLDialogElement>(".cook-recipes-sheet")!;
+  const skillDialog = f.document.querySelector<HTMLDialogElement>(".cook-skill-sheet")!;
+  expect(recipesDialog.open).toBe(true);
+  expect(f.showModal).not.toHaveBeenCalled();
+
+  // Opening Skill closes Recipes, and Escape closes each non-modal dialog cleanly.
+  f.click(".cook-open-skill");
+  expect(recipesDialog.open).toBe(false);
+  expect(skillDialog.open).toBe(true);
+  expect(f.showModal).not.toHaveBeenCalled();
+
+  const escapeEvent = () => Object.assign(new f.window.Event("keydown", { bubbles: true, cancelable: true }), { key: "Escape" });
+  skillDialog.dispatchEvent(escapeEvent());
+  expect(skillDialog.open).toBe(false);
+  expect(f.fire.isOpen()).toBe(true);
+
+  f.dialog.dispatchEvent(escapeEvent());
+  expect(f.fire.isOpen()).toBe(false);
 });

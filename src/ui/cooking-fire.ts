@@ -28,7 +28,7 @@ function dishLabel(recipe: CookingRecipe) {
 
 function openDialog(el: HTMLDialogElement) {
   if (el.open) return;
-  if (typeof el.showModal === "function") el.showModal();
+  if (typeof el.show === "function") el.show();
   else el.open = true;
 }
 
@@ -108,7 +108,9 @@ export function createCookingFire(deps: {
     + '</div>'
     + '<form method="dialog" class="farm-footer"><div class="farm-actions"><button class="window-back-button cook-sub-back">Back</button></div></form>';
 
-  document.body.append(dialog, recipesDialog, skillDialog);
+  // Mount inside #hud when present so toolbar, large chat, and all body-level overlays
+  // (including #offlineProgress, Profile, Inventory, Settings, and Guilds) layer cleanly above it.
+  (document.getElementById("hud") ?? document.body).append(dialog, recipesDialog, skillDialog);
 
   const openRecipesBtn = dialog.querySelector<HTMLButtonElement>(".cook-open-recipes")!;
   const openSkillBtn = dialog.querySelector<HTMLButtonElement>(".cook-open-skill")!;
@@ -480,10 +482,13 @@ export function createCookingFire(deps: {
     closeDialog(dialog);
   }
 
-  openRecipesBtn.addEventListener("click", () => { if (!busy) openDialog(recipesDialog); });
-  openSkillBtn.addEventListener("click", () => { if (!busy) openDialog(skillDialog); });
+  openRecipesBtn.addEventListener("click", () => { if (!busy) { closeDialog(skillDialog); openDialog(recipesDialog); } });
+  openSkillBtn.addEventListener("click", () => { if (!busy) { closeDialog(recipesDialog); openDialog(skillDialog); } });
   recipesDialog.querySelector(".cook-sub-back")!.addEventListener("click", event => { event.preventDefault(); closeDialog(recipesDialog); });
   skillDialog.querySelector(".cook-sub-back")!.addEventListener("click", event => { event.preventDefault(); closeDialog(skillDialog); });
+  recipesDialog.addEventListener("keydown", event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeDialog(recipesDialog); } });
+  skillDialog.addEventListener("keydown", event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeDialog(skillDialog); } });
+  dialog.addEventListener("keydown", event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); } });
   modeOne.addEventListener("click", () => setBatch(false));
   modeAll.addEventListener("click", () => setBatch(true));
   dialog.querySelector(".cook-stop")!.addEventListener("click", () => { stop(); status.textContent = "Cooking stopped"; render(); });

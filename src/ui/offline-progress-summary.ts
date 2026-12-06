@@ -252,6 +252,10 @@ export function createOfflineProgressSummary(dependencies: {
         ? "Already added to your stats."
         : "Not quite enough for a full stat point this time.";
     }
+    // Top-layer modal dialogs sit above every z-index and mark #offlineProgress inert; dismiss them first.
+    try {
+      for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]:modal")) dialog.close?.();
+    } catch { /* Non-browser DOMs without :modal selector support. */ }
     open = true;
     overlay.hidden = false;
     window.requestAnimationFrame(() => (summary.choice ? choices.querySelector<HTMLButtonElement>(".offline-choice-collect:not(:disabled)") ?? later : collect)?.focus());

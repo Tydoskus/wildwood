@@ -4943,8 +4943,9 @@ button.chat-bubble-reaction:hover { border-color: #fff; background: rgba(255,255
 /* The overlay and frame the duel result and profile windows use. */
 .offline-progress-modal { width: var(--game-window-width); max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-color: rgba(198,208,210,.56); }
 .offline-progress-modal::-webkit-scrollbar { display: none; }
-/* A window taller than the screen starts at its top edge rather than overflowing above it. */
-#offlineProgress { align-content: safe center; }
+/* A window taller than the screen starts at its top edge rather than overflowing above it,
+ * and stays above non-modal station sheets and game windows. */
+#offlineProgress { z-index: 24; align-content: safe center; background: rgba(0, 0, 0, .55); }
 .offline-progress-modal h2 { margin: 0; color: #eef1ee; font-size: clamp(19px, 5vw, 28px); }
 .offline-progress-lead { margin: 12px 0 0; color: #d8e4d4; font-size: 12px; line-height: 1.5; }
 .offline-progress-stats { display: grid; gap: 6px; margin: 14px 0; }
