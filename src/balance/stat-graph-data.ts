@@ -8,6 +8,7 @@ import {
   CLOUDSPIRE_MAP_ID,
   createSpawnSites,
   CRYSTAL_HOLLOWS_MAP_ID, CLOCKWORK_RUINS_MAP_ID, DUSKFALL_ORCHARD_MAP_ID, NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID,
+  EMBER_FOUNDRY_MAP_ID, CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID,
   INFERNAL_DEPTHS_MAP_ID,
   INTERMEDIATE_SNOWLANDS_MAP_ID,
   MOONFEN_MAP_ID,
@@ -147,6 +148,26 @@ export const AUTHORED_MAPS: readonly AuthoredMap[] = [
     id: ION_CITADEL_MAP_ID,
     bossKind: "aegisPrime",
     bossMaxHp: BOSS_RULES.AEGIS_PRIME_MAX_HP,
+  }, {
+    id: EMBER_FOUNDRY_MAP_ID,
+    bossKind: "cinderjaw",
+    bossMaxHp: BOSS_RULES.CINDERJAW_MAX_HP,
+  }, {
+    id: CRIMSON_KEEP_MAP_ID,
+    bossKind: "bloodthorn",
+    bossMaxHp: BOSS_RULES.BLOODTHORN_MAX_HP,
+  }, {
+    id: SUNKEN_REEF_MAP_ID,
+    bossKind: "abyssalMaw",
+    bossMaxHp: BOSS_RULES.ABYSSAL_MAW_MAX_HP,
+  }, {
+    id: STORM_PEAK_MAP_ID,
+    bossKind: "tempestRex",
+    bossMaxHp: BOSS_RULES.TEMPEST_REX_MAX_HP,
+  }, {
+    id: STARFALL_SANCTUM_MAP_ID,
+    bossKind: "astralCrown",
+    bossMaxHp: BOSS_RULES.ASTRAL_CROWN_MAX_HP,
   },
 ];
 

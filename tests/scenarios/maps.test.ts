@@ -255,14 +255,16 @@ describe("the server's travel rules", () => {
   it("Endless opens after the whole campaign's last boss, and each stage after the boss before it", () => {
     const world = scenarioWorld();
     const ann = world.join("Ann");
+    const last = CAMPAIGN_MAPS[CAMPAIGN_MAPS.length - 1];
     const into = walkInto(endlessEntryPortal("endless_1"));
-    ann.patch("playerProgress", { ionCitadelUnlocked: true, bossRewardClaims: 0 });
-    ann.patch("player", { mapId: "ion_citadel", ...into });
+    const priorClaims = (2 ** last.claimIndex) - 1;
+    ann.patch("playerProgress", { ionCitadelUnlocked: true, bossRewardClaims: priorClaims });
+    ann.patch("player", { mapId: last.id, ...into });
     expect(ann.refusal("changeMap", { mapId: "endless_1", ...into })).not.toBeNull();
-    ann.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime });
+    ann.patch("playerProgress", { bossRewardClaims: priorClaims | BOSS_REWARD_CLAIM_BITS[last.bossKind] });
     expect(ann.refusal("changeMap", { mapId: "endless_1", ...into })).toBeNull();
     const stage = generateMap("endless_1");
-    expect(ann.row("player")).toMatchObject({ mapId: "endless_1", ...portalArrival(stage.portals.find(portal => portal.destination === "ion_citadel")!, into) });
+    expect(ann.row("player")).toMatchObject({ mapId: "endless_1", ...portalArrival(stage.portals.find(portal => portal.destination === last.id)!, into) });
     // The next stage waits on this stage's boss.
     const onward = stage.portals.find(portal => portal.destination === "endless_2")!;
     expect(ann.refusal("changeMap", { mapId: "endless_2", ...walkInto(onward) })).not.toBeNull();

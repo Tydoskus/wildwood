@@ -266,13 +266,26 @@ fn vs_main(@builtin(vertex_index) vi: u32) -> VsOut {
     screen.x = screen.x + sway * u_pass.zoom * u_pass.dpr;
   }
   let clip = screen / u_pass.resolution * 2.0 - 1.0;
+  let mode = (m.flags >> 4u) & 7u;
+  var param0 = m.param0;
+  var param1 = m.param1;
+  if (mode == 5u || mode == 6u) {
+    // Pass zoom-invariant world-space quad size so Galaxy/Diamond Galaxy runs in item-local UV space
+    // instead of sampling world coordinates (which looked like a window into a stationary backdrop while walking).
+    let v0 = u_vertices[quad_index * 4u + 0u];
+    let v1 = u_vertices[quad_index * 4u + 1u];
+    let v2 = u_vertices[quad_index * 4u + 2u];
+    let world_scale = max(u_pass.dpr * u_pass.zoom, 0.001);
+    param0 = length(v1.pos_uv.xy - v0.pos_uv.xy) / world_scale;
+    param1 = length(v2.pos_uv.xy - v0.pos_uv.xy) / world_scale;
+  }
   var out: VsOut;
   out.pos = vec4<f32>(clip.x, -clip.y, 0.0, 1.0);
   out.uv = v.pos_uv.zw;
   out.tint = v.tint;
   out.flags = m.flags;
-  out.param0 = m.param0;
-  out.param1 = m.param1;
+  out.param0 = param0;
+  out.param1 = param1;
   out.param2 = m.param2;
   return out;
 }
@@ -384,19 +397,19 @@ fn portal_vortex_color(uv: vec2<f32>, tint: vec4<f32>, is_void: bool, phase: f32
   return vec4<f32>(rgb * alpha, alpha);
 }
 
-fn galaxy_material(texel: vec4<f32>, frag_pos: vec2<f32>, tint: vec4<f32>, diamond: bool) -> vec4<f32> {
+fn galaxy_material(texel: vec4<f32>, uv: vec2<f32>, quad_size: vec2<f32>, tint: vec4<f32>, diamond: bool) -> vec4<f32> {
   if (texel.a < 0.01) { return vec4<f32>(0.0); }
   let base_rgb = texel.rgb / max(texel.a, 0.001);
   let lum = dot(base_rgb, vec3<f32>(0.299, 0.587, 0.114));
   let outline_mask = smoothstep(0.14, 0.27, lum);
   let t = u_pass.time;
-  // Convert fragment pixels into zoom-invariant world space so zooming scales the cosmos cleanly with the gear.
-  let world_scale = max(u_pass.dpr * u_pass.zoom, 0.001);
-  let parallax = (frag_pos / world_scale + u_pass.camera) * 0.032;
-  let n_a = fbm2(parallax + vec2<f32>(t * 0.07, t * 0.03));
-  let n_b = fbm2(parallax * 1.65 + vec2<f32>(-t * 0.09, t * 0.05) + vec2<f32>(4.2, 8.7));
-  let s1 = star_layer(parallax * 3.1 + vec2<f32>(t * 0.18, -t * 0.07), t, diamond);
-  let s2 = star_layer(parallax * 5.2 + vec2<f32>(-t * 0.12, t * 0.11), t * 1.3, diamond);
+  // Sample in item-local UV space scaled by the sprite's zoom-invariant world size so the cosmos
+  // rides on each armor/weapon piece while drifting over time instead of sliding with player movement.
+  let local_pos = (uv * quad_size + quad_size * 0.07) * 0.032;
+  let n_a = fbm2(local_pos + vec2<f32>(t * 0.07, t * 0.03));
+  let n_b = fbm2(local_pos * 1.65 + vec2<f32>(-t * 0.09, t * 0.05) + vec2<f32>(4.2, 8.7));
+  let s1 = star_layer(local_pos * 3.1 + vec2<f32>(t * 0.18, -t * 0.07), t, diamond);
+  let s2 = star_layer(local_pos * 5.2 + vec2<f32>(-t * 0.12, t * 0.11), t * 1.3, diamond);
   var cosmic: vec3<f32>;
   if (diamond) {
     let deep = vec3<f32>(0.04, 0.15, 0.28);
@@ -435,7 +448,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   }
   if (mode == 5u || mode == 6u) {
     let raw = sample_slot(slot, smooth_filter, in.uv);
-    return galaxy_material(raw, in.pos.xy, in.tint, mode == 6u);
+    return galaxy_material(raw, in.uv, vec2<f32>(in.param0, in.param1), in.tint, mode == 6u);
   }
 
   var texel: vec4<f32>;

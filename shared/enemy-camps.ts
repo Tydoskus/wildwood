@@ -143,4 +143,39 @@ export const ION_CITADEL_CAMPS: SpawnCamp[] = [
   { name: "Flux Assembly", x: 1020, y: 3150, radius: 720, count: 4, types: ["Flux Enforcer"] },
   { name: "Reactor Annex", x: 2530, y: 3700, radius: 660, count: 8, types: ["Reactor Warden"] },
 ];
+export const EMBER_FOUNDRY_CAMPS: SpawnCamp[] = [
+  { name: "Slag Gate", x: 1280, y: 1520, radius: 680, count: 4, types: ["Slag Bruiser"] },
+  { name: "Crucible Yard", x: 2780, y: 960, radius: 720, count: 8, types: ["Cinder Lobber", "Cinder Lobber", "Cinder Lobber", "Forge Captain"] },
+  { name: "Iron Rampart", x: 3640, y: 2400, radius: 800, count: 8, types: ["Anvil Guard"] },
+  { name: "Bellows Pit", x: 980, y: 3180, radius: 720, count: 4, types: ["Smelter Reaver"] },
+  { name: "Molten Annex", x: 2460, y: 3720, radius: 660, count: 8, types: ["Furnace Warden"] },
+];
+export const CRIMSON_KEEP_CAMPS: SpawnCamp[] = [
+  { name: "Crimson Gate", x: 1290, y: 1560, radius: 680, count: 4, types: ["Keep Stalker"] },
+  { name: "Rose Cloister", x: 2790, y: 950, radius: 720, count: 8, types: ["Bramble Caster", "Bramble Caster", "Bramble Caster", "Thorn Regent"] },
+  { name: "Blood Nave", x: 3620, y: 2420, radius: 800, count: 8, types: ["Bastion Knight"] },
+  { name: "Dread Gallery", x: 980, y: 3200, radius: 720, count: 4, types: ["Scarlet Reaver"] },
+  { name: "Reliquary Court", x: 2480, y: 3710, radius: 660, count: 8, types: ["Sanguine Warden"] },
+];
+export const SUNKEN_REEF_CAMPS: SpawnCamp[] = [
+  { name: "Coral Gate", x: 1310, y: 1580, radius: 680, count: 4, types: ["Trench Skitterer"] },
+  { name: "Tidepool Basin", x: 2760, y: 980, radius: 720, count: 8, types: ["Brine Spitter", "Brine Spitter", "Brine Spitter", "Reef Sovereign"] },
+  { name: "Barnacle Shelf", x: 3590, y: 2440, radius: 800, count: 8, types: ["Shellback Guard"] },
+  { name: "Sunken Vault", x: 1010, y: 3170, radius: 720, count: 4, types: ["Abyss Reaver"] },
+  { name: "Deep Alcove", x: 2510, y: 3690, radius: 660, count: 8, types: ["Kelp Warden"] },
+];
+export const STORM_PEAK_CAMPS: SpawnCamp[] = [
+  { name: "Gale Pass", x: 1300, y: 1560, radius: 680, count: 4, types: ["Squall Fang"] },
+  { name: "Cloud Ridge", x: 2770, y: 960, radius: 720, count: 8, types: ["Bolt Spitter", "Bolt Spitter", "Bolt Spitter", "Thunder Marshal"] },
+  { name: "Basalt Spire", x: 3610, y: 2410, radius: 800, count: 8, types: ["Crag Defender"] },
+  { name: "Tempest Ledge", x: 990, y: 3190, radius: 720, count: 4, types: ["Storm Reaver"] },
+  { name: "Sky Pillar", x: 2490, y: 3710, radius: 660, count: 8, types: ["Volt Warden"] },
+];
+export const STARFALL_SANCTUM_CAMPS: SpawnCamp[] = [
+  { name: "Starlight Gate", x: 1310, y: 1570, radius: 680, count: 4, types: ["Astral Runner"] },
+  { name: "Comet Court", x: 2780, y: 970, radius: 720, count: 8, types: ["Nova Slinger", "Nova Slinger", "Nova Slinger", "Star Regent"] },
+  { name: "Eclipse Hall", x: 3600, y: 2420, radius: 800, count: 8, types: ["Obsidian Guard"] },
+  { name: "Nebula Walk", x: 1000, y: 3180, radius: 720, count: 4, types: ["Void Reaver"] },
+  { name: "Sanctum Vault", x: 2500, y: 3700, radius: 660, count: 8, types: ["Celestial Warden"] },
+];
 

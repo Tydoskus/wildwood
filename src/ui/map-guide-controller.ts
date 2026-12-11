@@ -32,6 +32,7 @@ import {
   INTERMEDIATE_SNOWLANDS_MAP_ID,
   MOONFEN_MAP_ID,
   CRYSTAL_HOLLOWS_MAP_ID, CLOCKWORK_RUINS_MAP_ID, DUSKFALL_ORCHARD_MAP_ID, NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID,
+  EMBER_FOUNDRY_MAP_ID, CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID,
   SAMURAI_GARDEN_MAP_ID,
   TUTORIAL_FOREST_MAP_ID,
   WATER_REACH_MAP_ID,
@@ -128,6 +129,11 @@ const MAP_GUIDE_THEMES: Record<MapId, { ground: string; path: string; glow: stri
   [CLOUDSPIRE_MAP_ID]: { ground: "#537eac", path: "#dbe7ef", glow: "#8edcff" },
   [MOONFEN_MAP_ID]: { ground: "#174f50", path: "#607d6b", glow: "#79efc3" },
   [CRYSTAL_HOLLOWS_MAP_ID]: { ground: "#303347", path: "#626781", glow: "#c3a6ff" }, [CLOCKWORK_RUINS_MAP_ID]: { ground: "#303347", path: "#626781", glow: "#c3a6ff" }, [DUSKFALL_ORCHARD_MAP_ID]: { ground: "#303347", path: "#626781", glow: "#c3a6ff" }, [NEON_BASTION_MAP_ID]: { ground: "#101528", path: "#23324b", glow: "#4ef7ff" }, [VERDANT_CATACOMBS_MAP_ID]: { ground: "#101528", path: "#23324b", glow: "#4ef7ff" }, [ION_CITADEL_MAP_ID]: { ground: "#101528", path: "#23324b", glow: "#4ef7ff" },
+  [EMBER_FOUNDRY_MAP_ID]: { ground: "#262226", path: "#433b40", glow: "#ff8c42" },
+  [CRIMSON_KEEP_MAP_ID]: { ground: "#281b25", path: "#4d3a48", glow: "#f05478" },
+  [SUNKEN_REEF_MAP_ID]: { ground: "#173742", path: "#4e7578", glow: "#4be8d8" },
+  [STORM_PEAK_MAP_ID]: { ground: "#242c3b", path: "#4a556a", glow: "#7eb8ff" },
+  [STARFALL_SANCTUM_MAP_ID]: { ground: "#1a1930", path: "#353458", glow: "#e8c46a" },
 };
 
 const MAP_GUIDE_REWARD_LABELS: Record<RewardType, string> = {

@@ -42,6 +42,7 @@ export function rollbackPlayerProgression(ctx: ModuleReducerCtx, args: Progressi
     if (typeof baseline[field] !== "boolean" || locked && baseline[field]) throw new SenderError("Invalid rollback map access.");
     next[field] = baseline[field]; locked ||= !baseline[field];
   }
+  next.bossRewardClaims = typeof baseline.bossRewardClaims === "number" ? baseline.bossRewardClaims : 0;
   const mapIndex = highestCampaignMap(next), claims = (1 << mapIndex) - 1;
   if (baseline.bossRewardClaims !== claims) throw new SenderError("Rollback boss claims must match campaign access.");
   next.bossRewardClaims = claims;

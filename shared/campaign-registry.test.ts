@@ -3,10 +3,11 @@ import { CAMPAIGN_MAPS, campaignEndpoint } from './campaign-registry';
 import { prestigeUnlocked, prestigeEndlessRequirement, prestigeRequirementHint } from './prestige';
 import { campaignMapUnlocked } from './equipment-access';
 import art from '../src/game/boss-art.json';
+const base = CAMPAIGN_MAPS.slice(0, 15);
 const expanded = [15, 16].reduce((maps, index) => [...maps, {
-  ...CAMPAIGN_MAPS[14], id: `new_${index + 1}`, bossKind: `new${index + 1}`, bossName: `Boss ${index + 1}`,
+  ...base[14], id: `new_${index + 1}`, bossKind: `new${index + 1}`, bossName: `Boss ${index + 1}`,
   bossArt: `NEW_${index + 1}`, name: `Map ${index + 1}`, displayName: `Map ${index + 1}`, claimIndex: index, unlockField: '',
-}], [...CAMPAIGN_MAPS]);
+}], [...base]);
 describe('campaign growth', () => {
   it('has unique permanent claims and art for every current boss', () => {
     expect(new Set(CAMPAIGN_MAPS.map(map => map.claimIndex)).size).toBe(CAMPAIGN_MAPS.length);

@@ -7,7 +7,6 @@ import {
   addSoulKills, cleanSoulStats, soulAttackSpeedBonus, soulRewardMultiplier, soulTierKillsNeeded,
   SOUL_ARRIVAL, SOUL_LEVEL_BASE_XP, SOUL_LEVEL_CAP, SOUL_MAP_ID, SOUL_STAT_DETAILS, SOUL_STAT_ORDER, SOUL_TOWN_PORTAL,
 } from "../../shared/soul-dimension";
-import { BOSS_REWARD_CLAIM_BITS } from "../../shared/rules";
 import { mergeSoulDimensionRows, removeSoulDimensionRows } from "./soul-dimension";
 import { ERASURE_TARGETS } from "./account-erasure";
 import { TOWN_ARRIVAL, TOWN_SOUL_PORTAL } from "../../shared/town";
@@ -232,7 +231,7 @@ describe("the Soul Level", () => {
   it("is kept through a prestige, like the soul stats", () => {
     const f = soulReady();
     seedLevel(f, 4, 123);
-    f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime });
+    f.patch("playerProgress", { bossRewardClaims: (2 ** 20) - 1 });
     f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 4 });
     f.run(server.prestigeAccount, {});
     expect(f.db.playerPrestige.identity.find(f.ctx.sender).level).toBe(2);

@@ -55,7 +55,7 @@ describe("prestige panel", () => {
     expect(spend.some((button: any) => !button.disabled)).toBe(true);
     // The button stays reachable; what is missing is said beside it.
     expect(s.pick("confirm").hidden).toBe(false);
-    expect(s.pick("status").textContent).toContain("Endless 1 boss");
+    expect(s.pick("status").textContent).toContain("Cinderjaw");
   });
 
   it("opens while locked and says what is missing inside", () => {
@@ -84,7 +84,7 @@ describe("prestige panel", () => {
   it("can't be pressed through to a prestige whose Endless stage isn't cleared (Hallowed)", () => {
     // The Endless count is subscribed everywhere, so a zero is a real zero.
     const run = vi.fn(async () => ({ ok: true }));
-    const s = setup({ unlocked: true, completed: 0, run, row: { level: 1, perkPoints: 0, peakPower: 5 } });
+    const s = setup({ unlocked: true, completed: 0, run, row: { level: 6, perkPoints: 0, peakPower: 5 } });
     s.controller.refresh(true);
     click(s.pick("open"));
     expect(s.pick("confirm").disabled).toBe(true);
@@ -235,15 +235,15 @@ describe("profile stat gain breakdown", () => {
 });
 
 describe("each prestige asks for one Endless stage more", () => {
-  it("keeps the second prestige shut until Endless 1 is cleared this run, and says so", () => {
-    const short = setup({ unlocked: true, completed: 0, row: { level: 1, perkPoints: 1, peakPower: 5 } });
+  it("keeps the seventh prestige shut until Endless 1 is cleared this run, and says so", () => {
+    const short = setup({ unlocked: true, completed: 0, row: { level: 6, perkPoints: 1, peakPower: 5 } });
     short.controller.refresh(true);
     click(short.pick("open"));
     // Shown and explained, but not pressable until the stage is cleared.
     expect(short.pick("confirm").hidden).toBe(false);
     expect(short.pick("confirm").disabled).toBe(true);
     expect(short.pick("status").textContent).toContain("Endless 1 boss");
-    const ready = setup({ unlocked: true, completed: 1, row: { level: 1, perkPoints: 1, peakPower: 5 } });
+    const ready = setup({ unlocked: true, completed: 1, row: { level: 6, perkPoints: 1, peakPower: 5 } });
     ready.controller.refresh(true);
     click(ready.pick("open"));
     expect(ready.pick("confirm").hidden).toBe(false);
@@ -253,7 +253,7 @@ describe("each prestige asks for one Endless stage more", () => {
     // The cleared-stage row is subscribed, so the gate reads the real count
     // and a ready player's press goes through.
     const run = vi.fn(async () => ({ ok: true }));
-    const s = setup({ unlocked: true, completed: 1, run, row: { level: 1, perkPoints: 0, peakPower: 5 } });
+    const s = setup({ unlocked: true, completed: 1, run, row: { level: 6, perkPoints: 0, peakPower: 5 } });
     s.controller.refresh(true);
     click(s.pick("open"));
     expect(s.pick("confirm").hidden).toBe(false);
@@ -264,10 +264,7 @@ describe("each prestige asks for one Endless stage more", () => {
   });
 
   it("names only the Endless boss once one is required", () => {
-    // The maps are one ladder: tier 15 is Aegis Prime and tier 16 is Endless 1,
-    // so a run that reaches the required stage has cleared everything under it
-    // and naming the earlier boss as well is noise.
-    const s = setup({ unlocked: false, completed: 0, row: { level: 1, perkPoints: 0, peakPower: 5 } });
+    const s = setup({ unlocked: false, completed: 0, row: { level: 6, perkPoints: 0, peakPower: 5 } });
     s.controller.refresh(true);
     click(s.pick("open"));
     expect(s.pick("status").textContent).toBe("Clear the Endless 1 boss to prestige.");
@@ -279,9 +276,8 @@ describe("each prestige asks for one Endless stage more", () => {
     first.controller.open();
     expect(first.pick("status").textContent).toContain("Aegis Prime");
 
-    // A later run is measured by its Endless stage alone, whatever an earlier
-    // run reached, because progress resets with the prestige.
-    const later = setup({ unlocked: false, completed: 0, row: { level: 3, perkPoints: 0, peakPower: 5 } });
+    // A later run past the campaign is measured by its Endless stage alone.
+    const later = setup({ unlocked: false, completed: 0, row: { level: 8, perkPoints: 0, peakPower: 5 } });
     later.controller.refresh(true);
     click(later.pick("open"));
     expect(later.pick("status").textContent).toBe("Clear the Endless 3 boss to prestige.");

@@ -39,6 +39,7 @@ import {
   INTERMEDIATE_SNOWLANDS_MAP_ID,
   MOONFEN_MAP_ID,
   CRYSTAL_HOLLOWS_MAP_ID, CLOCKWORK_RUINS_MAP_ID, DUSKFALL_ORCHARD_MAP_ID, NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID,
+  EMBER_FOUNDRY_MAP_ID, CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID,
   SAMURAI_GARDEN_MAP_ID,
   TUTORIAL_FOREST_MAP_ID,
   WATER_REACH_MAP_ID,
@@ -79,6 +80,7 @@ export const BALANCE_MAP_IDS = [
   CLOUDSPIRE_MAP_ID,
   MOONFEN_MAP_ID,
   CRYSTAL_HOLLOWS_MAP_ID, CLOCKWORK_RUINS_MAP_ID, DUSKFALL_ORCHARD_MAP_ID, NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID,
+  EMBER_FOUNDRY_MAP_ID, CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID,
 ] as const;
 
 export type { MasteryPointsBySchool } from "./smith-purchases";
@@ -958,6 +960,32 @@ export function createMapDefinitions(endlessMaps = 0, settings: BalanceSettings 
         ],
       },
     },
+    ...(
+      [
+        [EMBER_FOUNDRY_MAP_ID, "cinderjaw", "Cinderjaw", "CINDERJAW"],
+        [CRIMSON_KEEP_MAP_ID, "bloodthorn", "Bloodthorn", "BLOODTHORN"],
+        [SUNKEN_REEF_MAP_ID, "abyssalMaw", "Abyssal Maw", "ABYSSAL_MAW"],
+        [STORM_PEAK_MAP_ID, "tempestRex", "Tempest Rex", "TEMPEST_REX"],
+        [STARFALL_SANCTUM_MAP_ID, "astralCrown", "Astral Crown", "ASTRAL_CROWN"],
+      ] as const
+    ).map(([id, kind, name, art]) => ({
+      id,
+      name: MAP_DISPLAY_NAMES[id],
+      arrival: bootstrap.mapConfig[id].arrival,
+      boss: {
+        kind,
+        name,
+        hp: bootstrap.bosses[kind].maxHp,
+        x: bootstrap.bosses[kind].x,
+        y: bootstrap.bosses[kind].y,
+        rewards: [
+          { type: "damage" as const, amount: BOSS_RULES[`${art}_REWARD_DAMAGE`] },
+          { type: "health" as const, amount: BOSS_RULES[`${art}_REWARD_HEALTH`] },
+          { type: "armor" as const, amount: BOSS_RULES[`${art}_REWARD_ARMOR`] },
+          { type: "regen" as const, amount: BOSS_RULES[`${art}_REWARD_REGEN`] },
+        ],
+      },
+    })),
   ];
   for (const id of balanceMapIds(endlessMaps).slice(BALANCE_MAP_IDS.length)) {
     const generated = generateMap(id as ProceduralMapId);

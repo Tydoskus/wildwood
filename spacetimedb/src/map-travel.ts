@@ -16,7 +16,7 @@ import { activeDuelFor } from "./duel-runtime";
 import { SenderError } from "spacetimedb/server";
 import { readPlayerProgress } from "./wide-stats";
 import { generatedMapUnlocked } from "./procedural-maps";
-import { CAMPAIGN_UNLOCK_FIELDS, campaignMapUnlocked } from "../../shared/equipment-access";
+import { campaignMapUnlocked } from "../../shared/equipment-access";
 import { transitionPlayerMap } from "./character-reset";
 import { persistWorldLocation } from "./presence-runtime";
 import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
@@ -62,7 +62,7 @@ export function changePlayerMap(ctx: ModuleReducerCtx, { mapId, x, y }: { mapId:
       const permitted = (!isSoulMap(saved?.mapId) || soulReturnOpenFor(ctx, ctx.sender)) && (!isGuildHallMap(saved?.mapId) || guildHallExists(ctx, saved!.mapId)) && (!isGuildCrossingMap(saved?.mapId) || guildCrossingMember(ctx, ctx.sender, saved!.mapId)) && Boolean(saved && (isProceduralMap(saved.mapId)
         ? hasEndlessTravelAccess(ctx, ctx.sender) || generatedMapUnlocked(saved.mapId, ctx.db.proceduralProgress.identity.find(ctx.sender)?.completed ?? 0,
           Boolean((progress?.bossRewardClaims ?? 0) & BOSS_REWARD_CLAIM_BITS[PROCEDURAL_ENTRY_BOSS]))
-        : savedMapIndex <= 0 || Boolean(progress?.[CAMPAIGN_UNLOCK_FIELDS[savedMapIndex - 1]])));
+        : savedMapIndex <= 0 || campaignMapUnlocked(savedMapIndex, progress ?? {})));
       const destination = permitted && saved && saved.mapId !== HOME_EXTERIOR_MAP_ID && !isTownMap(saved.mapId) && VALID_MAP_IDS.has(saved.mapId)
         && [saved.x, saved.y, saved.facing].every(Number.isFinite)
         ? saved : { mapId: TUTORIAL_FOREST_MAP_ID, ...PLAYER_SPAWN, facing: 0 };

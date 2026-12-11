@@ -30,6 +30,11 @@ export const MAP_ENTRY_POWER: Readonly<Record<string, number>> = {
   neon_bastion: 37992943,
   verdant_catacombs: 81684828,
   ion_citadel: 175622380,
+  ember_foundry: 377588117,
+  crimson_keep: 811814452,
+  sunken_reef: 1745401071,
+  storm_peak: 3752612302,
+  starfall_sanctum: 8068116450,
 };
 
 /**

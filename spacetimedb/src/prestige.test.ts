@@ -11,6 +11,7 @@ import { progressOf } from "../../tests/helpers/progress";
 vi.mock("spacetimedb/server", () => import("../../tests/helpers/spacetime-module"));
 
 const CAMPAIGN_COMPLETE = BOSS_REWARD_CLAIM_BITS.aegisPrime;
+const ALL_CAMPAIGN_CLAIMS = (2 ** 20) - 1;
 const prestigeRow = (f: ReturnType<typeof crystalFixture>) => f.db.playerPrestige.identity.find(f.ctx.sender);
 const perkRow = (f: ReturnType<typeof crystalFixture>) => f.db.playerPrestigePerk.identity.find(f.ctx.sender);
 
@@ -38,23 +39,23 @@ function linkGuest(f: ReturnType<typeof crystalFixture>, guest: ReturnType<typeo
 const farmSpitters = (f: ReturnType<typeof crystalFixture>, count = 10) =>
   reportKills(f, { streamId: "prestige-stream-01", sequence: 1n, mapId: "tutorial_forest", enemies: [{ enemy: "Spitter", count }] });
 
-it("opens only once the campaign's last boss is down, and one Endless stage further each prestige", () => {
+it("opens only once the required boss is down, and one Endless stage further after the campaign", () => {
   expect(prestigeUnlocked(0)).toBe(false);
   expect(prestigeUnlocked(CAMPAIGN_COMPLETE - 1)).toBe(false);
   expect(prestigeUnlocked(CAMPAIGN_COMPLETE)).toBe(true);
-  expect(prestigeUnlocked(CAMPAIGN_COMPLETE, 0, 2)).toBe(false);   // second prestige wants Endless 1
-  expect(prestigeUnlocked(CAMPAIGN_COMPLETE, 1, 2)).toBe(true);
-  expect(prestigeUnlocked(CAMPAIGN_COMPLETE, 3, 5)).toBe(false);   // fifth wants Endless 4
-  expect(prestigeUnlocked(CAMPAIGN_COMPLETE, 4, 5)).toBe(true);
+  expect(prestigeUnlocked(CAMPAIGN_COMPLETE, 0, 2)).toBe(false);   // second prestige wants Map 16 (Cinderjaw)
+  expect(prestigeUnlocked(ALL_CAMPAIGN_CLAIMS, 0, 2)).toBe(true);
+  expect(prestigeUnlocked(ALL_CAMPAIGN_CLAIMS, 0, 7)).toBe(false); // seventh wants Endless 1
+  expect(prestigeUnlocked(ALL_CAMPAIGN_CLAIMS, 1, 7)).toBe(true);
   expect(prestigeUnlocked(0, 9, 2)).toBe(false);                   // Endless alone never opens it
-  expect(prestigeUnlocked(32767, 1, 2)).toBe(true);                 // every campaign boss claimed
+  expect(prestigeUnlocked(ALL_CAMPAIGN_CLAIMS, 1, 7)).toBe(true);  // every campaign boss claimed
   expect(prestigeStatMultiplier(0)).toBe(1);
   expect(prestigeStatMultiplier(3)).toBeCloseTo(1 + 3 * PRESTIGE_STAT_GAIN_PER_LEVEL);
 });
 
 it("lets the server prestige past the base cap", () => {
   const f = crystalFixture();
-  f.patch("playerProgress", { bossRewardClaims: CAMPAIGN_COMPLETE });
+  f.patch("playerProgress", { bossRewardClaims: ALL_CAMPAIGN_CLAIMS });
   f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 99 });
   f.seed("playerPrestige", { identity: f.ctx.sender, level: PRESTIGE_MAX_LEVEL, perkPoints: 0, peakPower: 0, prestigedAt: f.ctx.timestamp });
   f.run(server.prestigeAccount, {});
@@ -91,7 +92,7 @@ it("banks a level and a perk point, then sends the player back to the forest wit
 it("stacks a second prestige and keeps the highest power ever reached", () => {
   const f = crystalFixture();
   f.seed("playerPrestige", { identity: f.ctx.sender, level: 1, perkPoints: 1, peakPower: 9_000_000, prestigedAt: f.ctx.timestamp });
-  f.patch("playerProgress", { bossRewardClaims: CAMPAIGN_COMPLETE, damage: 10 });
+  f.patch("playerProgress", { bossRewardClaims: ALL_CAMPAIGN_CLAIMS, damage: 10 });
   f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 1 });
   f.run(server.prestigeAccount, {});
   expect(prestigeRow(f)).toMatchObject({ level: 2, perkPoints: 2, peakPower: 9_000_000 });
@@ -131,17 +132,17 @@ it("merges guest perk ranks and refunds any ranks above the cap", () => {
   expect(f.db.playerPrestigePerk.identity.find(guest)).toBeNull();
 });
 
-it("asks each prestige for one Endless stage more than the last", () => {
+it("asks each prestige past the campaign for one Endless stage more than the last", () => {
   const f = crystalFixture();
-  f.seed("playerPrestige", { identity: f.ctx.sender, level: 2, perkPoints: 2, peakPower: 1, prestigedAt: f.ctx.timestamp });
-  f.patch("playerProgress", { bossRewardClaims: CAMPAIGN_COMPLETE });
+  f.seed("playerPrestige", { identity: f.ctx.sender, level: 7, perkPoints: 7, peakPower: 1, prestigedAt: f.ctx.timestamp });
+  f.patch("playerProgress", { bossRewardClaims: ALL_CAMPAIGN_CLAIMS });
   f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 1 });
   expect(() => f.run(server.prestigeAccount, {})).toThrow("Clear Endless 2 before prestiging.");
-  expect(prestigeRow(f)!.level).toBe(2);
+  expect(prestigeRow(f)!.level).toBe(7);
   f.patch("proceduralProgress", { completed: 2 });
   f.run(server.prestigeAccount, {});
-  expect(prestigeRow(f)!.level).toBe(3);
-  // The stage is gone with the rest of the run: the fourth prestige starts from the forest again.
+  expect(prestigeRow(f)!.level).toBe(8);
+  // The stage is gone with the rest of the run: the next prestige starts from the forest again.
   expect(f.db.proceduralProgress.identity.find(f.ctx.sender)).toBeFalsy();
 });
 
@@ -401,12 +402,12 @@ it("Keep Stats & Maps costs 10 perk points, refunds 10 on respec, and skips rese
   expect(() => f.run(server.spendPrestigePerkPoint, { perk: "keepProgress" })).toThrow("Requires 10 perk points");
 
   // Prestige with Keep Stats & Maps active preserves stats, boss claims (map unlocks), Endless progress, and location.
-  f.patch("playerProgress", { bossRewardClaims: CAMPAIGN_COMPLETE, maxHp: 9_876, damage: 5_432 });
+  f.patch("playerProgress", { bossRewardClaims: ALL_CAMPAIGN_CLAIMS, maxHp: 9_876, damage: 5_432 });
   f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 12 });
   f.patch("player", { mapId: "void_end", x: 777, y: 888 });
   f.run(server.prestigeAccount, {});
   expect(prestigeRow(f)).toMatchObject({ level: 11, perkPoints: 1 });
-  expect(progressOf(f, f.ctx.sender)).toMatchObject({ bossRewardClaims: CAMPAIGN_COMPLETE, maxHp: 9_876, damage: 5_432 });
+  expect(progressOf(f, f.ctx.sender)).toMatchObject({ bossRewardClaims: ALL_CAMPAIGN_CLAIMS, maxHp: 9_876, damage: 5_432 });
   expect(f.db.proceduralProgress.identity.find(f.ctx.sender)).toMatchObject({ completed: 12 });
   expect(f.db.player.identity.find(f.ctx.sender)).toMatchObject({ mapId: "void_end", x: 777, y: 888 });
 

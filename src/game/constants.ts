@@ -45,6 +45,11 @@ export const DREADREAPER_AGGRO_RANGE = 775;
 export const VOLTWARDEN_AGGRO_RANGE = 775;
 export const GRAVEBLOOM_AGGRO_RANGE = 775;
 export const AEGIS_PRIME_AGGRO_RANGE = 775;
+export const CINDERJAW_AGGRO_RANGE = 775;
+export const BLOODTHORN_AGGRO_RANGE = 775;
+export const ABYSSAL_MAW_AGGRO_RANGE = 775;
+export const TEMPEST_REX_AGGRO_RANGE = 775;
+export const ASTRAL_CROWN_AGGRO_RANGE = 775;
 export const MIREMAW_TONGUE_RANGE = 980;
 export const PRISMSHELL_SHATTER_RANGE = 820;
 export const IRONHORN_SHATTER_RANGE = 1100;
@@ -60,6 +65,11 @@ export const DREADREAPER_SPRITE_Y_OFFSET = 0;
 export const VOLTWARDEN_SPRITE_Y_OFFSET = 0;
 export const GRAVEBLOOM_SPRITE_Y_OFFSET = 0;
 export const AEGIS_PRIME_SPRITE_Y_OFFSET = 0;
+export const CINDERJAW_SPRITE_Y_OFFSET = 0;
+export const BLOODTHORN_SPRITE_Y_OFFSET = 0;
+export const ABYSSAL_MAW_SPRITE_Y_OFFSET = 0;
+export const TEMPEST_REX_SPRITE_Y_OFFSET = 0;
+export const ASTRAL_CROWN_SPRITE_Y_OFFSET = 0;
 export const MIREMAW_SPRITE_GROUND_OFFSET = 187;
 /**
  * Where the creature's own pixels start inside its cell, measured from the
@@ -127,6 +137,11 @@ export const DREADREAPER_DEPTH_OFFSET = 170;
 export const VOLTWARDEN_DEPTH_OFFSET = 170;
 export const GRAVEBLOOM_DEPTH_OFFSET = 170;
 export const AEGIS_PRIME_DEPTH_OFFSET = 170;
+export const CINDERJAW_DEPTH_OFFSET = 170;
+export const BLOODTHORN_DEPTH_OFFSET = 170;
+export const ABYSSAL_MAW_DEPTH_OFFSET = 170;
+export const TEMPEST_REX_DEPTH_OFFSET = 170;
+export const ASTRAL_CROWN_DEPTH_OFFSET = 170;
 /** How long the lost chunk of an enemy's health bar stays lit after the last hit. */
 export const ENEMY_HP_LOSS_FLASH_SECONDS = .35;
 
@@ -140,11 +155,21 @@ export const DREADREAPER_ART_TOP = -170;
 export const VOLTWARDEN_ART_TOP = -200;
 export const GRAVEBLOOM_ART_TOP = -240;
 export const AEGIS_PRIME_ART_TOP = -240;
+export const CINDERJAW_ART_TOP = -240;
+export const BLOODTHORN_ART_TOP = -240;
+export const ABYSSAL_MAW_ART_TOP = -240;
+export const TEMPEST_REX_ART_TOP = -240;
+export const ASTRAL_CROWN_ART_TOP = -245;
 export const PRISMSHELL_SPRITE_GROUND_OFFSET = 125;
 export const IRONHORN_SPRITE_GROUND_OFFSET = 0;
 export const DREADREAPER_SPRITE_GROUND_OFFSET = 0;
 export const VOLTWARDEN_SPRITE_GROUND_OFFSET = 143;
 export const GRAVEBLOOM_SPRITE_GROUND_OFFSET = 115;
 export const AEGIS_PRIME_SPRITE_GROUND_OFFSET = 140;
+export const CINDERJAW_SPRITE_GROUND_OFFSET = 140;
+export const BLOODTHORN_SPRITE_GROUND_OFFSET = 140;
+export const ABYSSAL_MAW_SPRITE_GROUND_OFFSET = 140;
+export const TEMPEST_REX_SPRITE_GROUND_OFFSET = 140;
+export const ASTRAL_CROWN_SPRITE_GROUND_OFFSET = 144;
 
 export const TIDEWYRM_SURGE_WINDUP = .82;

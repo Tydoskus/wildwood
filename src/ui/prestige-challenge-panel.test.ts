@@ -14,7 +14,7 @@ it("shows Reflect Only's rule and reward, and confirms starting or abandoning it
   expect(container.textContent).toContain("Only hits you throw back with the Reflect perk");
   expect(container.querySelector(".prestige-challenge-goal strong")!.textContent).toBe("Clear Endless 2");
   expect(container.textContent).toContain("Starting saves your run");
-  expect(container.textContent).toContain("Map 15 boss → Endless 1 → Endless 2 → Endless 3");
+  expect(container.textContent).toContain("Map 20 boss → Endless 1 → Endless 2 → Endless 3");
   expect(container.textContent).toContain("+0.5 attacks/sec");
   expect(container.textContent).toContain("+1 Reflect Rank Cap");
   expect(container.textContent).toContain("Won so far: +1 attacks/sec and +2 Reflect Rank Cap, for good");

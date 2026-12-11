@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { defaultBalanceSettings, resolveMapBalance, validateBalanceSettings, BALANCE_MAPS } from './map-balance';
-import { CAMPAIGN_MAPS } from './campaign-registry';
+import { CAMPAIGN_ENDPOINT, CAMPAIGN_MAPS } from './campaign-registry';
 import { CURVE_BOSS_HEALTH, CURVE_FOREST_ENEMIES, CURVE_ROLES } from './curve-shape';
 import { CURVE_FLOOR, CURVE_HIT_LEVEL, CURVE_STEPS } from './curve-steps';
 import { bossRegenFractionFor } from './boss-regeneration';
@@ -92,23 +92,23 @@ it('carries the final campaign tuning into Endless while earlier map tuning stay
   expect(resolveMapBalance('endless_1', settings, 1).boss!.hp).toBe(changed.boss!.hp);
 });
 
-describe('Endless carries on from map 15', () => {
+describe('Endless carries on from the final campaign map', () => {
   it('grows Endless by the curve steps, the same for every camp', () => {
     const settings = defaultBalanceSettings();
-    const map15 = damageCamp(resolveMapBalance('ion_citadel', settings, 0));
+    const last = damageCamp(resolveMapBalance(CAMPAIGN_ENDPOINT.mapId, settings, 0));
     for (const depth of [1, 2, 3, 10]) {
       const lane = resolveMapBalance(`endless_${depth}`, settings, 0).lanes.Cindermaw;
-      expect(lane.hp / map15.hp / CURVE_STEPS.health ** depth).toBeCloseTo(1, 4);
-      expect(lane.damage / map15.damage / CURVE_STEPS.damage ** depth).toBeCloseTo(1, 4);
-      expect(lane.reward.amount / map15.reward.amount / CURVE_STEPS.reward ** depth).toBeCloseTo(1, 4);
+      expect(lane.hp / last.hp / CURVE_STEPS.health ** depth).toBeCloseTo(1, 4);
+      expect(lane.damage / last.damage / CURVE_STEPS.damage ** depth).toBeCloseTo(1, 4);
+      expect(lane.reward.amount / last.reward.amount / CURVE_STEPS.reward ** depth).toBeCloseTo(1, 4);
     }
     // Elites grow at the same step as their regulars, so their share of a hit stays put.
     const e1 = resolveMapBalance('endless_1', settings, 0).lanes, e5 = resolveMapBalance('endless_5', settings, 0).lanes;
     expect(e5['Dread Warden'].damage / e5.Cindermaw.damage).toBeCloseTo(e1['Dread Warden'].damage / e1.Cindermaw.damage, 4);
   });
-  it('carries map 15 tuning into Endless once, without compounding it', () => {
+  it('carries final campaign map tuning into Endless once, without compounding it', () => {
     const plain = defaultBalanceSettings(), tuned = defaultBalanceSettings();
-    tuned.maps.ion_citadel.enemyHealth = 2;
+    tuned.maps[CAMPAIGN_ENDPOINT.mapId].enemyHealth = 2;
     for (const depth of [1, 5, 20]) {
       const ratio = resolveMapBalance(`endless_${depth}`, tuned, 0).lanes.Cindermaw.hp / resolveMapBalance(`endless_${depth}`, plain, 0).lanes.Cindermaw.hp;
       expect(ratio).toBeCloseTo(2, 4);

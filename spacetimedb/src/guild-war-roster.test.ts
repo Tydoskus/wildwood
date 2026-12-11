@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { crystalFixture, server } from "../../tests/helpers/crystal-hollows-fixture";
-import { BOSS_REWARD_CLAIM_BITS } from "../../shared/rules";
 import { resolveGuildWarFighter, guildWarSetupViewFor } from "./guild-war-roster";
 import { progressOf } from "../../tests/helpers/progress";
 import { effectivePowerForProgress } from "./player-power";
@@ -16,7 +15,7 @@ describe("guild war build, formation/doctrine, and prestige-safe weekly snapshot
       damage: 1_000_000,
       armor: 150_000,
       regen: 25_000,
-      bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime,
+      bossRewardClaims: (2 ** 20) - 1,
       equippedRightHand: "starter_bow",
       inventoryJson: JSON.stringify(["starter_bow", "wooden_sword"]),
     });

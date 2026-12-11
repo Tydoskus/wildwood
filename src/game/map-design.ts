@@ -202,6 +202,38 @@ const DEFAULT_MAP_THEMES: Record<MapId, MapVisualTheme> = {
       gear: ["#486e7d", "#385464", "#81a5ae"],
       rock: ["#25424f", "#315563", "#42606c", "#284450"],
     },
+  }, ember_foundry: {
+    ground: "#262226", path: "#433b40", pathDetail: "rgba(255,126,56,.22)",
+    decorColors: {
+      gear: ["#8c5f3b", "#645659", "#c87b42"],
+      rock: ["#3a3338", "#4a3c3a", "#2e282d", "#5c3d32"],
+    },
+  }, crimson_keep: {
+    ground: "#281b25", path: "#4d3a48", pathDetail: "rgba(217,59,92,.22)",
+    decorColors: {
+      skyShard: ["#d93b5c", "#ff7592", "#9e2442"],
+      rock: ["#3c2c38", "#4d3544", "#2f202c", "#583444"],
+    },
+  }, sunken_reef: {
+    ground: "#173742", path: "#4e7578", pathDetail: "rgba(75,232,216,.24)",
+    decorColors: {
+      coral: ["#4be8d8", "#74b8e8", "#e88b9c"],
+      glowMushroom: ["#38d9c8", "#72f5e6", "#4aa8d8", "#8affec"],
+      rock: ["#224854", "#2c5b66", "#1a3c47", "#366973"],
+    },
+  }, storm_peak: {
+    ground: "#242c3b", path: "#4a556a", pathDetail: "rgba(126,184,255,.24)",
+    decorColors: {
+      skyShard: ["#7eb8ff", "#b8dcff", "#9b8cff"],
+      rock: ["#333e52", "#404d66", "#283142", "#4b5973"],
+    },
+  }, starfall_sanctum: {
+    ground: "#1a1930", path: "#353458", pathDetail: "rgba(232,196,106,.24)",
+    decorColors: {
+      skyShard: ["#b598ff", "#e8c46a", "#82b4ff"],
+      glowMushroom: ["#8f72e8", "#b99eff", "#6b88f2", "#e8c46a"],
+      rock: ["#282647", "#322f59", "#201e3b", "#3c3766"],
+    },
   },
 };
 

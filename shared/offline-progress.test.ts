@@ -143,12 +143,14 @@ describe("choosing the offline map", () => {
   });
 
   it("walks at most the search limit of Endless rungs, however deep Endless goes, then every campaign map", () => {
-    const access = Object.fromEntries(MAP_IDS.slice(1).map((_, index) => [
-      ["desertUnlocked", "snowlandsUnlocked", "lavaUnlocked", "infernalUnlocked", "waterUnlocked", "samuraiUnlocked",
+    const access = {
+      ...Object.fromEntries([
+        "desertUnlocked", "snowlandsUnlocked", "lavaUnlocked", "infernalUnlocked", "waterUnlocked", "samuraiUnlocked",
         "cloudspireUnlocked", "moonfenUnlocked", "crystalHollowsUnlocked", "clockworkRuinsUnlocked",
-        "duskfallOrchardUnlocked", "neonBastionUnlocked", "verdantCatacombsUnlocked", "ionCitadelUnlocked"][index],
-      true,
-    ]));
+        "duskfallOrchardUnlocked", "neonBastionUnlocked", "verdantCatacombsUnlocked", "ionCitadelUnlocked",
+      ].map(flag => [flag, true])),
+      bossRewardClaims: (2 ** MAP_IDS.length) - 1,
+    };
     const maps = offlineFarmableMaps(access, { completed: 400, unlocked: true });
     expect(maps.filter(map => map.startsWith("endless_"))).toHaveLength(OFFLINE_MAP_SEARCH_LIMIT);
     expect(maps[0]).toBe("endless_401");

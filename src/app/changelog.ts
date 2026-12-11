@@ -1,4 +1,10 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.21": [
+    "Added Maps 16–20 to the campaign: Ember Foundry (Cinderjaw), Crimson Keep (Bloodthorn), Sunken Reef (Abyssal Maw), Storm Peak (Tempest Rex), and Starfall Sanctum (Astral Crown), featuring 5 new bosses, 40 new enemies, and 45 new collectible cards.",
+    "Built layered, worker-baked terrain for Maps 16–20 with curb-trimmed flagstone roads, biome ground details, portal courtyards, boss sanctuaries, and grounded contact shadows at full frame rate.",
+    "Fixed Galaxy and Diamond Galaxy armor and weapon textures sliding like a fixed background window while walking — the cosmic sheen now rides directly on your gear.",
+    "Updated the site social preview banner.",
+  ],
   "0.922.20": [
     "Added 3 new Prestige Perks (5 ranks, 1 point each): Fortune (+12% gold drop chance & +5% extra ore/log/fish chance per rank), Tireless (+10% offline gathering speed & +1h offline reward window per rank), and Scholar (+6% Tech Research & Slot Upgrade speed per rank).",
     "Expanded the Utility Tech Tree with 20 new research nodes below Refine Luck covering Fishing (Quick Cast, Full Nets, Sunken Treasure, Angler's Lore), Cooking (Hearty Meals, Hot Coals, Master Chef, Culinary Study), Gathering (Heavy Pick, Keen Axe, Rich Veins, Timber Haul, Field Study, Night Shift), Crafting & Economy (Fletcher's Quiver, Crafting Study, Boss Bounty, Merchant's Eye), and Endgame (Weapon Mastery, Soul Focus).",
@@ -4276,6 +4282,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.21": "2026-12-11",
   "0.922.20": "2026-12-11",
   "0.922.19": "2026-12-06",
   "0.922.18": "2026-12-04",

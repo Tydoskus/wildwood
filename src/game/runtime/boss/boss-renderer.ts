@@ -1,6 +1,7 @@
 import { drawVerdantAttacks } from "./verdant-attack-art";
 import { decodedImage } from "../render/decoded-image";
 import { drawIonAttacks } from "./ion-attack-art";
+import { drawExpansionBossAttacks } from "./expansion-boss-art";
 import { drawNeonAttacks } from "./neon-attack-art";
 import { BOSS_ART } from "./boss-art";
 import { BOSS_LOOKS, type BossLook, type BossPaint } from "./boss-looks";
@@ -91,6 +92,8 @@ export function createBossRenderer(options: {
     tidewyrm: tidewyrmBoss, koiShogun: koiShogunBoss, tempestKirin: tempestKirinBoss, miremaw: miremawBoss,
     prismshell: prismshellBoss, ironhorn: ironhornBoss, dreadreaper: dreadreaperBoss, voltwarden: voltwardenBoss,
     gravebloom: gravebloomBoss, aegisPrime: aegisPrimeBoss,
+    cinderjaw: cinderjawBoss, bloodthorn: bloodthornBoss, abyssalMaw: abyssalMawBoss,
+    tempestRex: tempestRexBoss, astralCrown: astralCrownBoss,
   } = bosses;
   const screenX = (worldX: number) => snapWorldRenderCoordinate(worldX - camera.x, camera.zoom, options.devicePixelRatio());
   const screenY = (worldY: number) => snapWorldRenderCoordinate(worldY - camera.y, camera.zoom, options.devicePixelRatio());
@@ -687,6 +690,21 @@ export function createBossRenderer(options: {
   function drawAegisPrimeTelegraphs() {
     if (!aegisPrimeBoss.dead) drawIonAttacks(ctx, aegisPrimeBoss, hazards.aegisPrime, camera);
   }
+  function drawCinderjawTelegraphs() {
+    if (!cinderjawBoss.dead) drawExpansionBossAttacks("CINDERJAW", ctx, cinderjawBoss, hazards.cinderjaw, camera);
+  }
+  function drawBloodthornTelegraphs() {
+    if (!bloodthornBoss.dead) drawExpansionBossAttacks("BLOODTHORN", ctx, bloodthornBoss, hazards.bloodthorn, camera);
+  }
+  function drawAbyssalMawTelegraphs() {
+    if (!abyssalMawBoss.dead) drawExpansionBossAttacks("ABYSSAL_MAW", ctx, abyssalMawBoss, hazards.abyssalMaw, camera);
+  }
+  function drawTempestRexTelegraphs() {
+    if (!tempestRexBoss.dead) drawExpansionBossAttacks("TEMPEST_REX", ctx, tempestRexBoss, hazards.tempestRex, camera);
+  }
+  function drawAstralCrownTelegraphs() {
+    if (!astralCrownBoss.dead) drawExpansionBossAttacks("ASTRAL_CROWN", ctx, astralCrownBoss, hazards.astralCrown, camera);
+  }
 
   type CommonBoss = { dead: boolean; x: number; y: number; hp: number; maxHp: number; hpLossFlashTimer: number; hpLossFlashFrom: number; shatter?: BossCone | null; hurt: number };
   const paint: BossPaint = { ctx, time: 0, art, drawShadow: options.drawShadow, gloomrootSprites: createGloomrootSpriteCache() };
@@ -764,6 +782,8 @@ export function createBossRenderer(options: {
       gloomroot: drawGloomrootTelegraphs, tidewyrm: drawTidewyrmTelegraphs, koiShogun: drawKoiShogunTelegraphs, tempestKirin: drawTempestKirinTelegraphs,
       miremaw: drawMiremawTelegraphs, prismshell: drawPrismshellTelegraphs, ironhorn: drawIronhornTelegraphs, dreadreaper: drawDreadreaperTelegraphs,
       voltwarden: drawVoltwardenTelegraphs, gravebloom: drawGravebloomTelegraphs, aegisPrime: drawAegisPrimeTelegraphs,
+      cinderjaw: drawCinderjawTelegraphs, bloodthorn: drawBloodthornTelegraphs, abyssalMaw: drawAbyssalMawTelegraphs,
+      tempestRex: drawTempestRexTelegraphs, astralCrown: drawAstralCrownTelegraphs,
     } satisfies Record<BossKind, () => void>,
     drawBossHitboxes,
   };

@@ -13,12 +13,12 @@ function fixture() {
   const f = crystalFixture();
   f.seed("playerPrestige", { identity: f.ctx.sender, level: 1, perkPoints: 8, peakPower: 0, prestigedAt: f.ctx.timestamp });
   writePrestigePerkRanks(f.ctx, f.ctx.sender, { keenEdge: 2, doubleStrike: 1, splitShot: 0, riposte: 1, bossSlayer: 3, secondWind: 2, longShot: 4, fleetFoot: 3, quickDraw: 0, weaponCards: 0, helmetCards: 0, armorCards: 0, keepProgress: 0, questReduction: 0, fortune: 0, tireless: 0, scholar: 0 });
-  f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime, damage: 12345, attackRate: MIN_ATTACK_INTERVAL });
+  f.patch("playerProgress", { bossRewardClaims: (2 ** 20) - 1, damage: 12345, attackRate: MIN_ATTACK_INTERVAL });
   f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 12 });
   const saved = { ...progressOf(f, f.ctx.sender) };
   const ranks = prestigePerkRanks(f.ctx, f.ctx.sender);
   const finish = () => {
-    f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime });
+    f.patch("playerProgress", { bossRewardClaims: (2 ** 20) - 1 });
     f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 3 });
     f.run(server.prestigeAccount);
   };
@@ -105,18 +105,18 @@ it("enrols nobody when no player, or more than one, has the name", () => {
   expect(f.db.playerPrestigeChallenge.identity.find(f.ctx.sender)).toBeNull();
 });
 
-it("wins each Reflect Only run on its own goal: map 15's boss, then Endless 1, 2 and 3", () => {
+it("wins each Reflect Only run on its own goal: map 20's boss, then Endless 1, 2 and 3", () => {
   const f = fixture();
   f.run(server.startPrestigeChallenge);
   // The first goal is the campaign's last boss, nothing else.
-  expect(() => f.run(server.prestigeAccount)).toThrow("Defeat Aegis Prime (map 15) to win");
-  f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime });
+  expect(() => f.run(server.prestigeAccount)).toThrow("Defeat Astral Crown (map 20) to win");
+  f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.astralCrown });
   f.run(server.prestigeAccount);
   expect(f.db.playerPrestigeChallenge.identity.find(f.ctx.sender)).toMatchObject({ active: false, completed: 1 });
   expect(f.db.playerPrestige.identity.find(f.ctx.sender).level).toBe(1);
   for (const stage of [1, 2, 3]) {
     f.run(server.startPrestigeChallenge);
-    f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime });
+    f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.astralCrown });
     f.seed("proceduralProgress", { identity: f.ctx.sender, completed: stage - 1 });
     expect(() => f.run(server.prestigeAccount)).toThrow(`Clear Endless ${stage} to win`);
     f.patch("proceduralProgress", { completed: stage });
@@ -130,12 +130,12 @@ it("knows when a Reflect Only run has met its goal, so a boss clear can win it o
   expect(challengeWinReady(f.ctx)).toBe(false);
   f.run(server.startPrestigeChallenge);
   expect(challengeWinReady(f.ctx)).toBe(false);
-  f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime });
+  f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.astralCrown });
   expect(challengeWinReady(f.ctx)).toBe(true);
   f.run(server.prestigeAccount);
   // The next run asks for Endless 1: unlocking it is not clearing it.
   f.run(server.startPrestigeChallenge);
-  f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime });
+  f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.astralCrown });
   f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 0 });
   expect(challengeWinReady(f.ctx)).toBe(false);
   f.patch("proceduralProgress", { completed: 1 });
@@ -143,7 +143,7 @@ it("knows when a Reflect Only run has met its goal, so a boss clear can win it o
 });
 
 it("names each Reflect Only goal", () => {
-  expect(challengeGoal(0).label).toBe("Defeat Aegis Prime (map 15)");
+  expect(challengeGoal(0).label).toBe("Defeat Astral Crown (map 20)");
   expect(challengeGoal(3).label).toBe("Clear Endless 3");
 });
 
@@ -167,7 +167,7 @@ it("drops out keeping the challenge run, and drops back in where it stood", () =
   expect(f.db.playerPrestigeChallengeParked.identity.find(f.ctx.sender)).toBeNull();
   expect(JSON.parse(f.db.prestigeChallengeBackup.identity.find(f.ctx.sender).progressJson).damage).toBe(f.saved.damage);
   // A win restores the main run and leaves nothing parked.
-  f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime });
+  f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.astralCrown });
   f.run(server.prestigeAccount);
   expect(progressOf(f, f.ctx.sender).damage).toBe(f.saved.damage);
   expect(f.db.prestigeChallengeRun.identity.find(f.ctx.sender)).toBeNull();
@@ -197,7 +197,7 @@ it("never loses what either run owns when runs swap, keeping each run's own equi
   f.patch("playerProgress", { inventoryJson: JSON.stringify([...JSON.parse(back.inventoryJson), "frost_bow"]) });
   f.run(server.startPrestigeChallenge);
   expect(JSON.parse(progressOf(f, f.ctx.sender).inventoryJson)).toEqual(expect.arrayContaining(["samurai_hat", "frost_bow", "neon_helmet"]));
-  f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime });
+  f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.astralCrown });
   f.run(server.prestigeAccount);
   expect(JSON.parse(progressOf(f, f.ctx.sender).inventoryJson)).toEqual(expect.arrayContaining(["samurai_hat", "frost_bow", "neon_helmet"]));
 });

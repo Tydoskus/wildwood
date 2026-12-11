@@ -27,7 +27,12 @@ import type { MapPlayerMarker } from "../../../wildstat-coop";
 import type { Camera } from "./camera";
 import type { EnemyState, PlayerState } from "../types";
 import { bossForMap, type BossStates } from "../boss/boss-registry";
-import { NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID, SAMURAI_GARDEN_MAP_ID, type MapId, type WorldDecor, type WorldPath } from "../../world";
+import {
+  NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID, SAMURAI_GARDEN_MAP_ID,
+  EMBER_FOUNDRY_MAP_ID, CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID,
+  mapSpawnCamps, type MapId, type WorldDecor, type WorldPath,
+} from "../../world";
+import type { ExpansionTerrainConfig, ExpansionTerrainStyleId } from "./expansion-terrain";
 import type { StaticWorldColorQuadFrame, StaticWorldLayer, StaticWorldSpriteFrame, StaticWorldTileFrame } from "./webgl-static-world-layer";
 import {
   paintStaticTile,
@@ -347,12 +352,34 @@ export function createWorldRenderer(options: WorldRendererOptions) {
     return mapVisualTheme(options.getMapId());
   }
 
+/** Maps 16–20 bake Town-grade layered biome terrain, flagstone roads, and sanctuaries directly into worker static tiles. */
+const EXPANSION_TERRAIN_STYLES: Partial<Record<MapId, ExpansionTerrainStyleId>> = {
+  [EMBER_FOUNDRY_MAP_ID]: "ember_foundry",
+  [CRIMSON_KEEP_MAP_ID]: "crimson_keep",
+  [SUNKEN_REEF_MAP_ID]: "sunken_reef",
+  [STORM_PEAK_MAP_ID]: "storm_peak",
+  [STARFALL_SANCTUM_MAP_ID]: "starfall_sanctum",
+};
+
+function expansionTerrainFor(mapId: MapId): ExpansionTerrainConfig | undefined {
+  const style = EXPANSION_TERRAIN_STYLES[mapId];
+  if (!style) return undefined;
+  return {
+    style,
+    boss: { x: 4050, y: 4050 },
+    courtyard: { x: 2400, y: 2400 },
+    camps: mapSpawnCamps(mapId).map(c => ({ x: c.x, y: c.y, radius: c.radius })),
+  };
+}
+
   function staticScene() {
     if (cachedStaticScene && sceneGeneration === staticTileGeneration) return cachedStaticScene;
     const lavaRocks = hasLavaRocks();
+    const currentMap = options.getMapId();
     cachedStaticScene = {
       tileSize: STATIC_TILE_SIZE,
-      homeCourtyard: options.getMapId() === "home_exterior",
+      homeCourtyard: currentMap === "home_exterior",
+      expansionTerrain: expansionTerrainFor(currentMap),
       colors: mapColors(),
       paths: options.paths,
       decor: lavaRocks ? options.decor.filter((decor) => decor.type !== "lavaRock") : options.decor,

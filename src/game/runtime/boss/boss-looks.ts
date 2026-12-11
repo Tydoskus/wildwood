@@ -3,6 +3,9 @@ import { BOSS_ART } from "./boss-art";
 import { drawVoltwardenArt, VOLTWARDEN_ART_TOP } from "./neon-boss-art";
 import { drawGravebloomArt, GRAVEBLOOM_ART_TOP } from "./verdant-boss-art";
 import { drawAegisPrimeArt, AEGIS_PRIME_ART_TOP } from "./ion-boss-art";
+import {
+  drawCinderjawArt, drawBloodthornArt, drawAbyssalMawArt, drawTempestRexArt, drawAstralCrownArt,
+} from "./expansion-boss-art";
 import { bossFrameCrop, drawBossSheetFrame } from "./boss-frame-crop";
 import { createGloomrootSpriteCache, GLOOMROOT_SPRITE_FILTER, paintGloomrootAura } from "./gloomroot-sprite-cache";
 import { scorpionSpriteFrame } from "./scorpion-sprite";
@@ -13,6 +16,9 @@ import type { BossArtAssets, BossHazards, BossKind, BossStates } from "./boss-re
 import type { BossCone } from "../types";
 import {
   AEGIS_PRIME_SPRITE_Y_OFFSET, DRAGON_ART_TOP, DRAGON_SPRITE_GROUND_OFFSET, DRAGON_SPRITE_Y_OFFSET, DREADREAPER_ART_TOP,
+  CINDERJAW_SPRITE_Y_OFFSET, CINDERJAW_ART_TOP, BLOODTHORN_SPRITE_Y_OFFSET, BLOODTHORN_ART_TOP,
+  ABYSSAL_MAW_SPRITE_Y_OFFSET, ABYSSAL_MAW_ART_TOP, TEMPEST_REX_SPRITE_Y_OFFSET, TEMPEST_REX_ART_TOP,
+  ASTRAL_CROWN_SPRITE_Y_OFFSET, ASTRAL_CROWN_ART_TOP,
   DREADREAPER_SPRITE_Y_OFFSET, FROSTCLAW_ART_TOP, FROSTCLAW_SPRITE_GROUND_OFFSET, FROSTCLAW_SPRITE_Y_OFFSET,
   GLOOMROOT_ART_TOP, GLOOMROOT_SPRITE_GROUND_OFFSET, GLOOMROOT_SPRITE_Y_OFFSET, GRAVEBLOOM_SPRITE_Y_OFFSET, IRONHORN_ART_TOP,
   IRONHORN_SPRITE_Y_OFFSET, KOI_SHOGUN_ART_TOP, KOI_SHOGUN_SPRITE_GROUND_OFFSET, KOI_SHOGUN_SPRITE_Y_OFFSET,
@@ -342,5 +348,30 @@ export const BOSS_LOOKS: { [K in BossKind]: BossLook<BossStates[K], BossHazards[
     body: "posed", drawArt: drawAegisPrimeArt, cropId: "AEGIS_PRIME", posedStatus: false,
     yOffset: AEGIS_PRIME_SPRITE_Y_OFFSET, artTop: AEGIS_PRIME_ART_TOP,
     status: { ...WIDE_STATUS, fillColor: "#35dae6", name: "Aegis Prime", nameColor: "#f1e9ff" },
+  },
+  cinderjaw: {
+    body: "posed", drawArt: drawCinderjawArt, cropId: "CINDERJAW", posedStatus: false,
+    yOffset: CINDERJAW_SPRITE_Y_OFFSET, artTop: CINDERJAW_ART_TOP,
+    status: { ...WIDE_STATUS, fillColor: "#ff7e38", name: "Cinderjaw", nameColor: "#ffe8d6" },
+  },
+  bloodthorn: {
+    body: "posed", drawArt: drawBloodthornArt, cropId: "BLOODTHORN", posedStatus: false,
+    yOffset: BLOODTHORN_SPRITE_Y_OFFSET, artTop: BLOODTHORN_ART_TOP,
+    status: { ...WIDE_STATUS, fillColor: "#e63963", name: "Bloodthorn", nameColor: "#ffdbe3" },
+  },
+  abyssalMaw: {
+    body: "posed", drawArt: drawAbyssalMawArt, cropId: "ABYSSAL_MAW", posedStatus: false,
+    yOffset: ABYSSAL_MAW_SPRITE_Y_OFFSET, artTop: ABYSSAL_MAW_ART_TOP,
+    status: { ...WIDE_STATUS, fillColor: "#4be8d8", name: "Abyssal Maw", nameColor: "#d9fffb" },
+  },
+  tempestRex: {
+    body: "posed", drawArt: drawTempestRexArt, cropId: "TEMPEST_REX", posedStatus: false,
+    yOffset: TEMPEST_REX_SPRITE_Y_OFFSET, artTop: TEMPEST_REX_ART_TOP,
+    status: { ...WIDE_STATUS, fillColor: "#7eb8ff", name: "Tempest Rex", nameColor: "#e0efff" },
+  },
+  astralCrown: {
+    body: "posed", drawArt: drawAstralCrownArt, cropId: "ASTRAL_CROWN", posedStatus: false,
+    yOffset: ASTRAL_CROWN_SPRITE_Y_OFFSET, artTop: ASTRAL_CROWN_ART_TOP,
+    status: { ...WIDE_STATUS, fillColor: "#e8c46a", name: "Astral Crown", nameColor: "#fff4d1" },
   },
 };

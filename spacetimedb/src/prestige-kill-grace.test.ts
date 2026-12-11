@@ -1,14 +1,13 @@
 import { expect, it, vi } from "vitest";
 import { crystalFixture, server } from "../../tests/helpers/crystal-hollows-fixture";
 import { fillDefeatBudget, reportKills } from "../../tests/helpers/enemy-defeat";
-import { BOSS_REWARD_CLAIM_BITS } from "../../shared/rules";
 import { progressOf } from "../../tests/helpers/progress";
 vi.mock("spacetimedb/server", () => import("../../tests/helpers/spacetime-module"));
 
 /** On Crystal Hollows, strong, with its camp's budget full and a prestige ready. */
 function readyToPrestige() {
   const f = crystalFixture();
-  f.patch("playerProgress", { damage: 1e15, bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime });
+  f.patch("playerProgress", { damage: 1e15, bossRewardClaims: (2 ** 20) - 1 });
   fillDefeatBudget(f, "crystal_hollows", "Shard Hopper");
   f.seed("playerPrestige", { identity: f.ctx.sender, level: 1, perkPoints: 0, peakPower: 0, prestigedAt: f.ctx.timestamp });
   f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 12 });

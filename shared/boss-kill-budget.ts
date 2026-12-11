@@ -20,6 +20,11 @@ export const BOSS_KILL_BUDGETS = [
   { damage: 2100, health: 540, hpScale: 0.990057682733, hitScale: 0.994066624655 }, // neon_bastion
   { damage: 2150, health: 560, hpScale: 0.990751685129, hitScale: 1.00405223979 }, // verdant_catacombs
   { damage: 2200, health: 560, hpScale: 0.990678825547, hitScale: 1.00065977419 }, // ion_citadel
+  { damage: 2200, health: 580, hpScale: 1, hitScale: 1 }, // ember_foundry
+  { damage: 2200, health: 600, hpScale: 1, hitScale: 1 }, // crimson_keep
+  { damage: 2200, health: 620, hpScale: 1, hitScale: 1 }, // sunken_reef
+  { damage: 2200, health: 640, hpScale: 1, hitScale: 1 }, // storm_peak
+  { damage: 2200, health: 660, hpScale: 1, hitScale: 1 }, // starfall_sanctum
   { damage: 2200, health: 1150, hpScale: 1.0095916754, hitScale: 1.01450412054 }, // endless_1
  ] as const;
 /**
@@ -27,8 +32,9 @@ export const BOSS_KILL_BUDGETS = [
  * damage; hits 2.15x, so 2.15x the health) from kills that pay its reward step more, so the counts grow by their ratio.
  */
 export function calibratedBossKillTarget(mapIndex: number) {
-  if (mapIndex < 15) return BOSS_KILL_BUDGETS[Math.max(0, mapIndex)];
-  const first = BOSS_KILL_BUDGETS[15], depth = mapIndex - 15;
+  const endlessStart = BOSS_KILL_BUDGETS.length - 1;
+  if (mapIndex < endlessStart) return BOSS_KILL_BUDGETS[Math.max(0, mapIndex)];
+  const first = BOSS_KILL_BUDGETS[endlessStart], depth = mapIndex - endlessStart;
   return { damage: Math.ceil(first.damage * (CURVE_STEPS.health / CURVE_STEPS.reward) ** depth),
     health: Math.ceil(first.health * (CURVE_STEPS.damage / CURVE_STEPS.reward) ** depth) };
 }

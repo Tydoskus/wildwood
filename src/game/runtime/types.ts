@@ -345,8 +345,33 @@ export type AegisPrimeBossState = BossStateBase & {
   nextAttack: "shieldSweep" | "ionVolley";
   shatter: BossCone | null;
 };
+export type CinderjawBossState = BossStateBase & {
+  bossKind: "cinderjaw";
+  nextAttack: "shieldSweep" | "ionVolley";
+  shatter: BossCone | null;
+};
+export type BloodthornBossState = BossStateBase & {
+  bossKind: "bloodthorn";
+  nextAttack: "shieldSweep" | "ionVolley";
+  shatter: BossCone | null;
+};
+export type AbyssalMawBossState = BossStateBase & {
+  bossKind: "abyssalMaw";
+  nextAttack: "shieldSweep" | "ionVolley";
+  shatter: BossCone | null;
+};
+export type TempestRexBossState = BossStateBase & {
+  bossKind: "tempestRex";
+  nextAttack: "shieldSweep" | "ionVolley";
+  shatter: BossCone | null;
+};
+export type AstralCrownBossState = BossStateBase & {
+  bossKind: "astralCrown";
+  nextAttack: "shieldSweep" | "ionVolley";
+  shatter: BossCone | null;
+};
 
-export type BossTarget = DragonBossState | SpiderBossState | FrostclawBossState | MagmaliskBossState | GloomrootBossState | TidewyrmBossState | KoiShogunBossState | TempestKirinBossState | MiremawBossState | PrismshellBossState | IronhornBossState | DreadreaperBossState | VoltwardenBossState | GravebloomBossState | AegisPrimeBossState;
+export type BossTarget = DragonBossState | SpiderBossState | FrostclawBossState | MagmaliskBossState | GloomrootBossState | TidewyrmBossState | KoiShogunBossState | TempestKirinBossState | MiremawBossState | PrismshellBossState | IronhornBossState | DreadreaperBossState | VoltwardenBossState | GravebloomBossState | AegisPrimeBossState | CinderjawBossState | BloodthornBossState | AbyssalMawBossState | TempestRexBossState | AstralCrownBossState;
 
 export type DuelPresentation = {
   id: bigint;

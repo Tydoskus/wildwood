@@ -1,12 +1,13 @@
 import { MAP_IDS, MAP_DISPLAY_NAMES } from "../../shared/rules";
-import { CAMPAIGN_UNLOCK_FIELDS, type CampaignAccess } from "../../shared/equipment-access";
+import { campaignMapUnlocked, type CampaignAccess } from "../../shared/equipment-access";
 import { isProceduralMap, proceduralMapId, proceduralMapNumber } from "../../shared/procedural-maps";
 import type { MapId } from "../game/world";
 import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
 
 /** Each campaign map's boss, in MAP_IDS order. Beating one opens the next map. */
 export const CAMPAIGN_BOSSES = ["the Dragon", "the Desert Spider", "Frostclaw", "Magmalisk", "Gloomroot", "Tidewyrm", "Koi Shogun",
-  "Tempest Kirin", "Miremaw", "Prismshell", "Ironhorn", "Dreadreaper", "Voltwarden", "Gravebloom", "Aegis Prime"] as const;
+  "Tempest Kirin", "Miremaw", "Prismshell", "Ironhorn", "Dreadreaper", "Voltwarden", "Gravebloom", "Aegis Prime",
+  "Cinderjaw", "Bloodthorn", "Abyssal Maw", "Tempest Rex", "Astral Crown"] as const;
 const ENDLESS = "endless";
 const FAILED = "Travel unavailable. Try again.";
 
@@ -35,7 +36,7 @@ export function travelEntries(source: TravelSource, mapName: (mapId: MapId) => s
   const progress = source?.savedProgress?.() ?? {};
   const entries: Entry[] = [];
   for (const [index, mapId] of MAP_IDS.entries()) {
-    const unlocked = index === 0 || Boolean(progress[CAMPAIGN_UNLOCK_FIELDS[index - 1]]);
+    const unlocked = campaignMapUnlocked(index, progress);
     entries.push({ key: mapId, mark: String(index + 1), name: baseName(mapId, mapName),
       locked: unlocked ? null : `${unlockedBy(index - 1, mapName)} to unlock` });
     if (!unlocked) return { entries, endlessHighest: 0 };

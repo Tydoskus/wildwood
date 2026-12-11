@@ -15,24 +15,34 @@ import {
   VOLTWARDEN_RADIUS, VOLTWARDEN_VERTICAL_RADIUS, VOLTWARDEN_HITBOX_OFFSET_Y,
   GRAVEBLOOM_RADIUS, GRAVEBLOOM_VERTICAL_RADIUS, GRAVEBLOOM_HITBOX_OFFSET_Y,
   AEGIS_PRIME_RADIUS, AEGIS_PRIME_VERTICAL_RADIUS, AEGIS_PRIME_HITBOX_OFFSET_Y,
+  CINDERJAW_RADIUS, CINDERJAW_VERTICAL_RADIUS, CINDERJAW_HITBOX_OFFSET_Y,
+  BLOODTHORN_RADIUS, BLOODTHORN_VERTICAL_RADIUS, BLOODTHORN_HITBOX_OFFSET_Y,
+  ABYSSAL_MAW_RADIUS, ABYSSAL_MAW_VERTICAL_RADIUS, ABYSSAL_MAW_HITBOX_OFFSET_Y,
+  TEMPEST_REX_RADIUS, TEMPEST_REX_VERTICAL_RADIUS, TEMPEST_REX_HITBOX_OFFSET_Y,
+  ASTRAL_CROWN_RADIUS, ASTRAL_CROWN_VERTICAL_RADIUS, ASTRAL_CROWN_HITBOX_OFFSET_Y,
 } from "../../../../shared/boss-hitbox";
 import { BOSS_RULES } from "../../../../shared/rules";
 import {
   DRAGON_DEPTH_OFFSET, SPIDER_DEPTH_OFFSET, FROSTCLAW_DEPTH_OFFSET, MAGMALISK_DEPTH_OFFSET, GLOOMROOT_DEPTH_OFFSET,
   TIDEWYRM_DEPTH_OFFSET, KOI_SHOGUN_DEPTH_OFFSET, TEMPEST_KIRIN_DEPTH_OFFSET, MIREMAW_DEPTH_OFFSET, PRISMSHELL_DEPTH_OFFSET,
   IRONHORN_DEPTH_OFFSET, DREADREAPER_DEPTH_OFFSET, VOLTWARDEN_DEPTH_OFFSET, GRAVEBLOOM_DEPTH_OFFSET, AEGIS_PRIME_DEPTH_OFFSET,
+  CINDERJAW_DEPTH_OFFSET, BLOODTHORN_DEPTH_OFFSET, ABYSSAL_MAW_DEPTH_OFFSET, TEMPEST_REX_DEPTH_OFFSET, ASTRAL_CROWN_DEPTH_OFFSET,
   WORLD,
 } from "../../constants";
 import {
   ADVANCED_LAVA_WASTES_MAP_ID, BEGINNER_DESERT_MAP_ID, CLOCKWORK_RUINS_MAP_ID, CLOUDSPIRE_MAP_ID, CRYSTAL_HOLLOWS_MAP_ID,
   DUSKFALL_ORCHARD_MAP_ID, INFERNAL_DEPTHS_MAP_ID, INTERMEDIATE_SNOWLANDS_MAP_ID, ION_CITADEL_MAP_ID, MOONFEN_MAP_ID,
   NEON_BASTION_MAP_ID, SAMURAI_GARDEN_MAP_ID, TUTORIAL_FOREST_MAP_ID, VERDANT_CATACOMBS_MAP_ID, WATER_REACH_MAP_ID,
+  EMBER_FOUNDRY_MAP_ID, CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID,
   type MapId,
 } from "../../world";
 import { BOSS_ART } from "./boss-art";
 import { CARAPACE_ANGLER_ATLAS, CARAPACE_ANGLER_USED_PAGES } from "./carapace-angler-sprite";
 import { DREADREAPER_ATLAS, DREADREAPER_USED_PAGES } from "./dreadreaper-sprite";
 import { AEGIS_PRIME_ART_SOURCE } from "./ion-boss-art";
+import {
+  CINDERJAW_ART_SOURCE, BLOODTHORN_ART_SOURCE, ABYSSAL_MAW_ART_SOURCE, TEMPEST_REX_ART_SOURCE, ASTRAL_CROWN_ART_SOURCE,
+} from "./expansion-boss-art";
 import { IRONHORN_ATLAS, IRONHORN_USED_PAGES } from "./ironhorn-sprite";
 import type { MapArtAssetGroup } from "../render/map-asset-groups";
 import { VOLTWARDEN_ART_SOURCE } from "./neon-boss-art";
@@ -45,6 +55,7 @@ import type {
   IronhornBossState, IronhornCrystalBurst, KoiShogunBossState, KoiShogunWhirlpool, MagmaliskBossState, MagmaliskEruption,
   MiremawBogBurst, MiremawBossState, PrismshellBossState, PrismshellCrystalBurst, SpiderBossState, SpiderVenomPool,
   TempestKirinBossState, TempestKirinThunderbolt, TidewyrmBossState, TidewyrmWhirlpool, VoltwardenBossState, VoltwardenCrystalBurst,
+  CinderjawBossState, BloodthornBossState, AbyssalMawBossState, TempestRexBossState, AstralCrownBossState,
 } from "../types";
 
 /** The hand-built world bosses, one per campaign map. */
@@ -67,6 +78,11 @@ export type BossStates = {
   voltwarden: VoltwardenBossState;
   gravebloom: GravebloomBossState;
   aegisPrime: AegisPrimeBossState;
+  cinderjaw: CinderjawBossState;
+  bloodthorn: BloodthornBossState;
+  abyssalMaw: AbyssalMawBossState;
+  tempestRex: TempestRexBossState;
+  astralCrown: AstralCrownBossState;
 };
 
 /** Every world boss's ground hazards (rain, venom, bursts) while they play, by kind. */
@@ -86,6 +102,11 @@ export type BossHazards = {
   voltwarden: VoltwardenCrystalBurst[];
   gravebloom: GravebloomCrystalBurst[];
   aegisPrime: AegisPrimeCrystalBurst[];
+  cinderjaw: AegisPrimeCrystalBurst[];
+  bloodthorn: AegisPrimeCrystalBurst[];
+  abyssalMaw: AegisPrimeCrystalBurst[];
+  tempestRex: AegisPrimeCrystalBurst[];
+  astralCrown: AegisPrimeCrystalBurst[];
 };
 
 /** The state fields that hold an attack while it plays (a cone, a web, a roar). */
@@ -257,6 +278,46 @@ export const BOSSES = {
     maxHp: () => BOSS_RULES.AEGIS_PRIME_MAX_HP,
     firstAttack: "shieldSweep", attackSlots: ["shatter"],
     assetGroup: "ionCitadelBoss", art: { pages: [AEGIS_PRIME_ART_SOURCE], used: [0] },
+  },
+  cinderjaw: {
+    kind: "cinderjaw", mapId: EMBER_FOUNDRY_MAP_ID, name: "Cinderjaw", minimapColor: "#ff964f", depthOffset: CINDERJAW_DEPTH_OFFSET,
+    spawn: ARENA_CENTRE,
+    body: { radius: CINDERJAW_RADIUS, verticalRadius: CINDERJAW_VERTICAL_RADIUS, hitboxOffsetY: CINDERJAW_HITBOX_OFFSET_Y },
+    maxHp: () => BOSS_RULES.CINDERJAW_MAX_HP,
+    firstAttack: "shieldSweep", attackSlots: ["shatter"],
+    assetGroup: "emberFoundryBoss", art: { pages: [CINDERJAW_ART_SOURCE], used: [0] },
+  },
+  bloodthorn: {
+    kind: "bloodthorn", mapId: CRIMSON_KEEP_MAP_ID, name: "Bloodthorn", minimapColor: "#f05478", depthOffset: BLOODTHORN_DEPTH_OFFSET,
+    spawn: ARENA_CENTRE,
+    body: { radius: BLOODTHORN_RADIUS, verticalRadius: BLOODTHORN_VERTICAL_RADIUS, hitboxOffsetY: BLOODTHORN_HITBOX_OFFSET_Y },
+    maxHp: () => BOSS_RULES.BLOODTHORN_MAX_HP,
+    firstAttack: "shieldSweep", attackSlots: ["shatter"],
+    assetGroup: "crimsonKeepBoss", art: { pages: [BLOODTHORN_ART_SOURCE], used: [0] },
+  },
+  abyssalMaw: {
+    kind: "abyssalMaw", mapId: SUNKEN_REEF_MAP_ID, name: "Abyssal Maw", minimapColor: "#4be8d8", depthOffset: ABYSSAL_MAW_DEPTH_OFFSET,
+    spawn: ARENA_CENTRE,
+    body: { radius: ABYSSAL_MAW_RADIUS, verticalRadius: ABYSSAL_MAW_VERTICAL_RADIUS, hitboxOffsetY: ABYSSAL_MAW_HITBOX_OFFSET_Y },
+    maxHp: () => BOSS_RULES.ABYSSAL_MAW_MAX_HP,
+    firstAttack: "shieldSweep", attackSlots: ["shatter"],
+    assetGroup: "sunkenReefBoss", art: { pages: [ABYSSAL_MAW_ART_SOURCE], used: [0] },
+  },
+  tempestRex: {
+    kind: "tempestRex", mapId: STORM_PEAK_MAP_ID, name: "Tempest Rex", minimapColor: "#7eb8ff", depthOffset: TEMPEST_REX_DEPTH_OFFSET,
+    spawn: ARENA_CENTRE,
+    body: { radius: TEMPEST_REX_RADIUS, verticalRadius: TEMPEST_REX_VERTICAL_RADIUS, hitboxOffsetY: TEMPEST_REX_HITBOX_OFFSET_Y },
+    maxHp: () => BOSS_RULES.TEMPEST_REX_MAX_HP,
+    firstAttack: "shieldSweep", attackSlots: ["shatter"],
+    assetGroup: "stormPeakBoss", art: { pages: [TEMPEST_REX_ART_SOURCE], used: [0] },
+  },
+  astralCrown: {
+    kind: "astralCrown", mapId: STARFALL_SANCTUM_MAP_ID, name: "Astral Crown", minimapColor: "#e8c46a", depthOffset: ASTRAL_CROWN_DEPTH_OFFSET,
+    spawn: ARENA_CENTRE,
+    body: { radius: ASTRAL_CROWN_RADIUS, verticalRadius: ASTRAL_CROWN_VERTICAL_RADIUS, hitboxOffsetY: ASTRAL_CROWN_HITBOX_OFFSET_Y },
+    maxHp: () => BOSS_RULES.ASTRAL_CROWN_MAX_HP,
+    firstAttack: "shieldSweep", attackSlots: ["shatter"],
+    assetGroup: "starfallSanctumBoss", art: { pages: [ASTRAL_CROWN_ART_SOURCE], used: [0] },
   },
 } satisfies { [K in BossKind]: BossDefinitionOf<K> };
 

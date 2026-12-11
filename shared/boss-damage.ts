@@ -76,6 +76,31 @@ export const BOSS_DAMAGE_PROFILES = {
     "shatter": 39330679168.50915,
     "crystalBurst": 27531475417.9564,
     "contact": 19665339584.254574
+  },
+  "cinderjaw": {
+    "shatter": 131743330743.5,
+    "crystalBurst": 92220331520.45,
+    "contact": 65871665371.75
+  },
+  "bloodthorn": {
+    "shatter": 441291790179.7,
+    "crystalBurst": 308904253125.79,
+    "contact": 220645895089.85
+  },
+  "abyssalMaw": {
+    "shatter": 1478165460535.9,
+    "crystalBurst": 1034715822375.13,
+    "contact": 739082730267.95
+  },
+  "tempestRex": {
+    "shatter": 4951311442431.2,
+    "crystalBurst": 3465918009701.84,
+    "contact": 2475655721215.6
+  },
+  "astralCrown": {
+    "shatter": 16585075001279.0,
+    "crystalBurst": 11609552500895.3,
+    "contact": 8292537500639.5
   }
 } as const;
 

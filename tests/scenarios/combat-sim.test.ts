@@ -66,7 +66,7 @@ describe("boss fights", { timeout: 60_000 }, () => {
   });
 
   it.each(CAMPAIGN_MAP_IDS.map((mapId, index) => [mapId, index] as const))("%s's boss strikes a player at it and falls once, opening the way on", async (mapId, index) => {
-    const sim = simPlayer({ startMap: mapId, highestUnlocked: index, base: { ...STRONG, maxHp: 1e9 } });
+    const sim = simPlayer({ startMap: mapId, highestUnlocked: index, base: { ...STRONG, maxHp: 1e16 } });
     const { parts } = sim;
     const next = CAMPAIGN_MAP_IDS[index + 1];
     const config = parts.mapConfig[mapId as keyof typeof parts.mapConfig] as { portal: unknown; secondaryPortal?: unknown };
@@ -87,7 +87,7 @@ describe("boss fights", { timeout: 60_000 }, () => {
 
   it("an Endless boss is one boss at a time: it falls once, opens the way on and comes back when due", async () => {
     // Endless bosses are far tougher than the campaign's.
-    const sim = simPlayer({ startMap: "endless_1", base: { ...STRONG, damage: 1e8, maxHp: 1e13 } });
+    const sim = simPlayer({ startMap: "endless_1", base: { ...STRONG, damage: 1e11, maxHp: 1e16 } });
     const { parts } = sim;
     const bossesStanding = () => parts.enemies.filter(enemy => enemy.generatedBoss && !enemy.dead).length;
     const defeats: string[] = [];
@@ -95,6 +95,7 @@ describe("boss fights", { timeout: 60_000 }, () => {
     await sim.play(1);
     expect(bossesStanding()).toBe(1);
     const boss = parts.enemies.find(enemy => enemy.generatedBoss)!;
+    parts.player.damage = boss.maxHp / 8;
     Object.assign(parts.player, { x: boss.x, y: boss.y + boss.r + 35 });
     let most = 0;
     for (let step = 0; step < 120 && sim.bossAlive(); step++) { await sim.play(.5); most = Math.max(most, bossesStanding()); }

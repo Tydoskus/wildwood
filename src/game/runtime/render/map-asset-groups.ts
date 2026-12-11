@@ -11,6 +11,7 @@ import {
   WATER_REACH_MAP_ID,
   MOONFEN_MAP_ID,
   CRYSTAL_HOLLOWS_MAP_ID, CLOCKWORK_RUINS_MAP_ID, DUSKFALL_ORCHARD_MAP_ID, NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID,
+  EMBER_FOUNDRY_MAP_ID, CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID,
   type MapId,
 } from "../../world";
 import type { EnemyKind } from "../../enemies";
@@ -39,7 +40,8 @@ export type MapArtAssetGroup =
   | "packNature"
   /** The Town's road tiles: the tutorial forest's paths and the road to the Town's market (forest-road.ts). */
   | "forestRoad"
-  | "crystalHollowsBoss" | "clockworkRuinsBoss" | "duskfallOrchardBoss" | "neonBastionBoss" | "verdantCatacombsBoss" | "ionCitadelBoss";
+  | "crystalHollowsBoss" | "clockworkRuinsBoss" | "duskfallOrchardBoss" | "neonBastionBoss" | "verdantCatacombsBoss" | "ionCitadelBoss"
+  | "emberFoundryBoss" | "crimsonKeepBoss" | "sunkenReefBoss" | "stormPeakBoss" | "starfallSanctumBoss";
 
 export type MapAssetGroup = {
   /** Boss and scenery images used only by this map. */
@@ -111,6 +113,21 @@ const AUTHORED_MAP_ASSET_GROUPS = {
   }, [ION_CITADEL_MAP_ID]: {
     art: ["ionCitadelBoss"],
     enemies: ["Ion Patrol", "Capacitor Gunner", "Citadel Marshal", "Bastion Defender", "Flux Enforcer", "Reactor Warden"],
+  }, [EMBER_FOUNDRY_MAP_ID]: {
+    art: ["emberFoundryBoss", "packNature"],
+    enemies: ["Slag Bruiser", "Cinder Lobber", "Forge Captain", "Anvil Guard", "Smelter Reaver", "Furnace Warden"],
+  }, [CRIMSON_KEEP_MAP_ID]: {
+    art: ["crimsonKeepBoss", "packNature"],
+    enemies: ["Keep Stalker", "Bramble Caster", "Thorn Regent", "Bastion Knight", "Scarlet Reaver", "Sanguine Warden"],
+  }, [SUNKEN_REEF_MAP_ID]: {
+    art: ["sunkenReefBoss", "packNature"],
+    enemies: ["Trench Skitterer", "Brine Spitter", "Reef Sovereign", "Shellback Guard", "Abyss Reaver", "Kelp Warden"],
+  }, [STORM_PEAK_MAP_ID]: {
+    art: ["stormPeakBoss", "packNature"],
+    enemies: ["Squall Fang", "Bolt Spitter", "Thunder Marshal", "Crag Defender", "Storm Reaver", "Volt Warden"],
+  }, [STARFALL_SANCTUM_MAP_ID]: {
+    art: ["starfallSanctumBoss", "packNature"],
+    enemies: ["Astral Runner", "Nova Slinger", "Star Regent", "Obsidian Guard", "Void Reaver", "Celestial Warden"],
   },
 } as const satisfies Record<MapId, MapAssetGroup>;
 
@@ -133,4 +150,5 @@ export const MAP_ENEMY_SPRITE_GROUPS = withGeneratedMaps<readonly EnemyKind[]>({
   [CLOUDSPIRE_MAP_ID]: MAP_ASSET_GROUPS[CLOUDSPIRE_MAP_ID].enemies,
   [MOONFEN_MAP_ID]: MAP_ASSET_GROUPS[MOONFEN_MAP_ID].enemies,
   [CRYSTAL_HOLLOWS_MAP_ID]: MAP_ASSET_GROUPS[CRYSTAL_HOLLOWS_MAP_ID].enemies, [CLOCKWORK_RUINS_MAP_ID]: MAP_ASSET_GROUPS[CLOCKWORK_RUINS_MAP_ID].enemies, [DUSKFALL_ORCHARD_MAP_ID]: MAP_ASSET_GROUPS[DUSKFALL_ORCHARD_MAP_ID].enemies, [NEON_BASTION_MAP_ID]: MAP_ASSET_GROUPS[NEON_BASTION_MAP_ID].enemies, [VERDANT_CATACOMBS_MAP_ID]: MAP_ASSET_GROUPS[VERDANT_CATACOMBS_MAP_ID].enemies, [ION_CITADEL_MAP_ID]: MAP_ASSET_GROUPS[ION_CITADEL_MAP_ID].enemies,
+  [EMBER_FOUNDRY_MAP_ID]: MAP_ASSET_GROUPS[EMBER_FOUNDRY_MAP_ID].enemies, [CRIMSON_KEEP_MAP_ID]: MAP_ASSET_GROUPS[CRIMSON_KEEP_MAP_ID].enemies, [SUNKEN_REEF_MAP_ID]: MAP_ASSET_GROUPS[SUNKEN_REEF_MAP_ID].enemies, [STORM_PEAK_MAP_ID]: MAP_ASSET_GROUPS[STORM_PEAK_MAP_ID].enemies, [STARFALL_SANCTUM_MAP_ID]: MAP_ASSET_GROUPS[STARFALL_SANCTUM_MAP_ID].enemies,
 }, id => MAP_ASSET_GROUPS[id].enemies, [], []);

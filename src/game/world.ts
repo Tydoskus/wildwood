@@ -8,6 +8,13 @@ import { isTownMap, TOWN_BENCH_POSITION, type TownMapId } from "../../shared/tow
 import type { SchoolBuilding } from "../../shared/weapon-mastery";
 import { generatedMapContent } from "./procedural-maps";
 import { createIonCitadelLayout } from "./ion-layout";
+import {
+  createEmberFoundryLayout,
+  createCrimsonKeepLayout,
+  createSunkenReefLayout,
+  createStormPeakLayout,
+  createStarfallSanctumLayout,
+} from "./late-campaign-layouts";
 import { createVerdantCatacombsLayout } from "./verdant-layout";
 import { createNeonBastionLayout } from "./neon-layout";
 import { HOME_EXTERIOR_MAP_ID, HOME_BENCH_POSITION, HOME_QUEST_BOARD_POSITION, HOME_RESEARCH_POSITION, HOME_ART_OFFSET, HOME_WORLD_WIDTH, HOME_WORLD_HEIGHT } from "../../shared/home";
@@ -95,6 +102,11 @@ export const DUSKFALL_ORCHARD_MAP_ID = "duskfall_orchard";
 export const NEON_BASTION_MAP_ID = "neon_bastion";
 export const VERDANT_CATACOMBS_MAP_ID = "verdant_catacombs";
 export const ION_CITADEL_MAP_ID = "ion_citadel";
+export const EMBER_FOUNDRY_MAP_ID = "ember_foundry";
+export const CRIMSON_KEEP_MAP_ID = "crimson_keep";
+export const SUNKEN_REEF_MAP_ID = "sunken_reef";
+export const STORM_PEAK_MAP_ID = "storm_peak";
+export const STARFALL_SANCTUM_MAP_ID = "starfall_sanctum";
 /** The Slot Upgrades station, in the Town's smithy (Home, which held it before the Town, is retired). */
 export const SLOT_UPGRADES_POSITION = TOWN_BENCH_POSITION;
 export type MapId =
@@ -114,9 +126,15 @@ export type MapId =
   | typeof SAMURAI_GARDEN_MAP_ID
   | typeof CLOUDSPIRE_MAP_ID
   | typeof MOONFEN_MAP_ID
-  | typeof CRYSTAL_HOLLOWS_MAP_ID | typeof CLOCKWORK_RUINS_MAP_ID | typeof DUSKFALL_ORCHARD_MAP_ID | typeof NEON_BASTION_MAP_ID | typeof VERDANT_CATACOMBS_MAP_ID | typeof ION_CITADEL_MAP_ID;
+  | typeof CRYSTAL_HOLLOWS_MAP_ID | typeof CLOCKWORK_RUINS_MAP_ID | typeof DUSKFALL_ORCHARD_MAP_ID | typeof NEON_BASTION_MAP_ID | typeof VERDANT_CATACOMBS_MAP_ID | typeof ION_CITADEL_MAP_ID
+  | typeof EMBER_FOUNDRY_MAP_ID | typeof CRIMSON_KEEP_MAP_ID | typeof SUNKEN_REEF_MAP_ID | typeof STORM_PEAK_MAP_ID | typeof STARFALL_SANCTUM_MAP_ID;
 
-import { DESERT_CAMPS, SNOW_CAMPS, LAVA_CAMPS, INFERNAL_CAMPS, WATER_CAMPS, SAMURAI_CAMPS, CLOUDSPIRE_CAMPS, MOONFEN_CAMPS, CRYSTAL_HOLLOWS_CAMPS, CLOCKWORK_RUINS_CAMPS, DUSKFALL_ORCHARD_CAMPS, NEON_BASTION_CAMPS, VERDANT_CATACOMBS_CAMPS, ION_CITADEL_CAMPS, type SpawnCamp } from "../../shared/enemy-camps";
+import {
+  DESERT_CAMPS, SNOW_CAMPS, LAVA_CAMPS, INFERNAL_CAMPS, WATER_CAMPS, SAMURAI_CAMPS, CLOUDSPIRE_CAMPS, MOONFEN_CAMPS,
+  CRYSTAL_HOLLOWS_CAMPS, CLOCKWORK_RUINS_CAMPS, DUSKFALL_ORCHARD_CAMPS, NEON_BASTION_CAMPS, VERDANT_CATACOMBS_CAMPS, ION_CITADEL_CAMPS,
+  EMBER_FOUNDRY_CAMPS, CRIMSON_KEEP_CAMPS, SUNKEN_REEF_CAMPS, STORM_PEAK_CAMPS, STARFALL_SANCTUM_CAMPS,
+  type SpawnCamp,
+} from "../../shared/enemy-camps";
 export type { SpawnCamp } from "../../shared/enemy-camps";
 
 /**
@@ -657,7 +675,8 @@ function clearOfGateways<T extends { decor: WorldDecor[]; paths: WorldPath[] }>(
 type AuthoredMapId = typeof BEGINNER_DESERT_MAP_ID | typeof INTERMEDIATE_SNOWLANDS_MAP_ID | typeof ADVANCED_LAVA_WASTES_MAP_ID
   | typeof INFERNAL_DEPTHS_MAP_ID | typeof WATER_REACH_MAP_ID | typeof SAMURAI_GARDEN_MAP_ID | typeof CLOUDSPIRE_MAP_ID
   | typeof MOONFEN_MAP_ID | typeof CRYSTAL_HOLLOWS_MAP_ID | typeof CLOCKWORK_RUINS_MAP_ID | typeof ION_CITADEL_MAP_ID
-  | typeof VERDANT_CATACOMBS_MAP_ID | typeof NEON_BASTION_MAP_ID | typeof DUSKFALL_ORCHARD_MAP_ID;
+  | typeof VERDANT_CATACOMBS_MAP_ID | typeof NEON_BASTION_MAP_ID | typeof DUSKFALL_ORCHARD_MAP_ID
+  | typeof EMBER_FOUNDRY_MAP_ID | typeof CRIMSON_KEEP_MAP_ID | typeof SUNKEN_REEF_MAP_ID | typeof STORM_PEAK_MAP_ID | typeof STARFALL_SANCTUM_MAP_ID;
 
 /** Each campaign map's built-in camps and layout, used when no saved design replaces them; the Forest uses CAMPS. */
 const AUTHORED_MAPS: Record<AuthoredMapId, { camps: readonly SpawnCamp[]; layout: () => { decor: WorldDecor[]; paths: WorldPath[] } }> = {
@@ -675,6 +694,11 @@ const AUTHORED_MAPS: Record<AuthoredMapId, { camps: readonly SpawnCamp[]; layout
   [VERDANT_CATACOMBS_MAP_ID]: { camps: VERDANT_CATACOMBS_CAMPS, layout: () => createVerdantCatacombsLayout(VERDANT_CATACOMBS_CAMPS) },
   [NEON_BASTION_MAP_ID]: { camps: NEON_BASTION_CAMPS, layout: () => createNeonBastionLayout(NEON_BASTION_CAMPS) },
   [DUSKFALL_ORCHARD_MAP_ID]: { camps: DUSKFALL_ORCHARD_CAMPS, layout: createDuskfallOrchardLayout },
+  [EMBER_FOUNDRY_MAP_ID]: { camps: EMBER_FOUNDRY_CAMPS, layout: () => createEmberFoundryLayout(EMBER_FOUNDRY_CAMPS) },
+  [CRIMSON_KEEP_MAP_ID]: { camps: CRIMSON_KEEP_CAMPS, layout: () => createCrimsonKeepLayout(CRIMSON_KEEP_CAMPS) },
+  [SUNKEN_REEF_MAP_ID]: { camps: SUNKEN_REEF_CAMPS, layout: () => createSunkenReefLayout(SUNKEN_REEF_CAMPS) },
+  [STORM_PEAK_MAP_ID]: { camps: STORM_PEAK_CAMPS, layout: () => createStormPeakLayout(STORM_PEAK_CAMPS) },
+  [STARFALL_SANCTUM_MAP_ID]: { camps: STARFALL_SANCTUM_CAMPS, layout: () => createStarfallSanctumLayout(STARFALL_SANCTUM_CAMPS) },
 };
 
 function authoredWorldLayout(playerSpawn: Point, mapId: MapId) {

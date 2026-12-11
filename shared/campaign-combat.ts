@@ -16,6 +16,9 @@ const CAMPS: Record<string, readonly camps.SpawnCamp[]> = {
   clockwork_ruins: camps.CLOCKWORK_RUINS_CAMPS, duskfall_orchard: camps.DUSKFALL_ORCHARD_CAMPS,
   neon_bastion: camps.NEON_BASTION_CAMPS, verdant_catacombs: camps.VERDANT_CATACOMBS_CAMPS,
   ion_citadel: camps.ION_CITADEL_CAMPS,
+  ember_foundry: camps.EMBER_FOUNDRY_CAMPS, crimson_keep: camps.CRIMSON_KEEP_CAMPS,
+  sunken_reef: camps.SUNKEN_REEF_CAMPS, storm_peak: camps.STORM_PEAK_CAMPS,
+  starfall_sanctum: camps.STARFALL_SANCTUM_CAMPS,
 };
 const campaignPopulations = new Map<string, Map<string, number>>();
 export function campaignPopulation(mapId: string) {

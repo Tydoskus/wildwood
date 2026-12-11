@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { crystalFixture, identity, server } from "../../tests/helpers/crystal-hollows-fixture";
 import { fillDefeatBudget, reportEnemy, reportKills } from "../../tests/helpers/enemy-defeat";
-import { BOSS_REWARD_CLAIM_BITS } from "../../shared/rules";
 import { addGold, goldFor, mergeGold, takeGold } from "./gold";
 import { GOLD_MAP_GROWTH, mapGoldFactor } from "../../shared/gold";
 vi.mock("spacetimedb/server", () => import("../../tests/helpers/spacetime-module"));
@@ -48,7 +47,7 @@ describe("gold", () => {
     const f = fighter();
     f.transaction(() => addGold(f.ctx, f.ctx.sender, 30));
     f.seed("playerPrestige", { identity: f.ctx.sender, level: 1, perkPoints: 0, peakPower: 0, prestigedAt: f.ctx.timestamp });
-    f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime });
+    f.patch("playerProgress", { bossRewardClaims: (2 ** 20) - 1 });
     f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 12 });
     f.run(server.prestigeAccount);
     expect(f.db.playerPrestige.identity.find(f.ctx.sender).level).toBe(2);

@@ -36,7 +36,7 @@ describe("the cards", () => {
   });
 
   it("rolls each map's Needle and Striker cards on its Endless levels, by the camp's stat", () => {
-    for (const [number, mapIndex] of [[1, 1], [15, 15], [16, 1], [42, 12]]) {
+    for (const [number, mapIndex] of [[1, 1], [15, 15], [CAMPAIGN_MAPS.length, CAMPAIGN_MAPS.length], [CAMPAIGN_MAPS.length + 1, 1], [42, (42 - 1) % CAMPAIGN_MAPS.length + 1]]) {
       const map = CAMPAIGN_MAPS[mapIndex - 1];
       const rolled = new Set(Array.from({ length: 32 }, (_, site) => cardForEnemy(`endless_${number}`, `site:${site}`)?.enemy));
       expect([...rolled].sort(), `endless_${number}`).toEqual(CARDS.filter(card => card.mapId === map.id && /(Needle|Striker)$/.test(card.enemy))

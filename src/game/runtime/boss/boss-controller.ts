@@ -25,6 +25,7 @@ import {
   MAGMALISK_BITE_RANGE,
   MIREMAW_AGGRO_RANGE,
   PRISMSHELL_AGGRO_RANGE, IRONHORN_AGGRO_RANGE, DREADREAPER_AGGRO_RANGE, VOLTWARDEN_AGGRO_RANGE, GRAVEBLOOM_AGGRO_RANGE, AEGIS_PRIME_AGGRO_RANGE,
+  CINDERJAW_AGGRO_RANGE, BLOODTHORN_AGGRO_RANGE, ABYSSAL_MAW_AGGRO_RANGE, TEMPEST_REX_AGGRO_RANGE, ASTRAL_CROWN_AGGRO_RANGE,
   MIREMAW_TONGUE_HALF_ANGLE,
   PRISMSHELL_SHATTER_HALF_ANGLE, IRONHORN_SHATTER_HALF_ANGLE, DREADREAPER_SHATTER_HALF_ANGLE,
   MIREMAW_TONGUE_RANGE,
@@ -195,6 +196,21 @@ const BOSS_OUTCOMES: Record<StandardKind, BossOutcome> = {
   aegisPrime: {
     deathBurst: ["#c3a6ff", 120, 340], revealOnArrival: true,
   },
+  cinderjaw: {
+    deathBurst: ["#ff964f", 120, 340], revealOnArrival: true,
+  },
+  bloodthorn: {
+    deathBurst: ["#f05478", 120, 340], revealOnArrival: true,
+  },
+  abyssalMaw: {
+    deathBurst: ["#4be8d8", 120, 340], revealOnArrival: true,
+  },
+  tempestRex: {
+    deathBurst: ["#7eb8ff", 120, 340], revealOnArrival: true,
+  },
+  astralCrown: {
+    deathBurst: ["#e8c46a", 120, 340], revealOnArrival: true,
+  },
 };
 
 /** A ring of hazards seeded from the encounter, dropped around the target. */
@@ -261,7 +277,7 @@ type ConeBoss = {
   spriteClock?: true;
 };
 
-type PulseKind = "voltwarden" | "gravebloom" | "aegisPrime";
+type PulseKind = "voltwarden" | "gravebloom" | "aegisPrime" | "cinderjaw" | "bloodthorn" | "abyssalMaw" | "tempestRex" | "astralCrown";
 
 /**
  * The expansion bosses alternate a laser with rings that pulse outward; the
@@ -325,8 +341,6 @@ export function createBossController(options: {
   const voltwardenCrystalBursts = hazards.voltwarden;
   const gravebloomBoss = bosses.gravebloom;
   const gravebloomCrystalBursts = hazards.gravebloom;
-  const aegisPrimeBoss = bosses.aegisPrime;
-  const aegisPrimeCrystalBursts = hazards.aegisPrime;
 
   // Which encounter each boss was last seen in, whether it was alive then, and
   // the gate-clear result waiting to be shown, shown already, or held back while a
@@ -1137,11 +1151,6 @@ export function createBossController(options: {
     gravebloomBoss.shatter = coneAttack(gravebloomBoss, VERDANT_ROOTS.windup, VERDANT_ROOTS.duration, elapsedSeconds, target);
     gravebloomBoss.nextAttack = "sporeBurst";
   }
-  function startAegisPrimeShatter(elapsedSeconds = 0, target: AbilityTarget = player) {
-    aegisPrimeBoss.shatter = coneAttack(aegisPrimeBoss, ION_SWEEP.windup, ION_SWEEP.duration, elapsedSeconds, target);
-    aegisPrimeBoss.nextAttack = "ionVolley";
-  }
-
   function startVoltwardenCrystalBurst(elapsedSeconds = 0) {
     const duration = NEON_EMP.windup + NEON_EMP.duration;
     for (let index = 0; index < 3; index++) {
@@ -1164,18 +1173,39 @@ export function createBossController(options: {
     gravebloomBoss.attackClock = 3.8;
     gravebloomBoss.nextAttack = "rootGrasp";
   }
-  function startAegisPrimeCrystalBurst(elapsedSeconds = 0, deterministicPatternIndex: number | undefined = undefined, target: AbilityTarget = player) {
-    const pattern = deterministicPatternIndex ?? patternIndex.aegisPrime++;
+  function startIonStyleSweep(kind: "aegisPrime" | "cinderjaw" | "bloodthorn" | "abyssalMaw" | "tempestRex" | "astralCrown", elapsedSeconds = 0, target: AbilityTarget = player) {
+    const state = bosses[kind];
+    state.shatter = coneAttack(state, ION_SWEEP.windup, ION_SWEEP.duration, elapsedSeconds, target);
+    state.nextAttack = "ionVolley";
+  }
+  function startIonStyleBurst(kind: "aegisPrime" | "cinderjaw" | "bloodthorn" | "abyssalMaw" | "tempestRex" | "astralCrown", elapsedSeconds = 0, deterministicPatternIndex: number | undefined = undefined, target: AbilityTarget = player) {
+    const state = bosses[kind];
+    const list = hazards[kind];
+    const pattern = deterministicPatternIndex ?? patternIndex[kind]++;
     const duration = ION_BURSTS.windup + ION_BURSTS.duration;
-    for (const site of ionBurstSites(target.x, target.y, pattern, aegisPrimeBoss)) {
+    for (const site of ionBurstSites(target.x, target.y, pattern, state)) {
       const elapsed = elapsedSeconds - site.delay;
       if (elapsed >= duration) continue;
-      aegisPrimeCrystalBursts.push({ x: clamp(site.x, 100, WORLD.w - 100), y: clamp(site.y, 100, WORLD.h - 100), r: ION_BURSTS.range,
+      list.push({ x: clamp(site.x, 100, WORLD.w - 100), y: clamp(site.y, 100, WORLD.h - 100), r: ION_BURSTS.range,
         timer: duration - elapsed, maxTimer: duration, hitPlayer: false });
     }
-    aegisPrimeBoss.attackClock = 3.8;
-    aegisPrimeBoss.nextAttack = "shieldSweep";
+    state.attackClock = 3.8;
+    state.nextAttack = "shieldSweep";
   }
+  const makeIonPulseBoss = (
+    kind: "aegisPrime" | "cinderjaw" | "bloodthorn" | "abyssalMaw" | "tempestRex" | "astralCrown",
+    aggroRange: number,
+    hitColor: string,
+  ): PulseBoss => ({
+    aggroRange,
+    laser: { ability: "shieldSweep", start: (e, t) => startIonStyleSweep(kind, e, t), hits: ionSweepHits, front: ION_SWEEP },
+    pulses: {
+      ability: "ionVolley",
+      start: (e, idx, t) => startIonStyleBurst(kind, e, idx === undefined ? undefined : Math.floor(idx / 2), t),
+      hits: ionBurstHits,
+      hitColor,
+    },
+  });
 
   const PULSE_BOSSES: Record<PulseKind, PulseBoss> = {
     voltwarden: {
@@ -1188,20 +1218,12 @@ export function createBossController(options: {
       laser: { ability: "rootGrasp", start: startGravebloomShatter, hits: verdantRootHits },
       pulses: { ability: "sporeBurst", start: startGravebloomCrystalBurst, hits: verdantSporeHits, hitColor: "#8bf2c3" },
     },
-    aegisPrime: {
-      aggroRange: AEGIS_PRIME_AGGRO_RANGE,
-      // The sweep is drawn as a wave travelling out from the shield
-      // (ion-attack-art.ts); only the wave's front hits, as for every other
-      // boss that draws one.
-      laser: { ability: "shieldSweep", start: startAegisPrimeShatter, hits: ionSweepHits, front: ION_SWEEP },
-      pulses: {
-        ability: "ionVolley",
-        // Each volley direction holds for two shared slots.
-        start: (elapsedSeconds, attackIndex, target) => startAegisPrimeCrystalBurst(elapsedSeconds, attackIndex === undefined ? undefined : Math.floor(attackIndex / 2), target),
-        hits: ionBurstHits,
-        hitColor: "#8bf2c3",
-      },
-    },
+    aegisPrime: makeIonPulseBoss("aegisPrime", AEGIS_PRIME_AGGRO_RANGE, "#8bf2c3"),
+    cinderjaw: makeIonPulseBoss("cinderjaw", CINDERJAW_AGGRO_RANGE, "#ff964f"),
+    bloodthorn: makeIonPulseBoss("bloodthorn", BLOODTHORN_AGGRO_RANGE, "#f05478"),
+    abyssalMaw: makeIonPulseBoss("abyssalMaw", ABYSSAL_MAW_AGGRO_RANGE, "#4be8d8"),
+    tempestRex: makeIonPulseBoss("tempestRex", TEMPEST_REX_AGGRO_RANGE, "#7eb8ff"),
+    astralCrown: makeIonPulseBoss("astralCrown", ASTRAL_CROWN_AGGRO_RANGE, "#e8c46a"),
   };
 
   function updatePulseBoss(kind: PulseKind, dt: number) {
@@ -1373,6 +1395,11 @@ export function createBossController(options: {
     voltwarden: (dt) => updatePulseBoss("voltwarden", dt),
     gravebloom: (dt) => updatePulseBoss("gravebloom", dt),
     aegisPrime: (dt) => updatePulseBoss("aegisPrime", dt),
+    cinderjaw: (dt) => updatePulseBoss("cinderjaw", dt),
+    bloodthorn: (dt) => updatePulseBoss("bloodthorn", dt),
+    abyssalMaw: (dt) => updatePulseBoss("abyssalMaw", dt),
+    tempestRex: (dt) => updatePulseBoss("tempestRex", dt),
+    astralCrown: (dt) => updatePulseBoss("astralCrown", dt),
   };
 
   const byKind = perBoss((kind): BossBehaviour => ({

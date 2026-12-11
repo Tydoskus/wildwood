@@ -23,7 +23,7 @@ function harness() {
       proceduralProgress: { identity: { find: () => ({ completed }) } },
       playerProgress: {
         identity: {
-          find: () => ({ bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime }),
+          find: () => ({ bossRewardClaims: BOSS_REWARD_CLAIM_BITS.astralCrown }),
         },
       },
       myEndlessTravelAccess: { iter: () => [] },

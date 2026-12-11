@@ -66,7 +66,7 @@ export function resolveMapBalance(mapId: string, settings: BalanceSettings, revi
   if (configurationVersion === 2) result.configurationVersion = 2;
   if (!combatMap(mapId)) return result;
   const generated = isProceduralMap(mapId);
-  const factors = settings.maps[generated ? 'endless' : mapId];
+  const factors = settings.maps[generated ? 'endless' : mapId] ?? DEFAULT_BALANCE_FACTORS;
   // Endless's boss is defined here; asking personal-bosses would resolve it again.
   const definition = generated ? { kind: 'procedural', respawnSeconds: PROCEDURAL_BOSS_RESPAWN_SECONDS } : campaignBossDefinition(mapId)!;
   if (generated) {

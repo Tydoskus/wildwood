@@ -6,7 +6,7 @@ import { giveEveryoneStarterWeapons } from "./starter-chest";
 import { STARTER_STONE } from "../../shared/items";
 import { gradeItemId } from "../../shared/grade-equipment";
 import { STARTER_CHEST_POSITION, starterWeaponId } from "../../shared/starter-chest";
-import { ATTACK_BALANCE_VERSION, BOSS_REWARD_CLAIM_BITS, SPACETIME_AUTH_CLIENT_ID, SPACETIME_AUTH_ISSUER } from "../../shared/rules";
+import { ATTACK_BALANCE_VERSION, SPACETIME_AUTH_CLIENT_ID, SPACETIME_AUTH_ISSUER } from "../../shared/rules";
 vi.mock("spacetimedb/server", () => import("../../tests/helpers/spacetime-module"));
 
 type Fixture = ReturnType<typeof crystalFixture>;
@@ -54,7 +54,7 @@ it("keeps the chest opened through prestige; Reset Save lets the fresh save pick
   atChest(f);
   f.run(server.claimStarterWeapon, { kind: "staff" });
   f.seed("playerPrestige", { identity: f.ctx.sender, level: 1, perkPoints: 0, peakPower: 0, prestigedAt: f.ctx.timestamp });
-  f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime });
+  f.patch("playerProgress", { bossRewardClaims: (2 ** 20) - 1 });
   f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 12 });
   f.run(server.prestigeAccount);
   expect(f.db.playerPrestige.identity.find(f.ctx.sender).level).toBe(2);

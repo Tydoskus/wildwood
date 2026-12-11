@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { crystalFixture, identity, server } from "../../tests/helpers/crystal-hollows-fixture";
 import { fillDefeatBudget, reportEnemy, reportKills } from "../../tests/helpers/enemy-defeat";
-import { BOSS_REWARD_CLAIM_BITS } from "../../shared/rules";
 import { IRON_BOW, WOODEN_SWORD } from "../../shared/items";
 import { backfillMasteryLevels, mergeWeaponMastery, weaponMasteryPoints } from "./weapon-mastery";
 import { MASTERY_FIRST_LEVEL_POINTS } from "../../shared/weapon-mastery";
@@ -52,7 +51,7 @@ describe("weapon mastery points", () => {
     holding(f, IRON_BOW);
     kill(f, 4);
     f.seed("playerPrestige", { identity: f.ctx.sender, level: 1, perkPoints: 0, peakPower: 0, prestigedAt: f.ctx.timestamp });
-    f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.aegisPrime });
+    f.patch("playerProgress", { bossRewardClaims: (2 ** 20) - 1 });
     f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 12 });
     f.run(server.prestigeAccount);
     expect(f.db.playerPrestige.identity.find(f.ctx.sender).level).toBe(2);

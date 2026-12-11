@@ -49,8 +49,9 @@ const drawnSheets = Object.values(BOSS_ART).flatMap((entry) => {
 describe("boss sheet frames", () => {
   it("covers every sheet boss the registry draws", () => {
     expect(drawnSheets.map(({ entry }) => entry.id).sort()).toEqual([
-      "AEGIS_PRIME", "DRAGON", "FROSTCLAW", "GLOOMROOT", "GRAVEBLOOM", "KOI_SHOGUN",
-      "MAGMALISK", "MIREMAW", "PRISMSHELL", "SPIDER", "TEMPEST_KIRIN", "VOLTWARDEN",
+      "ABYSSAL_MAW", "AEGIS_PRIME", "ASTRAL_CROWN", "BLOODTHORN", "CINDERJAW", "DRAGON",
+      "FROSTCLAW", "GLOOMROOT", "GRAVEBLOOM", "KOI_SHOGUN", "MAGMALISK", "MIREMAW",
+      "PRISMSHELL", "SPIDER", "TEMPEST_KIRIN", "TEMPEST_REX", "VOLTWARDEN",
     ]);
   });
 

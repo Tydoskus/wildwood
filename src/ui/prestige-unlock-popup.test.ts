@@ -45,9 +45,9 @@ describe("which prestige level is due", () => {
   it("asks for the campaign first and one Endless stage more for each level after", () => {
     expect(prestigeLevelToAnnounce({ level: 0, campaignComplete: false, completedEndless: 0, announced: 0 })).toBe(0);
     expect(prestigeLevelToAnnounce({ level: 0, campaignComplete: true, completedEndless: 0, announced: 0 })).toBe(1);
-    expect(prestigeLevelToAnnounce({ level: 1, campaignComplete: true, completedEndless: 0, announced: 1 })).toBe(0);
-    expect(prestigeLevelToAnnounce({ level: 1, campaignComplete: true, completedEndless: 1, announced: 1 })).toBe(2);
-    expect(prestigeLevelToAnnounce({ level: 3, campaignComplete: true, completedEndless: 3, announced: 3 })).toBe(4);
+    expect(prestigeLevelToAnnounce({ level: 6, campaignComplete: true, completedEndless: 0, announced: 6 })).toBe(0);
+    expect(prestigeLevelToAnnounce({ level: 6, campaignComplete: true, completedEndless: 1, announced: 6 })).toBe(7);
+    expect(prestigeLevelToAnnounce({ level: 8, campaignComplete: true, completedEndless: 3, announced: 8 })).toBe(9);
   });
 
   it("never names a level already announced", () => {
@@ -129,8 +129,8 @@ describe("prestige unlock popup", () => {
 
   it("does not mistake a reconnect's missing prestige row for level 0", () => {
     const storage = memoryStorage();
-    // A prestige-3 account with the campaign done but not yet Endless 3.
-    const s = setup({ level: 3, endless: 1, storage });
+    // A prestige-8 account with the campaign done but not yet Endless 3.
+    const s = setup({ level: 8, endless: 1, storage });
     s.settle();
     expect(s.popup.isOpen()).toBe(false);
     // Reconnecting: the prestige row is gone for a moment, the campaign row is not.
@@ -138,7 +138,7 @@ describe("prestige unlock popup", () => {
     s.settle();
     s.tick(5_000);
     expect(s.popup.isOpen()).toBe(false);
-    expect(storage.values.get(prestigeUnlockStorageKey(IDENTITY))).toBe("3");
+    expect(storage.values.get(prestigeUnlockStorageKey(IDENTITY))).toBe("8");
   });
 
   it("queues behind a paused game, another window, a cutscene, a duel and the death screen", () => {
@@ -178,13 +178,13 @@ describe("prestige unlock popup", () => {
   });
 
   it("announces the next level once its Endless stage is cleared", () => {
-    const s = setup({ level: 1, endless: 0, storage: memoryStorage({ [prestigeUnlockStorageKey(IDENTITY)]: "1" }) });
+    const s = setup({ level: 6, endless: 0, storage: memoryStorage({ [prestigeUnlockStorageKey(IDENTITY)]: "6" }) });
     s.settle();
     expect(s.popup.isOpen()).toBe(false);
     s.state.endless = 1;
     s.settle();
-    expect(s.pick("#prestigeUnlockTitle").textContent).toBe("Prestige 2");
-    expect(s.pick(".prestige-unlock-reward").textContent).toBe("You would earn ×1.2 stat gain (now ×1.1) and 1 perk point.");
+    expect(s.pick("#prestigeUnlockTitle").textContent).toBe("Prestige 7");
+    expect(s.pick(".prestige-unlock-reward").textContent).toBe("You would earn ×1.7 stat gain (now ×1.6) and 1 perk point.");
   });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { accessibleCampaignMap, CAMPAIGN_UNLOCK_FIELDS, type CampaignAccess } from "./equipment-access";
+import { accessibleCampaignMap, CAMPAIGN_UNLOCK_FIELDS, campaignMapUnlocked, type CampaignAccess } from "./equipment-access";
+import { CAMPAIGN_MAPS } from "./campaign-registry";
 import {
   ADVANCED_LAVA_WASTES_MAP_ID,
   BEGINNER_DESERT_MAP_ID,
@@ -12,15 +13,19 @@ import {
   WATER_REACH_MAP_ID,
 } from "./rules";
 
-/** Unlocks every rung up to and including the given map. */
+/** Unlocks every rung up to and including the given map (legacy flags + claim bits for maps 16+). */
 function progressThrough(mapId: string): CampaignAccess {
   const rung = MAP_IDS.indexOf(mapId);
-  return Object.fromEntries(CAMPAIGN_UNLOCK_FIELDS.slice(0, rung).map(field => [field, true]));
+  const claims = rung > 0 ? (2 ** rung) - 1 : 0;
+  return {
+    ...Object.fromEntries(CAMPAIGN_UNLOCK_FIELDS.slice(0, rung).map(field => [field, true])),
+    bossRewardClaims: claims,
+  };
 }
 
 describe("accessibleCampaignMap", () => {
   it("keeps the ladder and its unlock flags aligned rung for rung", () => {
-    expect(CAMPAIGN_UNLOCK_FIELDS).toHaveLength(MAP_IDS.length - 1);
+    expect(CAMPAIGN_UNLOCK_FIELDS).toHaveLength(CAMPAIGN_MAPS.filter(map => map.unlockField).length);
   });
 
   it("leaves the first map alone even with no progress at all", () => {
@@ -53,7 +58,7 @@ describe("accessibleCampaignMap", () => {
       for (const requested of MAP_IDS) {
         const resolved = accessibleCampaignMap(requested, progress);
         const rung = MAP_IDS.indexOf(resolved);
-        expect(rung === 0 || progress[CAMPAIGN_UNLOCK_FIELDS[rung - 1]]).toBe(true);
+        expect(campaignMapUnlocked(rung, progress)).toBe(true);
       }
     }
   });

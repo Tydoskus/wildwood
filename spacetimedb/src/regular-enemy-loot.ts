@@ -1,6 +1,8 @@
 import { Range, table, t, type InferSchema, type ReducerCtx } from "spacetimedb/server";
 import type schema from "./index";
 import { droppableLoot, regularMapLoot, type MapLootDrop } from "../../shared/regular-map-loot";
+import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
+import { campaignMapUnlocked } from "../../shared/equipment-access";
 
 // Older tabs' cursors, one per account/browser stream. regular_enemy_stream replaces it;
 // a row here is still read once and moved across on that tab's next report.
@@ -93,15 +95,8 @@ export function rollRegularEnemyLoot(ctx: Pick<Context, "random">, mapId: string
   return rewards;
 }
 
-const LOOT_MAP_UNLOCKS: Record<string, string> = {
-  beginner_desert: "desertUnlocked", intermediate_snowlands: "snowlandsUnlocked",
-  advanced_lava_wastes: "lavaUnlocked", infernal_depths: "infernalUnlocked",
-  water_reach: "waterUnlocked", samurai_garden: "samuraiUnlocked",
-  cloudspire: "cloudspireUnlocked", moonfen: "moonfenUnlocked",
-  crystal_hollows: "crystalHollowsUnlocked", clockwork_ruins: "clockworkRuinsUnlocked",
-  duskfall_orchard: "duskfallOrchardUnlocked", neon_bastion: "neonBastionUnlocked",
-  verdant_catacombs: "verdantCatacombsUnlocked", ion_citadel: "ionCitadelUnlocked",
-};
 export function canReplayRegularEnemyLoot(mapId: string, progress: any) {
-  return Boolean(progress && (mapId === "tutorial_forest" || progress[LOOT_MAP_UNLOCKS[mapId]] === true));
+  if (!progress) return false;
+  const index = CAMPAIGN_MAPS.findIndex(map => map.id === mapId);
+  return index >= 0 && campaignMapUnlocked(index, progress);
 }

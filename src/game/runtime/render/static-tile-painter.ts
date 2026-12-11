@@ -1,4 +1,5 @@
 import { drawHomeCourtyard } from "../town/home-courtyard";
+import { paintExpansionTerrainTile, type ExpansionTerrainConfig } from "./expansion-terrain";
 import type { WorldDecor, WorldPath } from "../../world";
 
 export type StaticTileColors = {
@@ -21,6 +22,7 @@ export type StaticTileTreeBounds = {
 export type StaticTileScene = {
   tileSize: number;
   homeCourtyard?: boolean;
+  expansionTerrain?: ExpansionTerrainConfig;
   colors: StaticTileColors;
   paths: WorldPath[];
   decor: WorldDecor[];
@@ -57,6 +59,10 @@ function paintGroundAndPaths(context: TileContext, scene: StaticTileScene, tileX
   if (scene.homeCourtyard) {
     context.save(); context.translate(-originX, -originY);
     drawHomeCourtyard(context); context.restore();
+    return;
+  }
+  if (scene.expansionTerrain) {
+    paintExpansionTerrainTile(context, scene.expansionTerrain, scene.paths, tileX, tileY, scene.tileSize);
     return;
   }
   for (const path of scene.paths) {
@@ -269,6 +275,8 @@ export function paintStaticTile(
       const height = Math.round(185 * decor.s);
       const width = Math.round(height * scene.snowPineAspect);
       drawStaticShadow(x, y - Math.round(height * SNOW_PINE_GROUND_OFFSET_RATIO), Math.round(width * .75), .13);
+    } else if (decor.type === "soulProp" && !decor.ground && !decor.shadow && scene.expansionTerrain) {
+      drawStaticShadow(x, y + 4, Math.round(68 * decor.s), .20);
     }
   }
 }

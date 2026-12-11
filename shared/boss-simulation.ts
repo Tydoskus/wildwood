@@ -19,7 +19,8 @@ export type BossSimulationKind =
   | "koiShogun"
   | "tempestKirin"
   | "miremaw"
-  | "prismshell" | "ironhorn" | "dreadreaper" | "voltwarden" | "gravebloom" | "aegisPrime";
+  | "prismshell" | "ironhorn" | "dreadreaper" | "voltwarden" | "gravebloom" | "aegisPrime"
+  | "cinderjaw" | "bloodthorn" | "abyssalMaw" | "tempestRex" | "astralCrown";
 
 export type BossAbilityName =
   | "cone"
@@ -112,6 +113,21 @@ const BOSS_ABILITY_CYCLES: Record<BossSimulationKind, readonly BossAbilityDefini
   ], aegisPrime: [
     { ability: "shieldSweep", slotDurationMs: 4_800, activeDurationMs: 2_000 },
     { ability: "ionVolley", slotDurationMs: 5_100, activeDurationMs: 2_230 },
+  ], cinderjaw: [
+    { ability: "shieldSweep", slotDurationMs: 4_650, activeDurationMs: 1_950 },
+    { ability: "ionVolley", slotDurationMs: 5_000, activeDurationMs: 2_200 },
+  ], bloodthorn: [
+    { ability: "shieldSweep", slotDurationMs: 4_550, activeDurationMs: 1_950 },
+    { ability: "ionVolley", slotDurationMs: 4_950, activeDurationMs: 2_180 },
+  ], abyssalMaw: [
+    { ability: "shieldSweep", slotDurationMs: 4_700, activeDurationMs: 2_000 },
+    { ability: "ionVolley", slotDurationMs: 5_050, activeDurationMs: 2_220 },
+  ], tempestRex: [
+    { ability: "shieldSweep", slotDurationMs: 4_500, activeDurationMs: 1_900 },
+    { ability: "ionVolley", slotDurationMs: 4_900, activeDurationMs: 2_150 },
+  ], astralCrown: [
+    { ability: "shieldSweep", slotDurationMs: 4_400, activeDurationMs: 1_900 },
+    { ability: "ionVolley", slotDurationMs: 4_850, activeDurationMs: 2_150 },
   ],
 };
 

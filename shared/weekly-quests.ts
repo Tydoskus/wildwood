@@ -1,4 +1,5 @@
 import { CAMPAIGN_MAPS } from "./campaign-registry";
+import { campaignMapUnlocked, type CampaignAccess } from "./equipment-access";
 import { enemyDefeatDefinition } from "./enemy-defeats";
 import { ENEMY_TYPES, type RewardType } from "./enemy-definitions";
 
@@ -91,8 +92,8 @@ type UnlockSource = Record<string, unknown>;
 /** Every stat the regular (non-elite) enemies give on each campaign map this player can reach. */
 export function weeklyQuestCandidates(progress: UnlockSource) {
   const candidates: { mapId: string; stat: RewardType }[] = [];
-  for (const map of CAMPAIGN_MAPS) {
-    if (map.unlockField && progress[map.unlockField] !== true) continue;
+  for (const [index, map] of CAMPAIGN_MAPS.entries()) {
+    if (!campaignMapUnlocked(index, progress as CampaignAccess)) continue;
     const stats = new Set<RewardType>();
     for (const enemy of Object.keys(ENEMY_TYPES)) {
       if ((ENEMY_TYPES as Record<string, { elite?: boolean }>)[enemy].elite) continue;

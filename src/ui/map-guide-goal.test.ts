@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseHTML } from "linkedom";
+import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
 import { MAP_IDS } from "../../shared/rules";
 import { CAMPAIGN_UNLOCK_FIELDS } from "../../shared/equipment-access";
 import type { MapId } from "../game/world";
@@ -20,20 +21,20 @@ describe("the Map Guide's Next Goal", () => {
   it("names the boss that opens the next campaign map, as the Travel picker does", () => {
     expect(mapGuideNextGoal(opened(1), mapName).goal).toBe("Defeat the Dragon in Tutorial Forest to unlock Beginner Desert");
     expect(mapGuideNextGoal(opened(3), mapName)).toEqual({ goal: "Defeat Frostclaw in Intermediate Snowlands to unlock Advanced Lava Wastes", prestige: "" });
-    expect(CAMPAIGN_UNLOCK_FIELDS.length).toBe(MAP_IDS.length - 1);
+    expect(CAMPAIGN_UNLOCK_FIELDS.length).toBe(CAMPAIGN_MAPS.filter(map => map.unlockField).length);
   });
 
   it("asks for the last boss to open Endless, with Prestige's requirement once the campaign is open", () => {
     const goal = mapGuideNextGoal(opened(MAP_IDS.length), mapName, progress(0, false, 0), true);
-    expect(goal.goal).toBe("Defeat Aegis Prime in Ion Citadel to unlock Endless");
+    expect(goal.goal).toBe("Defeat Astral Crown in Starfall Sanctum to unlock Endless");
     expect(goal.prestige).toBe("Defeat Aegis Prime to unlock Prestige");
   });
 
   it("names the next Endless stage, and what the next Prestige needs", () => {
-    const goal = mapGuideNextGoal(opened(MAP_IDS.length, 4), mapName, progress(2, true, 1), true);
+    const goal = mapGuideNextGoal(opened(MAP_IDS.length, 4), mapName, progress(7, true, 1), true);
     expect(goal.goal).toBe("Defeat the Endless 4 boss to unlock Endless 5");
     expect(goal.prestige).toBe("Clear the Endless 2 boss to prestige");
-    expect(mapGuideNextGoal(opened(MAP_IDS.length, 4), mapName, progress(1, true, 3), true).prestige).toBe("Prestige is ready in your Profile");
+    expect(mapGuideNextGoal(opened(MAP_IDS.length, 4), mapName, progress(6, true, 3), true).prestige).toBe("Prestige is ready in your Profile");
   });
 });
 

@@ -37,7 +37,7 @@ describe("Onward (Warden II card)", () => {
   });
 
   it("goes on from the last campaign map to Endless 1, and from Endless N to N + 1", () => {
-    const citadel = onMap("ion_citadel");
+    const citadel = onMap("starfall_sanctum");
     reportEnemy(citadel, "boss");
     expect(where(citadel).mapId).toBe("endless_1");
     const endless = onMap("endless_11");

@@ -163,5 +163,60 @@
     "displayName": "Ion Citadel - 15",
     "bossName": "Aegis Prime",
     "campsKey": "ION_CITADEL_CAMPS"
+  },
+  {
+    "id": "ember_foundry",
+    "name": "Ember Foundry",
+    "bossKind": "cinderjaw",
+    "bossArt": "CINDERJAW",
+    "claimIndex": 15,
+    "unlockField": "",
+    "displayName": "Ember Foundry - 16",
+    "bossName": "Cinderjaw",
+    "campsKey": "EMBER_FOUNDRY_CAMPS"
+  },
+  {
+    "id": "crimson_keep",
+    "name": "Crimson Keep",
+    "bossKind": "bloodthorn",
+    "bossArt": "BLOODTHORN",
+    "claimIndex": 16,
+    "unlockField": "",
+    "displayName": "Crimson Keep - 17",
+    "bossName": "Bloodthorn",
+    "campsKey": "CRIMSON_KEEP_CAMPS"
+  },
+  {
+    "id": "sunken_reef",
+    "name": "Sunken Reef",
+    "bossKind": "abyssalMaw",
+    "bossArt": "ABYSSAL_MAW",
+    "claimIndex": 17,
+    "unlockField": "",
+    "displayName": "Sunken Reef - 18",
+    "bossName": "Abyssal Maw",
+    "campsKey": "SUNKEN_REEF_CAMPS"
+  },
+  {
+    "id": "storm_peak",
+    "name": "Storm Peak",
+    "bossKind": "tempestRex",
+    "bossArt": "TEMPEST_REX",
+    "claimIndex": 18,
+    "unlockField": "",
+    "displayName": "Storm Peak - 19",
+    "bossName": "Tempest Rex",
+    "campsKey": "STORM_PEAK_CAMPS"
+  },
+  {
+    "id": "starfall_sanctum",
+    "name": "Starfall Sanctum",
+    "bossKind": "astralCrown",
+    "bossArt": "ASTRAL_CROWN",
+    "claimIndex": 19,
+    "unlockField": "",
+    "displayName": "Starfall Sanctum - 20",
+    "bossName": "Astral Crown",
+    "campsKey": "STARFALL_SANCTUM_CAMPS"
   }
 ]
