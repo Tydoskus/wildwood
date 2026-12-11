@@ -65,6 +65,16 @@ export function createTechTreeLayout(tree: ResearchTree = "power"): TechTreeLayo
       [node("miningLuck"), node("resourceRespawn")],
       [node("cardLuck", 1), node("skillLuck")],
       [node("refineLuck")],
+      [node("fishingSpeed"), node("foodDuration")],
+      [node("fishingYield"), node("cookingSpeed")],
+      [node("fishingTreasure"), node("cookingYield")],
+      [node("fishingXp"), node("cookingXp")],
+      [node("miningSpeed"), node("woodcuttingSpeed")],
+      [node("oreYield"), node("logYield")],
+      [node("gatherXp"), node("offlineGatherSpeed")],
+      [node("arrowYield"), node("craftXp")],
+      [node("bossGold"), node("sellValue")],
+      [node("masteryGain"), node("soulGain")],
     ];
     // Each line runs from a node's real prerequisites, to the node holding the rank asked for.
     const nodeHolding = (id: ResearchId, rank: number) =>

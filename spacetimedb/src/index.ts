@@ -78,13 +78,13 @@ import { playerLuckResearch } from "./luck-research";
 import { playerResearchRank, registerResearchRanks } from "./research-rank";
 import { registerBonusToggleReducers } from "./bonus-toggles-reducer";
 import { playerNameColor, registerProfileLookReducers } from "./profile-look";
-import { playerPrestige, playerPrestigePerk, prestigeExpansion, playerPrestigeExpansionPerk, playerPrestigeCardPerk, playerPrestigeUtilityPerk, playerPrestigeQuestPerk, playerFreeRespec } from "./prestige-expansion";
+import { playerPrestige, playerPrestigePerk, prestigeExpansion, playerPrestigeExpansionPerk, playerPrestigeCardPerk, playerPrestigeUtilityPerk, playerPrestigeQuestPerk, playerPrestigeBonusPerk, playerFreeRespec } from "./prestige-expansion";
 import { earlierTimestamp } from "./timestamp-utils";
 import { createCosmeticConversion } from "./cosmetic-conversion";
 import { playerCosmeticRefine, registerCosmeticRefine } from "./cosmetic-refine";
 import { publicChatCursor, readPublicChatPage } from "./public-chat-history";
 import { createKillGems, gemKillDaily, gemLedgerTrim } from "./kill-gems";
-import { createPrestige, questReductionInPlay, statRewardMultiplierFor } from "./prestige";
+import { createPrestige, questReductionInPlay, scholarSpeedBonusInPlay, statRewardMultiplierFor } from "./prestige";
 import { generateMap, proceduralMapId, PROCEDURAL_ENTRY_BOSS } from "../../shared/procedural-maps";
 import { proceduralMapTables, proceduralBossKey } from "./procedural-maps";
 import { ingestStoreEvent } from "./gem-store-events";
@@ -1469,7 +1469,7 @@ const spacetimedb = schema({
   playerPrestige,
   playerPrestigePerk,
   playerPrestigeChallenge, prestigeChallengeBackup, prestigeChallengeRun, playerPrestigeChallengeParked, playerAggroChallenge, aggroChallengeRun, playerAggroChallengeParked, playerAutoFarmPuppet, playerFreeRespec, playerDailyQuest, guildQuestWeek, guildMemberQuestWeek, soloQuestWeek, playerQuestWeekTotal, playerInventory, playerWideStats, playerCombatRating, duelWideStats, duelReplayWideStats, prestigeExpansion,
-  playerPrestigeExpansionPerk, playerPrestigeCardPerk, playerPrestigeUtilityPerk, playerPrestigeQuestPerk, playerActiveCard,
+  playerPrestigeExpansionPerk, playerPrestigeCardPerk, playerPrestigeUtilityPerk, playerPrestigeQuestPerk, playerPrestigeBonusPerk, playerActiveCard,
   playerBonusToggle, playerNameColor,
   duelRiposte, duelCombatSnapshot, duelStaffSkill,
   playerSessionAnalytics,
@@ -2956,7 +2956,7 @@ export const startResearch = spacetimedb.reducer(
     }
     assertResearchAvailable(research, researchId);
     const targetRank = research[researchId] + 1;
-    const durationMicros = BigInt(researchDurationMs(researchId, research[researchId], research.researchSpeed)) * 1_000n;
+    const durationMicros = BigInt(researchDurationMs(researchId, research[researchId], research.researchSpeed, scholarSpeedBonusInPlay(ctx, ctx.sender))) * 1_000n;
     const remainingMicros = takePausedResearch(ctx, ctx.sender, researchId, targetRank, durationMicros);
     const completesAtMicros = ctx.timestamp.microsSinceUnixEpoch + remainingMicros;
     ctx.db.activeResearch.insert({

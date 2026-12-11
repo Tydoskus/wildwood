@@ -51,6 +51,7 @@ type SlotUpgradesDependencies = {
   /** The tier an equipment slot has reached. */
   slotTier: (upgradeSlot: UpgradeSlot) => number;
   slotUpgradeSpeedRank?: () => number;
+  scholarSpeedBonus?: () => number;
   /** The item worn in that slot, for showing what a tier is worth. */
   equippedIn: (upgradeSlot: UpgradeSlot) => string;
   /** That item's own refine (its first copy's): the numbers a tier shows stand on it too. */
@@ -441,7 +442,7 @@ export function createSlotUpgradesController(elements: SlotUpgradesElements, dep
     elements.timer.hidden = !itemId;
     elements.timer.textContent = selectedJob
       ? `Upgrading · ${formatTimerMs(remaining)}`
-      : itemId ? `Upgrade Time · ${formatTimerMs(slotUpgradeDurationWithResearch(itemUpgradeDurationMs(level), dependencies.slotUpgradeSpeedRank?.() ?? 0))}` : "";
+      : itemId ? `Upgrade Time · ${formatTimerMs(slotUpgradeDurationWithResearch(itemUpgradeDurationMs(level), dependencies.slotUpgradeSpeedRank?.() ?? 0, dependencies.scholarSpeedBonus?.() ?? 0))}` : "";
     elements.action.classList.toggle("is-cancel", Boolean(selectedJob));
     elements.action.textContent = selectedJob ? "Cancel" : "Upgrade";
     elements.action.hidden = !itemId;

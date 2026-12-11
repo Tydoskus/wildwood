@@ -21,7 +21,8 @@ function setup(progress: CampaignAccess = {}, endless = { unlocked: false, compl
   const picker = createTravelController({ source: () => source, travel, departure: () => departure, atHome: () => atHome, pause, clearInput, guildHall: () => guildHall });
   destroy = picker.destroy;
   const dialog = document.querySelector<HTMLDialogElement>("dialog")!;
-  Object.assign(dialog, { showModal() { dialog.open = true; }, close() { dialog.open = false; } });
+  const showModal = vi.fn(() => { dialog.open = true; });
+  Object.assign(dialog, { show() { dialog.open = true; }, showModal, close() { dialog.open = false; } });
   const click = (selector: string) => document.querySelector(selector)!.dispatchEvent(new window.Event("click", { bubbles: true }));
   const rows = () => [...document.querySelectorAll<HTMLButtonElement>(".travel-map")];
   const names = () => rows().map(row => row.querySelector("strong")!.textContent);

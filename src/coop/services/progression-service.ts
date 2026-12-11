@@ -24,6 +24,7 @@ import { syncResearchNotification } from "../../app/native-research-notification
 import type { Identity } from "spacetimedb";
 import { normalizedInventorySlotsUnlocked } from "../../../shared/gems";
 import { itemUpgradeDurationMs, type UpgradeSlot } from "../../../shared/items";
+import { prestigeScholarSpeedBonus } from "../../../shared/prestige-perks";
 import { slotUpgradeDurationWithResearch } from "../../../shared/utility-research";
 import { normalizeSlotTier, upgradeSlotForItem } from "../../../shared/slot-upgrades";
 import {
@@ -198,6 +199,7 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
   let cardPerks = { weaponCards: 0, helmetCards: 0, armorCards: 0 };
   let utilityPerks = { keepProgress: 0 };
   let questPerks = { questReduction: 0 };
+  let bonusPerks = { fortune: 0, tireless: 0, scholar: 0 };
   /** The bonuses switched off (shared/bonus-toggles.ts). Kept through a disconnect: only this player's own reducer changes them. */
   let bonusOff: ReadonlySet<string> = new Set();
   let prestigeChallenge: PrestigeChallenge = { active: false, completed: 0 };
@@ -208,7 +210,7 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
   let keptResearch: { from: PlayerResearch | null; off: ReadonlySet<string> | null; value: PlayerResearch } = { from: null, off: null, value: createEmptyResearchRanks() };
   let keptBonusOff: { from: ReadonlySet<string> | null; value: string[] } = { from: null, value: [] };
   let keptAggro: { from: AggroChallenge | null; value: AggroChallenge & { parked: boolean } } = { from: null, value: { active: false, completed: 0, parked: false } };
-  let keptPerks: { aggro: AggroChallenge; perks: PlayerPrestigePerks | null; expansion: typeof expansionPerks; cards: typeof cardPerks; utility: typeof utilityPerks; quest: typeof questPerks; off: ReadonlySet<string>; value: PlayerPrestigePerks } | null = null;
+  let keptPerks: { aggro: AggroChallenge; perks: PlayerPrestigePerks | null; expansion: typeof expansionPerks; cards: typeof cardPerks; utility: typeof utilityPerks; quest: typeof questPerks; bonus: typeof bonusPerks; off: ReadonlySet<string>; value: PlayerPrestigePerks } | null = null;
   let freeRespecUsed = false;
   // Null until the server's history row arrives; set once the player opens the Quest Board.
   let questBoardSeen: boolean | null = null;
@@ -791,6 +793,16 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
     dependencies.notify();
   }
 
+  function upsertPrestigeBonusPerk(row: { identity: Identity; fortune: number; tireless: number; scholar: number }) {
+    if (row.identity.toHexString() === dependencies.localIdentity()) bonusPerks = { fortune: row.fortune, tireless: row.tireless, scholar: row.scholar };
+    dependencies.notify();
+  }
+
+  function removePrestigeBonusPerk(row: { identity: Identity }) {
+    if (row.identity.toHexString() === dependencies.localIdentity()) bonusPerks = { fortune: 0, tireless: 0, scholar: 0 };
+    dependencies.notify();
+  }
+
   function removePrestigeExpansionPerk(row: { identity: Identity }) {
     if (row.identity.toHexString() === dependencies.localIdentity()) expansionPerks = { bossSlayer: 0, secondWind: 0, longShot: 0, fleetFoot: 0, quickDraw: 0 };
     dependencies.notify();
@@ -956,7 +968,7 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
       upsertAggroChallengeParked, removeAggroChallengeParked,
       upsertFreeRespec, removeFreeRespec,
       upsertDailyQuest, removeDailyQuest, upsertGuildQuestWeek, removeGuildQuestWeek,
-      upsertPrestigeExpansionPerk, removePrestigeExpansionPerk, upsertPrestigeCardPerk, removePrestigeCardPerk, upsertPrestigeUtilityPerk, removePrestigeUtilityPerk, upsertPrestigeQuestPerk, removePrestigeQuestPerk,
+      upsertPrestigeExpansionPerk, removePrestigeExpansionPerk, upsertPrestigeCardPerk, removePrestigeCardPerk, upsertPrestigeUtilityPerk, removePrestigeUtilityPerk, upsertPrestigeQuestPerk, removePrestigeQuestPerk, upsertPrestigeBonusPerk, removePrestigeBonusPerk,
       upsertBonusToggle, removeBonusToggle,
       removePrestigePerk,
       upsertItemUpgrade,
@@ -1175,15 +1187,15 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
       /** The ranks in play: none during an Aggro run, which plays without prestige bonuses, and each switched-off perk zero. */
       prestigePerks: (): PlayerPrestigePerks => {
         const kept = keptPerks;
-        if (kept && kept.aggro === aggroChallenge && kept.perks === localPrestigePerks && kept.expansion === expansionPerks && kept.cards === cardPerks && kept.utility === utilityPerks && kept.quest === questPerks && kept.off === bonusOff) return kept.value;
+        if (kept && kept.aggro === aggroChallenge && kept.perks === localPrestigePerks && kept.expansion === expansionPerks && kept.cards === cardPerks && kept.utility === utilityPerks && kept.quest === questPerks && kept.bonus === bonusPerks && kept.off === bonusOff) return kept.value;
         const value = prestigeBonusesOff(aggroChallenge)
-          ? { keenEdge: 0, doubleStrike: 0, splitShot: 0, riposte: 0, bossSlayer: 0, secondWind: 0, longShot: 0, fleetFoot: 0, quickDraw: 0, weaponCards: 0, helmetCards: 0, armorCards: 0, keepProgress: 0, questReduction: 0 }
-          : perksInPlayFor({ keenEdge: 0, doubleStrike: 0, splitShot: 0, riposte: 0, ...localPrestigePerks, ...expansionPerks, ...cardPerks, ...utilityPerks, ...questPerks }, bonusOff);
-        keptPerks = { aggro: aggroChallenge, perks: localPrestigePerks, expansion: expansionPerks, cards: cardPerks, utility: utilityPerks, quest: questPerks, off: bonusOff, value };
+          ? { keenEdge: 0, doubleStrike: 0, splitShot: 0, riposte: 0, bossSlayer: 0, secondWind: 0, longShot: 0, fleetFoot: 0, quickDraw: 0, weaponCards: 0, helmetCards: 0, armorCards: 0, keepProgress: 0, questReduction: 0, fortune: 0, tireless: 0, scholar: 0 }
+          : perksInPlayFor({ keenEdge: 0, doubleStrike: 0, splitShot: 0, riposte: 0, ...localPrestigePerks, ...expansionPerks, ...cardPerks, ...utilityPerks, ...questPerks, ...bonusPerks }, bonusOff);
+        keptPerks = { aggro: aggroChallenge, perks: localPrestigePerks, expansion: expansionPerks, cards: cardPerks, utility: utilityPerks, quest: questPerks, bonus: bonusPerks, off: bonusOff, value };
         return value;
       },
       /** The ranks the player owns, for the Prestige window. */
-      storedPrestigePerks: (): PlayerPrestigePerks => ({ keenEdge: 0, doubleStrike: 0, splitShot: 0, riposte: 0, ...localPrestigePerks, ...expansionPerks, ...cardPerks, ...utilityPerks, ...questPerks }),
+      storedPrestigePerks: (): PlayerPrestigePerks => ({ keenEdge: 0, doubleStrike: 0, splitShot: 0, riposte: 0, ...localPrestigePerks, ...expansionPerks, ...cardPerks, ...utilityPerks, ...questPerks, ...bonusPerks }),
       /** The tier that applies to an item: whatever its slot has earned. */
       itemUpgradeLevel(itemId: string, identity = dependencies.localIdentity()) {
         const slot = upgradeSlotForItem(itemId);
@@ -1363,7 +1375,8 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
           });
           if (position && stoppedMotion) dependencies.commitStoppedPosition(position, stoppedMotion.sequence);
           const currentLevel = upgradeLevelsByIdentity.get(dependencies.localIdentity())?.get(itemId) ?? 0;
-          const remainingMs = slotUpgradeDurationWithResearch(itemUpgradeDurationMs(currentLevel), localResearch.slotUpgradeSpeed);
+          const scholarBonus = prestigeBonusesOff(aggroChallenge) ? 0 : prestigeScholarSpeedBonus(perksInPlayFor(bonusPerks, bonusOff));
+          const remainingMs = slotUpgradeDurationWithResearch(itemUpgradeDurationMs(currentLevel), localResearch.slotUpgradeSpeed, scholarBonus);
           const startedAtMs = Date.now();
           activeItemUpgrades.set(slot, {
             slot,
@@ -1540,6 +1553,7 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
       cardPerks = { weaponCards: 0, helmetCards: 0, armorCards: 0 };
       utilityPerks = { keepProgress: 0 };
       questPerks = { questReduction: 0 };
+      bonusPerks = { fortune: 0, tireless: 0, scholar: 0 };
       bonusOff = new Set();
       activeItemUpgrades.clear();
       balanceApologyGiftAmount = 0n;
@@ -1596,6 +1610,7 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
       cardPerks = { weaponCards: 0, helmetCards: 0, armorCards: 0 };
       utilityPerks = { keepProgress: 0 };
       questPerks = { questReduction: 0 };
+      bonusPerks = { fortune: 0, tireless: 0, scholar: 0 };
       activeItemUpgrades.clear();
       balanceApologyGiftAmount = 0n;
       itemGifts.clear();

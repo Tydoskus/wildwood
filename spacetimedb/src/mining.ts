@@ -3,6 +3,8 @@ import { SenderError, table, t } from "spacetimedb/server";
 import { Timestamp, type Identity } from "spacetimedb";
 import { cardStatFactors } from "../../shared/card-effects";
 import { withCourtyardFind } from "./guild-hall-bonus";
+import { fortuneGatherBonusInPlay } from "./prestige";
+import { gatherXpMultiplierWithResearch, miningSpeedBonusWithResearch, oreYieldBonusWithResearch } from "../../shared/utility-research";
 import { activeCardTotalsFor } from "./active-cards";
 import type spacetimedbType from "./index";
 import {
@@ -182,7 +184,13 @@ export function mineNodeFor(ctx: Ctx, args: { nodeId: number }, deps: MiningDeps
   pruneMinedNodes(ctx, ctx.sender);
   if (nodeBareFor(ctx, ctx.sender, node)) throw new SenderError("That rock is still growing back.");
   // Mining Speed, Ore Find and Starshard cards in the worn gear.
-  const cards = withCourtyardFind(ctx, ctx.sender, cardStatFactors(activeCardTotalsFor(ctx, ctx.sender))), pickaxe = toolLevelFor(ctx, ctx.sender, "pickaxe");
+  const baseCards = withCourtyardFind(ctx, ctx.sender, cardStatFactors(activeCardTotalsFor(ctx, ctx.sender))), pickaxe = toolLevelFor(ctx, ctx.sender, "pickaxe");
+  const extraOreFind = fortuneGatherBonusInPlay(ctx, ctx.sender) + oreYieldBonusWithResearch(researchRankFor(ctx, ctx.sender, "oreYield"));
+  const extraMiningSpeed = miningSpeedBonusWithResearch(researchRankFor(ctx, ctx.sender, "miningSpeed"));
+  const cards = extraOreFind > 0 || extraMiningSpeed > 0
+    ? { ...baseCards, oreFind: baseCards.oreFind + extraOreFind, miningSpeed: baseCards.miningSpeed + extraMiningSpeed }
+    : baseCards;
+  const gatherXpMult = gatherXpMultiplierWithResearch(researchRankFor(ctx, ctx.sender, "gatherXp"));
   if (mining && microsSince(ctx, mining.lastBreakAt) < miningBreakSeconds(node, skill, cards.miningSpeed, pickaxe) * MINING_RATE_SLACK * 1_000_000) {
     throw new SenderError("Still mining.");
   }
@@ -193,7 +201,7 @@ export function mineNodeFor(ctx: Ctx, args: { nodeId: number }, deps: MiningDeps
   for (const [oreId, count] of Object.entries(ores)) addOres(ctx, ctx.sender, oreId as OreId, count ?? 0);
   const row = {
     identity: ctx.sender,
-    mining: Math.min(U32_MAX, skill + miningGain(node)),
+    mining: Math.min(U32_MAX, skill + Math.round(miningGain(node) * gatherXpMult)),
     rocksBroken: ((mining?.rocksBroken ?? 0) + 1) % (U32_MAX + 1),
     pickaxeAt: mining?.pickaxeAt ?? ctx.timestamp,
     lastBreakAt: ctx.timestamp,
@@ -222,10 +230,16 @@ export function reportMiningFor(ctx: Ctx, args: { breaks: readonly { nodeId: num
   const mining = ctx.db.playerMining.identity.find(ctx.sender), skill = normalizeMining(mining?.mining);
   const rows = new Map<number, any>();
   for (const row of ctx.db.playerMinedNode.identity.filter(ctx.sender) as Iterable<any>) rows.set(row.nodeId, row);
-  const cards = withCourtyardFind(ctx, ctx.sender, cardStatFactors(activeCardTotalsFor(ctx, ctx.sender))), pickaxe = toolLevelFor(ctx, ctx.sender, "pickaxe");
+  const baseCards = withCourtyardFind(ctx, ctx.sender, cardStatFactors(activeCardTotalsFor(ctx, ctx.sender))), pickaxe = toolLevelFor(ctx, ctx.sender, "pickaxe");
+  const extraOreFind = fortuneGatherBonusInPlay(ctx, ctx.sender) + oreYieldBonusWithResearch(researchRankFor(ctx, ctx.sender, "oreYield"));
+  const extraMiningSpeed = miningSpeedBonusWithResearch(researchRankFor(ctx, ctx.sender, "miningSpeed"));
+  const cards = extraOreFind > 0 || extraMiningSpeed > 0
+    ? { ...baseCards, oreFind: baseCards.oreFind + extraOreFind, miningSpeed: baseCards.miningSpeed + extraMiningSpeed }
+    : baseCards;
+  const gatherXpMult = gatherXpMultiplierWithResearch(researchRankFor(ctx, ctx.sender, "gatherXp"));
   const ores = oreCountsFor(ctx, ctx.sender), progress = progressOnce(ctx, ctx.sender), rank = respawnRankFor(ctx, ctx.sender);
   const { accepted, rejected, skill: reached } = judgeGatherBatch(claims, {
-    node: miningNode, canWork: canMineRock, gain: miningGain, slack: MINING_RATE_SLACK, reach: MINING_SERVER_REACH,
+    node: miningNode, canWork: canMineRock, gain: node => Math.round(miningGain(node) * gatherXpMult), slack: MINING_RATE_SLACK, reach: MINING_SERVER_REACH,
     seconds: (node, at) => miningBreakSeconds(node, at, cards.miningSpeed, pickaxe),
     respawnMs: node => rockRespawnMs(node, rank), kinds: rockOreKinds,
   }, {

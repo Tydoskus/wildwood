@@ -1,5 +1,6 @@
 import type { LeaderboardBoard } from "../../shared/leaderboard-window";
 import { isProceduralMap, proceduralMapId } from "../../shared/procedural-maps";
+import { prestigeScholarSpeedBonus } from "../../shared/prestige-perks";
 import type { ResearchId, ResearchRanks } from "../../shared/research";
 import { isDeveloperIdentity } from "../app/developer";
 import type { InventoryState } from "../game/inventory";
@@ -94,6 +95,7 @@ export function createGamePanels(deps: GamePanelsDeps) {
   const techTree = createTechTreePanel({
     e,
     researchRanks: deps.researchRanks,
+    scholarSpeedBonus: () => prestigeScholarSpeedBonus(client?.prestigePerks?.()),
     activeResearch: () => client?.activeResearch?.() ?? null,
     startResearch: async (id: ResearchId) => client?.startResearch?.(id),
     gemBalance: coop.gemBalance,

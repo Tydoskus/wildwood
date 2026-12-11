@@ -13,6 +13,8 @@ import { extraCopiesOf } from "./equipment-copies";
 import { bagCapacityFor } from "./bag-capacity";
 import { toolLevelFor } from "./tools";
 import type { CraftingDeps } from "./crafting";
+import { arrowYieldMultiplierWithResearch } from "../../shared/utility-research";
+import { researchRankFor } from "./research-rank";
 
 /** The arrow kind the player has nocked (arrows.ts): the bow spends it a shot while any are held. No row, plain arrows. */
 export const playerNockedArrow = table({ name: "player_nocked_arrow", public: false }, {
@@ -62,7 +64,8 @@ function craftArrowsFor(ctx: Ctx, args: { arrowId: string; crafts: number }, dep
     if (!room) throw new SenderError(bagFullForOres(needed));
   }
   if (!takeOres(ctx, ctx.sender, need)) throw new SenderError("You need more materials. Take another look.");
-  addOres(ctx, ctx.sender, arrowId, kind.makes * crafts);
+  const arrowMult = arrowYieldMultiplierWithResearch(researchRankFor(ctx, ctx.sender, "arrowYield"));
+  addOres(ctx, ctx.sender, arrowId, Math.round(kind.makes * crafts * arrowMult));
 }
 
 /** Nocks a kind, or none (plain arrows). A Build puts back the one it was saved with (builds.ts). */

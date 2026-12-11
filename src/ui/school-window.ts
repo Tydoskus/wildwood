@@ -2,6 +2,7 @@ import {
   MASTERY_MAX_LEVEL, SCHOOL_DETAILS, WEAPON_SCHOOL_NAMES, masteryProgress, schoolPassiveValue, skillProficiency, type WeaponSchool,
 } from "../../shared/weapon-mastery";
 import { formatCompactNumber } from "./number-format";
+import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
 
 type Points = Readonly<Partial<Record<WeaponSchool, bigint>>>;
 
@@ -40,7 +41,7 @@ export function createSchoolWindowController(deps: {
     + `<div class="school-window-proficiency"><dt>Skill Proficiency</dt><dd></dd></div></dl>`
     + `<h3 class="school-window-subhead">Techniques</h3><ul class="school-window-techniques" aria-label="Techniques"></ul></section></div>`
     + `<footer class="farm-footer"><div class="farm-actions"><button type="button" class="window-back-button">Back</button></div></footer>`;
-  document.body.append(dialog);
+  mountNonModalSheet(dialog);
   const q = <T extends HTMLElement>(selector: string) => dialog.querySelector<T>(selector)!;
   const title = q(".window-banner span"), train = q(".school-window-train");
   const name = q(".school-window-head strong"), levelText = q(".school-window-level");
@@ -98,7 +99,7 @@ export function createSchoolWindowController(deps: {
 
   function close() {
     if (!dialog.open) return false;
-    dialog.close();
+    closeNonModalDialog(dialog);
     if (ticker) { clearInterval(ticker); ticker = null; }
     deps.clearInput?.();
     return true;
@@ -110,13 +111,14 @@ export function createSchoolWindowController(deps: {
     render();
     if (dialog.open) return;
     deps.clearInput?.();
-    dialog.showModal();
+    openNonModalDialog(dialog);
     // Mastery can arrive after the window opens, on a fresh sign-in in the Town.
     ticker = setInterval(() => { if (dialog.open) render(); }, 1000);
     back.focus();
   }
 
   back.addEventListener("click", close);
+  bindNonModalEscape(dialog, close);
   dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
   return { open, close, isOpen: () => dialog.open, school: () => school, render, destroy() { close(); dialog.remove(); } };
 }

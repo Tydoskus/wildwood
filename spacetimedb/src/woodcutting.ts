@@ -24,6 +24,8 @@ import { researchRankFor } from "./research-rank";
 import { gatherRespawnMs } from "../../shared/gather-respawn";
 import { cardStatFactors } from "../../shared/card-effects";
 import { withCourtyardFind } from "./guild-hall-bonus";
+import { fortuneGatherBonusInPlay } from "./prestige";
+import { gatherXpMultiplierWithResearch, logYieldBonusWithResearch, woodcuttingSpeedBonusWithResearch } from "../../shared/utility-research";
 import { activeCardTotalsFor } from "./active-cards";
 import { awardTreeCardDrops } from "./card-drops";
 import {
@@ -165,7 +167,13 @@ export function chopTreeFor(ctx: Ctx, args: { treeId: number }, deps: MiningDeps
   pruneChoppedTrees(ctx, ctx.sender);
   if (treeFelledFor(ctx, ctx.sender, tree.id)) throw new SenderError("That tree is still growing back.");
   // Chop Speed and Log Find cards among the active cards.
-  const hatchet = toolLevelFor(ctx, ctx.sender, "hatchet"), cards = withCourtyardFind(ctx, ctx.sender, cardStatFactors(activeCardTotalsFor(ctx, ctx.sender)));
+  const hatchet = toolLevelFor(ctx, ctx.sender, "hatchet"), baseCards = withCourtyardFind(ctx, ctx.sender, cardStatFactors(activeCardTotalsFor(ctx, ctx.sender)));
+  const extraLogFind = fortuneGatherBonusInPlay(ctx, ctx.sender) + logYieldBonusWithResearch(researchRankFor(ctx, ctx.sender, "logYield"));
+  const extraWoodSpeed = woodcuttingSpeedBonusWithResearch(researchRankFor(ctx, ctx.sender, "woodcuttingSpeed"));
+  const cards = extraLogFind > 0 || extraWoodSpeed > 0
+    ? { ...baseCards, logFind: baseCards.logFind + extraLogFind, woodcuttingSpeed: baseCards.woodcuttingSpeed + extraWoodSpeed }
+    : baseCards;
+  const gatherXpMult = gatherXpMultiplierWithResearch(researchRankFor(ctx, ctx.sender, "gatherXp"));
   if (woodcutting && microsSince(ctx, woodcutting.lastChopAt) < woodcuttingChopSeconds(tree, skill, hatchet, cards.woodcuttingSpeed) * WOODCUTTING_RATE_SLACK * 1_000_000) {
     throw new SenderError("Still chopping.");
   }
@@ -175,7 +183,7 @@ export function chopTreeFor(ctx: Ctx, args: { treeId: number }, deps: MiningDeps
   awardTreeCardDrops(ctx, ctx.sender, [tree]);
   const row = {
     identity: ctx.sender,
-    woodcutting: Math.min(U32_MAX, skill + woodcuttingGain(tree)),
+    woodcutting: Math.min(U32_MAX, skill + Math.round(woodcuttingGain(tree) * gatherXpMult)),
     treesChopped: ((woodcutting?.treesChopped ?? 0) + 1) % (U32_MAX + 1),
     hatchetAt: woodcutting?.hatchetAt ?? ctx.timestamp,
     lastChopAt: ctx.timestamp,
@@ -199,10 +207,16 @@ export function reportChoppingFor(ctx: Ctx, args: { chops: readonly { treeId: nu
   const woodcutting = ctx.db.playerWoodcutting.identity.find(ctx.sender), skill = normalizeWoodcutting(woodcutting?.woodcutting);
   const rows = new Map<number, any>();
   for (const row of ctx.db.playerChoppedTree.identity.filter(ctx.sender) as Iterable<any>) rows.set(row.treeId, row);
-  const hatchet = toolLevelFor(ctx, ctx.sender, "hatchet"), cards = withCourtyardFind(ctx, ctx.sender, cardStatFactors(activeCardTotalsFor(ctx, ctx.sender)));
+  const hatchet = toolLevelFor(ctx, ctx.sender, "hatchet"), baseCards = withCourtyardFind(ctx, ctx.sender, cardStatFactors(activeCardTotalsFor(ctx, ctx.sender)));
+  const extraLogFind = fortuneGatherBonusInPlay(ctx, ctx.sender) + logYieldBonusWithResearch(researchRankFor(ctx, ctx.sender, "logYield"));
+  const extraWoodSpeed = woodcuttingSpeedBonusWithResearch(researchRankFor(ctx, ctx.sender, "woodcuttingSpeed"));
+  const cards = extraLogFind > 0 || extraWoodSpeed > 0
+    ? { ...baseCards, logFind: baseCards.logFind + extraLogFind, woodcuttingSpeed: baseCards.woodcuttingSpeed + extraWoodSpeed }
+    : baseCards;
+  const gatherXpMult = gatherXpMultiplierWithResearch(researchRankFor(ctx, ctx.sender, "gatherXp"));
   const ores = oreCountsFor(ctx, ctx.sender), progress = progressOnce(ctx, ctx.sender), rank = respawnRankFor(ctx, ctx.sender);
   const { accepted, rejected, skill: reached } = judgeGatherBatch(claims, {
-    node: woodTree, canWork: canChopTree, gain: woodcuttingGain, slack: WOODCUTTING_RATE_SLACK, reach: WOODCUTTING_SERVER_REACH,
+    node: woodTree, canWork: canChopTree, gain: tree => Math.round(woodcuttingGain(tree) * gatherXpMult), slack: WOODCUTTING_RATE_SLACK, reach: WOODCUTTING_SERVER_REACH,
     seconds: (tree, at) => woodcuttingChopSeconds(tree, at, hatchet, cards.woodcuttingSpeed), respawnMs: () => treeRespawnMs(rank), kinds: tree => [tree.log],
   }, {
     nowMs: millisOf(ctx.timestamp), lastAtMs: woodcutting ? millisOf(woodcutting.lastChopAt) : null, skill,

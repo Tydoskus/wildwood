@@ -25,6 +25,11 @@ import { writeMiningLevel } from "./mining";
 import { writeWoodcuttingLevel } from "./woodcutting";
 import { writeFishingLevel } from "./fishing";
 import { guildHallBonusFor, withCourtyardFind } from "./guild-hall-bonus";
+import {
+  fishingTimeFactorWithResearch, fishingXpMultiplierWithResearch, fishingYieldBonusWithResearch, gatherXpMultiplierWithResearch,
+  logYieldBonusWithResearch, miningSpeedBonusWithResearch, offlineGatherSpeedBonusWithResearch, oreYieldBonusWithResearch, woodcuttingSpeedBonusWithResearch,
+} from "../../shared/utility-research";
+import { fortuneGatherBonusInPlay, tirelessGatherSpeedInPlay } from "./prestige";
 
 /**
  * The mining and chopping a player could collect for their time away, rolled on world entry beside the fight
@@ -91,9 +96,25 @@ function addCounts(into: Counts, from: Counts) {
 
 /** Rolls both for `seconds` away over every open vein and stand, each break as playing rolls it (no Server Boost, no card drops), and stores them. */
 export function storeOfflineGatherChoice(ctx: Ctx, identity: Identity, seconds: number, grantedAtMicros: bigint) {
-  const cards = withCourtyardFind(ctx, identity, cardStatFactors(activeCardTotalsFor(ctx, identity))), respawnRank = researchRankFor(ctx, identity, "resourceRespawn");
-  // The guild hall's Lanterns: the work goes on faster while away.
-  const lanterns = guildHallBonusFor(ctx, identity, "lights");
+  const fortuneGather = fortuneGatherBonusInPlay(ctx, identity);
+  const baseCards = withCourtyardFind(ctx, identity, cardStatFactors(activeCardTotalsFor(ctx, identity)));
+  const extraOre = fortuneGather + oreYieldBonusWithResearch(researchRankFor(ctx, identity, "oreYield"));
+  const extraLog = fortuneGather + logYieldBonusWithResearch(researchRankFor(ctx, identity, "logYield"));
+  const extraMiningSpeed = miningSpeedBonusWithResearch(researchRankFor(ctx, identity, "miningSpeed"));
+  const extraWoodSpeed = woodcuttingSpeedBonusWithResearch(researchRankFor(ctx, identity, "woodcuttingSpeed"));
+  const cards = {
+    ...baseCards,
+    oreFind: baseCards.oreFind + extraOre,
+    logFind: baseCards.logFind + extraLog,
+    miningSpeed: baseCards.miningSpeed + extraMiningSpeed,
+    woodcuttingSpeed: baseCards.woodcuttingSpeed + extraWoodSpeed,
+  };
+  const respawnRank = researchRankFor(ctx, identity, "resourceRespawn");
+  const gatherXpMult = gatherXpMultiplierWithResearch(researchRankFor(ctx, identity, "gatherXp"));
+  // The guild hall's Lanterns, Night Shift research, and Tireless prestige perk: the work goes on faster while away.
+  const lanterns = guildHallBonusFor(ctx, identity, "lights")
+    + offlineGatherSpeedBonusWithResearch(researchRankFor(ctx, identity, "offlineGatherSpeed"))
+    + tirelessGatherSpeedInPlay(ctx, identity);
   const mining = Number(ctx.db.playerMining.identity.find(identity)?.mining ?? 0);
   const pickaxe = toolLevelFor(ctx, identity, "pickaxe");
   const mined = simulateOfflineMining({ mining, seconds, cardSpeed: cards.miningSpeed + lanterns, pickaxe, respawnRank });
@@ -113,22 +134,27 @@ export function storeOfflineGatherChoice(ctx: Ctx, identity: Identity, seconds: 
   }
   const row = {
     identity, grantedAtMicros,
-    rocks: mined.breaks.length, miningGain: Math.min(U32_MAX, Math.floor(mined.skill - mining)), mineOres: JSON.stringify(mineOres),
-    trees: chopped.breaks.length, woodcuttingGain: Math.min(U32_MAX, Math.floor(chopped.skill - woodcutting)), chopOres: JSON.stringify(chopOres),
+    rocks: mined.breaks.length, miningGain: Math.min(U32_MAX, Math.round(Math.floor(mined.skill - mining) * gatherXpMult)), mineOres: JSON.stringify(mineOres),
+    trees: chopped.breaks.length, woodcuttingGain: Math.min(U32_MAX, Math.round(Math.floor(chopped.skill - woodcutting) * gatherXpMult)), chopOres: JSON.stringify(chopOres),
   };
   if (ctx.db.offlineGatherChoice.identity.find(identity)) ctx.db.offlineGatherChoice.identity.update(row);
   else ctx.db.offlineGatherChoice.insert(row);
   const progress = readPlayerProgress(ctx, identity);
   const fishingExp = normalizeFishingExperience(ctx.db.playerFishing.identity.find(identity)?.experience);
   const rod = toolLevelFor(ctx, identity, "rod");
-  const courtyard = guildHallBonusFor(ctx, identity, "courtyard");
+  const courtyard = guildHallBonusFor(ctx, identity, "courtyard")
+    + fortuneGather
+    + fishingYieldBonusWithResearch(researchRankFor(ctx, identity, "fishingYield"));
+  const fishingSpeedRank = researchRankFor(ctx, identity, "fishingSpeed");
+  const fishingXpMult = fishingXpMultiplierWithResearch(researchRankFor(ctx, identity, "fishingXp"));
   const fished = simulateOfflineFishing({
-    experience: fishingExp, seconds, timeFactor: fishingTimeFactor(progress?.equippedHead, progress?.equippedChest),
+    experience: fishingExp, seconds,
+    timeFactor: fishingTimeFactor(progress?.equippedHead, progress?.equippedChest) * fishingTimeFactorWithResearch(fishingSpeedRank),
     rod, lanterns, courtyard, random: () => ctx.random(),
   });
   const fishRow = {
     identity, grantedAtMicros,
-    catches: Math.min(U32_MAX, fished.catches), experienceGain: Math.min(U32_MAX, fished.experienceGain),
+    catches: Math.min(U32_MAX, fished.catches), experienceGain: Math.min(U32_MAX, Math.round(fished.experienceGain * fishingXpMult)),
     fishOres: JSON.stringify(fished.fish),
   };
   if (ctx.db.offlineFishingChoice.identity.find(identity)) ctx.db.offlineFishingChoice.identity.update(fishRow);

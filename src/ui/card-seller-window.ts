@@ -5,6 +5,7 @@ import { REFINE_ORES, type OreId } from "../../shared/refine";
 import { REFINE_ORE_ORDER } from "../../shared/ore-bag";
 import { cardTile } from "./cards-tab";
 import { fillCardEffect } from "./card-effect-line";
+import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
 
 type Result = { ok: boolean; error?: string } | undefined;
 type Ores = Readonly<Partial<Record<OreId, number>>>;
@@ -43,7 +44,7 @@ export function createCardSellerController(deps: {
     + `<p class="smith-outcome" hidden></p>`
     + `<p class="smith-ores" aria-label="Your ores"></p></div>`
     + `<footer class="farm-footer"><div class="farm-actions"><button type="button" class="window-back-button">Back</button></div></footer>`;
-  document.body.append(dialog);
+  mountNonModalSheet(dialog);
   const timer = dialog.querySelector<HTMLElement>(".card-seller-timer")!;
   const offers = dialog.querySelector<HTMLElement>(".card-seller-offers")!;
   const outcome = dialog.querySelector<HTMLElement>(".smith-outcome")!;
@@ -160,7 +161,7 @@ export function createCardSellerController(deps: {
 
   function close() {
     if (!dialog.open) return false;
-    dialog.close();
+    closeNonModalDialog(dialog);
     if (ticker) { clearInterval(ticker); ticker = null; }
     deps.clearInput?.();
     return true;
@@ -171,13 +172,14 @@ export function createCardSellerController(deps: {
     lastResult = null;
     render();
     deps.clearInput?.();
-    dialog.showModal();
+    openNonModalDialog(dialog);
     // The countdown runs while the window is open, and the offer turns over with it.
     ticker = setInterval(() => { if (dialog.open) render(); }, 1000);
     back.focus();
   }
 
   back.addEventListener("click", close);
+  bindNonModalEscape(dialog, close);
   dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
   return { open, close, isOpen: () => dialog.open, render, destroy() { close(); dialog.remove(); } };
 }

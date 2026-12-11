@@ -25,6 +25,11 @@ export const playerPrestigeQuestPerk = table({ name: "player_prestige_quest_perk
   identity: t.identity().primaryKey(), questReduction: t.u32(),
 });
 
+/** Economy, offline & research prestige perks (Fortune, Tireless, Scholar), in a table of their own so no subscribed row changes shape. */
+export const playerPrestigeBonusPerk = table({ name: "player_prestige_bonus_perk", public: true }, {
+  identity: t.identity().primaryKey(), fortune: t.u32(), tireless: t.u32(), scholar: t.u32(),
+});
+
 /** Every account gets one respec that refunds perk points but keeps the run's stats. A row means it is spent. */
 export const playerFreeRespec = table({ name: "player_free_respec", public: true }, {
   identity: t.identity().primaryKey(), usedAt: t.timestamp(),

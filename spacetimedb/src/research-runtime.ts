@@ -16,6 +16,7 @@ import { isLuckResearchId, writeLuckRanks } from "./luck-research";
 import { touchCombatProfile } from "./combat-profile";
 import { LUCK_RESEARCH_IDS, RANK_TABLE_RESEARCH_IDS, isRankTableResearchId } from "../../shared/research";
 import { writeRankTableRanks } from "./research-rank";
+import { scholarSpeedBonusInPlay } from "./prestige";
 
 export const researchForPlayer = createResearchState({ updateSnapshotRow, insertSnapshotRow });
 
@@ -119,7 +120,7 @@ export function reconcileActiveResearch(ctx: any, active: any) {
   }
   const researchId = active.researchId as ResearchId;
   const expectedCompletesAtMicros = active.startedAt.microsSinceUnixEpoch +
-    BigInt(researchDurationMs(researchId, active.targetRank - 1, research.researchSpeed)) * 1_000n;
+    BigInt(researchDurationMs(researchId, active.targetRank - 1, research.researchSpeed, scholarSpeedBonusInPlay(ctx, active.identity))) * 1_000n;
   const storedCompletesAtMicros = active.completesAt.microsSinceUnixEpoch;
   const completesAtMicros = storedCompletesAtMicros < expectedCompletesAtMicros
     ? storedCompletesAtMicros

@@ -107,7 +107,7 @@ it("tracks the quests in play away from home, later areas first", async () => {
 it("shows the tracker switch as it is now each time the board opens, after the tracker's × or Settings changed it", async () => {
   const { document, window } = parseHTML("<html><body></body></html>");
   const dialogProto = Object.getPrototypeOf(document.createElement("dialog"));
-  dialogProto.showModal ??= function (this: HTMLElement) { this.setAttribute("open", ""); };
+  dialogProto.show ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); this.open = true; };
   vi.stubGlobal("document", document);
   vi.stubGlobal("window", Object.assign(window, { setInterval: () => 0, clearInterval: () => {} }));
   const { createQuestBoardController } = await import("./quest-board-controller");

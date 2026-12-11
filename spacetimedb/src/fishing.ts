@@ -26,6 +26,11 @@ import { toolLevelFor } from "./tools";
 import { guildHallBonusFor } from "./guild-hall-bonus";
 import { guildHallMember } from "./guild-hall";
 import { serverBoostGatherMultiplierAt } from "./server-boost-tables";
+import {
+  fishingTimeFactorWithResearch, fishingTreasureMultiplierWithResearch, fishingXpMultiplierWithResearch, fishingYieldBonusWithResearch,
+} from "../../shared/utility-research";
+import { researchRankFor } from "./research-rank";
+import { fortuneGatherBonusInPlay } from "./prestige";
 
 /**
  * Fishing (shared/fishing.ts): a player's Fishing experience and their last catch, in a private table read through
@@ -127,7 +132,9 @@ export function catchFishFor(ctx: Ctx, args: { spot: number; site: number }, dep
   const sinceMicros = row ? Number(ctx.timestamp.microsSinceUnixEpoch - row.lastCatchAt.microsSinceUnixEpoch) : Infinity;
   const progress = readPlayerProgress(ctx, ctx.sender);
   const rod = toolLevelFor(ctx, ctx.sender, "rod");
-  const timeFactor = fishingTimeFactor(progress?.equippedHead, progress?.equippedChest) / (1 + pondBonus);
+  const fishingSpeedRank = researchRankFor(ctx, ctx.sender, "fishingSpeed");
+  const timeFactor = fishingTimeFactor(progress?.equippedHead, progress?.equippedChest)
+    * fishingTimeFactorWithResearch(fishingSpeedRank) / (1 + pondBonus);
   if (sinceMicros < fishingCatchSeconds(experience, rod) * timeFactor * FISHING_RATE_SLACK * 1_000_000) throw new SenderError("Still fishing.");
   // A fish not held yet needs a free bag slot; with none, one of the kinds already held bites instead.
   const ores = oreCountsFor(ctx, ctx.sender), held = (fishId: string) => (ores[fishId as OreId] ?? 0) > 0;
@@ -141,17 +148,21 @@ export function catchFishFor(ctx: Ctx, args: { spot: number; site: number }, dep
     if (!room) fish = rollFish(experience, ctx.random(), candidate => held(candidate.id), rarityBoost);
   }
   if (!fish) throw new SenderError("Your bag is full. Free a slot for your fish.");
-  const courtyard = guildHallBonusFor(ctx, ctx.sender, "courtyard");
-  const extra = (rod > 0 ? toolBonusYield(rod, ctx.random()) : 0) + (courtyard > 0 && ctx.random() < courtyard ? 1 : 0);
+  const extraChance = guildHallBonusFor(ctx, ctx.sender, "courtyard")
+    + fortuneGatherBonusInPlay(ctx, ctx.sender)
+    + fishingYieldBonusWithResearch(researchRankFor(ctx, ctx.sender, "fishingYield"));
+  const extra = (rod > 0 ? toolBonusYield(rod, ctx.random()) : 0) + (extraChance > 0 && ctx.random() < extraChance ? 1 : 0);
   const boost = serverBoostGatherMultiplierAt(ctx, nowMs);
   addOres(ctx, ctx.sender, fish.id, (1 + extra) * boost);
-  const treasureBoost = fishingTreasureBoostMultiplierAt(ctx, nowMs);
+  const treasureBoost = fishingTreasureBoostMultiplierAt(ctx, nowMs)
+    * fishingTreasureMultiplierWithResearch(researchRankFor(ctx, ctx.sender, "fishingTreasure"));
   const treasure = rollFishingTreasure(fishingLevel(experience), ctx.random() / ((1 + pondBonus) * treasureBoost));
   if (treasure) {
     awardDrops(ctx, new Map([[treasure.id, 1]]));
     touchCombatProfile(ctx, ctx.sender);
   }
-  const xpGain = Math.round(fish.experience * (1 + pondBonus)) * boost;
+  const xpMult = fishingXpMultiplierWithResearch(researchRankFor(ctx, ctx.sender, "fishingXp"));
+  const xpGain = Math.round(fish.experience * (1 + pondBonus) * xpMult) * boost;
   const next = {
     identity: ctx.sender,
     experience: Math.min(U32_MAX, experience + xpGain),

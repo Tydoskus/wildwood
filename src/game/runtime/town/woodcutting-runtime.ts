@@ -4,6 +4,7 @@ import {
 } from "../../../../shared/woodcutting";
 import { REFINE_ORES, type OreId } from "../../../../shared/refine";
 import { gatherRespawnMs } from "../../../../shared/gather-respawn";
+import { woodcuttingSpeedBonusWithResearch } from "../../../../shared/utility-research";
 import { inTownGrove, TOWN_FEET_OFFSET } from "../../../../shared/town";
 import { bagFullForOres, roomForOres, type BagSpace } from "../../../../shared/ore-bag";
 import type { ToolId } from "../../../../shared/tools";
@@ -35,7 +36,7 @@ export type WoodcuttingSource = {
   setOnWoodcuttingExtra?: (callback: ((ores: Partial<Record<OreId, number>>) => void) | null) => void;
   serverNowMs?: () => number;
   /** The player's research: Resource Respawn shortens how long rocks and trees take to grow back (shared/gather-respawn.ts). */
-  research?: () => { resourceRespawn?: number };
+  research?: () => { resourceRespawn?: number; woodcuttingSpeed?: number };
 };
 
 /** How long a felled tree's full bar stays up, so the hit that fells it is seen to fill it. */
@@ -202,7 +203,8 @@ export function createWoodcuttingRuntime(deps: {
       if (!room) { stop(); woodcuttingScene.blocked = "bag"; say(bagFullForOres(needed), "#ff9b91", tree.id); return; }
     }
     const hatchet = source.toolLevel?.("hatchet") ?? 0;
-    const seconds = woodcuttingChopSeconds(tree, source.woodcutting?.() ?? 0, hatchet, source.activeCardStats?.().woodcuttingSpeed ?? 0);
+    const woodSpeed = (source.activeCardStats?.().woodcuttingSpeed ?? 0) + woodcuttingSpeedBonusWithResearch(source.research?.().woodcuttingSpeed ?? 0);
+    const seconds = woodcuttingChopSeconds(tree, source.woodcutting?.() ?? 0, hatchet, woodSpeed);
     const hits = miningHits(seconds);
     woodcuttingScene.target = tree.id;
     woodcuttingScene.toolLevel = hatchet;

@@ -23,8 +23,8 @@ export type TownSource = Omit<MiningSource & WoodcuttingSource & FishingSource, 
   equipmentCopies?: () => readonly unknown[];
   ores?: () => OreCounts;
   inventorySlotsUnlocked?: () => number;
-  /** Bag slots, and Resource Respawn for the rocks and trees. */
-  research?: () => { inventorySlots?: number; resourceRespawn?: number };
+  /** Bag slots, Resource Respawn, and gathering/fishing speed research. */
+  research?: () => { inventorySlots?: number; resourceRespawn?: number; miningSpeed?: number; woodcuttingSpeed?: number; fishingSpeed?: number };
   fallIntoWell?: () => Promise<boolean>;
   useTownDoor?: (door: number) => Promise<boolean>;
   /** A movement packet; forced, it is sent whatever the sparse-movement rules would hold back. */

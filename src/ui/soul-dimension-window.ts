@@ -6,6 +6,7 @@ import { formatCompactNumber as compactNumber } from "../../shared/compact-numbe
 import { CRIT_DAMAGE_START, CRIT_DAMAGE_TARGET, RATING_MAX } from "../../shared/stat-rating";
 import { soulCritDamageBonus } from "../../shared/critical-damage";
 import { soulLevelBar, soulLevelText, type SoulLevelProgress } from "./soul-level-hud";
+import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
 
 const KILL_LABELS: Readonly<Record<SoulTierKillType, string>> = {
   damage: "Damage Enemies", health: "Health Enemies", armor: "Armor Enemies", regen: "Regen Enemies",
@@ -52,7 +53,7 @@ export function createSoulDimensionWindow(deps: {
     + `<footer class="farm-footer"><p class="farm-selection" aria-live="polite" hidden></p>`
     + `<div class="farm-actions"><button type="button" class="window-back-button">Back</button>`
     + `<button type="button" class="farm-start soul-enter">Enter</button></div></footer>`;
-  document.body.append(dialog);
+  mountNonModalSheet(dialog);
   const body = dialog.querySelector<HTMLDivElement>(".soul-body")!;
   const status = dialog.querySelector<HTMLElement>(".farm-selection")!;
   const enter = dialog.querySelector<HTMLButtonElement>(".soul-enter")!;
@@ -140,7 +141,7 @@ export function createSoulDimensionWindow(deps: {
 
   function close() {
     if (!dialog.open) return false;
-    dialog.close();
+    closeNonModalDialog(dialog);
     deps.clearInput?.();
     deps.pause(false);
     return true;
@@ -151,7 +152,7 @@ export function createSoulDimensionWindow(deps: {
     render();
     deps.clearInput?.();
     deps.pause(true);
-    if (!dialog.open) dialog.showModal();
+    openNonModalDialog(dialog);
     (enter.disabled ? back : enter).focus();
   }
   async function go() {
@@ -165,6 +166,7 @@ export function createSoulDimensionWindow(deps: {
 
   back.addEventListener("click", close);
   enter.addEventListener("click", () => { void go(); });
+  bindNonModalEscape(dialog, close);
   dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
   return { open, close, isOpen: () => dialog.open, refresh: () => { if (dialog.open) render(); } };
 }

@@ -30,6 +30,9 @@ const PERKS: readonly [keyof PrestigePerkRanks, string, string][] = [
   ["armorCards", "Armor Card Slots", "More active armor cards"],
   ["keepProgress", "Keep Stats & Maps", "Prestiging keeps stats, map unlocks, and Endless stage"],
   ["questReduction", "Quick Quests", "Lower weekly quest kill requirements and Auto Quests"],
+  ["fortune", "Fortune", "More gold drops and extra ore, log, and fish yield"],
+  ["tireless", "Tireless", "Faster offline gathering and longer offline reward window"],
+  ["scholar", "Scholar", "Faster Tech Research and Slot Upgrades"],
 ];
 /** The research that changes combat, farming or luck, by its research column (player_research or player_luck_research). */
 const RESEARCH: readonly [string, string, string][] = [

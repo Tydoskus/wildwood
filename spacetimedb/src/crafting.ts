@@ -28,6 +28,10 @@ import {
 } from "../../shared/cooking";
 import { addGold } from "./gold";
 import { bagCapacityFor } from "./bag-capacity";
+import {
+  cookingTimeFactorWithResearch, cookingXpMultiplierWithResearch, cookingYieldBonusWithResearch, craftXpMultiplierWithResearch, foodDurationMultiplierWithResearch, sellValueMultiplierWithResearch,
+} from "../../shared/utility-research";
+import { researchRankFor } from "./research-rank";
 import { equippedFields } from "./gather-batch";
 import { toolLevelFor } from "./tools";
 
@@ -80,8 +84,13 @@ function writeCraftLevel(ctx: Ctx, identity: Identity, skill: PlayerCraftSkill, 
 
 export function addCraftExperience(ctx: Ctx, identity: Identity, skill: PlayerCraftSkill, amount: number) {
   if (!(amount > 0)) return;
+  const mult = skill === "cooking"
+    ? cookingXpMultiplierWithResearch(researchRankFor(ctx, identity, "cookingXp"))
+    : craftXpMultiplierWithResearch(researchRankFor(ctx, identity, "craftXp"));
+  const gained = Math.floor(amount * mult);
+  if (!(gained > 0)) return;
   const key = craftKey(identity, skill), row = ctx.db.playerCraftSkill.key.find(key);
-  const next = (row?.experience ?? 0n) + BigInt(Math.floor(amount));
+  const next = (row?.experience ?? 0n) + BigInt(gained);
   if (row) ctx.db.playerCraftSkill.key.update({ ...row, experience: next });
   else ctx.db.playerCraftSkill.insert({ key, identity, skill, experience: next });
   writeCraftLevel(ctx, identity, skill, next);
@@ -283,7 +292,8 @@ export function registerCrafting(spacetimedb: typeof spacetimedbType, deps: Craf
     }
     const started = attempt.find(ctx.sender);
     if (!started || started.fish !== fish.id || started.recipe !== recipe.id) throw new SenderError("Start a dish at the cooking fire first.");
-    if (Number(ctx.timestamp.microsSinceUnixEpoch - started.started.microsSinceUnixEpoch) < recipe.seconds * 1e6)
+    const cookSeconds = recipe.seconds * cookingTimeFactorWithResearch(researchRankFor(ctx, ctx.sender, "cookingSpeed"));
+    if (Number(ctx.timestamp.microsSinceUnixEpoch - started.started.microsSinceUnixEpoch) < cookSeconds * 1e6)
       throw new SenderError("The dish is still cooking.");
     attempt.delete(ctx.sender);
     if (oreCount(ctx, ctx.sender, fish.id) < recipe.fish) throw new SenderError(`You need ${recipe.fish} ${fish.name}.`);
@@ -295,7 +305,9 @@ export function registerCrafting(spacetimedb: typeof spacetimedbType, deps: Craf
     const chance = cookingSuccessChance(fish, level, skillet);
     if (chance < 1 && ctx.random() >= chance) return;
     const reward = cookingReward(fish, recipe, skillet);
-    addOres(ctx, ctx.sender, cookedFishId(fish.id), reward.portions);
+    const bonusPortionChance = cookingYieldBonusWithResearch(researchRankFor(ctx, ctx.sender, "cookingYield"));
+    const bonusPortion = bonusPortionChance > 0 && ctx.random() < bonusPortionChance ? 1 : 0;
+    addOres(ctx, ctx.sender, cookedFishId(fish.id), reward.portions + bonusPortion);
     addCraftExperience(ctx, ctx.sender, "cooking", reward.experience);
   }
   function eatFishFor(ctx: Ctx, args: { fishId: string }) {
@@ -306,7 +318,8 @@ export function registerCrafting(spacetimedb: typeof spacetimedbType, deps: Craf
     const cookedId = cookedFishId(fish.id);
     if (!takeOres(ctx, ctx.sender, { [cookedId]: 1 })) throw new SenderError(`You have no Cooked ${fish.name}.`);
     const nowMs = Number(ctx.timestamp.microsSinceUnixEpoch / 1000n);
-    const endsAtMs = nowMs + COOKED_FISH_PROFILES[fish.id].durationSeconds * 1000;
+    const durationMult = foodDurationMultiplierWithResearch(researchRankFor(ctx, ctx.sender, "foodDuration"));
+    const endsAtMs = nowMs + Math.round(COOKED_FISH_PROFILES[fish.id].durationSeconds * 1000 * durationMult);
     const existing = ctx.db.playerFoodBuff.identity.find(ctx.sender);
     const row = { identity: ctx.sender, fishId: fish.id, endsAtMs };
     if (existing) ctx.db.playerFoodBuff.identity.update(row);
@@ -321,7 +334,8 @@ export function registerCrafting(spacetimedb: typeof spacetimedbType, deps: Craf
     if (!Number.isFinite(count) || count < 1) throw new SenderError("Choose at least 1 cooked fish to sell.");
     const cookedId = cookedFishId(fish.id);
     if (!takeOres(ctx, ctx.sender, { [cookedId]: count })) throw new SenderError("Your cooked fish stack changed. Try again.");
-    addGold(ctx, ctx.sender, cookedFishSellPrice(fish.id) * count);
+    const sellMult = sellValueMultiplierWithResearch(researchRankFor(ctx, ctx.sender, "sellValue"));
+    addGold(ctx, ctx.sender, Math.round(cookedFishSellPrice(fish.id) * count * sellMult));
   }
   const beginCooking = spacetimedb.reducer({ fishId: t.string(), recipeId: t.string() }, (ctx, args) => cooking(ctx, args, true));
   const cookFish = spacetimedb.reducer({ fishId: t.string(), recipeId: t.string() }, (ctx, args) => cooking(ctx, args, false));

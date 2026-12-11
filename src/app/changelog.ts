@@ -1,4 +1,12 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.20": [
+    "Added 3 new Prestige Perks (5 ranks, 1 point each): Fortune (+12% gold drop chance & +5% extra ore/log/fish chance per rank), Tireless (+10% offline gathering speed & +1h offline reward window per rank), and Scholar (+6% Tech Research & Slot Upgrade speed per rank).",
+    "Expanded the Utility Tech Tree with 20 new research nodes below Refine Luck covering Fishing (Quick Cast, Full Nets, Sunken Treasure, Angler's Lore), Cooking (Hearty Meals, Hot Coals, Master Chef, Culinary Study), Gathering (Heavy Pick, Keen Axe, Rich Veins, Timber Haul, Field Study, Night Shift), Crafting & Economy (Fletcher's Quiver, Crafting Study, Boss Bounty, Merchant's Eye), and Endgame (Weapon Mastery, Soul Focus).",
+    "Fixed Trade Chrysanthemum confirmations (Cancel Offer, Buy Gear, Put on Sale) and gear inspection opening inert behind a modal dialog by switching all Town stations and portals to non-modal sheets.",
+    "The Smith (including Auto-Refine), Trade Chrysanthemum, Ox Shop, Card Seller, Weapon & Armor Sellers, Weapon Schools, Quest Board, Travel, Guild Hall, and Soul Dimension windows now keep the toolbar, chat, inventory, and offline gains clickable while open.",
+    "Walking away from Ox Shop, Weapon Schools, or the Quest Board now closes the window automatically, matching the other Town stations.",
+    "Upgraded SpacetimeDB CLI and SDK to v2.18.0.",
+  ],
   "0.922.19": [
     "Fixed Cooking Fire opening as a blocking modal dialog: you can now use the toolbar, chat, inventory, profile, settings, and offline gains window freely while cooking.",
     "Raised the While You Were Away offline gains window above station sheets and paused Town station auto-opening while offline gains is on screen.",
@@ -4268,6 +4276,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.20": "2026-12-11",
   "0.922.19": "2026-12-06",
   "0.922.18": "2026-12-04",
   "0.922.17": "2026-12-04",

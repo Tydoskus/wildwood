@@ -24,6 +24,7 @@ import { slotUpgradeDurationWithResearch } from "../../shared/utility-research";
 import { itemUpgradeDurationMs } from "../../shared/items";
 import { Timestamp } from "spacetimedb";
 import { touchCombatProfile } from "./combat-profile";
+import { scholarSpeedBonusInPlay } from "./prestige";
 
 export function removeItemUpgradeCompletionSchedules(ctx: any, identity: any, slot?: number) {
   const scheduledIds = [...ctx.db.itemUpgradeCompletionSchedule.identity.filter(identity) as Iterable<any>]
@@ -161,7 +162,11 @@ export function startItemUpgradeFor(ctx: ModuleReducerCtx, { slot: requestedSlot
     throw new SenderError(`Your ${UPGRADE_SLOT_LABELS[upgradeSlot]} slot is already +${MAX_SLOT_UPGRADE_TIER}.`);
   }
 
-  const durationMicros = BigInt(slotUpgradeDurationWithResearch(itemUpgradeDurationMs(currentLevel), ctx.db.playerResearch.identity.find(ctx.sender)?.slotUpgradeSpeed ?? 0)) * 1_000n;
+  const durationMicros = BigInt(slotUpgradeDurationWithResearch(
+    itemUpgradeDurationMs(currentLevel),
+    ctx.db.playerResearch.identity.find(ctx.sender)?.slotUpgradeSpeed ?? 0,
+    scholarSpeedBonusInPlay(ctx, ctx.sender),
+  )) * 1_000n;
   const safeDurationMicros = durationMicros > 0n ? durationMicros : 1n;
   const completesAt = new Timestamp(ctx.timestamp.microsSinceUnixEpoch + safeDurationMicros);
   const nextActive = {

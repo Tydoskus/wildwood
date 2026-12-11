@@ -27,6 +27,26 @@ export const UTILITY_RESEARCH_IDS = [
   "skillLuck",
   "refineLuck",
   "resourceRespawn",
+  "fishingSpeed",
+  "foodDuration",
+  "fishingYield",
+  "cookingSpeed",
+  "fishingTreasure",
+  "cookingYield",
+  "fishingXp",
+  "cookingXp",
+  "miningSpeed",
+  "woodcuttingSpeed",
+  "oreYield",
+  "logYield",
+  "gatherXp",
+  "offlineGatherSpeed",
+  "arrowYield",
+  "craftXp",
+  "bossGold",
+  "sellValue",
+  "masteryGain",
+  "soulGain",
 ] as const;
 /** The luck research, stored in player_luck_research rather than player_research. */
 export const LUCK_RESEARCH_IDS = ["cardLuck", "gearLuck", "miningLuck", "skillLuck", "refineLuck"] as const;
@@ -35,7 +55,29 @@ export type LuckResearchId = typeof LUCK_RESEARCH_IDS[number];
  * Research stored as one player_research_rank row per node (spacetimedb/src/research-rank.ts), not a column.
  * A new node goes here: no table gains a column, so its release needs no client break.
  */
-export const RANK_TABLE_RESEARCH_IDS = ["resourceRespawn"] as const;
+export const RANK_TABLE_RESEARCH_IDS = [
+  "resourceRespawn",
+  "fishingSpeed",
+  "foodDuration",
+  "fishingYield",
+  "cookingSpeed",
+  "fishingTreasure",
+  "cookingYield",
+  "fishingXp",
+  "cookingXp",
+  "miningSpeed",
+  "woodcuttingSpeed",
+  "oreYield",
+  "logYield",
+  "gatherXp",
+  "offlineGatherSpeed",
+  "arrowYield",
+  "craftXp",
+  "bossGold",
+  "sellValue",
+  "masteryGain",
+  "soulGain",
+] as const;
 export type RankTableResearchId = typeof RANK_TABLE_RESEARCH_IDS[number];
 export type RankTableRanks = Record<RankTableResearchId, number>;
 export const RESEARCH_IDS = [...POWER_RESEARCH_IDS, ...UTILITY_RESEARCH_IDS] as const;
@@ -144,6 +186,67 @@ export const RESEARCH_DEFINITIONS: Record<ResearchId, ResearchDefinition> = {
   resourceRespawn: { id: "resourceRespawn", title: "RESOURCE RESPAWN", icon: "↺", ranksPerBand: 5, maxRank: 5,
     effect: "ROCK AND TREE RESPAWN", valuePerRank: 5, unit: "%", lowers: true, durationStartMs: 220_000,
     prerequisiteAny: ["cardLuck", "gearLuck"] },
+  // Below Refine Luck: 20 lifeskills, crafting, economy, mastery, and soul utility nodes.
+  fishingSpeed: { id: "fishingSpeed", title: "QUICK CAST", icon: "⚓", ranksPerBand: 5, maxRank: 5,
+    effect: "FISH BITE WAIT", valuePerRank: 5, unit: "%", lowers: true, durationStartMs: 240_000,
+    prerequisites: { refineLuck: 1 } },
+  foodDuration: { id: "foodDuration", title: "HEARTY MEALS", icon: "♨", ranksPerBand: 5, maxRank: 5,
+    effect: "FOOD BUFF DURATION", valuePerRank: 10, unit: "%", durationStartMs: 240_000,
+    prerequisites: { refineLuck: 1 } },
+  fishingYield: { id: "fishingYield", title: "FULL NETS", icon: "≈", ranksPerBand: 5, maxRank: 5,
+    effect: "EXTRA FISH CHANCE", valuePerRank: 4, unit: "%", durationStartMs: 250_000,
+    prerequisites: { fishingSpeed: 1 } },
+  cookingSpeed: { id: "cookingSpeed", title: "HOT COALS", icon: "☀", ranksPerBand: 5, maxRank: 5,
+    effect: "COOKING TIME", valuePerRank: 5, unit: "%", lowers: true, durationStartMs: 250_000,
+    prerequisites: { foodDuration: 1 } },
+  fishingTreasure: { id: "fishingTreasure", title: "SUNKEN TREASURE", icon: "❖", ranksPerBand: 5, maxRank: 5,
+    effect: "FISHING TREASURE RATE", valuePerRank: 10, unit: "%", durationStartMs: 260_000,
+    prerequisites: { fishingYield: 1 } },
+  cookingYield: { id: "cookingYield", title: "MASTER CHEF", icon: "✦", ranksPerBand: 5, maxRank: 5,
+    effect: "BONUS COOKED PORTION", valuePerRank: 4, unit: "%", durationStartMs: 260_000,
+    prerequisites: { cookingSpeed: 1 } },
+  fishingXp: { id: "fishingXp", title: "ANGLER'S LORE", icon: "⚓", ranksPerBand: 5, maxRank: 5,
+    effect: "FISHING XP", valuePerRank: 10, unit: "%", durationStartMs: 270_000,
+    prerequisites: { fishingTreasure: 1 } },
+  cookingXp: { id: "cookingXp", title: "CULINARY STUDY", icon: "★", ranksPerBand: 5, maxRank: 5,
+    effect: "COOKING XP", valuePerRank: 10, unit: "%", durationStartMs: 270_000,
+    prerequisites: { cookingYield: 1 } },
+  miningSpeed: { id: "miningSpeed", title: "HEAVY PICK", icon: "⛏", ranksPerBand: 5, maxRank: 5,
+    effect: "MINING SPEED", valuePerRank: 4, unit: "%", durationStartMs: 280_000,
+    prerequisiteAny: ["fishingXp", "cookingXp"] },
+  woodcuttingSpeed: { id: "woodcuttingSpeed", title: "KEEN AXE", icon: "▲", ranksPerBand: 5, maxRank: 5,
+    effect: "WOODCUTTING SPEED", valuePerRank: 4, unit: "%", durationStartMs: 280_000,
+    prerequisiteAny: ["fishingXp", "cookingXp"] },
+  oreYield: { id: "oreYield", title: "RICH VEINS", icon: "◆", ranksPerBand: 5, maxRank: 5,
+    effect: "EXTRA ORE CHANCE", valuePerRank: 4, unit: "%", durationStartMs: 290_000,
+    prerequisites: { miningSpeed: 1 } },
+  logYield: { id: "logYield", title: "TIMBER HAUL", icon: "♣", ranksPerBand: 5, maxRank: 5,
+    effect: "EXTRA LOG CHANCE", valuePerRank: 4, unit: "%", durationStartMs: 290_000,
+    prerequisites: { woodcuttingSpeed: 1 } },
+  gatherXp: { id: "gatherXp", title: "FIELD STUDY", icon: "✦", ranksPerBand: 5, maxRank: 5,
+    effect: "MINING & CHOPPING XP", valuePerRank: 8, unit: "%", durationStartMs: 300_000,
+    prerequisiteAny: ["oreYield", "logYield"] },
+  offlineGatherSpeed: { id: "offlineGatherSpeed", title: "NIGHT SHIFT", icon: "☾", ranksPerBand: 5, maxRank: 5,
+    effect: "OFFLINE GATHER SPEED", valuePerRank: 6, unit: "%", durationStartMs: 300_000,
+    prerequisiteAny: ["oreYield", "logYield"] },
+  arrowYield: { id: "arrowYield", title: "FLETCHER'S QUIVER", icon: "➜", ranksPerBand: 5, maxRank: 5,
+    effect: "EXTRA ARROWS CRAFTED", valuePerRank: 10, unit: "%", durationStartMs: 310_000,
+    prerequisiteAny: ["gatherXp", "offlineGatherSpeed"] },
+  craftXp: { id: "craftXp", title: "CRAFTING STUDY", icon: "⚒", ranksPerBand: 5, maxRank: 5,
+    effect: "CRAFTING XP", valuePerRank: 10, unit: "%", durationStartMs: 310_000,
+    prerequisiteAny: ["gatherXp", "offlineGatherSpeed"] },
+  bossGold: { id: "bossGold", title: "BOSS BOUNTY", icon: "♛", ranksPerBand: 5, maxRank: 5,
+    effect: "BOSS GOLD", valuePerRank: 10, unit: "%", durationStartMs: 320_000,
+    prerequisiteAny: ["arrowYield", "craftXp"] },
+  sellValue: { id: "sellValue", title: "MERCHANT'S EYE", icon: "◈", ranksPerBand: 5, maxRank: 5,
+    effect: "NPC SELL GOLD", valuePerRank: 5, unit: "%", durationStartMs: 320_000,
+    prerequisiteAny: ["arrowYield", "craftXp"] },
+  masteryGain: { id: "masteryGain", title: "WEAPON MASTERY", icon: "✧", ranksPerBand: 5, maxRank: 5,
+    effect: "WEAPON MASTERY XP", valuePerRank: 10, unit: "%", durationStartMs: 340_000,
+    prerequisiteAny: ["bossGold", "sellValue"] },
+  soulGain: { id: "soulGain", title: "SOUL FOCUS", icon: "✸", ranksPerBand: 5, maxRank: 5,
+    effect: "SOUL XP", valuePerRank: 10, unit: "%", durationStartMs: 340_000,
+    prerequisiteAny: ["bossGold", "sellValue"] },
 };
 
 export function emptyRankTableRanks(): RankTableRanks {
@@ -243,12 +346,13 @@ export function researchIsAvailable(researchId: ResearchId, ranks: ResearchRanks
 export const RESEARCH_DURATION_CAP_MS = 72 * 60 * 60 * 1_000;
 
 /** Every research grows 40% per rank; deeper nodes start at longer server timers. */
-export function researchDurationMs(researchId: ResearchId, completedRanks: number, researchSpeedRank = 0) {
+export function researchDurationMs(researchId: ResearchId, completedRanks: number, researchSpeedRank = 0, extraSpeedBonus = 0) {
   const base = Math.min(
     RESEARCH_DURATION_CAP_MS,
     Math.round(RESEARCH_DEFINITIONS[researchId].durationStartMs * 1.4 ** Math.max(0, completedRanks)),
   );
-  return Math.max(1_000, Math.round(base / (1 + Math.min(5, normalizedResearchRank(researchSpeedRank)) * .01)));
+  const speed = Math.min(5, normalizedResearchRank(researchSpeedRank)) * .01 + Math.max(0, Number.isFinite(extraSpeedBonus) ? extraSpeedBonus : 0);
+  return Math.max(1_000, Math.round(base / (1 + speed)));
 }
 
 export function isResearchId(value: string): value is ResearchId {

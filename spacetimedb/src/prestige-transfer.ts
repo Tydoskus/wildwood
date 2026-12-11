@@ -31,11 +31,12 @@ export function mergeLinkedPrestige(ctx: any, guest: any, account: any) {
   const guestCards = ctx.db.playerPrestigeCardPerk?.identity.find(guest);
   const guestUtility = ctx.db.playerPrestigeUtilityPerk?.identity.find(guest);
   const guestQuest = ctx.db.playerPrestigeQuestPerk?.identity.find(guest);
-  if (!guestOriginal && !guestExpansion && !guestCards && !guestUtility && !guestQuest) return;
-  const guestPerks = { ...guestOriginal, ...guestExpansion, ...guestCards, ...guestUtility, ...guestQuest };
+  const guestBonus = ctx.db.playerPrestigeBonusPerk?.identity.find(guest);
+  if (!guestOriginal && !guestExpansion && !guestCards && !guestUtility && !guestQuest && !guestBonus) return;
+  const guestPerks = { ...guestOriginal, ...guestExpansion, ...guestCards, ...guestUtility, ...guestQuest, ...guestBonus };
   const accountPerks = { ...ctx.db.playerPrestigePerk.identity.find(account), ...ctx.db.playerPrestigeExpansionPerk.identity.find(account),
     ...ctx.db.playerPrestigeCardPerk?.identity.find(account), ...ctx.db.playerPrestigeUtilityPerk?.identity.find(account),
-    ...ctx.db.playerPrestigeQuestPerk?.identity.find(account) };
+    ...ctx.db.playerPrestigeQuestPerk?.identity.find(account), ...ctx.db.playerPrestigeBonusPerk?.identity.find(account) };
   const mergedPerks = {} as PrestigePerkRanks;
   let refundedPoints = 0;
   // Challenges merged first, so Reflect's cap reflects the wins of both saves.
@@ -51,6 +52,7 @@ export function mergeLinkedPrestige(ctx: any, guest: any, account: any) {
   if (guestCards) ctx.db.playerPrestigeCardPerk.identity.delete(guest);
   if (guestUtility) ctx.db.playerPrestigeUtilityPerk.identity.delete(guest);
   if (guestQuest) ctx.db.playerPrestigeQuestPerk.identity.delete(guest);
+  if (guestBonus) ctx.db.playerPrestigeBonusPerk.identity.delete(guest);
   if (refundedPoints) {
     const prestige = ctx.db.playerPrestige.identity.find(account);
     if (prestige) ctx.db.playerPrestige.identity.update({ ...prestige, perkPoints: prestige.perkPoints + refundedPoints });

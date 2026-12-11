@@ -9,6 +9,9 @@ import { luckInPlay } from "./luck-research";
 import { serverBoostRewardMultiplier } from "./server-boost-tables";
 import { guildHallBonusFor } from "./guild-hall-bonus";
 import type { GuildHallPart } from "../../shared/guild-hall";
+import { fortuneGoldBonusInPlay } from "./prestige";
+import { bossGoldMultiplierWithResearch } from "../../shared/utility-research";
+import { researchRankFor } from "./research-rank";
 
 /** Each player's gold (shared/gold.ts). Private; the player reads their own through my_gold. */
 export const playerGold = table({ name: "player_gold", public: true }, {
@@ -42,7 +45,8 @@ export function takeGold(ctx: Ctx, identity: Identity, amount: number | bigint) 
 /** What Treasure cards in the worn gear, Gold Luck (the gearLuck rank) and the guild's Great Table multiply the gold drop chance by. `cards` saves a reread. */
 export function goldChanceMultiplier(ctx: Ctx, identity: Identity, cards?: CardTotals, luck?: LuckRanks, table = guildHallBonusFor(ctx, identity, "table")) {
   const treasure = 1 + cardStatFactors(cards ?? activeCardTotalsFor(ctx, identity)).treasure;
-  return treasure * luckMultiplier("gearLuck", (luck ?? luckInPlay(ctx, identity)).gearLuck) * (1 + table);
+  const fortune = fortuneGoldBonusInPlay(ctx, identity);
+  return treasure * luckMultiplier("gearLuck", (luck ?? luckInPlay(ctx, identity)).gearLuck) * (1 + table + fortune);
 }
 
 /**
@@ -53,7 +57,8 @@ export function awardKillGold(ctx: Ctx, identity: Identity, kills: number, first
   read?: { luck: () => LuckRanks; serverBoost: () => number; hallBonus: (part: GuildHallPart) => number }, mapId = "") {
   const hall = (part: GuildHallPart) => read ? read.hallBonus(part) : guildHallBonusFor(ctx, identity, part);
   const chance = kills > 0 ? goldChanceMultiplier(ctx, identity, cards, read?.luck(), hall("table")) : 1;
-  const boss = firstBossClear ? rollBossGold(() => ctx.random()) + hall("trophies") : 0;
+  const bossMult = bossGoldMultiplierWithResearch(researchRankFor(ctx, identity, "bossGold"));
+  const boss = firstBossClear ? Math.round((rollBossGold(() => ctx.random()) + hall("trophies")) * bossMult) : 0;
   const gold = rollKillGold(kills, () => ctx.random(), chance, mapGoldFactor(mapId)) + boss;
   addGold(ctx, identity, gold * (read ? read.serverBoost() : serverBoostRewardMultiplier(ctx)));
 }

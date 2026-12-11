@@ -33,6 +33,12 @@ export const PRESTIGE_PERKS = {
     detail: "Prestiging keeps your stats, map unlocks, Endless stage, and location instead of resetting them." },
   questReduction: { title: "Quick Quests", perRank: .10,
     detail: "Reduces weekly quest kill requirements by 10% per rank (up to 50%). Max rank unlocks Auto Quests on the Quest Tracker." },
+  fortune: { title: "Fortune", perRank: .12,
+    detail: "Raises gold drop chance by 12% and extra ore, log, and fish chance by 5% per rank." },
+  tireless: { title: "Tireless", perRank: .10,
+    detail: "Raises offline gathering speed by 10% and extends your offline reward window by 1 hour per rank." },
+  scholar: { title: "Scholar", perRank: .06,
+    detail: "Raises Tech Research speed and Slot Upgrade speed by 6% per rank (up to 30%)." },
 } as const;
 
 /** The card slot perks stop at three ranks: four active cards of a type. */
@@ -122,6 +128,31 @@ export function prestigePerkValue(ranks: Partial<PrestigePerkRanks> | null | und
  * of the time. Used both by the client's own rolls and by the server's bound on
  * what a kill claim could plausibly contain.
  */
+/** Extra gather yield chance per rank of Fortune (ore, log, and fish). */
+export const PRESTIGE_FORTUNE_GATHER_PER_RANK = .05;
+/** Extra offline reward window seconds per rank of Tireless (+1 hour per rank). */
+export const PRESTIGE_TIRELESS_WINDOW_SECONDS_PER_RANK = 3_600;
+
+export function prestigeFortuneGoldBonus(ranks: Partial<PrestigePerkRanks> | null | undefined) {
+  return prestigePerkValue(ranks, "fortune");
+}
+
+export function prestigeFortuneGatherBonus(ranks: Partial<PrestigePerkRanks> | null | undefined) {
+  return prestigePerkRank(ranks, "fortune") * PRESTIGE_FORTUNE_GATHER_PER_RANK;
+}
+
+export function prestigeTirelessGatherSpeed(ranks: Partial<PrestigePerkRanks> | null | undefined) {
+  return prestigePerkValue(ranks, "tireless");
+}
+
+export function prestigeTirelessWindowSeconds(ranks: Partial<PrestigePerkRanks> | null | undefined) {
+  return prestigePerkRank(ranks, "tireless") * PRESTIGE_TIRELESS_WINDOW_SECONDS_PER_RANK;
+}
+
+export function prestigeScholarSpeedBonus(ranks: Partial<PrestigePerkRanks> | null | undefined) {
+  return prestigePerkValue(ranks, "scholar");
+}
+
 /**
  * What a perk is worth at a given rank, in the words the panel shows. Built
  * here so the numbers a player reads come from the same place combat uses.
@@ -148,6 +179,12 @@ export function prestigePerkEffectLabel(perk: PrestigePerkId, rank: number) {
       ? `-${chance} quest kills + Auto Quests`
       : `-${chance} quest kills`;
   }
+  if (perk === "fortune") return `+${chance} gold chance, +${percent(prestigeFortuneGatherBonus(ranks))} gather yield`;
+  if (perk === "tireless") {
+    const hours = prestigePerkRank(ranks, perk);
+    return `+${chance} offline gather speed, +${hours}h offline window`;
+  }
+  if (perk === "scholar") return `+${chance} research & slot upgrade speed`;
   return `${chance} chance to reflect a hit`;
 }
 

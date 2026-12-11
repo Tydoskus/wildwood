@@ -4,6 +4,7 @@ import { itemArtMarkup } from "../game/item-presentation";
 import { gameConfirm, type ConfirmPrompt } from "./confirm-dialog";
 import { gemSpendConfirmation } from "./gem-spend-confirmation";
 import { itemInspectionButtonLabel } from "./item-inspection-controller";
+import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
 
 type Result = { ok: boolean; error?: string } | undefined;
 
@@ -32,7 +33,7 @@ export function createOxShopController(deps: {
     + `<div class="quest-body"><p class="farm-map ox-shop-intro">Gear made of drifting galaxies. Cosmetic only: it changes how you look, not your stats.</p>`
     + `<p class="ox-shop-balance"></p><div class="quest-list ox-shop-list" role="list" aria-label="Galaxy pieces"></div></div>`
     + `<footer class="farm-footer"><div class="farm-actions"><button type="button" class="window-back-button">Back</button></div></footer>`;
-  document.body.append(dialog);
+  mountNonModalSheet(dialog);
   const list = dialog.querySelector<HTMLElement>(".ox-shop-list")!;
   const balance = dialog.querySelector<HTMLElement>(".ox-shop-balance")!;
   const back = dialog.querySelector<HTMLButtonElement>(".window-back-button")!;
@@ -71,15 +72,11 @@ export function createOxShopController(deps: {
     buying = true;
     try {
       const confirmation = gemSpendConfirmation(`buy ${name}`, OX_SHOP_GEM_PRICE, held);
-      // The shared prompt is an ordinary overlay, and a modal dialog makes the
-      // rest of the page inert, so the shop steps aside while it asks.
-      dialog.close();
       const agreed = await confirmGemSpend({
         ...confirmation,
         details: [{ label: "Look", value: "Yours to wear in Cosmetics" }, ...(confirmation.details ?? [])],
         confirmLabel: "Buy",
       });
-      if (!dialog.open && deps.inTown()) dialog.showModal();
       if (!agreed) return;
       const result = await deps.buy(itemId);
       if (result?.ok) deps.showMessage(`${name} Unlocked · Wear It From Cosmetics`, "#c9b8ff");
@@ -92,7 +89,7 @@ export function createOxShopController(deps: {
 
   function close() {
     if (!dialog.open) return false;
-    dialog.close();
+    closeNonModalDialog(dialog);
     deps.clearInput?.();
     return true;
   }
@@ -101,11 +98,12 @@ export function createOxShopController(deps: {
     if (!deps.inTown() || dialog.open) return;
     render();
     deps.clearInput?.();
-    dialog.showModal();
+    openNonModalDialog(dialog);
     back.focus();
   }
 
   back.addEventListener("click", close);
+  bindNonModalEscape(dialog, close);
   dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
   return { open, close, isOpen: () => dialog.open, render, destroy() { close(); dialog.remove(); } };
 }

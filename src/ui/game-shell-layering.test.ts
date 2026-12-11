@@ -25,11 +25,12 @@ describe("game shell window layering", () => {
     expect(css).toContain(".has-fullscreen-window #pickupLog");
   });
 
-  it("layers #offlineProgress above game windows and styles Cooking Fire as a non-modal fixed sheet", () => {
+  it("layers #offlineProgress above game windows and styles Town station sheets as non-modal fixed sheets", () => {
     const gameCss = readFileSync(resolve(process.cwd(), "public/assets/wildstat/game.css"), "utf8");
     const autoFarmCss = readFileSync(resolve(process.cwd(), "public/assets/wildstat/auto-farm.css"), "utf8");
     expect(gameCss).toMatch(/#offlineProgress\s*\{[^}]*z-index:\s*24/);
-    expect(autoFarmCss).toMatch(/\.farm-sheet\.cooking-fire,\s*\.farm-sheet\.cook-sub-sheet\s*\{[^}]*position:\s*fixed[^}]*z-index:\s*6[^}]*pointer-events:\s*auto/s);
-    expect(autoFarmCss).toContain(".has-fullscreen-window .farm-sheet.cooking-fire");
+    expect(autoFarmCss).toMatch(/\.non-modal-sheet\s*\{[^}]*position:\s*fixed[^}]*z-index:\s*6[^}]*pointer-events:\s*auto/s);
+    expect(autoFarmCss).toContain(".exchange-sheet.non-modal-sheet");
+    expect(autoFarmCss).toContain(".has-fullscreen-window .non-modal-sheet");
   });
 });

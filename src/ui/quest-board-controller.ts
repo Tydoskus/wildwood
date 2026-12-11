@@ -4,6 +4,7 @@ import { formatMultiplierChange } from "./number-format";
 import { ENEMY_TYPES, rewardStatLabel, type EnemyKind, type RewardType } from "../game/enemies";
 import { GUILD_QUEST_BONUS_PER_POINT, SOLO_QUEST_BONUS_PER_QUEST, WEEKLY_QUEST_COUNT, activeQuestIndices, applyQuestKills, effectiveQuestTarget, ownQuest, questDay, questTarget, questDone, questOpen, questWeek, questWeekEndsAtMs, type WeeklyQuest } from "../../shared/weekly-quests";
 import { prestigePerkValue, type PrestigePerkRanks } from "../../shared/prestige-perks";
+import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
 
 type QuestState = { day: number; quests: WeeklyQuest[]; bonus: number; guildPoints: number; guildName: string };
 type RankingRow = { guildId: string; guildName: string; points: number };
@@ -152,7 +153,7 @@ export function createQuestBoardController(deps: {
     + `<p class="quest-guild-hint"></p>`
     + `<div class="quest-tracker-setting"><span>Track quests on the HUD</span><button type="button" class="setting-toggle quest-tracker-switch"></button></div></div>`
     + `<footer class="farm-footer"><div class="farm-actions"><button type="button" class="window-back-button">Back</button></div></footer>`;
-  document.body.append(dialog);
+  mountNonModalSheet(dialog);
   const $ = <T extends HTMLElement>(selector: string) => dialog.querySelector<T>(selector)!;
   const reset = $(".quest-reset"), list = $(".quest-list"), week = $(".quest-week"), hint = $(".quest-guild-hint"), back = $<HTMLButtonElement>(".window-back-button");
   const trackerRow = $(".quest-tracker-setting"), trackerSwitch = $<HTMLButtonElement>(".quest-tracker-switch");
@@ -200,7 +201,7 @@ export function createQuestBoardController(deps: {
 
   function close() {
     if (!dialog.open) return false;
-    dialog.close();
+    closeNonModalDialog(dialog);
     window.clearInterval(ticker); ticker = 0;
     deps.clearInput?.();
     deps.pause(false);
@@ -216,12 +217,13 @@ export function createQuestBoardController(deps: {
     render(); paintTracker();
     deps.clearInput?.();
     deps.pause(true);
-    dialog.showModal();
+    openNonModalDialog(dialog);
     back.focus();
     ticker = window.setInterval(render, 1_000);
   }
 
   back.addEventListener("click", close);
+  bindNonModalEscape(dialog, close);
   dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
   return { open, close, isOpen: () => dialog.open, render, destroy() { close(); dialog.remove(); } };
 }

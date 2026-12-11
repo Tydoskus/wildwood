@@ -15,6 +15,7 @@ import { itemInspectionButtonLabel, type ItemInspectionAction } from "./item-ins
 import { oreIconSource } from "./ore-icon";
 import { autoNameColor } from "./player-identity";
 import { nameColorHex } from "../../shared/name-colors";
+import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
 
 type Side = "buy" | "sell";
 type ResourceCategory = "all" | "ores" | "logs" | "arrows" | "fish";
@@ -117,7 +118,7 @@ export function createExchangeController(deps: ExchangeDeps) {
     + `<div class="exchange-body"></div>`
     + `<footer class="exchange-foot"><button type="button" class="window-back-button">Back</button></footer>`;
   dialog.setAttribute("aria-label", EXCHANGE_NAME);
-  document.body.append(dialog);
+  mountNonModalSheet(dialog);
   const body = dialog.querySelector<HTMLElement>(".exchange-body")!;
   const back = dialog.querySelector<HTMLButtonElement>(".window-back-button")!;
   let screen: Screen = { kind: "slots" }, busy = false, rendered = "", query = "";
@@ -486,7 +487,7 @@ export function createExchangeController(deps: ExchangeDeps) {
 
   function close() {
     if (!dialog.open) return false;
-    dialog.close();
+    closeNonModalDialog(dialog);
     deps.follow(false);
     deps.clearInput?.();
     return true;
@@ -497,7 +498,7 @@ export function createExchangeController(deps: ExchangeDeps) {
     screen = view;
     render(true);
     deps.clearInput?.();
-    dialog.showModal();
+    openNonModalDialog(dialog);
     back.focus();
   }
   // Back steps out of a pick or an offer first, then closes.
@@ -506,6 +507,7 @@ export function createExchangeController(deps: ExchangeDeps) {
     else go(screen.kind === "offer" || screen.kind === "item" ? { kind: "pick", side: screen.kind === "item" || screen.draft.buy ? "buy" : "sell" } : { kind: "slots" });
   };
   back.addEventListener("click", stepBack);
+  bindNonModalEscape(dialog, stepBack);
   dialog.addEventListener("cancel", event => { event.preventDefault(); stepBack(); });
   return { open, close, isOpen: () => dialog.open, render: () => { if (dialog.open) render(); }, destroy() { close(); dialog.remove(); } };
 }

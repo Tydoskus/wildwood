@@ -2,6 +2,7 @@ import { SenderError } from "spacetimedb/server";
 import { Timestamp } from "spacetimedb";
 import { itemUpgradeDurationMs } from "../../shared/items";
 import { slotUpgradeDurationWithResearch } from "../../shared/utility-research";
+import { scholarSpeedBonusInPlay } from "./prestige";
 
 export const UPGRADE_BENCH_SLOT_ONE = 1;
 export const UPGRADE_BENCH_SLOT_TWO = 2;
@@ -64,6 +65,7 @@ export function thirdUpgradeSlotUnlockedFor(ctx: any, identity: any) {
 export function rebaseActiveItemUpgradeTimer(ctx: any, active: any, slot: number) {
   const duration = BigInt(slotUpgradeDurationWithResearch(
     itemUpgradeDurationMs(active.currentLevel), ctx.db.playerResearch.identity.find(active.identity)?.slotUpgradeSpeed ?? 0,
+    scholarSpeedBonusInPlay(ctx, active.identity),
   )) * 1_000n;
   const expectedFinish = active.startedAt.microsSinceUnixEpoch + duration;
   if (expectedFinish >= active.completesAt.microsSinceUnixEpoch) return active;

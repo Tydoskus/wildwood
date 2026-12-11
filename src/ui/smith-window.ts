@@ -12,6 +12,7 @@ import { craftDepsFor, createCraftSection, materialList, type CraftCoop, type Cr
 import { mountToolSection, toolDepsFor, type ToolSectionDeps } from "./tool-section";
 import { asDetail, renderStationGrid, stationPick, stationViewMarkup, type StationTile } from "./station-grid";
 import { createAutoRefine } from "./auto-refine";
+import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
 
 type Result = { ok: boolean; error?: string } | undefined;
 type RefineResult = { itemId: string; copyId: bigint; fromLevel: number; toLevel: number; succeeded: boolean };
@@ -94,7 +95,7 @@ export function createSmithController(deps: {
     + `</section></div>`
 
     + `<footer class="farm-footer"><div class="farm-actions"><button type="button" class="window-back-button">Back</button></div></footer>`;
-  document.body.append(dialog);
+  mountNonModalSheet(dialog);
   const viewPart = (view: SmithView, selector: string) => dialog.querySelector<HTMLElement>(`[data-view="${view}"] ${selector}`)!;
   const focus = viewPart("refine", ".station-detail");
   focus.classList.add("smith-focus");
@@ -312,7 +313,7 @@ export function createSmithController(deps: {
   function close() {
     auto.stop();
     if (!dialog.open) return false;
-    dialog.close();
+    closeNonModalDialog(dialog);
     deps.clearInput?.();
     return true;
   }
@@ -324,12 +325,13 @@ export function createSmithController(deps: {
     crafts?.reset();
     render();
     deps.clearInput?.();
-    dialog.showModal();
+    openNonModalDialog(dialog);
     render();
     back.focus();
   }
 
   back.addEventListener("click", close);
+  bindNonModalEscape(dialog, close);
   dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
   dialog.addEventListener("close", () => auto.stop());
   const visibility = () => { if (document.hidden) auto.stop(); };

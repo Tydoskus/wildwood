@@ -457,3 +457,22 @@ it("Quick Quests costs 1 point per rank up to 5 (50% off), settles active quests
   quests = JSON.parse(f.db.playerDailyQuest.identity.find(f.ctx.sender).questsJson);
   expect(quests[0].progress).toBe(100);
 });
+
+it("Fortune, Tireless, and Scholar spend, persist in player_prestige_bonus_perk, cap at 5, and respec cleanly", () => {
+  const f = farmer();
+  f.seed("playerPrestige", { identity: f.ctx.sender, level: 20, perkPoints: 16, peakPower: 0, prestigedAt: f.ctx.timestamp });
+
+  for (let i = 0; i < 5; i++) f.run(server.spendPrestigePerkPoint, { perk: "fortune" });
+  for (let i = 0; i < 5; i++) f.run(server.spendPrestigePerkPoint, { perk: "tireless" });
+  for (let i = 0; i < 5; i++) f.run(server.spendPrestigePerkPoint, { perk: "scholar" });
+
+  expect(prestigeRow(f).perkPoints).toBe(1);
+  expect(f.db.playerPrestigeBonusPerk.identity.find(f.ctx.sender)).toMatchObject({ fortune: 5, tireless: 5, scholar: 5 });
+  expect(() => f.run(server.spendPrestigePerkPoint, { perk: "fortune" })).toThrow("highest rank");
+  expect(() => f.run(server.spendPrestigePerkPoint, { perk: "tireless" })).toThrow("highest rank");
+  expect(() => f.run(server.spendPrestigePerkPoint, { perk: "scholar" })).toThrow("highest rank");
+
+  f.run(server.respecPrestigePerks, {});
+  expect(prestigeRow(f).perkPoints).toBe(16);
+  expect(f.db.playerPrestigeBonusPerk.identity.find(f.ctx.sender)).toBeFalsy();
+});

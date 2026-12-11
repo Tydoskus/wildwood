@@ -3,6 +3,7 @@ import {
 } from "../../../../shared/mining";
 import { REFINE_ORES, type OreId } from "../../../../shared/refine";
 import { gatherRespawnMs } from "../../../../shared/gather-respawn";
+import { miningSpeedBonusWithResearch } from "../../../../shared/utility-research";
 import { inTownHills, TOWN_FEET_OFFSET } from "../../../../shared/town";
 import { ATTACK_ANIMATION_SECONDS, ATTACK_WINDUP_SECONDS } from "../../attack-timeline";
 import type { PlayerState } from "../types";
@@ -33,7 +34,7 @@ export type MiningSource = {
   /** A running Server Boost's 2x, which doubles what a break gives. */
   serverBoostMultiplier?: () => number;
   /** The player's research: Resource Respawn shortens how long rocks and trees take to grow back (shared/gather-respawn.ts). */
-  research?: () => { resourceRespawn?: number };
+  research?: () => { resourceRespawn?: number; miningSpeed?: number };
 };
 
 /** "+2 More Starshards": what a report gave beyond what the breaks showed. */
@@ -228,7 +229,8 @@ export function createMiningRuntime(deps: {
       if (!room) { stop(); miningScene.blocked = "bag"; say(bagFullForOres(needed), "#ff9b91", rock.id); return; }
     }
     const pickaxe = source.toolLevel?.("pickaxe") ?? 0;
-    const seconds = miningBreakSeconds(rock, source.mining?.() ?? 0, source.activeCardStats?.().miningSpeed ?? 0, pickaxe), hits = miningHits(seconds);
+    const miningSpeed = (source.activeCardStats?.().miningSpeed ?? 0) + miningSpeedBonusWithResearch(source.research?.().miningSpeed ?? 0);
+    const seconds = miningBreakSeconds(rock, source.mining?.() ?? 0, miningSpeed, pickaxe), hits = miningHits(seconds);
     miningScene.target = rock.id;
     miningScene.toolLevel = pickaxe;
     miningScene.pickaxeOut = true;

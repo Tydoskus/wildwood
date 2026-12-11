@@ -48,6 +48,7 @@ export type TechTreeControllerElements = {
 
 export type TechTreeControllerHooks = {
   researchRanks: () => ResearchRanks;
+  scholarSpeedBonus?: () => number;
   activeResearch: () => ActiveResearch | null;
   startResearch: (researchId: ResearchId) => Promise<ResearchResult>;
   gemBalance: () => bigint;
@@ -327,7 +328,7 @@ export function createTechTreeController(elements: TechTreeControllerElements, h
     const progress = techProgress(selected, ranks);
     const selectedActive = current?.researchId === selected.researchId &&
       current.targetRank > selected.startRank && current.targetRank <= selected.endRank;
-    const duration = researchDurationMs(selected.researchId, progress.rank, ranks.researchSpeed);
+    const duration = researchDurationMs(selected.researchId, progress.rank, ranks.researchSpeed, hooks.scholarSpeedBonus?.() ?? 0);
     const selectedPaused = progress.isCurrent ? pausedFor(selected.researchId) : null;
     const pausedRemaining = selectedPaused ? Math.min(duration, selectedPaused.remainingMs) : 0;
     const canStart = !current && progress.isCurrent && researchIsAvailable(selected.researchId, ranks);

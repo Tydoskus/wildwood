@@ -9,6 +9,8 @@ import { FISH, type Fish, type FishId } from "../../shared/fishing";
 import type { OreCounts } from "../../shared/ore-bag";
 import { toolEffectText } from "../../shared/tools";
 import { cookingScene } from "../game/runtime/town/cooking-scene";
+import { cookingTimeFactorWithResearch } from "../../shared/utility-research";
+import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
 import { oreIconSource } from "./ore-icon";
 
 const COOK_ALL_KEY = "wildstat:cooking-all:v1";
@@ -26,22 +28,11 @@ function dishLabel(recipe: CookingRecipe) {
   return recipe.fish === 1 ? "Roast Fish" : recipe.name;
 }
 
-function openDialog(el: HTMLDialogElement) {
-  if (el.open) return;
-  if (typeof el.show === "function") el.show();
-  else el.open = true;
-}
-
-function closeDialog(el: HTMLDialogElement) {
-  if (!el.open) return;
-  if (typeof el.close === "function") el.close();
-  else el.open = false;
-}
-
 export function createCookingFire(deps: {
   ores: () => OreCounts;
   xp: () => bigint;
   skillet?: () => number;
+  cookingSpeedRank?: () => number;
   finished?: (message: string) => void;
   levelUp?: (message: string) => void;
   cook: (fish: FishId, recipe: string, begin: boolean) => Promise<{ ok: boolean; error?: string } | undefined>;
@@ -108,9 +99,7 @@ export function createCookingFire(deps: {
     + '</div>'
     + '<form method="dialog" class="farm-footer"><div class="farm-actions"><button class="window-back-button cook-sub-back">Back</button></div></form>';
 
-  // Mount inside #hud when present so toolbar, large chat, and all body-level overlays
-  // (including #offlineProgress, Profile, Inventory, Settings, and Guilds) layer cleanly above it.
-  (document.getElementById("hud") ?? document.body).append(dialog, recipesDialog, skillDialog);
+  mountNonModalSheet(dialog, recipesDialog, skillDialog);
 
   const openRecipesBtn = dialog.querySelector<HTMLButtonElement>(".cook-open-recipes")!;
   const openSkillBtn = dialog.querySelector<HTMLButtonElement>(".cook-open-skill")!;
@@ -234,7 +223,7 @@ export function createCookingFire(deps: {
       btn.onclick = () => {
         selectedDishId = option.id;
         writeStore(COOK_DISH_KEY, option.id);
-        closeDialog(recipesDialog);
+        closeNonModalDialog(recipesDialog);
         render();
       };
       dishList.append(btn);
@@ -362,8 +351,8 @@ export function createCookingFire(deps: {
 
   async function cook(initialFish: Fish, recipe: CookingRecipe, opts: { batch: boolean; allKinds: boolean }) {
     if (busy || !dialog.open) return;
-    closeDialog(recipesDialog);
-    closeDialog(skillDialog);
+    closeNonModalDialog(recipesDialog);
+    closeNonModalDialog(skillDialog);
     const id = ++session;
     const current = () => dialog.open && id === session;
     busy = true;
@@ -400,7 +389,8 @@ export function createCookingFire(deps: {
         const start = await deps.cook(activeFish.id, recipe.id, true);
         if (!current()) return;
         if (!start?.ok) throw new Error(start?.error ?? "Not connected");
-        const duration = recipe.seconds * 1000, finish = performance.now() + duration;
+        const duration = Math.round(recipe.seconds * 1000 * cookingTimeFactorWithResearch(deps.cookingSpeedRank?.() ?? 0));
+        const finish = performance.now() + duration;
         while (current()) {
           const left = Math.max(0, finish - performance.now());
           setCastProgress(1 - left / duration);
@@ -476,27 +466,27 @@ export function createCookingFire(deps: {
   }
   function stop() { session++; busy = false; cookingScene.active = false; }
   function close() {
-    closeDialog(recipesDialog);
-    closeDialog(skillDialog);
+    closeNonModalDialog(recipesDialog);
+    closeNonModalDialog(skillDialog);
     stop();
-    closeDialog(dialog);
+    closeNonModalDialog(dialog);
   }
 
-  openRecipesBtn.addEventListener("click", () => { if (!busy) { closeDialog(skillDialog); openDialog(recipesDialog); } });
-  openSkillBtn.addEventListener("click", () => { if (!busy) { closeDialog(recipesDialog); openDialog(skillDialog); } });
-  recipesDialog.querySelector(".cook-sub-back")!.addEventListener("click", event => { event.preventDefault(); closeDialog(recipesDialog); });
-  skillDialog.querySelector(".cook-sub-back")!.addEventListener("click", event => { event.preventDefault(); closeDialog(skillDialog); });
-  recipesDialog.addEventListener("keydown", event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeDialog(recipesDialog); } });
-  skillDialog.addEventListener("keydown", event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeDialog(skillDialog); } });
-  dialog.addEventListener("keydown", event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); } });
+  openRecipesBtn.addEventListener("click", () => { if (!busy) openNonModalDialog(recipesDialog, { keepOpen: [dialog] }); });
+  openSkillBtn.addEventListener("click", () => { if (!busy) openNonModalDialog(skillDialog, { keepOpen: [dialog] }); });
+  recipesDialog.querySelector(".cook-sub-back")!.addEventListener("click", event => { event.preventDefault(); closeNonModalDialog(recipesDialog); });
+  skillDialog.querySelector(".cook-sub-back")!.addEventListener("click", event => { event.preventDefault(); closeNonModalDialog(skillDialog); });
+  bindNonModalEscape(recipesDialog, () => closeNonModalDialog(recipesDialog));
+  bindNonModalEscape(skillDialog, () => closeNonModalDialog(skillDialog));
+  bindNonModalEscape(dialog, close);
   modeOne.addEventListener("click", () => setBatch(false));
   modeAll.addEventListener("click", () => setBatch(true));
   dialog.querySelector(".cook-stop")!.addEventListener("click", () => { stop(); status.textContent = "Cooking stopped"; render(); });
   dialog.querySelector(".cook-back")!.addEventListener("click", event => { event.preventDefault(); close(); });
   dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
-  dialog.addEventListener("close", () => { if (!dialog.open) { closeDialog(recipesDialog); closeDialog(skillDialog); stop(); } });
+  dialog.addEventListener("close", () => { if (!dialog.open) { closeNonModalDialog(recipesDialog); closeNonModalDialog(skillDialog); stop(); } });
   return {
-    open() { if (!dialog.open) { status.textContent = ""; render(); openDialog(dialog); } },
+    open() { if (!dialog.open) { status.textContent = ""; render(); openNonModalDialog(dialog); } },
     refresh() { if (dialog.open && !busy && signature(deps.ores(), deps.xp(), deps.skillet?.() ?? 0) !== snapshot) render(); },
     hasFish: () => held().length > 0, close, isOpen: () => dialog.open,
   };

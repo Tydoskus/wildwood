@@ -1,4 +1,5 @@
 import { COOK_FIRES, FIRE_REACH } from "../../../shared/cooking";
+import { prestigeScholarSpeedBonus } from "../../../shared/prestige-perks";
 import { TOWN_FEET_OFFSET } from "../../../shared/town";
 import { createCookingFire } from "../../ui/cooking-fire";
 import { createStationLatch, STATION_REARM_DISTANCE } from "../../ui/station-reach";
@@ -13,7 +14,7 @@ import { createOxShopRuntime } from "../../ui/ox-shop-controller";
 import { createSlotUpgradesController } from "../../ui/slot-upgrades-controller";
 import { closeStationsOutOfReach } from "../../ui/station-reach";
 import {
-  TOWN_ARMOR_SELLER_POSITION, TOWN_CARD_SELLER_POSITION, TOWN_CARD_SELLER_SERVER_REACH, TOWN_EXCHANGE_POSITION, TOWN_EXCHANGE_SERVER_REACH, TOWN_GEAR_SELLER_SERVER_REACH, TOWN_SMITH_POSITION,
+  TOWN_ARMOR_SELLER_POSITION, TOWN_CARD_SELLER_POSITION, TOWN_CARD_SELLER_SERVER_REACH, TOWN_EXCHANGE_POSITION, TOWN_EXCHANGE_SERVER_REACH, TOWN_GEAR_SELLER_SERVER_REACH, TOWN_OX_POSITION, TOWN_OX_REACH, TOWN_QUEST_BOARD_POSITION, TOWN_SCHOOL_POSITIONS, TOWN_SCHOOL_SERVER_REACH, TOWN_SMITH_POSITION,
   TOWN_SMITH_SERVER_REACH, TOWN_WEAPON_SELLER_POSITION, TOWN_DOORS, TOWN_RESEARCH_POSITION, townRoomAt,
   TOWN_ARRIVAL, inTownGrove, inTownHills,
 } from "../../../shared/town";
@@ -40,7 +41,7 @@ export type TownRuntimeDeps = {
   renderInventory: () => void;
   showMessage: (text: string, color?: string) => void;
   techTree: { open: () => void; close: () => void };
-  quests: { board: { open: () => void; close: () => void }; refreshAtHome: () => void };
+  quests: { board: { open: () => void; close: () => void; isOpen: () => boolean }; refreshAtHome: () => void };
   /** Closes every window that competes with Slot Upgrades before it opens. */
   beforeUpgradesOpen: () => void;
   onUpgradeFinished: Parameters<typeof createSlotUpgradesController>[1]["onUpgradeFinished"];
@@ -90,6 +91,7 @@ export function createTownRuntimes(deps: TownRuntimeDeps) {
     ores: () => client()?.ores?.() ?? {},
     xp: () => client()?.craftSkills?.().cooking ?? 0n,
     skillet: () => client()?.toolLevel?.("skillet") ?? 0,
+    cookingSpeedRank: () => client()?.research?.()?.cookingSpeed ?? 0,
     cook: async (fish, recipe, begin) => {
       client()?.syncMovementState?.(player.x, player.y, 0, 0, "keyboard", true);
       return client()?.cookFish?.(fish, recipe, begin);
@@ -148,6 +150,7 @@ export function createTownRuntimes(deps: TownRuntimeDeps) {
     refineLevel: itemId => coop.client?.itemRefine?.(itemId) ?? 0,
     slotTier: slot => coop.client?.slotUpgradeTier?.(slot) ?? 0,
     slotUpgradeSpeedRank: () => coop.client?.research?.()?.slotUpgradeSpeed ?? 0,
+    scholarSpeedBonus: () => prestigeScholarSpeedBonus(coop.client?.prestigePerks?.()),
     equippedIn: slot => slot === "HAND" ? (inventory.equippedRightHand || inventory.equippedLeftHand)
       : slot === "HEAD" ? inventory.equippedHead : inventory.equippedChest,
     storage: localStorage,
@@ -204,6 +207,9 @@ export function createTownRuntimes(deps: TownRuntimeDeps) {
         [smith, TOWN_SMITH_POSITION, TOWN_SMITH_SERVER_REACH],
         [cardSeller, TOWN_CARD_SELLER_POSITION, TOWN_CARD_SELLER_SERVER_REACH],
         [exchange, TOWN_EXCHANGE_POSITION, TOWN_EXCHANGE_SERVER_REACH],
+        [oxShop, TOWN_OX_POSITION, TOWN_OX_REACH + 30],
+        [schools, TOWN_SCHOOL_POSITIONS[schools.school()], TOWN_SCHOOL_SERVER_REACH],
+        [deps.quests.board, { x: TOWN_QUEST_BOARD_POSITION.x, y: TOWN_QUEST_BOARD_POSITION.y - 30 + TOWN_FEET_OFFSET }, 85],
         [gearSellers.sellers.weapons, TOWN_WEAPON_SELLER_POSITION, TOWN_GEAR_SELLER_SERVER_REACH],
         [gearSellers.sellers.armor, TOWN_ARMOR_SELLER_POSITION, TOWN_GEAR_SELLER_SERVER_REACH],
       ]);

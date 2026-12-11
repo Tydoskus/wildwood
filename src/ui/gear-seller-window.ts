@@ -17,6 +17,7 @@ import {
   gearComparison, schoolLines, wornInSlot, type WornLoadout,
 } from "./smith-buy-plan";
 import { asDetail, renderStationGrid, stationPick, stationViewMarkup, type StationTile } from "./station-grid";
+import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
 
 type Result = { ok: boolean; error?: string } | undefined;
 /** One copy of a piece in the bag: copy id 0 is the first copy, the one a slot holds. */
@@ -101,7 +102,7 @@ export function createGearSellerController(seller: GearSeller, deps: GearSellerD
     + stationViewMarkup("buy", "Gear to buy")
     + stationViewMarkup("sell", "Gear to sell")
     + `</div><footer class="farm-footer"><div class="farm-actions"><button type="button" class="window-back-button">Back</button></div></footer>`;
-  document.body.append(dialog);
+  mountNonModalSheet(dialog);
   const back = dialog.querySelector<HTMLButtonElement>(".window-back-button")!;
   const viewBar = dialog.querySelector<HTMLElement>(".smith-views")!;
   const viewPart = (view: SellerView, selector: string) => dialog.querySelector<HTMLElement>(`[data-view="${view}"] ${selector}`)!;
@@ -318,7 +319,7 @@ export function createGearSellerController(seller: GearSeller, deps: GearSellerD
 
   function close() {
     if (!dialog.open) return false;
-    dialog.close();
+    closeNonModalDialog(dialog);
     deps.clearInput?.();
     return true;
   }
@@ -332,11 +333,12 @@ export function createGearSellerController(seller: GearSeller, deps: GearSellerD
     rendered = "";
     render();
     deps.clearInput?.();
-    dialog.showModal();
+    openNonModalDialog(dialog);
     back.focus();
   }
 
   back.addEventListener("click", close);
+  bindNonModalEscape(dialog, close);
   dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
   return {
     open, close, isOpen: () => dialog.open, render, destroy() { close(); dialog.remove(); },

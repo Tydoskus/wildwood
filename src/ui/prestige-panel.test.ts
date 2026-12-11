@@ -134,7 +134,7 @@ describe("prestige panel", () => {
     const none = setup({ unlocked: true, row: { level: 1, perkPoints: 0, peakPower: 0 }, perks: { keenEdge: 2 } });
     none.controller.open();
     const rows = () => [...none.pick("perks").querySelectorAll(".prestige-perk")] as any[];
-    expect(rows()).toHaveLength(14);
+    expect(rows()).toHaveLength(17);
     const keepRow = rows().find((row: any) => row.dataset.perk === "keepProgress");
     expect(keepRow.querySelector(".prestige-perk-title").textContent).toBe("Keep Stats & Maps");
     expect(keepRow.querySelector(".prestige-perk-rank").textContent).toBe("0/1");

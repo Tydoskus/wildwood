@@ -1,5 +1,6 @@
 import { GUILD_HALL_BONUSES, GUILD_HALL_PARTS, GUILD_HALL_TABLE_SEATS, guildHallUpgradeCost, type GuildHallLevels, type GuildHallPart } from "../../shared/guild-hall";
 import { createGuildEmblem } from "../game/guild-emblems";
+import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
 
 export type GuildHallWindowState = {
   /** Null without a guild. */
@@ -34,7 +35,7 @@ export function createGuildHallWindow(deps: {
     + `<footer class="farm-footer"><p class="farm-selection" aria-live="polite" hidden></p>`
     + `<div class="farm-actions"><button type="button" class="window-back-button">Back</button>`
     + `<button type="button" class="farm-start guild-hall-enter">Enter Hall</button></div></footer>`;
-  document.body.append(dialog);
+  mountNonModalSheet(dialog);
   const crest = dialog.querySelector<HTMLDivElement>(".guild-hall-crest")!;
   const fund = dialog.querySelector<HTMLElement>(".guild-hall-fund")!;
   const body = dialog.querySelector<HTMLDivElement>(".soul-body")!;
@@ -123,7 +124,7 @@ export function createGuildHallWindow(deps: {
 
   function close() {
     if (!dialog.open) return false;
-    dialog.close();
+    closeNonModalDialog(dialog);
     deps.clearInput?.();
     deps.pause(false);
     return true;
@@ -134,7 +135,7 @@ export function createGuildHallWindow(deps: {
     render();
     deps.clearInput?.();
     deps.pause(true);
-    if (!dialog.open) dialog.showModal();
+    openNonModalDialog(dialog);
     (enter.hidden || enter.disabled ? back : enter).focus();
     void deps.refresh?.().then(() => { if (dialog.open) render(); }, () => {});
   }
@@ -149,6 +150,7 @@ export function createGuildHallWindow(deps: {
 
   back.addEventListener("click", close);
   enter.addEventListener("click", () => { void go(); });
+  bindNonModalEscape(dialog, close);
   dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
   return { open, close, isOpen: () => dialog.open, refresh: () => { if (dialog.open) render(); } };
 }

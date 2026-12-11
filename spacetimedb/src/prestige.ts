@@ -8,7 +8,7 @@ import { SenderError } from "spacetimedb/server";
 import { researchStatRewardMultiplier } from "../../shared/research";
 import { playerPowerForStats } from "../../shared/player-power";
 import { PRESTIGE_CAP_HINT, PRESTIGE_PERK_POINTS_PER_LEVEL, prestigeCapped, prestigeCampaignTarget, prestigeCampaignComplete, prestigeEndlessRequirement, prestigeStatMultiplier, prestigeUnlocked } from "../../shared/prestige";
-import { PRESTIGE_PERK_IDS, isPrestigePerkId, playerAttackCap, prestigePerkCost, prestigePerkMaxRank, prestigePerkPointsSpent, prestigePerkRank, prestigePerkValue, type PrestigePerkRanks } from "../../shared/prestige-perks";
+import { PRESTIGE_PERK_IDS, isPrestigePerkId, playerAttackCap, prestigeFortuneGatherBonus, prestigeFortuneGoldBonus, prestigePerkCost, prestigePerkMaxRank, prestigePerkPointsSpent, prestigePerkRank, prestigePerkValue, prestigeScholarSpeedBonus, prestigeTirelessGatherSpeed, prestigeTirelessWindowSeconds, type PrestigePerkRanks } from "../../shared/prestige-perks";
 import { readPlayerProgress } from "./wide-stats";
 import { activeCardTotalsFor } from "./active-cards";
 import { cardStatFactors, cardStatGainFactor, type CardTotals } from "../../shared/card-effects";
@@ -75,6 +75,31 @@ export function questReductionInPlay(ctx: any, identity: any, read?: BonusRows) 
   return prestigePerkValue(prestigePerkRanks(ctx, identity, read), "questReduction");
 }
 
+/** Active Fortune bonus to gold drop chance (0 to +0.60). */
+export function fortuneGoldBonusInPlay(ctx: any, identity: any, read?: BonusRows) {
+  return prestigeFortuneGoldBonus(prestigePerkRanks(ctx, identity, read));
+}
+
+/** Active Fortune bonus to extra ore, log, and fish chance (0 to +0.25). */
+export function fortuneGatherBonusInPlay(ctx: any, identity: any, read?: BonusRows) {
+  return prestigeFortuneGatherBonus(prestigePerkRanks(ctx, identity, read));
+}
+
+/** Active Tireless bonus to offline gathering speed (0 to +0.50). */
+export function tirelessGatherSpeedInPlay(ctx: any, identity: any, read?: BonusRows) {
+  return prestigeTirelessGatherSpeed(prestigePerkRanks(ctx, identity, read));
+}
+
+/** Active Tireless bonus to offline reward window in seconds (0 to +18,000s / +5h). */
+export function tirelessWindowSecondsInPlay(ctx: any, identity: any, read?: BonusRows) {
+  return prestigeTirelessWindowSeconds(prestigePerkRanks(ctx, identity, read));
+}
+
+/** Active Scholar bonus to Tech Research and Slot Upgrade speed (0 to +0.30). */
+export function scholarSpeedBonusInPlay(ctx: any, identity: any, read?: BonusRows) {
+  return prestigeScholarSpeedBonus(prestigePerkRanks(ctx, identity, read));
+}
+
 /**
  * The attack speed cap in play (playerAttackCap): Reflect Only's wins and Quick Draw, each unless switched off
  * (bonus-toggles.ts). An Aggro run keeps both, though it plays without every other prestige bonus.
@@ -95,11 +120,13 @@ export function storedPrestigePerkRanks(ctx: any, identity: any): PrestigePerkRa
   const cards = ctx.db.playerPrestigeCardPerk?.identity.find(identity);
   const utility = ctx.db.playerPrestigeUtilityPerk?.identity.find(identity);
   const quest = ctx.db.playerPrestigeQuestPerk?.identity.find(identity);
+  const bonus = ctx.db.playerPrestigeBonusPerk?.identity.find(identity);
   return { keenEdge: row?.keenEdge ?? 0, doubleStrike: row?.doubleStrike ?? 0, splitShot: row?.splitShot ?? 0, riposte: row?.riposte ?? 0,
     bossSlayer: expansion?.bossSlayer ?? 0, secondWind: expansion?.secondWind ?? 0, longShot: expansion?.longShot ?? 0, fleetFoot: expansion?.fleetFoot ?? 0,
     quickDraw: expansion?.quickDraw ?? 0,
     weaponCards: cards?.weaponCards ?? 0, helmetCards: cards?.helmetCards ?? 0, armorCards: cards?.armorCards ?? 0,
-    keepProgress: utility?.keepProgress ?? 0, questReduction: quest?.questReduction ?? 0 };
+    keepProgress: utility?.keepProgress ?? 0, questReduction: quest?.questReduction ?? 0,
+    fortune: bonus?.fortune ?? 0, tireless: bonus?.tireless ?? 0, scholar: bonus?.scholar ?? 0 };
 }
 
 /** Preserve the original public row's wire shape; expansion ranks live beside it. */
@@ -127,6 +154,13 @@ export function writePrestigePerkRanks(ctx: any, identity: any, ranks: PrestigeP
     if (!quest.questReduction) { if (questRow) ctx.db.playerPrestigeQuestPerk.identity.delete(identity); }
     else if (questRow) ctx.db.playerPrestigeQuestPerk.identity.update(quest);
     else ctx.db.playerPrestigeQuestPerk.insert(quest);
+  }
+  if (ctx.db.playerPrestigeBonusPerk) {
+    const bonus = { identity, fortune: ranks.fortune ?? 0, tireless: ranks.tireless ?? 0, scholar: ranks.scholar ?? 0 };
+    const bonusRow = ctx.db.playerPrestigeBonusPerk.identity.find(identity);
+    if (!bonus.fortune && !bonus.tireless && !bonus.scholar) { if (bonusRow) ctx.db.playerPrestigeBonusPerk.identity.delete(identity); }
+    else if (bonusRow) ctx.db.playerPrestigeBonusPerk.identity.update(bonus);
+    else ctx.db.playerPrestigeBonusPerk.insert(bonus);
   }
 }
 

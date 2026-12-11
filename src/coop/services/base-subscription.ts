@@ -78,6 +78,7 @@ export type BaseSubscriptionHandlers = {
   prestigeCardPerk: On<"playerPrestigeCardPerk">; removePrestigeCardPerk: (row: Pick<TableRow<"playerPrestigeCardPerk">, "identity">) => void;
   prestigeUtilityPerk: On<"playerPrestigeUtilityPerk">; removePrestigeUtilityPerk: (row: Pick<TableRow<"playerPrestigeUtilityPerk">, "identity">) => void;
   prestigeQuestPerk: On<"playerPrestigeQuestPerk">; removePrestigeQuestPerk: (row: Pick<TableRow<"playerPrestigeQuestPerk">, "identity">) => void;
+  prestigeBonusPerk: On<"playerPrestigeBonusPerk">; removePrestigeBonusPerk: (row: Pick<TableRow<"playerPrestigeBonusPerk">, "identity">) => void;
   bonusToggle: On<"playerBonusToggle">; removeBonusToggle: (row: Pick<TableRow<"playerBonusToggle">, "identity">) => void;
   removePrestigePerk: On<"playerPrestigePerk">;
   itemUpgrade: On<"playerItemUpgrade">;
@@ -152,6 +153,7 @@ type BaseSubscriptionHandlerSources = {
     upsertPrestigeCardPerk: BaseSubscriptionHandlers["prestigeCardPerk"]; removePrestigeCardPerk: BaseSubscriptionHandlers["removePrestigeCardPerk"];
     upsertPrestigeUtilityPerk: BaseSubscriptionHandlers["prestigeUtilityPerk"]; removePrestigeUtilityPerk: BaseSubscriptionHandlers["removePrestigeUtilityPerk"];
     upsertPrestigeQuestPerk: BaseSubscriptionHandlers["prestigeQuestPerk"]; removePrestigeQuestPerk: BaseSubscriptionHandlers["removePrestigeQuestPerk"];
+    upsertPrestigeBonusPerk: BaseSubscriptionHandlers["prestigeBonusPerk"]; removePrestigeBonusPerk: BaseSubscriptionHandlers["removePrestigeBonusPerk"];
     upsertBonusToggle: BaseSubscriptionHandlers["bonusToggle"]; removeBonusToggle: BaseSubscriptionHandlers["removeBonusToggle"];
     removePrestigePerk: BaseSubscriptionHandlers["removePrestigePerk"];
     upsertItemUpgrade: BaseSubscriptionHandlers["itemUpgrade"];
@@ -272,6 +274,7 @@ export function createBaseSubscriptionHandlers(sources: BaseSubscriptionHandlerS
     prestigeCardPerk: progression.upsertPrestigeCardPerk, removePrestigeCardPerk: progression.removePrestigeCardPerk,
     prestigeUtilityPerk: progression.upsertPrestigeUtilityPerk, removePrestigeUtilityPerk: progression.removePrestigeUtilityPerk,
     prestigeQuestPerk: progression.upsertPrestigeQuestPerk, removePrestigeQuestPerk: progression.removePrestigeQuestPerk,
+    prestigeBonusPerk: progression.upsertPrestigeBonusPerk, removePrestigeBonusPerk: progression.removePrestigeBonusPerk,
     bonusToggle: progression.upsertBonusToggle, removeBonusToggle: progression.removeBonusToggle,
     removePrestigePerk: progression.removePrestigePerk,
     itemUpgrade: progression.upsertItemUpgrade,
@@ -453,6 +456,9 @@ export function startBaseSubscription(dependencies: BaseSubscriptionDependencies
   connection.db.playerPrestigeQuestPerk.onInsert((_ctx, row) => { if (shouldHandle()) handlers.prestigeQuestPerk(row); });
   connection.db.playerPrestigeQuestPerk.onUpdate((_ctx, _old, row) => { if (shouldHandle()) handlers.prestigeQuestPerk(row); });
   connection.db.playerPrestigeQuestPerk.onDelete((_ctx, row) => { if (shouldHandle()) handlers.removePrestigeQuestPerk(row); });
+  connection.db.playerPrestigeBonusPerk.onInsert((_ctx, row) => { if (shouldHandle()) handlers.prestigeBonusPerk(row); });
+  connection.db.playerPrestigeBonusPerk.onUpdate((_ctx, _old, row) => { if (shouldHandle()) handlers.prestigeBonusPerk(row); });
+  connection.db.playerPrestigeBonusPerk.onDelete((_ctx, row) => { if (shouldHandle()) handlers.removePrestigeBonusPerk(row); });
   connection.db.playerBonusToggle.onInsert((_ctx, row) => { if (shouldHandle()) handlers.bonusToggle(row); });
   connection.db.playerBonusToggle.onUpdate((_ctx, _old, row) => { if (shouldHandle()) handlers.bonusToggle(row); });
   connection.db.playerBonusToggle.onDelete((_ctx, row) => { if (shouldHandle()) handlers.removeBonusToggle(row); });
@@ -563,6 +569,7 @@ export function startBaseSubscription(dependencies: BaseSubscriptionDependencies
       tables.playerPrestigeCardPerk.where(row => row.identity.eq(dependencies.identity)),
       tables.playerPrestigeUtilityPerk.where(row => row.identity.eq(dependencies.identity)),
       tables.playerPrestigeQuestPerk.where(row => row.identity.eq(dependencies.identity)),
+      tables.playerPrestigeBonusPerk.where(row => row.identity.eq(dependencies.identity)),
       tables.playerBonusToggle.where(row => row.identity.eq(dependencies.identity)),
       tables.playerPrestigePerk.where((prestigePerk) => prestigePerk.identity.eq(dependencies.identity)),
       // Prestige asks for a number of cleared Endless stages, and the window
@@ -629,6 +636,8 @@ export function startBaseSubscription(dependencies: BaseSubscriptionDependencies
         if (![...connection.db.playerPrestigeUtilityPerk.iter()].some(row => row.identity.toHexString() === dependencies.identity.toHexString())) handlers.removePrestigeUtilityPerk({ identity: dependencies.identity });
         for (const row of connection.db.playerPrestigeQuestPerk.iter()) handlers.prestigeQuestPerk(row);
         if (![...connection.db.playerPrestigeQuestPerk.iter()].some(row => row.identity.toHexString() === dependencies.identity.toHexString())) handlers.removePrestigeQuestPerk({ identity: dependencies.identity });
+        for (const row of connection.db.playerPrestigeBonusPerk.iter()) handlers.prestigeBonusPerk(row);
+        if (![...connection.db.playerPrestigeBonusPerk.iter()].some(row => row.identity.toHexString() === dependencies.identity.toHexString())) handlers.removePrestigeBonusPerk({ identity: dependencies.identity });
         for (const row of connection.db.playerBonusToggle.iter()) handlers.bonusToggle(row);
         if (![...connection.db.playerBonusToggle.iter()].some(row => row.identity.toHexString() === dependencies.identity.toHexString())) handlers.removeBonusToggle({ identity: dependencies.identity });
         for (const row of connection.db.playerItemUpgrade.iter()) handlers.itemUpgrade(row);

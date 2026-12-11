@@ -201,6 +201,7 @@ export const ERASURE_TARGETS: readonly ErasureTarget[] = [
   { table: "playerPrestigeCardPerk", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "playerPrestigeUtilityPerk", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "playerPrestigeQuestPerk", columns: ["identity"], pk: "identity", mode: "key" },
+  { table: "playerPrestigeBonusPerk", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "playerBonusToggle", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "playerNameColor", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "playerPrestigeChallenge", columns: ["identity"], pk: "identity", mode: "key" },

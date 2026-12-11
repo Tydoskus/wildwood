@@ -2,6 +2,7 @@ import { MAP_IDS, MAP_DISPLAY_NAMES } from "../../shared/rules";
 import { CAMPAIGN_UNLOCK_FIELDS, type CampaignAccess } from "../../shared/equipment-access";
 import { isProceduralMap, proceduralMapId, proceduralMapNumber } from "../../shared/procedural-maps";
 import type { MapId } from "../game/world";
+import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
 
 /** Each campaign map's boss, in MAP_IDS order. Beating one opens the next map. */
 export const CAMPAIGN_BOSSES = ["the Dragon", "the Desert Spider", "Frostclaw", "Magmalisk", "Gloomroot", "Tidewyrm", "Koi Shogun",
@@ -66,7 +67,7 @@ export function createTravelController(deps: {
     + `<footer class="farm-footer"><p class="farm-selection" aria-live="polite" hidden></p>`
     + `<div class="farm-actions"><button type="button" class="window-back-button">Back</button>`
     + `<button type="button" class="farm-start travel-go" disabled>Travel</button></div></footer>`;
-  document.body.append(dialog);
+  mountNonModalSheet(dialog);
   const list = dialog.querySelector<HTMLDivElement>(".farm-choices")!;
   const status = dialog.querySelector<HTMLElement>(".farm-selection")!;
   const go = dialog.querySelector<HTMLButtonElement>(".travel-go")!;
@@ -154,7 +155,7 @@ export function createTravelController(deps: {
 
   function close() {
     if (!dialog.open) return false;
-    dialog.close();
+    closeNonModalDialog(dialog);
     deps.clearInput?.();
     deps.pause(false);
     return true;
@@ -166,7 +167,7 @@ export function createTravelController(deps: {
     setStatus(message);
     deps.clearInput?.();
     deps.pause(true);
-    if (!dialog.open) dialog.showModal();
+    openNonModalDialog(dialog);
     const current = list.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
     current?.scrollIntoView?.({ block: "nearest" });
     (current ?? back).focus();
@@ -184,6 +185,7 @@ export function createTravelController(deps: {
 
   back.addEventListener("click", close);
   go.addEventListener("click", () => { void travel(); });
+  bindNonModalEscape(dialog, close);
   dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
   return { open, close, isOpen: () => dialog.open, prefer: (mapId: MapId | null) => { preferred = mapId; }, destroy() { close(); dialog.remove(); } };
 }

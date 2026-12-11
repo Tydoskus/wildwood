@@ -1068,6 +1068,12 @@
       "guildTag:string",
       "showDevTag:bool"
     ],
+    "player_prestige_bonus_perk": [
+      "identity:identity",
+      "fortune:u32",
+      "tireless:u32",
+      "scholar:u32"
+    ],
     "player_prestige_card_perk": [
       "identity:identity",
       "weaponCards:u32",

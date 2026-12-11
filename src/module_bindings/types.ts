@@ -2309,6 +2309,14 @@ export const PlayerPrestige = __t.object("PlayerPrestige", {
 });
 export type PlayerPrestige = __Infer<typeof PlayerPrestige>;
 
+export const PlayerPrestigeBonusPerk = __t.object("PlayerPrestigeBonusPerk", {
+  identity: __t.identity(),
+  fortune: __t.u32(),
+  tireless: __t.u32(),
+  scholar: __t.u32(),
+});
+export type PlayerPrestigeBonusPerk = __Infer<typeof PlayerPrestigeBonusPerk>;
+
 export const PlayerPrestigeCardPerk = __t.object("PlayerPrestigeCardPerk", {
   identity: __t.identity(),
   weaponCards: __t.u32(),

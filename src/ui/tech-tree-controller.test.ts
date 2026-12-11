@@ -48,7 +48,13 @@ it("opens Power and Utility from separate nodes and returns to the chooser", asy
   expect(element("categories").hidden).toBe(false);
   click('[data-research-tree="utility"]');
   expect(element("viewport").hidden).toBe(false);
-  expect(map.querySelectorAll("[data-tech-node]")).toHaveLength(17);
+  expect(map.querySelectorAll("[data-tech-node]")).toHaveLength(37);
+  click('[data-tech-node="tech-utility-fishingSpeed"]');
+  expect(element("content").textContent).toContain("FISH BITE WAIT");
+  expect(element("content").textContent).toContain("-5% PER RANK");
+  click('[data-tech-node="tech-utility-soulGain"]');
+  expect(element("content").textContent).toContain("SOUL XP");
+  expect(element("content").textContent).toContain("+10% PER RANK");
   click('[data-tech-node="tech-utility-resourceRespawn"]');
   expect(element("content").textContent).toContain("ROCK AND TREE RESPAWN");
   expect(element("content").textContent).toContain("-5% PER RANK");

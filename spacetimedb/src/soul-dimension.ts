@@ -8,6 +8,9 @@ import { bonusOffFor } from "./bonus-toggles";
 import { soulInPlayFor } from "../../shared/bonus-toggles";
 import { attackCapInPlay, type BonusRows } from "./prestige";
 import { cleanRating } from "../../shared/stat-rating";
+import { soulGainBonusWithResearch } from "../../shared/utility-research";
+import { withBonusShare } from "./guild-hall-bonus";
+import { researchRankFor } from "./research-rank";
 import {
   addSoulKills, addSoulXp, cleanSoulLevel, cleanSoulStats, isSoulMap, mergeSoulLevels, soulDimensionAccess, soulRewardMultiplier, soulStatsUnlocked, soulTier,
   SOUL_STAT_ORDER, SOUL_REWARD_KILL_TYPES, SOUL_XP_PER_KILL, type RewardKillCounts, type SoulStatId, type SoulStats,
@@ -157,7 +160,9 @@ export function noteEnemyDefeats(ctx: any, mapId: string, rewards: readonly { ty
   if (!counted) return;
   const next = { identity: ctx.sender, ...soul, kills };
   if (row) ctx.db.playerSoulStats.identity.update(next); else ctx.db.playerSoulStats.insert(next);
-  const after = addSoulXp(level, Number(counted) * SOUL_XP_PER_KILL);
+  const soulXpBonus = soulGainBonusWithResearch(researchRankFor(ctx, ctx.sender, "soulGain"));
+  const soulXp = withBonusShare(Number(counted) * SOUL_XP_PER_KILL, soulXpBonus, () => ctx.random());
+  const after = addSoulXp(level, soulXp);
   if (levelRow && after.level === level.level && after.xp === level.xp) return;
   const nextLevel = { identity: ctx.sender, level: after.level, xp: BigInt(after.xp) };
   if (levelRow) ctx.db.playerSoulLevel.identity.update(nextLevel); else ctx.db.playerSoulLevel.insert(nextLevel);

@@ -1,4 +1,5 @@
 import { fishingTimeFactor } from "../../../../shared/fishing-treasures";
+import { fishingTimeFactorWithResearch } from "../../../../shared/utility-research";
 import {
   FISH, FISHING_REACH, GUILD_POND_REACH, GUILD_POND_SPOT, fishOpenAt, fishingCatchSeconds, fishingLevel, fishingSpotsAt,
   type Fish, type FishId,
@@ -21,6 +22,7 @@ export type FishingSource = {
   catchFish?: (spot: number, site: number) => Promise<{ ok: boolean; error?: string }>;
   setOnFishCaught?: (callback: ((fish: Fish) => void) | null) => void;
   serverNowMs?: () => number;
+  research?: () => { fishingSpeed?: number };
   syncMovementState?: (x: number, y: number, vx: number, vy: number, inputKind?: "keyboard", force?: boolean) => void;
 };
 
@@ -204,7 +206,8 @@ export function createFishingRuntime(deps: {
       if (fishingScene.splash === 0) fishingScene.castAge += dt;
       const bonus = spot.spot === GUILD_POND_SPOT ? pondBonus() : 0;
       const duration = fishingCatchSeconds(source.fishingExperience?.() ?? 0, rod)
-        * fishingTimeFactor(deps.equipment?.equippedHead, deps.equipment?.equippedChest) / (1 + bonus);
+        * fishingTimeFactor(deps.equipment?.equippedHead, deps.equipment?.equippedChest)
+        * fishingTimeFactorWithResearch(source.research?.().fishingSpeed ?? 0) / (1 + bonus);
       if (!waiting) elapsed += dt;
       fishingScene.bite = waiting ? 1 : Math.max(0, 1 - (duration - elapsed) / 1.45);
       if (!waiting && elapsed >= duration) cast(source, spot);

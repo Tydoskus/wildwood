@@ -21,6 +21,7 @@ import { researchInPlay } from "./bonus-toggles";
 import { awardOfflineGold } from "./gold";
 import { clearOfflineGatherChoice, collectOfflineGathering, storeOfflineGatherChoice } from "./offline-gathering";
 import { guildHallBonusFor } from "./guild-hall-bonus";
+import { tirelessWindowSecondsInPlay } from "./prestige";
 import type { OfflineActivity } from "../../shared/offline-gathering";
 
 export const offlineProgressTables = {
@@ -204,9 +205,11 @@ export type OfflineGrantPorts = {
 
 const NO_GAINS = { damage: 0, health: 0, armor: 0, regen: 0, attackSpeed: 0 };
 
-/** How long time away can run: the Offline Time research's window and the guild hall's Hearth on top. */
+/** How long time away can run: the Offline Time research's window, the guild hall's Hearth, and Tireless prestige perk on top. */
 const offlineWindowFor = (ctx: any, identity: any) =>
-  offlineWindowSecondsWithResearch(ctx.db.playerResearch.identity.find(identity)?.offlineWindow ?? 0) + guildHallBonusFor(ctx, identity, "hearth");
+  offlineWindowSecondsWithResearch(ctx.db.playerResearch.identity.find(identity)?.offlineWindow ?? 0)
+  + guildHallBonusFor(ctx, identity, "hearth")
+  + tirelessWindowSecondsInPlay(ctx, identity);
 
 /**
  * The fight an absence from `awaySinceMicros` to `nowMicros` earns. Offline farming is weapon farming, so a Reflect
