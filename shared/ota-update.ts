@@ -39,3 +39,14 @@ export function validateOtaManifest(value: unknown, expected: {
   }
   return m;
 }
+
+/** Stable diagnostic fields shared by the native bridge and game, including older shells. */
+export type OtaHealth = {
+  build?: number;
+  checkedAt?: number;
+  target?: string;
+  rollbackId?: string;
+  retryAt?: number;
+  outcome?: 'starting' | 'current' | 'pending' | 'rollback' | 'missing' | 'incompatible' | 'blocked'
+    | 'network' | 'signature' | 'stale' | 'download' | 'activation' | 'bridge';
+};

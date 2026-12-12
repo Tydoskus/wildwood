@@ -1,3 +1,4 @@
+import { readAndroidAdoption } from "./android-adoption";
 import { table, t } from "spacetimedb/server";
 
 export const UTC_DAY_MICROS = 86_400_000_000n;
@@ -280,6 +281,6 @@ export function readAnalyticsDashboard(ctx: any, fromDayKey: string, toDayKey: s
   return JSON.stringify({
     fromDayKey, toDayKey, timezone: "UTC", days: dashboardDays, retention,
     conversion: { total: Object.values(conversionsByDay).reduce((sum, count) => sum + count, 0), byDay: conversionsByDay },
-    milestones, activity,
+    milestones, activity, android: readAndroidAdoption(ctx),
   });
 }

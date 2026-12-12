@@ -2,7 +2,8 @@ import { generateKeyPairSync, sign, verify } from 'node:crypto';
 import { readFile, writeFile, mkdir, stat, appendFile } from 'node:fs/promises';
 import { resolve, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { androidVersionCode } from '../version-code.mjs';
+import { recordAndroidBaseline } from './android-baseline.mjs';
+import { androidRange } from './android-health.mjs';
 import { root, mobile, stateDir, committedBaselines, NATIVE_DIRS, NATIVE_FILES, json, writeJson, digest, compatibility, assertCompatible, signed, readSigned, readBaselines, compatibleRange, newestCompatibleRange, nativeFiles, signingKey, directoryDigest } from './common.mjs';
 const [command, ...args] = process.argv.slice(2);
 const flag = name => { const i = args.indexOf(`--${name}`); if (i < 0 || !args[i + 1] || args[i + 1].startsWith('--')) throw new Error(`Missing --${name}`); return args[i + 1]; };
@@ -120,25 +121,28 @@ try {
     await writeJson(configPath, config);
     console.log('Created signing key in ignored local-data/ota. Back it up securely; only the public key is shipped.');
   } else if (command === 'baseline') {
-    const p = platform(), staged = await json(resolve(mobile, 'www/ota-build.json'));
-    // The app's game must be the game's version, as the store build's own check requires; Android's build
-    // number defaults to that version's code, the one build.gradle gives the bundle.
-    const gameVersion = (await json(resolve(root, 'public/version.json'))).version;
-    if (staged.version !== gameVersion) throw new Error(`The staged app holds game ${staged.version} but the game is ${gameVersion}. Run npm --prefix mobile run build first.`);
-    const build = !args.includes('--build') && p === 'android' ? androidVersionCode(gameVersion) : buildNumber();
-    assertCompatible(staged, await compatibility());
-    if (staged.testPurchasesEnabled) throw new Error('Test-purchase bundles cannot be native baselines.');
-    const config = await json(resolve(mobile, 'capacitor.config.json'));
-    if (config.plugins?.LiveUpdate?.publicKey !== (await json(resolve(mobile, 'ota/public-key.json'))).pem) throw new Error('Native public key mismatch.');
+    const p = platform();
     if (!args.includes('--allow-uncommitted')) assertNativeCommitted(await nativeFiles());
-    const { testPurchasesEnabled: _, ...description } = staged;
-    const baseline = { ...description, platform: p, build };
-    // The committed copy is what CI reads; the local copy keeps older tooling working.
-    for (const path of [resolve(committedBaselines, `${p}-${build}.json`), resolve(stateDir, 'baselines', `${p}-${build}.json`)]) {
-      try { const previous = await json(path); assertCompatible(previous, staged); } catch (e) { if (e.code !== 'ENOENT') throw e; }
-      await writeJson(path, baseline);
+    if (p === 'android') {
+      await recordAndroidBaseline(resolve(optionalFlag('aab') ?? resolve(mobile, 'android/app/build/outputs/bundle/release/app-release.aab')),
+        args.includes('--build') ? buildNumber() : undefined);
+    } else {
+      const staged = await json(resolve(mobile, 'www/ota-build.json'));
+      const gameVersion = (await json(resolve(root, 'public/version.json'))).version;
+      if (staged.version !== gameVersion) throw new Error(`The staged app holds game ${staged.version} but the game is ${gameVersion}. Run npm --prefix mobile run build first.`);
+      const build = buildNumber();
+      assertCompatible(staged, await compatibility());
+      if (staged.testPurchasesEnabled) throw new Error('Test-purchase bundles cannot be native baselines.');
+      const config = await json(resolve(mobile, 'capacitor.config.json'));
+      if (config.plugins?.LiveUpdate?.publicKey !== (await json(resolve(mobile, 'ota/public-key.json'))).pem) throw new Error('Native public key mismatch.');
+      const { testPurchasesEnabled: _, ...description } = staged;
+      const baseline = { ...description, platform: p, build };
+      for (const path of [resolve(committedBaselines, `${p}-${build}.json`), resolve(stateDir, 'baselines', `${p}-${build}.json`)]) {
+        try { const previous = await json(path); assertCompatible(previous, staged); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+        await writeJson(path, baseline);
+      }
+      console.log(`Recorded ${p} build ${build}. This must describe the native binary you actually distribute.\nCommit ${relative(root, resolve(committedBaselines, `${p}-${build}.json`))} with this store release so CI can publish updates to it.`);
     }
-    console.log(`Recorded ${p} build ${build}. This must describe the native binary you actually distribute.\nCommit ${relative(root, resolve(committedBaselines, `${p}-${build}.json`))} with this store release so CI can publish updates to it.`);
   } else if (command === 'package') {
     const p = platform(), build = buildNumber(), id = flag('id');
     if (!validId(id)) throw new Error('Invalid bundle ID.');
@@ -161,12 +165,29 @@ try {
     if (url.protocol !== 'https:' || url.username || url.password || url.hash) throw new Error('Use a public HTTPS artifact URL.');
     // Verify uploaded bytes before publishing any announcement. Never trust a local filename alone.
     await assertHosted(url.href, meta);
+    // A push with only a developer announcement would also run automatic
+    // production publishing. Hold the verified live feed until promotion.
+    if (meta.platform === 'android' && !await exists(feedPath('production', 'android'))) {
+      const { checkAnnouncement } = await import('./watch.mjs');
+      const live = await download('https://wildstatmmo.com/ota/production-android.json?t=' + Date.now());
+      if (!live) throw new Error('No production feed to hold during staging.');
+      const pin = JSON.parse(live);
+      const range = await androidRange(meta);
+      checkAnnouncement(pin, { staged: meta, range, pin });
+      await writeJson(feedPath('production', 'android'), pin);
+      console.log('Include the production pin and developer feed together in this commit.');
+    }
     await writeFeed('developer', meta.platform, meta, { ...meta.bundle, url: url.href });
     console.log('Publish this file through the normal web deployment to activate it.');
   } else if (command === 'promote') {
     if (!args.includes('--tested-on-device')) throw new Error('Test startup, login, combat, saves, and rollback on device first; then use --tested-on-device.');
     const p = platform(), id = flag('id'), dev = await readSigned(feedPath('developer', p));
     if (!dev.bundle || dev.bundle.id !== id) throw new Error('Only the exact bundle currently on the developer channel can be promoted.');
+    if (p === 'android') {
+      const range = await androidRange(await compatibility(resolve(root, 'public/version.json')));
+      if (dev.minBuild !== range.minBuild || dev.maxBuild !== range.maxBuild) throw new Error('Developer feed no longer matches Android coverage.');
+      await assertHosted(dev.bundle.url, dev);
+    }
     await writeFeed('production', p, dev, dev.bundle);
     console.log('Committing this file pins production to it: automatic publishing skips production while public/ota/production-' + p + '.json exists.');
   } else if (command === 'rollback') {
@@ -183,19 +204,25 @@ try {
     }
     console.log('Publish this file through the normal web deployment to activate it.');
   } else if (command === 'publish') {
-    // The automatic path CI runs on every push to main. Each "skip" exits 0 so
-    // the web deploy is never held up by the app update.
+    // The web deploy is independent. An unexpected missed OTA must fail its own job.
     const p = platform(), channel = 'production', out = resolve(flag('out'));
     const repo = optionalFlag('repo') ?? process.env.GITHUB_REPOSITORY;
     if (!repo || !validRepo(repo)) throw new Error('Use --repo owner/repository.');
-    if (await exists(feedPath(channel, p))) { notice(`public/ota/${channel}-${p}.json is committed, so the ${channel} feed is pinned to it. Skipping; delete that file to resume automatic updates.`); process.exit(0); }
-    if (!process.env.OTA_SIGNING_PRIVATE_KEY?.trim() && !await exists(resolve(stateDir, 'signing-private.pem'))) { notice('No OTA signing key (secret OTA_SIGNING_PRIVATE_KEY). Skipping.'); process.exit(0); }
+    if (await exists(feedPath(channel, p))) {
+      await readSigned(feedPath(channel, p));
+      notice(`Production is pinned by public/ota/${channel}-${p}.json. Remove the pin to resume automatic updates.`);
+      process.exit(0);
+    }
+    if (!process.env.OTA_SIGNING_PRIVATE_KEY?.trim() && !await exists(resolve(stateDir, 'signing-private.pem'))) throw new Error('Missing OTA_SIGNING_PRIVATE_KEY.');
     const staged = { ...await json(resolve(mobile, 'www/ota-build.json')), platform: p };
-    assertCompatible(staged, await compatibility());
+    const current = await compatibility(resolve(root, 'public/version.json'));
+    assertCompatible(staged, current);
+    if (staged.version !== current.version || staged.protocol !== current.protocol) throw new Error('Outdated staged game or protocol.');
     if (staged.testPurchasesEnabled) throw new Error('Never distribute test-purchase bundles over OTA.');
     // CI reads only committed baselines; local-only ones are never trusted here.
-    const range = newestCompatibleRange(await readBaselines(p, { includeLocal: process.env.GITHUB_ACTIONS !== 'true' }), staged);
-    if (!range) { notice(`No committed ${p} baseline in mobile/ota/baselines matches this native code (fingerprint ${staged.nativeFingerprint.slice(0, 12)}). Skipping until the next store release commits one.`); process.exit(0); }
+    const baselines = await readBaselines(p, { includeLocal: false });
+    const range = p === 'android' ? await androidRange(staged, baselines) : newestCompatibleRange(baselines, staged);
+    if (!range) throw new Error('No compatible committed baseline. A store release is required.');
     assertPublicRepo(repo);
     // Same web files, same bundle ID: a push that changes nothing in the app
     // republishes the same bundle, so phones do not download it again.
@@ -214,6 +241,6 @@ try {
     if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `published=yes\nbundle=${manifest.bundle.id}\n`);
     console.log(`Android builds ${range.minBuild}–${range.maxBuild} get ${manifest.bundle.id} on their next launch after this deploy.`);
   } else {
-    console.log('OTA commands: keygen | baseline --platform ios|android --build N | package --platform P --build N --id ID | upload --artifact DIR --repo OWNER/REPO | stage --artifact DIR --url HTTPS | promote --platform P --id ID --tested-on-device | rollback --platform P --channel C (--installed --build N | --announcement FILE) | publish --platform P --out FILE [--repo OWNER/REPO]');
+    console.log('OTA commands: keygen | baseline --platform ios --build N | baseline --platform android [--aab PATH] | package --platform P --build N --id ID | upload --artifact DIR --repo OWNER/REPO | stage --artifact DIR --url HTTPS | promote --platform P --id ID --tested-on-device | rollback --platform P --channel C (--installed --build N | --announcement FILE) | publish --platform P --out FILE [--repo OWNER/REPO]');
   }
 } catch (error) { console.error(error.message); process.exitCode = 1; }

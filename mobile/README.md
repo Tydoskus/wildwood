@@ -68,6 +68,9 @@ npm --prefix mobile run android
 
 Native releases bundle a complete fallback game. Signed OTA updates apply at the next cold launch: on Android, every push to main can publish one automatically once it is switched on, and developer-channel testing stays available by hand. Native code/dependency and save-format changes still need a regular app release; protocol bumps do not.
 
+See [Android OTA releases](ota/baselines/README.md) for signed build records,
+release checks, developer trials, Discord notifications and adoption reports.
+
 ## Scope and verification
 
 `mobile/scripts/build.mjs` runs the existing checked web build, copies `dist/`

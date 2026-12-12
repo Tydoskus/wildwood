@@ -1,5 +1,5 @@
 import { nativeUpdates, type NativeUpdateState } from "./native-updates";
-import { recordConnectionDiagnostic, connectionDiagnosticsActive } from "../coop/services/connection-diagnostic-runtime";
+import { recordCarriedConnectionDiagnostic, connectionDiagnosticsActive } from "../coop/services/connection-diagnostic-runtime";
 
 /** The installed app's own files, not a downloaded update. */
 const INSTALLED = "Installed app";
@@ -12,7 +12,13 @@ export function updateWaiting(state: Pick<NativeUpdateState, "channel" | "pendin
 }
 
 /** One line for the server: what the phone runs, what waits, and what the updater last said. */
-export function updateReport(state: Pick<NativeUpdateState, "channel" | "current" | "pending" | "message">) {
+export function updateReport(state: NativeUpdateState, launch = "") {
+  if (state.build && state.outcome) {
+    // Compact enough for the 240-character private diagnostic field. Use a
+    // per-launch nonce to distinguish repeated reports from separate boots.
+    const id = (value?: string | null) => value && value !== INSTALLED ? value.slice(0, 44) : "-";
+    return `ota1 ${state.channel} ${state.build} ${state.outcome} ${state.checkedAt ?? 0} ${launch || "-"} ${id(state.current)} ${id(state.pending)} ${id(state.target)} ${id(state.rollbackId)}`;
+  }
   return `current=${state.current} pending=${state.pending ?? "none"} channel=${state.channel} message=${state.message}`.slice(0, 240);
 }
 
@@ -25,6 +31,7 @@ export function installAppUpdateNotice(doc: Document = document) {
   const markerHost = doc as unknown as Record<symbol, unknown>;
   if (markerHost[INSTALLED_KEY]) return;
   markerHost[INSTALLED_KEY] = true;
+  const launch = Math.random().toString(36).slice(2, 12);
   let banner: HTMLElement | null = null, dismissed = "", reported = "";
   function render() {
     const state = nativeUpdates()?.snapshot();
@@ -61,10 +68,10 @@ export function installAppUpdateNotice(doc: Document = document) {
   }
   function report(state: NativeUpdateState | undefined) {
     if (!state || state.busy || !connectionDiagnosticsActive()) return;
-    const line = updateReport(state);
+    const line = updateReport(state, launch);
     if (line === reported) return;
     reported = line;
-    recordConnectionDiagnostic("app-update", { detail: line });
+    recordCarriedConnectionDiagnostic("app-update", { detail: line });
   }
   const view = doc.defaultView;
   view?.addEventListener("wildstat:ota-available", render);

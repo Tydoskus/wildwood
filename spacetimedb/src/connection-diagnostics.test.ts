@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { crystalFixture, server } from "../../tests/helpers/crystal-hollows-fixture";
+import { readAndroidAdoption } from "./android-adoption";
 import { cleanupConnectionDiagnostics } from "./connection-diagnostics";
 vi.mock("spacetimedb/server", () => import("../../tests/helpers/spacetime-module"));
 const sample = { eventId: "diagnostic-0001", kind: "socket-close", occurredAtMs: 10000, clientVersion: "0.685", mapId: "samurai_garden", detail: "closed" };
@@ -32,4 +33,15 @@ describe("private connection diagnostics", () => {
     cleanupConnectionDiagnostics(f.ctx);
     expect(f.db.connectionDiagnostic.count()).toBe(0n); expect(f.db.connectionDiagnosticRate.count()).toBe(0n);
   });
+});
+
+it("reports only private Android update counts to developer analytics", () => {
+  const f = crystalFixture();
+  const event = { ...sample, kind: "app-update", platform: "native-android", detail: "ota1 production 9220030 pending 10000 launch - bundle bundle -" };
+  f.run(server.recordConnectionDiagnostic, { payload: JSON.stringify([event,
+    { ...event, eventId: "diagnostic-0002", platform: "web-android", occurredAtMs: 10001, detail: "other" }]) });
+  const result = readAndroidAdoption(f.ctx);
+  expect(result.groups).toHaveLength(1);
+  expect(result.groups[0]).toMatchObject({ build: 9220030, version: "0.685", pending: 1, current: 0 });
+  expect(JSON.stringify(result)).not.toContain(f.ctx.sender.toHexString());
 });

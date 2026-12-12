@@ -899,7 +899,7 @@
 .cards-slot.is-waiting { opacity: .55; }
 .cards-slot.is-locked { border-style: solid; border-color: rgba(255,255,255,.08); background: #0f0f0f; opacity: .7; cursor: default; }
 .cards-slot-art { width: 24px; height: 30px; background: center / cover no-repeat; border-radius: 4px; }
-.cards-slot-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cards-slot-label { width: 100%; min-width: 0; text-align: center; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
 .cards-lock-note { margin: 0; color: #b3b3b3; font: 800 13px/16px var(--font-rounded); }
 /* A zone opens and closes from its header; open, a row per card with its odds. */
 .cards-zones { display: grid; gap: 6px; }
@@ -940,8 +940,12 @@
 .cards-section-head strong { color: #fff; font: 900 15px/18px var(--font-rounded); }
 .cards-section-head span { color: #b3b3b3; font: 800 13px/16px var(--font-rounded); }
 .cards-equip .cards-slot-row { gap: 8px; }
-.cards-equip .cards-slot { aspect-ratio: 3 / 4; min-height: 0; gap: 4px; padding: 6px 4px; border-radius: 10px; font-size: 13px; }
-.cards-equip .cards-slot-art { width: 72%; height: auto; aspect-ratio: 4 / 5; border-radius: 6px; }
+.cards-equip .cards-slot { width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); aspect-ratio: 3 / 4; min-height: 0; margin: 0; gap: 3px; padding: 4px 2px; border-radius: 8px; font-size: clamp(10px, 3.2cqi, 13px); line-height: 1.2; }
+@container (max-width: 330px) {
+  .cards-equip .cards-slot-row { gap: 4px; }
+  .cards-equip .cards-slot { padding-inline: 1px; letter-spacing: -.02em; }
+}
+.cards-equip .cards-slot-art { width: 72%; height: 100%; min-height: 0; background-size: contain; border-radius: 6px; }
 .cards-equip .cards-slot.is-empty::before { content: "+"; color: #d0d0d0; font: 900 26px/1 var(--font-rounded); }
 .cards-equip .cards-slot.is-empty { grid-template-rows: auto auto; align-content: center; }
 .cards-equip .cards-slot.is-locked { grid-template-rows: auto; align-content: center; }
@@ -959,7 +963,7 @@
 .cards-equip-head.is-boss strong { color: #f2c14e; }
 .cards-equip-head span { color: #b3b3b3; font: 800 13px/16px var(--font-rounded); }
 .cards-equip-effects { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.cards-equip-effects li { padding: 5px 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: #1d1d1d; color: #fff; font: 800 14px/17px var(--font-rounded); }
+.cards-equip-effects li { max-width: 100%; overflow-wrap: anywhere; padding: 5px 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; background: #1d1d1d; color: #fff; font: 800 14px/17px var(--font-rounded); }
 .cards-equip-effects .is-cost { color: #ff9b91; border-color: rgba(255,155,145,.35); }
 .cards-equip-actions { display: flex; gap: 8px; }
 .cards-equip-button { flex: 1 1 0; min-height: 44px; margin: 0; border: 1px solid rgba(255,255,255,.7); border-radius: 10px; background: #fff; color: #111; font: 900 15px/1 var(--font-rounded); }
@@ -971,11 +975,12 @@
 .item-inspection-card-note { margin: 0; color: #b3b3b3; font: 800 13px/17px var(--font-rounded); }
 .inventory-item.is-card.is-unfound { border-color: rgba(255,255,255,.08); opacity: .78; }
 .inventory-item.is-card.is-unfound > .item-tier-label { color: var(--inventory-muted, #b9bdb9); }
-/* A card tile is card-shaped: its enemy's name (up to two lines) over the portrait, the count in the corner. */
-.inventory-items > .inventory-item.is-card { aspect-ratio: 3 / 4; grid-template-rows: 24px minmax(0, 1fr); gap: 1px; padding: 3px 3px 4px; }
+/* Keep room for long names when the inventory would otherwise squeeze in another column. */
+.cards-tab .inventory-items { grid-template-columns: repeat(auto-fill, minmax(min(80px, 100%), 1fr)); }
+.inventory-items > .inventory-item.is-card { aspect-ratio: 3 / 4; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(26px, auto) minmax(0, 1fr); gap: 1px; padding: 3px 3px 4px; }
 .inventory-item.is-card.is-elite { border-color: rgba(180,140,255,.45); }
 .inventory-item.is-card.is-boss { border-color: rgba(242,193,78,.55); }
-.inventory-item.is-card > .item-tier-label { position: static; display: flex; align-items: center; justify-content: center; width: 100%; height: 24px; overflow: hidden; transform: none; font-size: 10px; line-height: 11px; text-align: center; overflow-wrap: break-word; }
+.inventory-item.is-card > .item-tier-label { position: static; width: 100%; min-width: 0; transform: none; font-size: 11px; line-height: 13px; letter-spacing: -.02em; text-align: center; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
 .inventory-item.is-card .inventory-item-art-wrap .card-tile-art { width: 100%; height: 100%; image-rendering: auto; }
 .item-inspection-icon.is-card img { width: 112px; height: 140px; image-rendering: auto; }
 .card-origin { color: #b9c3cc; font: 900 13px/16px var(--font-rounded); }

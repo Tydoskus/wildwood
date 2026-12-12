@@ -38,22 +38,53 @@ export async function nativeFiles() {
   for (const path of NATIVE_FILES) files.push(resolve(root, path));
   return files.sort();
 }
-export async function compatibility() {
+// Keep the original combined hash for previously packaged apps. Once both
+// sides have platform hashes, an iOS-only edit cannot strand Android phones.
+export function fingerprints(files) {
+  const combined = createHash('sha256');
+  const hashes = { android: createHash('sha256'), ios: createHash('sha256') };
+  for (const [path, bytes] of files) {
+    combined.update(path).update(bytes);
+    for (const [platform, hash] of Object.entries(hashes)) {
+      const other = platform === 'android' ? 'ios' : 'android';
+      if (path.startsWith('mobile/' + other + '/')) continue;
+      let value = bytes;
+      if (path === 'mobile/capacitor.config.json') {
+        const config = JSON.parse(bytes);
+        delete config[other];
+        value = JSON.stringify(config);
+      }
+      // Keep shared dependencies in both hashes, including native plugin versions.
+      hash.update(path).update(value);
+    }
+  }
+  return { nativeFingerprint: combined.digest('hex'), androidFingerprint: hashes.android.digest('hex'), iosFingerprint: hashes.ios.digest('hex') };
+}
+export async function compatibility(versionFile = resolve(mobile, 'www/version.json')) {
   const ota = await readFile(resolve(root, 'shared/ota-update.ts'), 'utf8');
   const rules = await readFile(resolve(root, 'shared/rules.ts'), 'utf8');
-  const version = await json(resolve(mobile, 'www/version.json'));
-  const hash = createHash('sha256');
-  for (const file of await nativeFiles()) { hash.update(relative(root, file)); hash.update(await readFile(file)); }
+  const version = await json(versionFile);
+  const files = [];
+  for (const file of await nativeFiles()) files.push([relative(root, file).replaceAll('\\', '/'), await readFile(file)]);
   const runtime = ota.match(/OTA_RUNTIME = '([^']+)'/)?.[1];
   const saveFormat = Number(ota.match(/OTA_SAVE_FORMAT = (\d+)/)?.[1]);
   // Recorded for reference and for apps that still compare it; not a gate.
   const protocol = Number(rules.match(/PROTOCOL_VERSION = (\d+)/)?.[1]);
   if (!runtime || !saveFormat || !protocol) throw new Error('Missing OTA compatibility constants.');
-  return { runtime, saveFormat, protocol, nativeFingerprint: hash.digest('hex'), version: version.version };
+  return { runtime, saveFormat, protocol, ...fingerprints(files), version: version.version };
 }
-export const isCompatible = (a, b) => COMPATIBILITY_KEYS.every(key => a[key] === b[key]);
+function mismatch(a, b) {
+  if (a.platform && b.platform && a.platform !== b.platform) return 'platform';
+  const key = (a.platform ?? b.platform) + 'Fingerprint';
+  return COMPATIBILITY_KEYS.find(field => {
+    if (field === 'nativeFingerprint' && a[key] && b[key]) return a[key] !== b[key];
+    return a[field] == null || a[field] !== b[field];
+  });
+}
+export const isCompatible = (a, b) => !mismatch(a, b);
 export function assertCompatible(a, b) {
-  for (const key of COMPATIBILITY_KEYS) if (a[key] !== b[key]) throw new Error(`${key} changed; create a new native app release first.`);
+  const key = mismatch(a, b);
+  if (key) throw new Error(`${key} changed; create a new native app release first.`);
 }
 /** Baselines for one platform, committed copies first; a local-only build fills in only when no committed copy exists. */
 export async function readBaselines(platform, { includeLocal = true } = {}) {

@@ -1,4 +1,8 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.24": [
+    "Restored automatic game updates for the Android 0.922.3 build. Interrupted downloads now retry while the app is open.",
+    "Long card names now wrap to fit in the collection, equipped slots, and Card Seller window.",
+  ],
   "0.922.23": [
     "Players returning from Town or logging back in while previously parked in Endless now land at their furthest unlocked campaign portal until Map 25 is cleared, keeping their Endless stage progress intact.",
     "Fixed While You Were Away offline reward collection: closing the window collects cleanly, disconnected attempts prompt you to reconnect instead of dismissing rewards, and stale login offers can no longer overwrite newer ones.",
@@ -4293,6 +4297,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.24": "2026-12-12",
   "0.922.23": "2026-12-11",
   "0.922.22": "2026-12-11",
   "0.922.21": "2026-12-11",

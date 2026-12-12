@@ -57,6 +57,7 @@ export function installNativeUpdates(platform: 'ios' | 'android') {
     // Resource requests and auth/network failures are not evidence of bad game code.
     if (gameStarting && event instanceof ErrorEvent && event.error) { bootFailed = true; void recoverFailedBoot(); }
   });
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let controller: ReturnType<typeof createOtaController> | undefined;
   window.addEventListener('wildstat:boot-ready', () => { bootReady = true; void confirmReady(); });
   async function confirmReady() {
@@ -90,12 +91,22 @@ export function installNativeUpdates(platform: 'ios' | 'android') {
           clearTimeout(timer);
         }
       },
-      changed: () => window.dispatchEvent(new Event('wildstat:ota-changed')),
+      changed: state => {
+        clearTimeout(retryTimer);
+        // Only a transient network/download failure arms a timer. Resume
+        // handles backgrounded phones. A retry never interrupts gameplay.
+        if (!state.busy && state.retryAt) {
+          retryTimer = setTimeout(() => {
+            if (!document.hidden && !restarting && !recovering && !bootFailed) void controller?.check();
+          }, Math.max(0, state.retryAt - Date.now()));
+        }
+        window.dispatchEvent(new Event('wildstat:ota-changed'));
+      },
     });
     (window as unknown as { wildstatUpdates: NativeUpdateBridge }).wildstatUpdates = { ...controller, applyNow };
     window.dispatchEvent(new Event('wildstat:ota-available'));
     if (bootFailed) void recoverFailedBoot(); else void confirmReady();
     // No polling while playing, and no reload on resume. Only a throttled check.
-    void App.addListener('appStateChange', ({ isActive }) => { if (isActive) void controller?.check(); });
+    void App.addListener('appStateChange', ({ isActive }) => { if (isActive && !bootFailed && bootReady) void controller?.ready().then(() => controller?.check()).catch(() => {}); });
   }).catch(() => {});
 }

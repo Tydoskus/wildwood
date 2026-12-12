@@ -1,4 +1,6 @@
+import type { AndroidAdoption } from "../../../shared/android-adoption";
 export type AnalyticsDashboard = {
+  android?: AndroidAdoption;
   fromDayKey: string;
   toDayKey: string;
   timezone: "UTC";

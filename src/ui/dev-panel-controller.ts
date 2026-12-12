@@ -471,6 +471,19 @@ function renderAnalyticsDashboard(data: AnalyticsDashboard) {
   root.append(help);
   const latest = data.days[data.days.length - 1];
   if (latest) root.append(renderAnalyticsCards(latest, data.conversion.total));
+  if (data.android) {
+    for (const message of data.android.alerts) {
+      const alert = document.createElement("p");
+      alert.className = "dev-audit-help dev-analytics-error";
+      alert.textContent = message;
+      root.append(alert);
+    }
+    const { groups } = data.android;
+    root.append(renderAnalyticsTable(groups.length ? "ANDROID PLAYERS · LAST 24H" : "ANDROID · NO REPORTS IN 24H",
+      ["BUILD", "GAME", "CURRENT", "RESTART", "INCOMPATIBLE", "FAILED", "ROLLBACK", "UNKNOWN", "LAST CHECK (UTC)"],
+      groups.map(row => [row.build || "—", row.version, row.current, row.pending, row.incompatible, row.failed, row.rollback, row.unknown,
+        row.lastCheck ? new Date(row.lastCheck).toISOString().slice(11, 16) : "—"])));
+  }
   root.append(renderAnalyticsTable("DAILY ACTIVE / NEW / RETURNING", ["DAY", "DAU", "WAU", "MAU", "NEW", "RETURNING", "SESSIONS/PLAYER", "AVG SESSION"], data.days.map(day => [day.dayKey, day.dau, day.wau, day.mau, day.newPlayers, day.returningPlayers, formatNumber(day.sessionsPerPlayer), formatSeconds(day.averageSessionSeconds)])));
   root.append(renderAnalyticsTable("RETENTION COHORTS", ["COHORT", "SIZE", "D1", "D7", "D30"], data.retention.map(cohort => [cohort.cohortDayKey, cohort.size, formatRate(cohort.d1, cohort.d1Rate), formatRate(cohort.d7, cohort.d7Rate), formatRate(cohort.d30, cohort.d30Rate)])));
   root.append(renderAnalyticsTable("MAP / RELEASE ACTIVITY", ["MAP", "VERSION", "PLAYERS", "SESSIONS", "AVG SESSION"], data.activity.slice(0, 40).map(row => [row.mapId, row.releaseVersion, row.players, row.sessions, formatSeconds(row.averageSessionSeconds)])));

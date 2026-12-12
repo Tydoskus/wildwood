@@ -232,3 +232,45 @@ describe('OTA retry, channel switch, and startup failure recovery', () => {
     expect(recordBootFailure(brokenStorage, 'bundle-c')).toBe(true);
   });
 });
+
+describe('Android update diagnostics', () => {
+  it('distinguishes pending from current through repeat checks and a restart', async () => {
+    const f = fixture();
+    await f.controller.ready();
+    await f.controller.check();
+    await f.controller.check(true);
+    expect(f.controller.snapshot()).toMatchObject({ outcome: 'pending', target: 'test-one', build: 743 });
+    f.bridge.getCurrentBundle.mockResolvedValue({ bundleId: 'test-one' });
+    await f.controller.check(true);
+    expect(f.controller.snapshot()).toMatchObject({ outcome: 'current', pending: null });
+  });
+  it('increases the transient retry delay and stops retrying on incompatibility', async () => {
+    const f = fixture();
+    await f.controller.ready();
+    f.bridge.downloadBundle.mockRejectedValue(new Error('unavailable'));
+    for (const multiplier of [1, 2, 4, 8, 16, 30, 30]) {
+      await f.controller.check(true);
+      const s = f.controller.snapshot();
+      expect(s.outcome).toBe('download');
+      expect(s.retryAt! - s.checkedAt!).toBeCloseTo(multiplier * OTA_RETRY_BACKOFF_MS, -1);
+    }
+    f.manifest.minBuild = 800;
+    await f.controller.check(true);
+    expect(f.controller.snapshot()).toMatchObject({ outcome: 'incompatible', retryAt: undefined });
+  });
+  it('reports the previous failed bundle even after a subsequent update check', async () => {
+    const f = fixture();
+    f.bridge.ready.mockResolvedValueOnce({ currentBundleId: null, previousBundleId: 'test-one', rollback: true });
+    await f.controller.ready();
+    await f.controller.check();
+    expect(f.controller.snapshot()).toMatchObject({ rollbackId: 'test-one', outcome: 'blocked' });
+  });
+  it('can retry bridge readiness after a transient initialization failure', async () => {
+    const f = fixture();
+    f.bridge.ready.mockRejectedValueOnce(new Error('init'));
+    await expect(f.controller.ready()).rejects.toThrow('init');
+    await f.controller.ready();
+    await f.controller.check();
+    expect(f.controller.snapshot().outcome).toBe('pending');
+  });
+});

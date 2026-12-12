@@ -3,3 +3,22 @@ include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
 
 apply from: 'capacitor.settings.gradle'
+
+// Capture the actual signed output, including versionCode overrides, even
+// when bundleRelease is run directly from Android Studio or the Gradle CLI.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.tasks.configureEach { task ->
+            if (task.name == 'bundleRelease') {
+                task.doLast {
+                    project.providers.exec {
+                        workingDir project.rootDir.parentFile
+                        environment 'JAVA_HOME', System.getProperty('java.home')
+                        commandLine 'node', 'scripts/ota/cli.mjs', 'baseline', '--platform', 'android',
+                            '--aab', project.layout.buildDirectory.file('outputs/bundle/release/app-release.aab').get().asFile
+                    }.standardOutput.asText.get().eachLine { line -> logger.lifecycle(line) }
+                }
+            }
+        }
+    }
+}

@@ -126,20 +126,17 @@ jobs:
           npm ci --prefix spacetimedb
           npm run test:unit -- --shard=${{ matrix.shard }}/4
 
-  # Signs the app bundle, attaches it to a GitHub release and writes the signed
-  # production feed. Runs no npm installs: only the repo's own Node scripts see
-  # the signing key and the write token. Every "nothing to publish" case exits
-  # cleanly with a notice; a real failure turns this job red but the web deploy
-  # below still goes out (without a new feed).
+  # Android can fail independently of the site. A pinned rollback is
+  # intentional and still has to pass live verification.
   android-ota:
     # It attaches a GitHub release, so only for a build that passed everything.
     needs: [build, typecheck, test]
-    if: vars.OTA_AUTO_PUBLISH == 'on' && needs.build.outputs.app-bundle == 'yes'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     outputs:
       published: ${{ steps.publish.outputs.published }}
+      bundle: ${{ steps.publish.outputs.bundle }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -151,16 +148,15 @@ jobs:
         with:
           node-version: 22
 
-      - name: Check signing secret
-        id: secret
+      - name: Require Android staging
         env:
-          KEY: ${{ secrets.OTA_SIGNING_PRIVATE_KEY }}
+          ENABLED: ${{ vars.OTA_AUTO_PUBLISH }}
+          STAGED: ${{ needs.build.outputs.app-bundle }}
         run: |
-          if [ -n "$KEY" ]; then echo "present=yes" >> "$GITHUB_OUTPUT"
-          else echo "::notice title=Android OTA::Secret OTA_SIGNING_PRIVATE_KEY is not set. Skipping the app update; the website still deploys."; fi
+          if [ "$ENABLED" != on ]; then echo "::error::Android OTA publishing disabled"; exit 1; fi
+          if [ "$STAGED" != yes ]; then echo "::error::Android staging failed"; exit 1; fi
 
       - name: Restore app bundle
-        if: steps.secret.outputs.present == 'yes'
         uses: actions/download-artifact@v4
         with:
           name: mobile-www
@@ -168,7 +164,6 @@ jobs:
 
       - name: Package, sign and announce
         id: publish
-        if: steps.secret.outputs.present == 'yes'
         env:
           OTA_SIGNING_PRIVATE_KEY: ${{ secrets.OTA_SIGNING_PRIVATE_KEY }}
           GH_TOKEN: ${{ github.token }}
@@ -268,3 +263,13 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
+
+  android-health:
+    needs: [android-ota, deploy]
+    if: ${{ !cancelled() && needs.android-ota.result != 'skipped' }}
+    uses: ./.github/workflows/android-watch.yml
+    with:
+      expected: ${{ needs.android-ota.outputs.bundle }}
+      publish-result: ${{ needs.android-ota.result }}
+    secrets:
+      OTA_DISCORD_WEBHOOK: ${{ secrets.OTA_DISCORD_WEBHOOK }}

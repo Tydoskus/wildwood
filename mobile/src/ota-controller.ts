@@ -1,4 +1,4 @@
-import { validateOtaManifest, type OtaChannel, type SignedOtaManifest } from '../../shared/ota-update';
+import { validateOtaManifest, type OtaChannel, type OtaHealth, type SignedOtaManifest } from '../../shared/ota-update';
 export type OtaBridge = {
   ready(): Promise<{ currentBundleId: string | null; previousBundleId: string | null; rollback: boolean }>;
   getBlockedBundles(): Promise<{ bundleIds: string[] }>;
@@ -7,7 +7,7 @@ export type OtaBridge = {
   downloadBundle(options: { bundleId: string; url: string; checksum: string; signature: string }): Promise<void>;
   setNextBundle(options: { bundleId: string | null }): Promise<void>;
 };
-export type OtaState = { channel: OtaChannel; current: string; pending: string | null; message: string; busy: boolean; developer: boolean };
+export type OtaState = OtaHealth & { channel: OtaChannel; current: string; pending: string | null; message: string; busy: boolean; developer: boolean };
 /** How soon after launch a downloaded update restarts the app by itself: the player has only just opened it. */
 export const OTA_APPLY_AT_LAUNCH_MS = 60_000;
 /** Normal interval between automatic update checks after a successful check. */
@@ -54,8 +54,9 @@ export function createOtaController(options: {
   const read = (key: string) => { try { return options.storage.getItem(prefix + key); } catch { return null; } };
   const write = (key: string, value: string) => options.storage.setItem(prefix + key, value);
   const preferredChannel = read('channel');
-  const state: OtaState = { channel: preferredChannel === 'developer' ? 'developer' : 'production', current: 'Installed app', pending: null, message: 'Updates apply on the next app launch.', busy: false, developer: false };
+  const state: OtaState = { build: options.build, outcome: 'starting', channel: preferredChannel === 'developer' ? 'developer' : 'production', current: 'Installed app', pending: null, message: 'Updates apply on the next app launch.', busy: false, developer: false };
   let healthy = false, generation = 0, nextCheckAt = 0, hold = false;
+  let failures = 0;
   let readyPromise: Promise<void> | undefined;
   // Serialize native changes: revoking test access must always cancel a queued test bundle.
   let mutation: Promise<void> = Promise.resolve();
@@ -71,36 +72,64 @@ export function createOtaController(options: {
     return readyPromise ??= (async () => {
       const result = await options.bridge.ready();
       healthy = true; state.current = result.currentBundleId ?? 'Installed app';
+      const failed = read('failedBoot');
+      if (failed) {
+        state.rollbackId = failed;
+        try { write('failedBoot', ''); } catch { /* Optional diagnostic. */ }
+      }
       if (result.rollback && result.previousBundleId) {
+        state.rollbackId = result.previousBundleId;
+        state.outcome = 'rollback';
         blocked.add(result.previousBundleId); write('blocked', JSON.stringify([...blocked]));
         state.message = 'Recovered to the installed app after an update failed to start.';
       }
       emit();
-    })();
+    })().catch(error => {
+      readyPromise = undefined;
+      state.outcome = 'bridge';
+      reportError(error);
+      emit();
+      throw error;
+    });
   }
   async function check(force = false) {
     if (!healthy || hold || state.busy || (state.channel === 'developer' && !state.developer)
       || (!force && Date.now() < nextCheckAt)) return;
     const attempt = generation, channel = state.channel;
     const cancelled = () => attempt !== generation || channel !== state.channel;
-    nextCheckAt = Date.now() + OTA_RETRY_BACKOFF_MS;
+    let stage: OtaState['outcome'] = 'network';
+    state.retryAt = undefined;
+    state.target = undefined;
+    const complete = (outcome: OtaState['outcome']) => {
+      failures = 0;
+      state.outcome = outcome;
+      nextCheckAt = Date.now() + OTA_CHECK_INTERVAL_MS;
+    };
     state.busy = true; state.message = 'Checking for updates…'; emit();
     try {
       const envelope = await options.fetchManifest(channel);
       if (cancelled()) return;
       if (!envelope) {
-        nextCheckAt = Date.now() + OTA_CHECK_INTERVAL_MS;
+        complete('missing');
         state.message = 'No update published to this channel.';
         return;
       }
-      const manifest = validateOtaManifest(await options.verify(envelope), { ...options, channel });
+      stage = 'signature';
+      const verified = await options.verify(envelope);
+      stage = 'incompatible';
+      const manifest = validateOtaManifest(verified, { ...options, channel });
       if (cancelled()) return;
+      state.target = manifest.bundle?.id;
+      stage = 'stale';
       const previous = Number(read(`sequence.${channel}`) || 0);
       if (manifest.sequence < previous) throw new Error('Ignored an outdated update announcement.');
       if (manifest.bundle) {
         const b = manifest.bundle;
+        stage = 'bridge';
         const nativeBlocked = await options.bridge.getBlockedBundles();
+        stage = 'blocked';
         if (blocked.has(b.id) || nativeBlocked.bundleIds.includes(b.id)) throw new Error('This update previously failed. Waiting for a corrected version.');
+        stage = 'bridge';
         const current = await options.bridge.getCurrentBundle();
         if (cancelled()) return;
         if (b.id === current.bundleId) {
@@ -111,16 +140,17 @@ export function createOtaController(options: {
             state.pending = null;
           }
           write(`sequence.${channel}`, String(manifest.sequence));
-          nextCheckAt = Date.now() + OTA_CHECK_INTERVAL_MS;
+          complete('current');
           state.message = 'Up to date.'; return;
         }
         if (state.pending === b.id) {
           write(`sequence.${channel}`, String(manifest.sequence));
-          nextCheckAt = Date.now() + OTA_CHECK_INTERVAL_MS;
+          complete('pending');
           state.message = 'Update ready for the next app launch.'; return;
         }
         const existing = await options.bridge.getBundles();
         if (cancelled()) return;
+        stage = 'download';
         // Only reuse a download verified by this native build, with the same immutable digest.
         if (existing.bundleIds.includes(b.id)) {
           if (read(`verified.${b.id}`) !== b.checksum) throw new Error('Bundle ID reused with different contents. Publish a new bundle ID.');
@@ -131,14 +161,27 @@ export function createOtaController(options: {
         }
       }
       if (cancelled()) return;
+      stage = 'activation';
       await setNext(manifest.bundle?.id ?? null);
       if (cancelled()) return;
       state.pending = manifest.bundle?.id ?? 'Installed app';
       write(`sequence.${channel}`, String(manifest.sequence));
-      nextCheckAt = Date.now() + OTA_CHECK_INTERVAL_MS;
+      complete(manifest.bundle ? 'pending' : 'rollback');
       state.message = 'Ready. Fully close and reopen WildStat to apply.';
-    } catch (error) { if (!cancelled()) reportError(error); }
-    finally { state.busy = false; emit(); }
+    } catch (error) {
+      if (!cancelled()) {
+        state.outcome = stage;
+        reportError(error);
+        const retry = stage === 'network' || stage === 'download';
+        const backoff = retry ? Math.min(OTA_CHECK_INTERVAL_MS, OTA_RETRY_BACKOFF_MS * 2 ** Math.min(5, failures++)) : OTA_CHECK_INTERVAL_MS;
+        nextCheckAt = Date.now() + backoff;
+        state.retryAt = retry ? nextCheckAt : undefined;
+      }
+    } finally {
+      if (!cancelled()) state.checkedAt = Date.now();
+      state.busy = false;
+      emit();
+    }
   }
   async function selectChannel(channel: OtaChannel) {
     if (channel === 'developer' && !state.developer) throw new Error('Developer access required.');
@@ -172,6 +215,7 @@ export function createOtaController(options: {
     const current = await options.bridge.getCurrentBundle();
     if (!current.bundleId) return false; // The installed app is the final fallback, never reload-loop it.
     blocked.add(current.bundleId);
+    try { write('failedBoot', current.bundleId); } catch { /* Optional diagnostic. */ }
     try { write('blocked', JSON.stringify([...blocked])); } catch { /* Still recover if optional storage is unavailable. */ }
     await setNext(null);
     return true;

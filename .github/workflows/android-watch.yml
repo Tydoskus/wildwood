@@ -1,0 +1,51 @@
+name: Android OTA health
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      expected:
+        type: string
+        default: ''
+      publish-result:
+        type: string
+        default: ''
+    secrets:
+      OTA_DISCORD_WEBHOOK:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    concurrency: wildstat-android-monitor
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ota-health.json
+          key: android-health-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: android-health-v1-
+      - name: Verify live Android feed and download
+        id: monitor
+        env:
+          OTA_STATE: .ota-health.json
+          OTA_EXPECTED_ID: ${{ inputs.expected }}
+          OTA_PUBLISH_RESULT: ${{ inputs.publish-result }}
+          OTA_AUTO_DISABLED: ${{ vars.OTA_AUTO_PUBLISH != 'on' }}
+          OTA_DISCORD_WEBHOOK: ${{ secrets.OTA_DISCORD_WEBHOOK }}
+        run: node mobile/scripts/ota/watch.mjs
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && steps.monitor.outputs.changed == 'yes' }}
+        with:
+          path: .ota-health.json
+          key: android-health-v1-${{ github.run_id }}-${{ github.run_attempt }}

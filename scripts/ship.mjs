@@ -39,7 +39,6 @@ const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 /** Files compiled into the server module, as publish-server-live.mjs counts them. */
 export const SERVER_INPUTS = ["spacetimedb", "shared"];
 const SITES = ["https://wildstatmmo.com/version.json", "https://tydoskus.github.io/wildwood/version.json"];
-const ANDROID_FEED = "https://wildstatmmo.com/ota/production-android.json";
 
 /**
  * What to ship and in which order. `server` is "none", "compatible" or "breaking".
@@ -152,10 +151,7 @@ async function waitForDeploy(sha, version) {
     }
     console.log(`  ✓ ${new URL(url).host} serves v${version}`);
   }
-  try {
-    const feed = JSON.parse((await (await fetch(`${ANDROID_FEED}?ship=${Date.now()}`, { cache: "no-store" })).json()).payload);
-    console.log(`  Android update feed: ${feed.bundle?.id ?? "unknown"}`);
-  } catch { console.log("  Android update feed: not read"); }
+  run("node", ["mobile/scripts/ota/watch.mjs"]);
 }
 
 /** Tells every open tab that v`version` is live; see announceClientUpdate in spacetimedb/src/release-control.ts. */
@@ -176,7 +172,7 @@ async function main() {
   // A dry run may look at a branch; only main ships.
   const offMain = git("branch", "--show-current") !== "main";
   if (offMain && !dryRun) throw new Error("Ship from main.");
-  const dirty = git("status", "--porcelain", "--", ...SERVER_INPUTS, "src/module_bindings", "src/app", "public/version.json");
+  const dirty = git("status", "--porcelain", "--", ...SERVER_INPUTS, "src/module_bindings", "src/app", "public/version.json", "mobile/ota", "mobile/scripts/ota", "mobile/src", "public/ota");
   if (dirty) throw new Error(`Uncommitted changes would ship:\n${dirty}`);
   git("fetch", "origin", "main");
   const [ahead, behind] = git("rev-list", "--left-right", "--count", "HEAD...origin/main").split(/\s+/).map(Number);
@@ -187,6 +183,7 @@ async function main() {
   console.log(`Checking v${version} (${head.slice(0, 8)})...`);
   await parallel([
     ["release files", "npm", ["run", "--silent", "check:release"]],
+    ["Android OTA coverage", "node", ["mobile/scripts/ota/watch.mjs", "--preflight"]],
     ["client typecheck", "npm", ["run", "--silent", "typecheck:coop"]],
     ["server typecheck", "npm", ["run", "--silent", "typecheck:server"]],
     ...(quick ? [] : [["unit tests", "npm", ["run", "--silent", "test:unit"]]]),
