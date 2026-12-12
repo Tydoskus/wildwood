@@ -1,3 +1,4 @@
+import { createGameSounds, type PlayGameSound } from "./game-sounds";
 import {
   ADVANCED_LAVA_WASTES_MAP_ID, BEGINNER_DESERT_MAP_ID, CLOCKWORK_RUINS_MAP_ID, CLOUDSPIRE_MAP_ID, CRYSTAL_HOLLOWS_MAP_ID,
   DUSKFALL_ORCHARD_MAP_ID, INFERNAL_DEPTHS_MAP_ID, INTERMEDIATE_SNOWLANDS_MAP_ID, ION_CITADEL_MAP_ID, MOONFEN_MAP_ID,
@@ -203,6 +204,7 @@ export type MapMusicController = {
   ensurePlaying(allowed: boolean): void;
   playDeathSound(): void;
   playBowAttackSound(): void;
+  playGameSound: PlayGameSound;
   playSwordAttackSound(attackInterval?: number): void;
   /** A narrator line on the sound effects volume, with the music dipped under it; returns a stop. */
   playVoiceLine(src: string): () => void;
@@ -475,6 +477,14 @@ export function createMapMusicController(
     }
   }
 
+  const playGameSound = createGameSounds(() => {
+    if (sfxVolume <= 0) return null;
+    const context = ensureAudioGraph();
+    if (!context || !sfxGainNode) return null;
+    resumeAudioContext(context);
+    return { context, destination: sfxGainNode };
+  }, (context, path) => decodeClip(context, fetchEncoded(path)));
+
   function playDeathSound() {
     if (sfxVolume <= 0) return;
     const context = ensureAudioGraph();
@@ -606,7 +616,7 @@ export function createMapMusicController(
     ensurePlaying,
     playDeathSound,
     playBowAttackSound,
-    playSwordAttackSound,
+    playGameSound, playSwordAttackSound,
     playVoiceLine,
   };
 }

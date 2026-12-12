@@ -20,6 +20,7 @@ type SessionWindows = Parameters<typeof createSessionWindowRefresh>[0];
 type CoopSessionHooks = Parameters<typeof createCoopSessionController>[0];
 
 export type CoopSessionWiringDeps = {
+  playGameSound?: import("../../game/runtime/game-sounds").PlayGameSound;
   coop: CoopAccess;
   player: PlayerState;
   inventory: ReturnType<typeof createGameBootstrap>["inventory"];
@@ -93,8 +94,11 @@ export function createCoopSessionWiring(deps: CoopSessionWiringDeps) {
   });
 
   if (client?.setOnChange) client.setOnChange(coopSession.onChange);
-  client?.setOnGemDrop?.(({ amount }) => runtimeHud.showGemDrop(amount));
-  watchCardDrops(client, { duplicate: copy => runtimeHud.showCardCopy(copy) });
+  client?.setOnGemDrop?.(({ amount }) => {
+    deps.playGameSound?.("gem");
+    runtimeHud.showGemDrop(amount);
+  });
+  watchCardDrops(client, { onReveal: () => deps.playGameSound?.("card"), duplicate: copy => runtimeHud.showCardCopy(copy) });
   // A duplicate of held equipment is not revealed here: it can only upgrade the held weapon's skills.
   createEquipmentOfferPrompt({ coop: client, inventory, renderInventory, showMessage, ready: deps.isRunning });
   client?.setOnItemDrop?.(({ itemId, alreadyOwned }) => {
@@ -103,6 +107,7 @@ export function createCoopSessionWiring(deps: CoopSessionWiringDeps) {
     renderInventory();
     const level = client?.itemUpgradeLevel?.(itemId) ?? 0;
     const treasure = FISHING_TREASURES.find(each => each.id === itemId);
+    deps.playGameSound?.("equip");
     runtimeHud.showItemDrop({
       artSource: itemPresentation(itemId)?.inventory.source ?? "", itemId,
       color: itemDropColor(itemId),

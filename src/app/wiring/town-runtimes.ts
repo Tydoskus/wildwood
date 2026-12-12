@@ -28,6 +28,7 @@ export type TownRuntimeDeps = {
   /** The item window, for gear on the Trade Chrysanthemum: its stats, skills and refine before buying. */
   itemInspection?: { open: (request: { itemId: string; refine?: number; skills?: WeaponSkillRoll | null; ownItem?: boolean; context?: string;
     actions?: readonly { label: string; kind?: "PRIMARY" | "SECONDARY" | "DESTROY"; disabled?: boolean; onActivate: () => void | Promise<void> }[] }) => void };
+  playGameSound?: import("../../game/runtime/game-sounds").PlayGameSound;
   coop: CoopAccess;
   e: ReturnType<typeof createGameElements>;
   player: PlayerState;
@@ -86,6 +87,7 @@ export function createTownRuntimes(deps: TownRuntimeDeps) {
 
   const oxShop = createOxShopRuntime({ coop: client, inventory, renderInventory: deps.renderInventory, showMessage, clearInput, inTown });
   const fire = createCookingFire({
+    playGameSound: deps.playGameSound,
     finished: message => showMessage(message, "#ffd796"),
     levelUp: message => showMessage(message, "#ffd34d"),
     ores: () => client()?.ores?.() ?? {},

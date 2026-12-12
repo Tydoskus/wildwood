@@ -28,6 +28,7 @@ function consumeGuildCardPackReveal(): boolean {
  * copy of one already owned is a small line in the pickup log, in its rarity's colour, with how many are owned now.
  */
 export function watchCardDrops(coop: CardDropSource | null | undefined, options: {
+  onReveal?: () => void;
   show?: (found: CardFound) => void;
   /** The pickup log's line (as a stat reward shows). Without it every find gets the moment. */
   duplicate?: (copy: CardCopy) => void;
@@ -54,7 +55,10 @@ export function watchCardDrops(coop: CardDropSource | null | undefined, options:
         const card = cardDefinition(cardId)!;
         if (fromGuildPack || fresh.delete(cardId) || !options.duplicate) {
           announce ??= createCardFoundOverlay().show;
-          queue = queue.then(() => cardPortrait(cardId)).then(artSource => announce!({ cardId, artSource })).catch(() => undefined);
+          queue = queue.then(() => cardPortrait(cardId)).then(artSource => {
+            options.onReveal?.();
+            return announce!({ cardId, artSource });
+          }).catch(() => undefined);
         } else {
           const copy = { name: cardName(card), count: owned[cardId] ?? 0, color: CARD_FRAME_COLORS[card.rarity].rim };
           const duplicate = options.duplicate;

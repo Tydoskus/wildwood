@@ -485,6 +485,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     onServerMove: (from, to) => onwardCue(coop?.activeCardStats?.().onward, from, to, showMessage),
   });
   const { questTracker, quests, travel, soulDimension, guildHall, autoQuest } = createWorldPlaces({
+    playGameSound: mapMusic.playGameSound,
     coop: coopAccess, world: bootstrap, currentMapId: () => currentMapId, spawnFromSite, mapController, playerInput, playerCombat,
     research, regenerationPerSecond, autoFarm, logPickup, showMessage, spawnBurst, camera,
     mapUnlocked: (mapId) => isProceduralMap(mapId)
@@ -653,6 +654,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
   });
 
   const town = createTownRuntimes({
+    playGameSound: mapMusic.playGameSound,
     coop: coopAccess, e: gameElements, player, inventory, currentMapId: () => currentMapId, inTutorial,
     isMapTransitioning: () => mapController.isMapTransitioning(), teleportHome: () => mapController.teleportHome(),
     teleportToMap: mapController.teleportToMap,
@@ -891,6 +893,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
   });
 
   offlineProgressSummary = createCoopSessionWiring({
+    playGameSound: mapMusic.playGameSound,
     coop: coopAccess, player, inventory, renderInventory, saveProgress, healthMultiplierBonus, showMessage,
     windows: { fire: town.fire, playerSafety, profileWindow, inventory: inventoryController, smith, cardSeller, gearSellers },
     leaderboard, runtimeHud, slotUpgrades,

@@ -18,6 +18,7 @@ type RuntimeHud = ReturnType<typeof createGameRuntimeHud>;
 type FadeToWorld = (action: () => void | Promise<void>, durationMs?: number) => void;
 
 export type WorldPlacesDeps = {
+  playGameSound?: import("../../game/runtime/game-sounds").PlayGameSound;
   coop: CoopAccess;
   world: ReturnType<typeof createGameBootstrap>;
   currentMapId: () => MapId;
@@ -65,6 +66,7 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
     mapName: id => mapConfig[id].name, guildHall: () => guildHall.hallMap(),
   });
   const soulDimension = createSoulDimension({
+    playGameSound: deps.playGameSound,
     source, player, inventory: world.inventory, enemies: world.enemies, spawnSites: world.spawnSites, decor: world.decor,
     currentMapId, spawnFromSite: deps.spawnFromSite, invalidateDepthOrder: later.invalidateDepthOrder, townMap: mapConfig.town,
     strength: () => ({

@@ -46,6 +46,7 @@ const HINT_SECONDS = 6;
  * up and stopped. Walking off, or the spot moving on, ends it.
  */
 export function createFishingRuntime(deps: {
+  playGameSound?: import("../game-sounds").PlayGameSound;
   source: () => FishingSource | null | undefined;
   player: PlayerState;
   equipment?: { equippedHead: string; equippedChest: string };
@@ -136,6 +137,7 @@ export function createFishingRuntime(deps: {
       const color = FISH_COLORS[fish.id], boost = source.serverBoostMultiplier?.() ?? 1;
       const bonus = fishingAt?.spot === GUILD_POND_SPOT ? pondBonus() : 0;
       deps.logPickup?.(`+${boost} ${fish.name}`, color);
+      deps.playGameSound?.("fish");
       const spot = fishingScene.spots.find(each => each.spot === fishingAt?.spot);
       if (spot) {
         deps.burst?.(spot.x, spot.y - 6, WATER, 14, 110);

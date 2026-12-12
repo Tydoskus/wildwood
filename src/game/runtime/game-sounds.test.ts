@@ -1,0 +1,79 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { createGameSounds } from "./game-sounds";
+
+const finishLoads = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+
+function harness() {
+  let now = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  const voices: { onended?: () => void }[] = [];
+  const destination = {} as GainNode;
+  const connect = vi.fn();
+  const context = {
+    state: "running",
+    createGain: () => ({ gain: {}, connect, disconnect: vi.fn() }),
+    createBufferSource: () => {
+      const source = { playbackRate: {}, connect: vi.fn(), disconnect: vi.fn(), start: vi.fn(), onended: undefined };
+      voices.push(source);
+      return source;
+    },
+  } as unknown as AudioContext;
+  const output = vi.fn((): { context: AudioContext; destination: GainNode } | null => ({ context, destination }));
+  const load = vi.fn(async (): Promise<AudioBuffer | null> => ({} as AudioBuffer));
+  return { play: createGameSounds(output, load), output, load, voices, connect, destination, tick(ms: number) { now += ms; } };
+}
+
+afterEach(() => { vi.restoreAllMocks(); });
+
+it("shares a decode across a burst and reuses the buffer through the effects bus", async () => {
+  const h = harness();
+  for (let i = 0; i < 100; i++) h.play("hit");
+  await finishLoads();
+  expect(h.voices).toHaveLength(1);
+  expect(h.connect).toHaveBeenCalledWith(h.destination);
+  h.tick(150);
+  h.play("hit");
+  expect(h.voices).toHaveLength(2);
+  expect(h.load).toHaveBeenCalledTimes(1);
+});
+
+it("reserves space for rewards and frees voices when clips end", async () => {
+  const h = harness();
+  h.play("hit"); h.play("cast"); h.play("rock"); h.play("impact");
+  await finishLoads();
+  expect(h.voices).toHaveLength(3);
+  h.play("card"); h.play("gem"); h.play("equip");
+  await finishLoads();
+  expect(h.voices).toHaveLength(5);
+  h.voices[0].onended!();
+  h.tick(500);
+  h.play("impact");
+  expect(h.voices).toHaveLength(6);
+});
+
+it("skips stale hits and checks mute again when a download finishes", async () => {
+  const h = harness();
+  h.play("hit");
+  h.tick(500);
+  await finishLoads();
+  h.play("gem");
+  h.output.mockReturnValue(null);
+  await finishLoads();
+  h.play("mine");
+  expect(h.load).toHaveBeenCalledTimes(2);
+  expect(h.voices).toHaveLength(0);
+});
+
+it("backs off after a failed clip and retries later", async () => {
+  const h = harness();
+  h.load.mockResolvedValueOnce(null);
+  h.play("fish");
+  await finishLoads();
+  h.tick(1000);
+  h.play("fish");
+  expect(h.load).toHaveBeenCalledTimes(1);
+  h.tick(10000);
+  h.play("fish");
+  await finishLoads();
+  expect(h.voices).toHaveLength(1);
+});

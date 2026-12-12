@@ -56,6 +56,7 @@ const CHIPS = "#d9b98a";
  * slot for a new kind of log, it says why.
  */
 export function createWoodcuttingRuntime(deps: {
+  playGameSound?: import("../game-sounds").PlayGameSound;
   source: () => WoodcuttingSource | null | undefined;
   player: PlayerState;
   message?: (text: string, color: string) => void;
@@ -146,6 +147,7 @@ export function createWoodcuttingRuntime(deps: {
     const id = tree.id;
     source.queueTreeChop?.(id, at);
     woodcuttingScene.felled.add(id);
+    deps.playGameSound?.("chop");
     stop();
     const gain = woodcuttingGain(tree);
     const before = woodcuttingScene.level;

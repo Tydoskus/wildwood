@@ -122,6 +122,7 @@ export function pushOutOf(circle: { x: number; y: number; r: number }, solid: So
  * well that they walk into.
  */
 export function createTownRuntime(deps: {
+  playGameSound?: import("../game-sounds").PlayGameSound;
   source: () => TownSource | null | undefined;
   player: PlayerState;
   decor: WorldDecor[];
@@ -152,9 +153,9 @@ export function createTownRuntime(deps: {
     };
   };
   const guildPondLevel = () => isGuildHallMap(deps.currentMapId()) && !guildHallShown.indoors && !guildHallShown.isVisitor ? guildHallShown.pond : 0;
-  const mining = createMiningRuntime({ source, player: deps.player, message: deps.message, logPickup: deps.logPickup, burst: deps.burst, bag });
-  const woodcutting = createWoodcuttingRuntime({ source, player: deps.player, message: deps.message, logPickup: deps.logPickup, burst: deps.burst, bag });
-  const fishing = createFishingRuntime({ source, equipment: deps.inventory, player: deps.player, message: deps.message, logPickup: deps.logPickup, burst: deps.burst, bag, guildPondLevel, clearInput: deps.clearInput });
+  const mining = createMiningRuntime({ playGameSound: deps.playGameSound, source, player: deps.player, message: deps.message, logPickup: deps.logPickup, burst: deps.burst, bag });
+  const woodcutting = createWoodcuttingRuntime({ playGameSound: deps.playGameSound, source, player: deps.player, message: deps.message, logPickup: deps.logPickup, burst: deps.burst, bag });
+  const fishing = createFishingRuntime({ playGameSound: deps.playGameSound, source, equipment: deps.inventory, player: deps.player, message: deps.message, logPickup: deps.logPickup, burst: deps.burst, bag, guildPondLevel, clearInput: deps.clearInput });
 
   /** Brings the props around the player up to date. */
   function refreshWindow(force = false) {

@@ -206,6 +206,7 @@ export function createPlayerCombatController(options: {
    */
   keepTarget?: () => boolean;
   playBowAttackSound?: () => void;
+  playGameSound?: import("./game-sounds").PlayGameSound;
   playSwordAttackSound?: (attackInterval?: number) => void;
   /** `value` is the shown amount unrounded, so a popup that sums several kills adds what was paid, not what the text rounded it to. */
   logPickup: (text: string, color: string, value?: number) => void;
@@ -461,10 +462,11 @@ export function createPlayerCombatController(options: {
     const second = splitShotTarget(target.isBoss ? null : target as EnemyState);
     if (second) fire(Math.atan2(second.y - player.y, second.x - player.x), true);
     const projectileKind = itemDefinition(weaponItem)?.weapon?.projectile;
-    if (projectileKind === "ARROW" || projectileKind === "ROCK") options.playBowAttackSound?.();
+    if (projectileKind === "ARROW") options.playBowAttackSound?.();
+    if (projectileKind === "ROCK") options.playGameSound?.("rock");
     if (staff) {
       // The cast whooshes; Meteor rolls once a cast, on what was aimed at. The staff's own glow marks the release.
-      options.playSwordAttackSound?.(weaponAttackInterval(weaponItem, gearedInterval()));
+      options.playGameSound?.("cast");
       if (!target.isBoss || options.hitPersonalBoss) staffSkills.cast({ x: target.x, y: targetAimY(target) }, weaponDamage(false) * STAFF_BOLT_DAMAGE_FACTOR, false);
       return;
     }
@@ -812,6 +814,7 @@ export function createPlayerCombatController(options: {
     if ((target.isBoss || target.generatedBoss) && weaponHit) damage *= 1 + bossSlayer();
     options.onDamageDealt?.(damage * (1 - iaidoShare), source, target);
     if (iaidoShare > 0) options.onDamageDealt?.(damage * iaidoShare, "card-koi", target);
+    if (weaponHit && damage > 0) options.playGameSound?.(critical ? "impact" : "hit");
     // A reflected hit shows blue, so the player can see Reflect fire.
     if (!target.isBoss && !target.generatedBoss) spawnDamageNumber(target.x, target.y, damage, critical, false, reflected);
     target.hurt = .12;

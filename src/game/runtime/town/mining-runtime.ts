@@ -76,6 +76,7 @@ const BARE_REFRESH_SECONDS = .5;
  * yet (canMineRock), or with no bag slot for a kind of ore not held yet, it says why instead.
  */
 export function createMiningRuntime(deps: {
+  playGameSound?: import("../game-sounds").PlayGameSound;
   source: () => MiningSource | null | undefined;
   player: PlayerState;
   message?: (text: string, color: string) => void;
@@ -170,6 +171,7 @@ export function createMiningRuntime(deps: {
     // A Mysterious rock reports at once, so the Starshards the server rolls follow the break within a moment.
     if (rock.kind === "mysterious") source.flushMining?.();
     miningScene.bare.add(id);
+    deps.playGameSound?.("mine");
     stop();
     const gain = miningGain(rock);
     const before = miningScene.level;

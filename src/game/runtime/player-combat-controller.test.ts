@@ -391,18 +391,20 @@ describe("player attack timing", () => {
 
   it.each(["starter_stone", "starter_bow"])("plays one release sound for %s at launch, including multishot", (weapon) => {
     let now = 10;
-    const sound = vi.fn();
-    const state = createCombatHarness({ nowSeconds: () => now, equippedWeapon: () => weapon, playBowAttackSound: sound });
+    const bow = vi.fn(), rock = vi.fn();
+    const state = createCombatHarness({ nowSeconds: () => now, equippedWeapon: () => weapon, playBowAttackSound: bow, playGameSound: rock });
     state.enemies.length = 0;
     state.bosses.dragon.dead = false;
     state.player.x = state.bosses.dragon.x + state.bosses.dragon.r + 30;
     state.player.y = state.bosses.dragon.y;
     state.player.projectileCount = 3;
     state.controller.attackNearest();
-    expect(sound).not.toHaveBeenCalled();
+    expect(bow).not.toHaveBeenCalled();
+    expect(rock).not.toHaveBeenCalled();
     now += .13;
     state.controller.attackNearest();
-    expect(sound).toHaveBeenCalledTimes(1);
+    expect(bow).toHaveBeenCalledTimes(weapon === "starter_bow" ? 1 : 0);
+    expect(rock.mock.calls).toEqual(weapon === "starter_stone" ? [["rock"]] : []);
     expect(state.projectileStore.projectiles).toHaveLength(3);
   });
 
@@ -1085,11 +1087,12 @@ describe("staff combat", () => {
   }
 
   it("casts slower, heavier bolts that burst on the whole pack", () => {
-    const twang = vi.fn(), swish = vi.fn();
-    const bow = cast("ion_bow", 6.7, { playBowAttackSound: twang }), staff = cast("ion_staff", 6.7, { playSwordAttackSound: swish });
+    const twang = vi.fn(), effects = vi.fn();
+    const bow = cast("ion_bow", 6.7, { playBowAttackSound: twang }), staff = cast("ion_staff", 6.7, { playGameSound: effects });
     // Casts every 1.35 s against the bow's quicker shots (bow-skills.ts), 1.15 a second.
     expect(twang).toHaveBeenCalledTimes(Math.floor(6.7 * (1 + BOW_ATTACK_SPEED_BONUS)) + 1);
-    expect(swish).toHaveBeenCalledTimes(5);
+    expect(effects.mock.calls.filter(([cue]) => cue === "cast")).toHaveLength(5);
+    expect(effects).toHaveBeenCalledWith("hit");
     const arrow = equipmentDamage(10, "ion_bow", "", ""), bolt = equipmentDamage(10, "ion_staff", "", "") * STAFF_BOLT_DAMAGE_FACTOR;
     // The bow's arrows strike only the nearest; every bolt bursts on all three at full damage.
     expect(bow.lost[1] + bow.lost[2]).toBe(0);
@@ -1101,9 +1104,9 @@ describe("staff combat", () => {
   });
 
   it("whooshes each cast, never twangs, and leaves no spark trail", () => {
-    const swish = vi.fn(), twang = vi.fn(), spawnParticle = vi.fn();
-    cast("ion_staff", 1.5, { playSwordAttackSound: swish, playBowAttackSound: twang, spawnParticle });
-    expect(swish).toHaveBeenCalledTimes(2);
+    const effects = vi.fn(), twang = vi.fn(), spawnParticle = vi.fn();
+    cast("ion_staff", 1.5, { playGameSound: effects, playBowAttackSound: twang, spawnParticle });
+    expect(effects.mock.calls.filter(([cue]) => cue === "cast")).toHaveLength(2);
     expect(twang).not.toHaveBeenCalled();
     expect(spawnParticle).not.toHaveBeenCalled();
   });

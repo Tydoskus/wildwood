@@ -29,6 +29,7 @@ function dishLabel(recipe: CookingRecipe) {
 }
 
 export function createCookingFire(deps: {
+  playGameSound?: import("../game/runtime/game-sounds").PlayGameSound;
   ores: () => OreCounts;
   xp: () => bigint;
   skillet?: () => number;
@@ -420,6 +421,7 @@ export function createCookingFire(deps: {
           const reward = cookingReward(activeFish, recipe, deps.skillet?.() ?? 0);
           const gainedPortions = afterCooked > beforeCooked ? afterCooked - beforeCooked : reward.portions;
           cookedCount += gainedPortions;
+          deps.playGameSound?.("cook");
           totalXp += reward.experience;
           cookingScene.experience = Math.max(Number(afterXp), cookingScene.experience + reward.experience);
           cookingScene.gain = reward.experience;

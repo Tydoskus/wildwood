@@ -17,7 +17,7 @@ export type PlayerCombatWiringDeps = {
   coop: CoopAccess;
   world: Pick<ReturnType<typeof createGameBootstrap>, "player" | "enemies" | "spawnSites" | "projectileStore" | "bosses" | "inventory">;
   effects: ReturnType<typeof createCombatEffects>;
-  mapMusic: Pick<ReturnType<typeof createMapMusicController>, "playBowAttackSound" | "playSwordAttackSound">;
+  mapMusic: Pick<ReturnType<typeof createMapMusicController>, "playGameSound" | "playBowAttackSound" | "playSwordAttackSound">;
   research: ReturnType<typeof createResearchController>;
   rewardDisplay: ReturnType<typeof createRewardDisplay>;
   healthMultiplierBonus: () => number;
@@ -130,6 +130,7 @@ export function createPlayerCombat(deps: PlayerCombatWiringDeps) {
     spawnBurst: effects.spawnBurst,
     spawnParticle: effects.spawnParticle,
     spawnDamageNumber: effects.spawnDamageNumber, skillEffects: effects, onCombat: () => deps.gameBridge?.engaged(),
+    playGameSound: deps.mapMusic.playGameSound,
     playBowAttackSound: deps.mapMusic.playBowAttackSound, playSwordAttackSound: deps.mapMusic.playSwordAttackSound,
     logPickup: deps.logPickup,
     saveProgress: deps.saveProgress,
