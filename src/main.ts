@@ -163,6 +163,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
 
   const mapMusic = createMapMusicController(MUSIC_VOLUME_KEY, SFX_VOLUME_KEY);
 
+  const { playGameSound } = mapMusic;
   function syncMapMusic() {
     mapMusic.syncMap(currentMapId);
   }
@@ -444,7 +445,8 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
   const mapController = createMapController({
     openTravel: portal => isSoulMap(portal.destination) ? soulDimension.openWindow() : travel.open(),
     closeTravel: () => { travel.close(); soulDimension.closeWindow(); },
-    onTravelStarted: () => autoFarm.travelStarted(), travelWanted: destination => autoFarm.headingTo(destination),
+    onTravelStarted: () => { autoFarm.travelStarted(); playGameSound("portal"); },
+    travelWanted: destination => autoFarm.headingTo(destination),
     onTravelRefused: destination => autoFarm.travelRefused(destination),
     markPortalCutsceneSeen: (cutscene) => coop?.markPortalCutsceneSeen?.(cutscene),
     mapConfig: MAP_CONFIG,
@@ -485,7 +487,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     onServerMove: (from, to) => onwardCue(coop?.activeCardStats?.().onward, from, to, showMessage),
   });
   const { questTracker, quests, travel, soulDimension, guildHall, autoQuest } = createWorldPlaces({
-    playGameSound: mapMusic.playGameSound,
+    playGameSound,
     coop: coopAccess, world: bootstrap, currentMapId: () => currentMapId, spawnFromSite, mapController, playerInput, playerCombat,
     research, regenerationPerSecond, autoFarm, logPickup, showMessage, spawnBurst, camera,
     mapUnlocked: (mapId) => isProceduralMap(mapId)
@@ -557,6 +559,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     session: () => session, playerController: () => playerController,
   });
   playerController = createLocalPlayer({
+    playGameSound,
     coop: coopAccess, world: bootstrap, effects, enemySimulation, currentMapId: () => currentMapId, inTutorial, localTestMultiplier,
     invalidateStaticWorld: worldRenderRuntime.invalidateStaticWorld, spawnFromSite, playerCombat, bossController, mapController,
     playerInput, playerVisibility, autoFarm, playerStats, canvasRuntime, camera, duelSession, duelRuntime,
@@ -654,7 +657,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
   });
 
   const town = createTownRuntimes({
-    playGameSound: mapMusic.playGameSound,
+    playGameSound,
     coop: coopAccess, e: gameElements, player, inventory, currentMapId: () => currentMapId, inTutorial,
     isMapTransitioning: () => mapController.isMapTransitioning(), teleportHome: () => mapController.teleportHome(),
     teleportToMap: mapController.teleportToMap,
@@ -893,7 +896,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
   });
 
   offlineProgressSummary = createCoopSessionWiring({
-    playGameSound: mapMusic.playGameSound,
+    playGameSound,
     coop: coopAccess, player, inventory, renderInventory, saveProgress, healthMultiplierBonus, showMessage,
     windows: { fire: town.fire, playerSafety, profileWindow, inventory: inventoryController, smith, cardSeller, gearSellers },
     leaderboard, runtimeHud, slotUpgrades,

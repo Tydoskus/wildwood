@@ -1,4 +1,5 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.26": ["Footsteps change with the ground, portals have a new travel sound, and each region has its own background sounds. Refined combat, gathering, and reward effects."],
   "0.922.25": ["Added sounds for staff casts, thrown rocks, hits, critical hits, gems, new gear, card reveals, mining, woodcutting, fishing, and cooking."],
   "0.922.24": [
     "Restored automatic game updates for the Android 0.922.3 build. Interrupted downloads now retry while the app is open.",
@@ -4298,6 +4299,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.26": "2026-12-12",
   "0.922.25": "2026-12-12",
   "0.922.24": "2026-12-12",
   "0.922.23": "2026-12-11",

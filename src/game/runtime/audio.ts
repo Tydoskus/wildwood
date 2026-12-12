@@ -438,7 +438,12 @@ export function createMapMusicController(
     audio.pause();
   }
 
+  let soundMap: MapId | undefined;
   function syncMap(mapId: MapId) {
+    if (mapId !== soundMap) {
+      soundMap = mapId;
+      playGameSound.leaveMap();
+    }
     const nextSource = musicSourceForMap(mapId);
     if (requestedMusicSource === nextSource) return;
     playbackRequested = playbackRequested || !audio.paused;

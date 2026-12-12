@@ -6,14 +6,14 @@ const finishLoads = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 function harness() {
   let now = 0;
   vi.spyOn(performance, "now").mockImplementation(() => now);
-  const voices: { onended?: () => void }[] = [];
+  const voices: { onended?: () => void; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }[] = [];
   const destination = {} as GainNode;
   const connect = vi.fn();
   const context = {
-    state: "running",
-    createGain: () => ({ gain: {}, connect, disconnect: vi.fn() }),
+    state: "running", currentTime: 1,
+    createGain: () => ({ gain: { setTargetAtTime: vi.fn() }, connect, disconnect: vi.fn() }),
     createBufferSource: () => {
-      const source = { playbackRate: {}, connect: vi.fn(), disconnect: vi.fn(), start: vi.fn(), onended: undefined };
+      const source = { playbackRate: {}, connect: vi.fn(), disconnect: vi.fn(), start: vi.fn(), stop: vi.fn(), onended: undefined };
       voices.push(source);
       return source;
     },
@@ -76,4 +76,39 @@ it("backs off after a failed clip and retries later", async () => {
   h.play("fish");
   await finishLoads();
   expect(h.voices).toHaveLength(1);
+});
+
+it("alternates two footfalls from a single decode and drops a late first step", async () => {
+  const h = harness();
+  h.play("step-sand");
+  h.tick(140);
+  await finishLoads();
+  expect(h.voices).toHaveLength(0);
+  h.tick(140);
+  h.play("step-sand");
+  h.tick(280);
+  h.play("step-sand");
+  expect(h.voices[0].start).toHaveBeenCalledWith(0, 0, .34);
+  expect(h.voices[1].start).toHaveBeenCalledWith(0, .36, .34);
+  expect(h.load).toHaveBeenCalledTimes(1);
+});
+
+it("fades the previous map at departure but lets a portal ring through arrival", async () => {
+  const h = harness();
+  h.play("air-night");
+  await finishLoads();
+  h.play("portal");
+  h.play.leaveMap();
+  await finishLoads();
+  expect(h.voices[0].stop).toHaveBeenCalledWith(1.3);
+  expect(h.voices[1].start).toHaveBeenCalledOnce();
+  expect(h.voices[1].stop).not.toHaveBeenCalled();
+});
+
+it("discards ambience that finishes loading after travel", async () => {
+  const h = harness();
+  h.play("air-surf");
+  h.play.leaveMap();
+  await finishLoads();
+  expect(h.voices).toHaveLength(0);
 });

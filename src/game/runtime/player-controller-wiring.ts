@@ -22,6 +22,7 @@ import type { createCanvasRuntime } from "./render/canvas-runtime";
 import type { DuelScene } from "./types";
 
 export type LocalPlayerDeps = {
+  playGameSound?: import("./game-sounds").PlayGameSound;
   coop: CoopAccess;
   world: ReturnType<typeof createGameBootstrap>;
   effects: Pick<ReturnType<typeof createCombatEffects>, "clear">;
@@ -60,6 +61,7 @@ export function createLocalPlayer(deps: LocalPlayerDeps) {
   const { player, bosses, inventory, mapConfig, projectileStore, spawnSites } = world;
   const client = coop.client;
   return createPlayerController({
+    playGameSound: deps.playGameSound,
     player, boss: bosses.dragon, enemies: world.enemies, spawnSites, decor: world.decor, paths: world.paths,
     clearTransientCombat: () => { projectileStore.clear(); deps.effects.clear(); deps.enemySimulation.clearRemoteCombat(); },
     getCurrentMapId: currentMapId,

@@ -1,3 +1,4 @@
+import { createWorldSounds } from "./world-sounds";
 import { mapWorldLayout } from "../map-layout";
 import { WORLD } from "../constants";
 import { clamp } from "../math";
@@ -29,6 +30,7 @@ export function clampMovementVector(x: number, y: number) {
 
 /** Owns player world reset, movement, multiplayer sync, and duel return lifecycle. */
 export function createPlayerController(options: {
+  playGameSound?: import("./game-sounds").PlayGameSound;
   player: PlayerState;
   boss: DragonBossState;
   enemies: EnemyState[];
@@ -82,6 +84,7 @@ export function createPlayerController(options: {
     activeDuel, isDueling, localIdentity, localState, syncLiveDuelDamage, liveDuelScene, setHeldDuelScene,
     pulseDuel, resetLiveDuelPresentation, loadDuelReplay, showDuelResult, showDuelResultUnavailable,
   } = options;
+  const worldSounds = options.playGameSound && createWorldSounds(options.playGameSound, paths);
   let movementSyncActive = false;
   let lastSyncedSpeed = Number.NaN;
   let duelWasActive = false;
@@ -170,7 +173,9 @@ export function createPlayerController(options: {
     const input = movement(dt);
     let { x: mx, y: my } = clampMovementVector(input.x, input.y);
     const source = input.source;
-    player.moving = Math.hypot(mx, my) > 0;
+    const beforeX = player.x, beforeY = player.y;
+    const strength = Math.hypot(mx, my);
+    player.moving = strength > 0;
     if (player.moving) {
       player.x += mx * movementSpeed * dt;
       player.y += my * movementSpeed * dt;
@@ -181,6 +186,12 @@ export function createPlayerController(options: {
     resolveBossCollision();
     player.x = clamp(player.x, player.r, WORLD.w - player.r);
     player.y = clamp(player.y, player.r, WORLD.h - player.r);
+    if (worldSounds && player.hp > 0) {
+      // Count only displacement along the requested movement, bounded by walking speed.
+      const stride = player.moving ? Math.min(strength * movementSpeed * dt,
+        Math.max(0, ((player.x - beforeX) * mx + (player.y - beforeY) * my) / strength)) : 0;
+      worldSounds(getCurrentMapId(), dt, player.x, player.y, stride);
+    }
     if (connected) {
       const { width, height, zoom } = viewport();
       const visibleW = width / zoom;
