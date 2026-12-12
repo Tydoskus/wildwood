@@ -383,7 +383,7 @@ export function createRemoteEnemyCombatShadows(options: {
       fighter.lastHurtAtMs = hitAtMs;
       const damage = damageAfterArmor(shadow.ghost.damage, shadow.stats.armor);
       fighter.hp = Math.max(0, fighter.hp - damage);
-      options.spawnDamageNumber(target.x, target.y, damage, false, true);
+      options.spawnDamageNumber(target.x, target.y, damage, false, true, false, target);
     }
     if (fighter.hp <= 0) shadow.opponentDefeatedAtMs = serverNowMs;
   }

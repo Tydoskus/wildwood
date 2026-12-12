@@ -12,7 +12,7 @@ export function createDuelRuntime(hooks: {
   remotePlayers: () => Array<{ id: string; name: string }>;
   playerDisplayName: (identity: string) => string | undefined;
   pulseDuel: () => void;
-  spawnDamageNumber: (x: number, y: number, damage: number) => void;
+  spawnDamageNumber: (x: number, y: number, damage: number, critical?: boolean, damageTaken?: boolean, reflected?: boolean, target?: object | string | number) => void;
   prepareArena: () => Promise<void>;
   loadReplay: (replayId: bigint) => Promise<RuntimeDuelReplay | null | undefined>;
   clearDamageNumbers: () => void;

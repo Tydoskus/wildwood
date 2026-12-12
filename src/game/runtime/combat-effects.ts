@@ -27,6 +27,10 @@ export type DamageNumber = {
   life: number;
   maxLife: number;
   riseElapsed: number;
+  accentTimer: number;
+  popTimer: number;
+  popHeight: number;
+  cueCooldown: number;
   opacity: number;
   amount: number;
   text: string;
@@ -34,7 +38,7 @@ export type DamageNumber = {
   damageTaken: boolean;
   /** Thrown back by Reflect: drawn blue. */
   reflected: boolean;
-  /** Optional enemy key: subsequent hits accumulate into this single floating number. */
+  /** Optional actor key: subsequent hits accumulate into this single floating number. */
   target?: DamageNumberTarget;
 };
 
@@ -46,7 +50,7 @@ export type DamageNumber = {
  * (controlX, controlY) to (toX, toY).
  */
 export type SkillEffect = {
-  kind: "arrow" | "streak" | "ring" | "spin" | "wave" | "return" | "burst" | "meteor" | "nova";
+  kind: "arrow" | "streak" | "ring" | "crit" | "spin" | "wave" | "return" | "burst" | "meteor" | "nova";
   anchor?: { x: number; y: number };
   /** A meteor's warning before its fireball lands, drawn as it counts down. */
   warning?: number;
@@ -57,7 +61,11 @@ export type SkillEffect = {
 
 const DAMAGE_NUMBER_START_HEIGHT = 62;
 const DAMAGE_FONT = '900 16px "Arial Rounded MT Bold", "Arial Rounded MT", Arial, sans-serif';
-const CRITICAL_DAMAGE_FONT = '900 17.6px "Arial Rounded MT Bold", "Arial Rounded MT", Arial, sans-serif';
+const CRITICAL_DAMAGE_FONT = '900 18.5px "Arial Rounded MT Bold", "Arial Rounded MT", Arial, sans-serif';
+/** How long a crit (gold) or reflect (blue) flash holds before plain hits return the total to white. */
+export const DAMAGE_NUMBER_ACCENT_DURATION = .32;
+const DAMAGE_NUMBER_POP_DURATION = .16;
+const DAMAGE_NUMBER_CUE_COOLDOWN = .16;
 
 type CameraPosition = { x: number; y: number; zoom: number };
 type OutlinedText = (text: string, x: number, y: number, color: string, strokeWidth?: number) => void;
@@ -128,28 +136,67 @@ export function createCombatEffects() {
     return amount >= 1_000 ? formatCompactNumber(amount) : String(Number(amount.toPrecision(3)));
   }
 
+  function applyHitPresentation(number: DamageNumber, x: number, y: number, critical: boolean, damageTaken: boolean, reflected: boolean) {
+    if (!damageTaken && critical) {
+      number.critical = true;
+      number.reflected = false;
+      number.accentTimer = DAMAGE_NUMBER_ACCENT_DURATION;
+      number.popTimer = DAMAGE_NUMBER_POP_DURATION;
+      number.popHeight = 6;
+      if (number.cueCooldown <= 0) {
+        spawnSkillEffect("crit", x, y, x, y, .18, 15, "#ffe36b");
+        number.cueCooldown = DAMAGE_NUMBER_CUE_COOLDOWN;
+      }
+    } else if (!damageTaken && reflected) {
+      number.reflected = true;
+      number.critical = false;
+      number.accentTimer = DAMAGE_NUMBER_ACCENT_DURATION;
+      number.popTimer = DAMAGE_NUMBER_POP_DURATION;
+      number.popHeight = 5;
+      if (number.cueCooldown <= 0) {
+        spawnSkillRing(x, y, "#6fc8ff", 22, .22);
+        number.cueCooldown = DAMAGE_NUMBER_CUE_COOLDOWN;
+      }
+    } else {
+      if (damageTaken || number.accentTimer <= 0) {
+        number.critical = false;
+        number.reflected = false;
+      }
+      number.popTimer = DAMAGE_NUMBER_POP_DURATION;
+      number.popHeight = damageTaken ? 4.5 : 2.5;
+    }
+    number.text = `-${formatDamageNumber(number.amount)}${number.critical ? "!" : ""}`;
+  }
+
+  function positionDamageNumber(number: DamageNumber) {
+    const riseProgress = clamp(number.riseElapsed / DAMAGE_NUMBER_RISE_DURATION, 0, 1);
+    const easedRise = 1 - Math.pow(1 - riseProgress, 3);
+    const popProgress = number.popTimer > 0 ? number.popTimer / DAMAGE_NUMBER_POP_DURATION : 0;
+    number.y = number.startY - DAMAGE_NUMBER_RISE_DISTANCE * easedRise - number.popHeight * popProgress * popProgress;
+  }
+
   function spawnDamageNumber(x: number, y: number, amount: number, critical = false, damageTaken = false, reflected = false, target?: DamageNumberTarget) {
     if (!Number.isFinite(amount) || amount <= 0 || !damageNumbersEnabled()) return;
     if (target !== undefined) {
       const existing = damageNumbers.find((other) => other.target === target && other.damageTaken === damageTaken);
       if (existing) {
         existing.amount += amount;
-        existing.text = `-${formatDamageNumber(existing.amount)}`;
         existing.x = x;
         existing.startY = y - DAMAGE_NUMBER_START_HEIGHT;
-        const riseProgress = clamp(existing.riseElapsed / DAMAGE_NUMBER_RISE_DURATION, 0, 1);
-        existing.y = existing.startY - DAMAGE_NUMBER_RISE_DISTANCE * (1 - Math.pow(1 - riseProgress, 3));
         existing.life = DAMAGE_NUMBER_LIFETIME;
         existing.maxLife = DAMAGE_NUMBER_LIFETIME;
         existing.opacity = 1;
-        if (critical) existing.critical = true;
-        if (reflected) existing.reflected = true;
+        applyHitPresentation(existing, x, y, critical, damageTaken, reflected);
+        positionDamageNumber(existing);
         return;
       }
     }
     let number: DamageNumber;
     if (damageNumbers.length < MAX_DAMAGE_NUMBERS) {
-      number = damageNumberPool.pop() ?? { x: 0, y: 0, startY: 0, life: 0, maxLife: 0, riseElapsed: 0, opacity: 1, amount: 0, text: "", critical: false, damageTaken: false, reflected: false };
+      number = damageNumberPool.pop() ?? {
+        x: 0, y: 0, startY: 0, life: 0, maxLife: 0, riseElapsed: 0, accentTimer: 0, popTimer: 0, popHeight: 0, cueCooldown: 0,
+        opacity: 1, amount: 0, text: "", critical: false, damageTaken: false, reflected: false,
+      };
       damageNumbers.push(number);
     } else {
       number = damageNumbers[damageNumberReplacement % damageNumbers.length];
@@ -169,17 +216,21 @@ export function createCombatEffects() {
       number.x = x + spreadX + rand(-6, 6);
       number.startY = y - DAMAGE_NUMBER_START_HEIGHT + spreadY - Math.floor(crowd / DAMAGE_NUMBER_SPREAD.length) * 24;
     }
-    number.y = number.startY;
     number.life = DAMAGE_NUMBER_LIFETIME;
     number.maxLife = DAMAGE_NUMBER_LIFETIME;
     number.riseElapsed = 0;
+    number.accentTimer = 0;
+    number.popTimer = 0;
+    number.popHeight = 0;
+    number.cueCooldown = 0;
     number.opacity = 1;
     number.amount = amount;
-    number.text = `-${formatDamageNumber(amount)}`;
-    number.critical = critical;
+    number.critical = false;
     number.damageTaken = damageTaken;
-    number.reflected = reflected;
+    number.reflected = false;
     number.target = target;
+    applyHitPresentation(number, x, y, critical, damageTaken, reflected);
+    positionDamageNumber(number);
   }
 
   function acquireSkillEffect() {
@@ -282,10 +333,11 @@ export function createCombatEffects() {
 
     for (const number of damageNumbers) {
       number.life = Math.max(0, number.life - dt);
+      number.accentTimer = Math.max(0, number.accentTimer - dt);
+      number.popTimer = Math.max(0, number.popTimer - dt);
+      number.cueCooldown = Math.max(0, number.cueCooldown - dt);
       number.riseElapsed = Math.min(DAMAGE_NUMBER_RISE_DURATION, number.riseElapsed + dt);
-      const riseProgress = clamp(number.riseElapsed / DAMAGE_NUMBER_RISE_DURATION, 0, 1);
-      const easedRise = 1 - Math.pow(1 - riseProgress, 3);
-      number.y = number.startY - DAMAGE_NUMBER_RISE_DISTANCE * easedRise;
+      positionDamageNumber(number);
       const elapsed = number.maxLife - number.life;
       const fadeProgress = clamp((elapsed - DAMAGE_NUMBER_RISE_DURATION) / DAMAGE_NUMBER_FADE_DURATION, 0, 1);
       number.opacity = 1 - fadeProgress;
@@ -378,6 +430,23 @@ export function createCombatEffects() {
           for (const [pointX, pointY] of points.slice(1)) ctx.lineTo(pointX, pointY);
           ctx.stroke();
         }
+      } else if (effect.kind === "crit") {
+        // Sharp 4-point gold crit glint on the struck enemy so crits read clearly even in merged damage totals.
+        const radius = effect.width * (.45 + progress * .75);
+        const diag = radius * .45;
+        ctx.globalAlpha = fade;
+        ctx.strokeStyle = effect.color;
+        ctx.lineWidth = 2.6 * fade + 1;
+        ctx.beginPath();
+        ctx.moveTo(x - radius, y); ctx.lineTo(x + radius, y);
+        ctx.moveTo(x, y - radius); ctx.lineTo(x, y + radius);
+        ctx.moveTo(x - diag, y - diag); ctx.lineTo(x + diag, y + diag);
+        ctx.moveTo(x + diag, y - diag); ctx.lineTo(x - diag, y + diag);
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(1, 3.2 * fade), 0, TAU);
+        ctx.fill();
       } else {
         ctx.globalAlpha = fade * .9;
         ctx.strokeStyle = effect.color;

@@ -35,7 +35,7 @@ export type DuelPresentationHooks = {
   remotePlayers: () => RemotePlayer[];
   playerDisplayName: (identity: string) => string | undefined;
   pulseDuel: () => void;
-  spawnDamageNumber: (x: number, y: number, damage: number) => void;
+  spawnDamageNumber: (x: number, y: number, damage: number, critical?: boolean, damageTaken?: boolean, reflected?: boolean, target?: object | string | number) => void;
   setReplayTitle: (title: DuelReplayTitle) => void;
   now: () => number;
   nowMs: () => number;
@@ -87,8 +87,8 @@ export function createDuelPresentation(hooks: DuelPresentationHooks) {
       const challengerDamage = presentation.state.opponentDamageDealt - (previous.opponentDamageDealt ?? 0);
       const opponentDamage = presentation.state.challengerDamageDealt - (previous.challengerDamageDealt ?? 0);
       const positions = duelPositionsAt(duel, presentation.state.resolvedSeconds);
-      if (challengerDamage > .01) hooks.spawnDamageNumber(DUEL_ARENA.x + positions.challengerX, DUEL_COMBAT_Y, challengerDamage);
-      if (opponentDamage > .01) hooks.spawnDamageNumber(DUEL_ARENA.x + positions.opponentX, DUEL_COMBAT_Y, opponentDamage);
+      if (challengerDamage > .01) hooks.spawnDamageNumber(DUEL_ARENA.x + positions.challengerX, DUEL_COMBAT_Y, challengerDamage, false, false, false, `duel:${duel.id}:challenger`);
+      if (opponentDamage > .01) hooks.spawnDamageNumber(DUEL_ARENA.x + positions.opponentX, DUEL_COMBAT_Y, opponentDamage, false, false, false, `duel:${duel.id}:opponent`);
     }
     livePresentation = {
       id: duel.id,
@@ -239,8 +239,8 @@ export function createDuelPresentation(hooks: DuelPresentationHooks) {
     if (elapsed >= replayMode.lastElapsed) {
       const challengerDamage = state.opponentDamageDealt - (replayMode.lastState.opponentDamageDealt ?? 0);
       const opponentDamage = state.challengerDamageDealt - (replayMode.lastState.challengerDamageDealt ?? 0);
-      if (challengerDamage > .01) hooks.spawnDamageNumber(DUEL_ARENA.x + positions.challengerX, DUEL_COMBAT_Y, challengerDamage);
-      if (opponentDamage > .01) hooks.spawnDamageNumber(DUEL_ARENA.x + positions.opponentX, DUEL_COMBAT_Y, opponentDamage);
+      if (challengerDamage > .01) hooks.spawnDamageNumber(DUEL_ARENA.x + positions.challengerX, DUEL_COMBAT_Y, challengerDamage, false, false, false, `replay:${replay.id}:challenger`);
+      if (opponentDamage > .01) hooks.spawnDamageNumber(DUEL_ARENA.x + positions.opponentX, DUEL_COMBAT_Y, opponentDamage, false, false, false, `replay:${replay.id}:opponent`);
     }
     replayMode.lastElapsed = elapsed;
     replayMode.lastState = state;

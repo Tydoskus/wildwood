@@ -734,7 +734,7 @@ export function createPlayerCombatController(options: {
       if (!source.isBoss && random() < (source.reflectsReflect ?? 0)) {
         const back = damageAfterArmor(reflected, effectiveArmor());
         player.hp -= back;
-        spawnDamageNumber(player.x, player.y - 18, back, false, true);
+        spawnDamageNumber(player.x, player.y, back, false, true, false, player);
         spawnBurst(source.x, source.y, "#c9d4ff", 10, 140);
       } else {
         applyPlayerHit(source, reflected, false, Math.atan2(source.y - player.y, source.x - player.x), 'reflect', true);
@@ -742,7 +742,7 @@ export function createPlayerCombatController(options: {
       }
     }
     cardCombat.afterHurt(source);
-    spawnDamageNumber(player.x, player.y, dealt, false, true);
+    spawnDamageNumber(player.x, player.y, dealt, false, true, false, player);
     player.hurtClock = .1;
     spawnBurst(player.x, player.y, "#ff5f55", 13, 115);
     if (player.hp <= 0) {

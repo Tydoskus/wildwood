@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_DAMAGE_NUMBERS, MAX_PARTICLES, createCombatEffects } from "./combat-effects";
+import { DAMAGE_NUMBER_ACCENT_DURATION, MAX_DAMAGE_NUMBERS, MAX_PARTICLES, createCombatEffects } from "./combat-effects";
 
 // How hits, numbers and skill effects look is checked by the combat-hits scene (tools/visual-check).
 describe("combat effects pool", () => {
@@ -23,29 +23,59 @@ describe("combat effects pool", () => {
     expect(effects.skillEffects[0].anchor).toBeUndefined();
   });
 
-  it("accumulates repeated hits on the same enemy into one floating number that grows per hit", () => {
+  it("accumulates repeated hits per actor and flashes live crit, reflect, and red player cues", () => {
     const effects = createCombatEffects();
-    const firstEnemy = { id: 1 }, secondEnemy = { id: 2 };
+    const firstEnemy = { id: 1 }, secondEnemy = { id: 2 }, player = { id: "player" };
     effects.spawnDamageNumber(100, 200, 40, false, false, false, firstEnemy);
     effects.spawnDamageNumber(240, 200, 15, false, false, true, secondEnemy);
     expect(effects.damageNumbers).toHaveLength(2);
+    expect(effects.skillEffects.some((fx) => fx.kind === "ring" && fx.color === "#6fc8ff")).toBe(true);
 
+    // A crit on the first enemy flashes gold with "!", pops upward, and spawns a gold crit glint.
     effects.update(.25);
-    const yAfterRise = effects.damageNumbers[0].y;
+    const yBeforeCrit = effects.damageNumbers[0].y;
     effects.spawnDamageNumber(112, 200, 60, true, false, false, firstEnemy);
-
     expect(effects.damageNumbers).toHaveLength(2);
     expect(effects.damageNumbers[0]).toMatchObject({
       x: 112,
       amount: 100,
-      text: "-100",
+      text: "-100!",
       critical: true,
+      reflected: false,
       opacity: 1,
       target: firstEnemy,
     });
-    // Subsequent hits keep the risen height instead of snapping back down.
-    expect(effects.damageNumbers[0].y).toBeCloseTo(yAfterRise);
-    // Once faded out, the next hit on that enemy starts a fresh total.
+    expect(effects.damageNumbers[0].y).toBeLessThan(yBeforeCrit);
+    expect(effects.skillEffects.some((fx) => fx.kind === "crit" && fx.color === "#ffe36b")).toBe(true);
+
+    // A reflect hit immediately overrides the flash to blue so reflects stay visible even after a crit.
+    effects.update(.2);
+    effects.spawnDamageNumber(112, 200, 25, false, false, true, firstEnemy);
+    expect(effects.damageNumbers[0]).toMatchObject({
+      amount: 125,
+      text: "-125",
+      critical: false,
+      reflected: true,
+    });
+
+    // After the accent window expires, a plain hit returns the total to crisp white.
+    effects.update(DAMAGE_NUMBER_ACCENT_DURATION + .05);
+    effects.spawnDamageNumber(112, 200, 10, false, false, false, firstEnemy);
+    expect(effects.damageNumbers[0]).toMatchObject({
+      amount: 135,
+      text: "-135",
+      critical: false,
+      reflected: false,
+    });
+
+    // Incoming red damage to the player also merges into one growing red number.
+    effects.spawnDamageNumber(50, 50, 30, false, true, false, player);
+    effects.spawnDamageNumber(54, 50, 45, false, true, false, player);
+    const playerNumbers = effects.damageNumbers.filter((entry) => entry.damageTaken);
+    expect(playerNumbers).toHaveLength(1);
+    expect(playerNumbers[0]).toMatchObject({ x: 54, amount: 75, text: "-75", damageTaken: true });
+
+    // Once faded out, the next hit on an enemy starts a fresh total.
     effects.update(2);
     expect(effects.damageNumbers).toHaveLength(0);
     effects.spawnDamageNumber(112, 200, 25, false, false, false, firstEnemy);

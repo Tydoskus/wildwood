@@ -1,4 +1,8 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.28": [
+    "Merged floating damage numbers now flash gold with a crit glint on critical hits and blue with a reflect ring on reflected hits, then return to white on plain hits so every crit and reflect stays visible.",
+    "Incoming red damage to your character now merges into a single growing red number instead of stacking.",
+  ],
   "0.922.27": [
     "Research and slot upgrade timers of an hour or more now show hours, minutes, and seconds (HH:MM:SS) so hours cannot be mistaken for minutes.",
     "Floating damage numbers now accumulate into one growing number per enemy instead of stacking separate popups on every hit.",
@@ -4304,6 +4308,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.28": "2026-12-12",
   "0.922.27": "2026-12-12",
   "0.922.26": "2026-12-12",
   "0.922.25": "2026-12-12",
