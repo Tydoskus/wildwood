@@ -65,7 +65,7 @@
   :is(.stat-tracker, .dps-breakdown).is-collapsed { width: max-content; max-width: calc(100vw - 24px); overflow: hidden; }
   :is(.stat-tracker, .dps-breakdown)[hidden], :is(.stat-tracker, .dps-breakdown) [hidden] { display: none; }
   :is(.stat-tracker, .dps-breakdown) header, :is(.stat-tracker, .dps-breakdown) footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 8px; }
-  :is(.stat-tracker, .dps-breakdown) button { color: inherit; background: transparent; border: 0; margin: 0; padding: 4px 6px; min-height: 32px; font: inherit; cursor: pointer; }
+  :is(.stat-tracker, .dps-breakdown) button { color: inherit; background: transparent; border: 0; border-radius: 0; box-shadow: none; margin: 0; padding: 4px 6px; min-height: 32px; font: inherit; cursor: pointer; }
   :is(.stat-tracker, .dps-breakdown) button:active { transform: none; }
   :is(.stat-tracker, .dps-breakdown) :is(.stat-tracker-handle, .dps-breakdown-handle) { flex: 1; text-align: left; white-space: nowrap; font-weight: 800; cursor: grab; touch-action: none; }
   :is(.stat-tracker-handle, .dps-breakdown-handle):active { cursor: grabbing; }
@@ -1851,7 +1851,7 @@
   }
   .chat-message-actions[hidden] { display: none; }
   .chat-message-actions.is-open { pointer-events: auto; }
-  .chat-message-actions-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: rgba(0,0,0,.38); opacity: 0; transition: opacity .24s ease; -webkit-text-stroke: 0; text-shadow: none; }
+  .chat-message-actions-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: rgba(0,0,0,.38); box-shadow: none; opacity: 0; transition: opacity .24s ease; -webkit-text-stroke: 0; text-shadow: none; }
   .chat-message-actions.is-open .chat-message-actions-backdrop { opacity: 1; }
   .chat-message-action-sheet {
     position: absolute;
@@ -1944,6 +1944,7 @@
     border: 0;
     border-radius: 0;
     background: transparent;
+    box-shadow: none;
     cursor: pointer;
   }
 
@@ -2073,7 +2074,7 @@
   .chat-profile-icon { grid-column: 1; grid-row: 1 / 3; display: block; width: 29px; height: 29px; margin: 0; border: 1px solid var(--ui-outline); border-radius: 4px; background-color: #fff; background-repeat: no-repeat; background-size: var(--profile-portrait-sheet-size) var(--profile-portrait-sheet-size); background-clip: padding-box; cursor: pointer; -webkit-text-stroke: 0; text-shadow: none; }
   .chat-profile-icon:focus-visible, canvas.leaderboard-profile-icon:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
   .chat-time { grid-column: 3; grid-row: 1; color: var(--muted); font-size: 10px; line-height: 1.25; text-align: right; white-space: nowrap; }
-  .chat-name { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 4px; min-width: 0; margin: 0; padding: 0; overflow: hidden; border: 0; border-radius: 0; background: transparent; color: var(--gold); font-family: var(--player-name-font); font-size: 11.25px; font-weight: 900; line-height: 1.25; text-align: left; white-space: nowrap; cursor: default; }
+  .chat-name { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 4px; min-width: 0; margin: 0; padding: 0; overflow: hidden; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--gold); font-family: var(--player-name-font); font-size: 11.25px; font-weight: 900; line-height: 1.25; text-align: left; white-space: nowrap; cursor: default; }
   .player-identity-core, .chat-name-core { display: inline-flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; white-space: nowrap; }
   .player-identity-name, .chat-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .player-identity-power, .chat-power { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 2px; color: #fff; font-variant-numeric: tabular-nums; }
@@ -3311,8 +3312,8 @@
   .duel-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0; text-align: left; font-size: 11px; }
   .duel-stat-row { padding: 8px; border: 1px solid rgba(255,255,255,.16); border-radius: 7px; background: rgba(0,0,0,.2); }
   .duel-stat-name, .duel-status-name { display: inline-flex; align-items: center; gap: 3px; color: var(--gold); font-weight: 900; }
-  #shareDuelBtn { display: block; width: 100%; margin-top: 8px; }
-  #watchDuelReplayBtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; margin-top: 8px; padding: 3px 13px; border-color: transparent; background: transparent; font-size: 13px; line-height: 1; }
+  #shareDuelBtn { display: block; width: 100%; margin-top: 8px; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
+  #watchDuelReplayBtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; margin-top: 8px; padding: 3px 13px; border-color: transparent; background: transparent; box-shadow: none; font-size: 13px; line-height: 1; }
   .duel-replay-play-icon { display: block; width: 25px; height: 25px; background: center / contain no-repeat url("replay-play.svg"); -webkit-text-stroke: 0; text-shadow: none; }
   #playerProfile { z-index: 9; padding: max(5px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left)); }
   .modal.player-profile-modal { --window-back-bottom-gap: 9px; display: flex; flex-direction: column; background: var(--window-surface); border-color: var(--ui-outline); width: var(--game-window-width); height: min(560px, calc(100dvh - max(5px, env(safe-area-inset-top)) - max(5px, env(safe-area-inset-bottom)))); max-height: 100%; padding: 8px; overflow: hidden; text-align: left; transform: none; }
@@ -3390,7 +3391,7 @@
   .profile-character-stage .player-sprite-selector.next { right: 5px; }
   .player-sprite-selector:active { transform: none; box-shadow: inset 0 0 0 999px rgba(0,0,0,.12); }
   .profile-tabs { display: flex; gap: 7px; margin: 8px 0 6px; border-bottom: 2px solid rgba(255,255,255,.13); }
-  .profile-tab { display: grid; place-items: center; height: 44px; min-height: 44px; margin: 0 0 -2px; padding: 8px 12px; border: 0; border-bottom: 3px solid transparent; border-radius: 5px 5px 0 0; background: transparent; color: var(--muted); font-size: 10px; }
+  .profile-tab { display: grid; place-items: center; height: 44px; min-height: 44px; margin: 0 0 -2px; padding: 8px 12px; border: 0; border-bottom: 3px solid transparent; border-radius: 5px 5px 0 0; background: transparent; box-shadow: none; color: var(--muted); font-size: 10px; }
   .profile-tab.is-active { border-bottom-color: var(--green); color: #fff; }
   /* The Bonuses tab is your own profile's: hidden on anyone else's, which display: grid above would undo. */
   .profile-tab[hidden] { display: none; }
@@ -3978,7 +3979,7 @@
   .leaderboard-row:nth-child(2) .leaderboard-rank { color: #dce6e8; }
   .leaderboard-row:nth-child(3) .leaderboard-rank { color: #e4a96a; }
   /* The left padding keeps the 2px outline of a leading "[" inside the clip; without it the bracket read as "(". */
-  .leaderboard-name { display: flex; align-items: center; gap: 2px; min-width: 0; margin: 0; padding: 0 0 0 2px; overflow: hidden; border: 0; background: transparent; color: #fff; font-size: 10px; text-align: left; white-space: nowrap; cursor: pointer; }
+  .leaderboard-name { display: flex; align-items: center; gap: 2px; min-width: 0; margin: 0; padding: 0 0 0 2px; overflow: hidden; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #fff; font-size: 10px; text-align: left; white-space: nowrap; cursor: pointer; }
   .leaderboard-name-text { min-width: 0; padding: 3px; margin: -3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Explicit descendants override the global * text treatment on name spans. */
   .leaderboard-podium-name, .leaderboard-podium-name *,
@@ -4133,7 +4134,7 @@
     background: #3a3d40;
     box-shadow: inset 0 -4px 0 rgba(0,0,0,.35);
   }
-  .chat-replay { display: inline-grid; place-items: center; width: 25px; min-width: 25px; height: 25px; margin: 0 0 0 3px; padding: 0; border: 0; border-radius: 4px; background: transparent; line-height: 1; vertical-align: middle; }
+  .chat-replay { display: inline-grid; place-items: center; width: 25px; min-width: 25px; height: 25px; margin: 0 0 0 3px; padding: 0; border: 0; border-radius: 4px; background: transparent; box-shadow: none; line-height: 1; vertical-align: middle; }
   .chat-replay-icon { width: 25px; height: 25px; background: center / contain no-repeat url("replay-play.svg"); -webkit-text-stroke: 0; text-shadow: none; }
 
   @media (max-width: 520px) {
@@ -4215,7 +4216,6 @@
     border: 2px solid var(--ui-outline);
     border-radius: 9px;
     background: #468c48;
-    box-shadow: inset 0 -4px 0 rgba(0,0,0,.35);
     color: white;
     font: 900 20px var(--font-rounded);
     padding: 11px 24px 14px;
@@ -4223,6 +4223,7 @@
     cursor: pointer;
     text-shadow: var(--text-shadow);
   }
+  #beginAdventureBtn { box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
 
   :fullscreen,
   :-webkit-full-screen {
@@ -4628,7 +4629,7 @@
 #androidUpdateBanner, #appUpdateReadyBanner { position: fixed; z-index: 100010; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 108px); transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 12px 14px; border: 2px solid #090e13; border-radius: 12px; background: #121b24; box-shadow: 0 4px 16px #0008; color: #fff; font-size: 15px; font-weight: 900; }
 #androidUpdateBanner[hidden], #appUpdateReadyBanner[hidden] { display: none; }
 #androidUpdateBanner button, #appUpdateReadyBanner button { min-width: 66px; min-height: 44px; padding: 8px 12px; border: 1px solid #416980; border-radius: 8px; background: #264e68; color: #fff; font: inherit; }
-#androidUpdateBanner .android-update-later { border-color: transparent; background: transparent; }
+#androidUpdateBanner .android-update-later { border-color: transparent; background: transparent; box-shadow: none; }
 #androidUpdateBanner button:disabled { opacity: .6; }
 
 /* Developer item gifts share the gem reward animation and layout. */
@@ -5337,7 +5338,7 @@ html.text-outline-shadow .death-countdown { text-shadow: var(--text-outline-ring
   .exchange-market-btn:hover { border-color: var(--sand-line); background: #2c2a22; }
   .exchange-filters { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 8px; }
   .exchange-filter {
-    padding: 4px 10px; border: 1px solid var(--cell-line); border-radius: 999px; background: var(--cell);
+    padding: 4px 10px; border: 1px solid var(--cell-line); border-radius: 999px; background: var(--cell); box-shadow: none;
     color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer;
   }
   .exchange-filter.is-active { border-color: var(--sand-line); background: #2c281c; color: var(--sand); }
@@ -5354,7 +5355,7 @@ html.text-outline-shadow .death-countdown { text-shadow: var(--text-outline-ring
   .cook-mini-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f59e0b, #ffd34d); transition: width .2s ease; }
   .cook-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px 4px; flex-shrink: 0; }
   .cook-mode-seg { display: inline-flex; padding: 3px; border-radius: 9px; border: 0; background: #0c0e11; gap: 3px; }
-  .cook-mode-btn { padding: 6px 12px; border: 0; border-radius: 6px; background: transparent; color: #b8c0c8; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+  .cook-mode-btn { padding: 6px 12px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: #b8c0c8; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
   .cook-mode-btn.is-active { background: #2d7a46; color: #fff; }
   .cook-bag-btn { padding: 7px 12px; border: 0; border-radius: 9px; background: linear-gradient(180deg, #9a5415, #66350c); color: #fff7e0; font: inherit; font-size: 12px; font-weight: 900; cursor: pointer; }
   .cook-bag-btn:disabled { opacity: .45; cursor: default; }

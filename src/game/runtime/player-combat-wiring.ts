@@ -59,8 +59,8 @@ export function createPlayerCombat(deps: PlayerCombatWiringDeps) {
   const { player, inventory } = deps.world;
   const client = coop.client;
   const equippedWeapon = () => inventory.equippedRightHand || inventory.equippedLeftHand;
-  const spawnBossDamage = (x: number, y: number, damage: number, critical: boolean, reflected?: boolean) =>
-    effects.spawnDamageNumber(x, y, damage, critical, false, reflected);
+  const spawnBossDamage = (x: number, y: number, damage: number, critical: boolean, reflected?: boolean, target?: object | string) =>
+    effects.spawnDamageNumber(x, y, damage, critical, false, reflected, target);
 
   return createPlayerCombatController({
     onDamageDealt: (amount, source, target) => {
@@ -113,12 +113,12 @@ export function createPlayerCombat(deps: PlayerCombatWiringDeps) {
     hitGeneratedBoss: (enemy, damage, critical, reflected) => {
       if (!enemy.generatedBoss) return false;
       deps.personalBosses.hit(currentMapId(), damage);
-      spawnBossDamage(enemy.x, enemy.y, damage, critical, reflected);
+      spawnBossDamage(enemy.x, enemy.y, damage, critical, reflected, enemy);
       return true;
     },
     hitPersonalBoss: (damage, x, y, critical, reflected) => {
       deps.personalBosses.hit(currentMapId(), damage);
-      spawnBossDamage(x, y, damage, critical, reflected);
+      spawnBossDamage(x, y, damage, critical, reflected, `boss:${currentMapId()}`);
     },
     scheduleEnemyRespawn: deps.scheduleEnemyRespawn,
     recordRegularEnemyDefeat: (mapId, enemy) => {

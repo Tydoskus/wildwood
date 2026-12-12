@@ -1,4 +1,9 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.27": [
+    "Research and slot upgrade timers of an hour or more now show hours, minutes, and seconds (HH:MM:SS) so hours cannot be mistaken for minutes.",
+    "Floating damage numbers now accumulate into one growing number per enemy instead of stacking separate popups on every hit.",
+    "Removed stray bottom shadows under transparent buttons in Stats, Leaderboard, Profile, Chat, and other windows.",
+  ],
   "0.922.26": ["Footsteps change with the ground, portals have a new travel sound, and each region has its own background sounds. Refined combat, gathering, and reward effects."],
   "0.922.25": ["Added sounds for staff casts, thrown rocks, hits, critical hits, gems, new gear, card reveals, mining, woodcutting, fishing, and cooking."],
   "0.922.24": [
@@ -4299,6 +4304,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.27": "2026-12-12",
   "0.922.26": "2026-12-12",
   "0.922.25": "2026-12-12",
   "0.922.24": "2026-12-12",

@@ -184,7 +184,7 @@ export function createPlayerCombatController(options: {
   onCombatTick?: () => void;
   spawnBurst: (x: number, y: number, color: string, count?: number, speed?: number) => void;
   spawnParticle: (x: number, y: number, vx: number, vy: number, life: number, maxLife: number, size: number, color: string) => void;
-  spawnDamageNumber: (x: number, y: number, amount: number, critical?: boolean, damageTaken?: boolean, reflected?: boolean) => void;
+  spawnDamageNumber: (x: number, y: number, amount: number, critical?: boolean, damageTaken?: boolean, reflected?: boolean, target?: object | string | number) => void;
   /** Weapon skill visuals; combat still works without them (tests, tools). */
   skillEffects?: SwordSkillEffects & StaffSkillEffects & {
     spawnArcingArrow: (fromX: number, fromY: number, toX: number, toY: number, index: number, color: string) => void;
@@ -677,7 +677,7 @@ export function createPlayerCombatController(options: {
       enemy.hpLossFlashTimer = ENEMY_HP_LOSS_FLASH_SECONDS;
       enemy.hurt = .12;
       enemy.hp -= amount;
-      spawnDamageNumber(enemy.x, enemy.y, amount, false, false);
+      spawnDamageNumber(enemy.x, enemy.y, amount, false, false, false, enemy);
       if (enemy.hp > 0) continue;
       enemy.dead = true;
       const site = spawnSites[enemy.siteId];
@@ -816,7 +816,7 @@ export function createPlayerCombatController(options: {
     if (iaidoShare > 0) options.onDamageDealt?.(damage * iaidoShare, "card-koi", target);
     if (weaponHit && damage > 0) options.playGameSound?.(critical ? "impact" : "hit");
     // A reflected hit shows blue, so the player can see Reflect fire.
-    if (!target.isBoss && !target.generatedBoss) spawnDamageNumber(target.x, target.y, damage, critical, false, reflected);
+    if (!target.isBoss && !target.generatedBoss) spawnDamageNumber(target.x, target.y, damage, critical, false, reflected, target);
     target.hurt = .12;
     if (target.isBoss && options.hitPersonalBoss) {
       options.hitPersonalBoss(damage, target.x, target.y + (target.hitboxOffsetY ?? 0), critical === true, reflected);

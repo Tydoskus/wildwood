@@ -65,7 +65,7 @@ export type EnemySimulationSharedOptions = {
    */
   playerAttackRange?: () => number;
   remoteCombatStats?: (identity: string) => RemoteCombatStats | null | undefined;
-  spawnDamageNumber?: (x: number, y: number, amount: number, critical?: boolean, damageTaken?: boolean) => void;
+  spawnDamageNumber?: (x: number, y: number, amount: number, critical?: boolean, damageTaken?: boolean, reflected?: boolean, target?: object | string | number) => void;
   spawnBurst?: (x: number, y: number, color: string, count?: number, speed?: number) => void;
   /** The device setting for drawing other players' fights; on unless it says false. */
   remoteGhostsEnabled?: () => boolean;

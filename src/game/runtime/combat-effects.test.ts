@@ -22,4 +22,34 @@ describe("combat effects pool", () => {
     effects.spawnSwordWave(0, 0, 260, 0, 20, .5);
     expect(effects.skillEffects[0].anchor).toBeUndefined();
   });
+
+  it("accumulates repeated hits on the same enemy into one floating number that grows per hit", () => {
+    const effects = createCombatEffects();
+    const firstEnemy = { id: 1 }, secondEnemy = { id: 2 };
+    effects.spawnDamageNumber(100, 200, 40, false, false, false, firstEnemy);
+    effects.spawnDamageNumber(240, 200, 15, false, false, true, secondEnemy);
+    expect(effects.damageNumbers).toHaveLength(2);
+
+    effects.update(.25);
+    const yAfterRise = effects.damageNumbers[0].y;
+    effects.spawnDamageNumber(112, 200, 60, true, false, false, firstEnemy);
+
+    expect(effects.damageNumbers).toHaveLength(2);
+    expect(effects.damageNumbers[0]).toMatchObject({
+      x: 112,
+      amount: 100,
+      text: "-100",
+      critical: true,
+      opacity: 1,
+      target: firstEnemy,
+    });
+    // Subsequent hits keep the risen height instead of snapping back down.
+    expect(effects.damageNumbers[0].y).toBeCloseTo(yAfterRise);
+    // Once faded out, the next hit on that enemy starts a fresh total.
+    effects.update(2);
+    expect(effects.damageNumbers).toHaveLength(0);
+    effects.spawnDamageNumber(112, 200, 25, false, false, false, firstEnemy);
+    expect(effects.damageNumbers).toHaveLength(1);
+    expect(effects.damageNumbers[0].text).toBe("-25");
+  });
 });

@@ -18,18 +18,24 @@ export type Particle = {
   color: string;
 };
 
+export type DamageNumberTarget = object | string | number;
+
 export type DamageNumber = {
   x: number;
   y: number;
   startY: number;
   life: number;
   maxLife: number;
+  riseElapsed: number;
   opacity: number;
+  amount: number;
   text: string;
   critical: boolean;
   damageTaken: boolean;
   /** Thrown back by Reflect: drawn blue. */
   reflected: boolean;
+  /** Optional enemy key: subsequent hits accumulate into this single floating number. */
+  target?: DamageNumberTarget;
 };
 
 /**
@@ -122,33 +128,58 @@ export function createCombatEffects() {
     return amount >= 1_000 ? formatCompactNumber(amount) : String(Number(amount.toPrecision(3)));
   }
 
-  function spawnDamageNumber(x: number, y: number, amount: number, critical = false, damageTaken = false, reflected = false) {
+  function spawnDamageNumber(x: number, y: number, amount: number, critical = false, damageTaken = false, reflected = false, target?: DamageNumberTarget) {
     if (!Number.isFinite(amount) || amount <= 0 || !damageNumbersEnabled()) return;
+    if (target !== undefined) {
+      const existing = damageNumbers.find((other) => other.target === target && other.damageTaken === damageTaken);
+      if (existing) {
+        existing.amount += amount;
+        existing.text = `-${formatDamageNumber(existing.amount)}`;
+        existing.x = x;
+        existing.startY = y - DAMAGE_NUMBER_START_HEIGHT;
+        const riseProgress = clamp(existing.riseElapsed / DAMAGE_NUMBER_RISE_DURATION, 0, 1);
+        existing.y = existing.startY - DAMAGE_NUMBER_RISE_DISTANCE * (1 - Math.pow(1 - riseProgress, 3));
+        existing.life = DAMAGE_NUMBER_LIFETIME;
+        existing.maxLife = DAMAGE_NUMBER_LIFETIME;
+        existing.opacity = 1;
+        if (critical) existing.critical = true;
+        if (reflected) existing.reflected = true;
+        return;
+      }
+    }
     let number: DamageNumber;
     if (damageNumbers.length < MAX_DAMAGE_NUMBERS) {
-      number = damageNumberPool.pop() ?? { x: 0, y: 0, startY: 0, life: 0, maxLife: 0, opacity: 1, text: "", critical: false, damageTaken: false, reflected: false };
+      number = damageNumberPool.pop() ?? { x: 0, y: 0, startY: 0, life: 0, maxLife: 0, riseElapsed: 0, opacity: 1, amount: 0, text: "", critical: false, damageTaken: false, reflected: false };
       damageNumbers.push(number);
     } else {
       number = damageNumbers[damageNumberReplacement % damageNumbers.length];
       damageNumberReplacement = (damageNumberReplacement + 1) % MAX_DAMAGE_NUMBERS;
     }
-    // Fan out from any numbers this burst already put here, nearest free spot first.
-    let crowd = 0;
-    for (const other of damageNumbers) {
-      if (other === number || other.maxLife - other.life > DAMAGE_NUMBER_BURST_SECONDS) continue;
-      if (Math.abs(other.x - x) < DAMAGE_NUMBER_BURST_DISTANCE && Math.abs(other.startY - (y - DAMAGE_NUMBER_START_HEIGHT)) < DAMAGE_NUMBER_BURST_DISTANCE) crowd++;
+    if (target !== undefined) {
+      number.x = x;
+      number.startY = y - DAMAGE_NUMBER_START_HEIGHT;
+    } else {
+      // Fan out untargeted burst numbers, nearest free spot first.
+      let crowd = 0;
+      for (const other of damageNumbers) {
+        if (other === number || other.target !== undefined || other.maxLife - other.life > DAMAGE_NUMBER_BURST_SECONDS) continue;
+        if (Math.abs(other.x - x) < DAMAGE_NUMBER_BURST_DISTANCE && Math.abs(other.startY - (y - DAMAGE_NUMBER_START_HEIGHT)) < DAMAGE_NUMBER_BURST_DISTANCE) crowd++;
+      }
+      const [spreadX, spreadY] = DAMAGE_NUMBER_SPREAD[crowd % DAMAGE_NUMBER_SPREAD.length];
+      number.x = x + spreadX + rand(-6, 6);
+      number.startY = y - DAMAGE_NUMBER_START_HEIGHT + spreadY - Math.floor(crowd / DAMAGE_NUMBER_SPREAD.length) * 24;
     }
-    const [spreadX, spreadY] = DAMAGE_NUMBER_SPREAD[crowd % DAMAGE_NUMBER_SPREAD.length];
-    number.x = x + spreadX + rand(-6, 6);
-    number.startY = y - DAMAGE_NUMBER_START_HEIGHT + spreadY - Math.floor(crowd / DAMAGE_NUMBER_SPREAD.length) * 24;
     number.y = number.startY;
     number.life = DAMAGE_NUMBER_LIFETIME;
     number.maxLife = DAMAGE_NUMBER_LIFETIME;
+    number.riseElapsed = 0;
     number.opacity = 1;
+    number.amount = amount;
     number.text = `-${formatDamageNumber(amount)}`;
     number.critical = critical;
     number.damageTaken = damageTaken;
     number.reflected = reflected;
+    number.target = target;
   }
 
   function acquireSkillEffect() {
@@ -251,16 +282,18 @@ export function createCombatEffects() {
 
     for (const number of damageNumbers) {
       number.life = Math.max(0, number.life - dt);
-      const elapsed = number.maxLife - number.life;
-      const riseProgress = clamp(elapsed / DAMAGE_NUMBER_RISE_DURATION, 0, 1);
+      number.riseElapsed = Math.min(DAMAGE_NUMBER_RISE_DURATION, number.riseElapsed + dt);
+      const riseProgress = clamp(number.riseElapsed / DAMAGE_NUMBER_RISE_DURATION, 0, 1);
       const easedRise = 1 - Math.pow(1 - riseProgress, 3);
       number.y = number.startY - DAMAGE_NUMBER_RISE_DISTANCE * easedRise;
+      const elapsed = number.maxLife - number.life;
       const fadeProgress = clamp((elapsed - DAMAGE_NUMBER_RISE_DURATION) / DAMAGE_NUMBER_FADE_DURATION, 0, 1);
       number.opacity = 1 - fadeProgress;
     }
     for (let index = damageNumbers.length - 1; index >= 0; index -= 1) {
       if (damageNumbers[index].life > 0) continue;
       const expired = damageNumbers[index];
+      expired.target = undefined;
       const last = damageNumbers.pop()!;
       if (index < damageNumbers.length) damageNumbers[index] = last;
       if (damageNumberPool.length < MAX_DAMAGE_NUMBERS) damageNumberPool.push(expired);
@@ -372,7 +405,7 @@ export function createCombatEffects() {
       drawScreenSpaceAt(ctx, camera.zoom, x, y, () => {
         ctx.globalAlpha = number.opacity;
         const font = number.critical ? CRITICAL_DAMAGE_FONT : DAMAGE_FONT;
-        const color = number.damageTaken ? "#ff5a5a" : number.reflected ? "#6fc8ff" : number.critical ? "#ffe36b" : "#ffffff";
+        const color = number.damageTaken ? "#ff5a5a" : number.critical ? "#ffe36b" : number.reflected ? "#6fc8ff" : "#ffffff";
         if (glyphs?.draw(ctx, number.text, 0, 0, font, color, 3)) return;
         ctx.font = font;
         outlinedText(number.text, 0, 0, color, 3);
@@ -392,6 +425,7 @@ export function createCombatEffects() {
   function clearDamageNumbers() {
     while (damageNumbers.length) {
       const number = damageNumbers.pop()!;
+      number.target = undefined;
       if (damageNumberPool.length < MAX_DAMAGE_NUMBERS) damageNumberPool.push(number);
     }
     damageNumberReplacement = 0;

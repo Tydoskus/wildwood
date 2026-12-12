@@ -157,7 +157,7 @@ function createGhost(source: EnemyState, ambient: RegularEnemyAmbientPose, targe
 }
 
 export function createRemoteEnemyCombatShadows(options: {
-  spawnDamageNumber: (x: number, y: number, amount: number, critical?: boolean, damageTaken?: boolean) => void;
+  spawnDamageNumber: (x: number, y: number, amount: number, critical?: boolean, damageTaken?: boolean, reflected?: boolean, target?: object | string | number) => void;
   spawnBurst?: (x: number, y: number, color: string, count?: number, speed?: number) => void;
   /** How many ghosts may fight one other player; 0 turns them off. */
   ghostsPerFight?: () => number;
@@ -330,8 +330,8 @@ export function createRemoteEnemyCombatShadows(options: {
       shadow.ghost.hp = shadow.enemyHp;
       shadow.ghost.remoteCombatHp = shadow.enemyHp;
       shadow.ghost.hurt = .12;
-      if (normalDamage > 0) options.spawnDamageNumber(shadow.ghost.x, shadow.ghost.y, normalDamage, false);
-      if (criticalDamage > 0) options.spawnDamageNumber(shadow.ghost.x, shadow.ghost.y, criticalDamage, true);
+      if (normalDamage > 0) options.spawnDamageNumber(shadow.ghost.x, shadow.ghost.y, normalDamage, false, false, false, shadow.ghost);
+      if (criticalDamage > 0) options.spawnDamageNumber(shadow.ghost.x, shadow.ghost.y, criticalDamage, true, false, false, shadow.ghost);
       if (shadow.enemyHp <= 0) {
         shadow.defeatedAtMs = serverNowMs;
         shadow.ghost.remoteCombatDeathProgress = 0;
