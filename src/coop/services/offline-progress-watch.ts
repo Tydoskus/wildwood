@@ -112,8 +112,11 @@ export function createOfflineProgressService(connection: () => DbConnection | nu
       async acknowledgeOfflineProgress(activity: OfflineActivity = "fight") {
         const grantKey = pending?.grantedAtMicros;
         const current = connection();
-        if (current?.isActive) await current.reducers.collectOfflineProgressAs({ activity });
-        if (grantKey) acknowledged.add(grantKey);
+        if (!current?.isActive || !grantKey) throw new Error("Reconnect to collect your offline rewards.");
+        await current.reducers.collectOfflineProgressAs({ activity });
+        acknowledged.add(grantKey);
+        // A later login may already have delivered a different offer.
+        if (pending?.grantedAtMicros !== grantKey) return;
         pending = null;
         notify();
       },

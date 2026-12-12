@@ -1,5 +1,5 @@
 import { countRewardKills, soulAttackCapFor } from "./soul-dimension";
-import { table, t } from "spacetimedb/server";
+import { SenderError, table, t } from "spacetimedb/server";
 import { cardStatFactors, respawnSecondsWithCards } from "../../shared/card-effects";
 import { activeCardTotalsFor } from "./active-cards";
 import type { StatRewardMultiplier } from "../../shared/enemy-defeats";
@@ -145,8 +145,8 @@ export function resolveOfflineGrant(
   if (!maps.length) return null;
   const outcome = resolveOfflineFarming(maps, dependencies.stats, seconds, {
     balanceFor: dependencies.balanceFor,
-    respawnSecondsFor: mapId => respawnSecondsWithCards(enemyRespawnSecondsWithResearch(
-      dependencies.balanceFor?.(mapId)?.regularRespawnSeconds ?? REGULAR_ENEMY_RESPAWN_SECONDS,
+    respawnSecondsFor: (_mapId, balance) => respawnSecondsWithCards(enemyRespawnSecondsWithResearch(
+      balance?.regularRespawnSeconds ?? REGULAR_ENEMY_RESPAWN_SECONDS,
       dependencies.enemyRespawnRank ?? 0,
     ), dependencies.cardRespawn ?? 0),
   });
@@ -282,12 +282,13 @@ export function grantOfflineProgress(ctx: any, progress: any, ports: OfflineGran
   return progress;
 }
 
-/** Pays the fight as it was offered: resolved again over the same stretch, from the stats the player has now. */
+/** Recheck the fight after Later. Refuse an unavailable fight before consuming the player's choice. */
 function payFight(ctx: any, row: OfflineProgressRow, ports: OfflineGrantPorts) {
   const progress = readPlayerProgress(ctx, ctx.sender);
-  if (!progress) return;
+  if (!progress || !row.kills || row.blocked) throw new SenderError("No offline fight is available. Pick a gathering activity.");
   const grant = resolveFight(ctx, progress, ports, row.grantedAtMicros, row.grantedAtMicros - BigInt(row.seconds) * MICROS_PER_SECOND);
-  if (!grant?.outcome.rewards.length) return;
+  if (!grant) throw new SenderError("Return to your main run to collect this fight, or pick a gathering activity.");
+  if (!grant.outcome.rewards.length) throw new SenderError("You can't collect this fight right now. Try later or pick a gathering activity.");
   ports.writeProgress(ctx, fightResult(ctx, progress, grant, ports).next);
   // Offline farming is campaign or Endless farming: its kills count towards the Soul Dimension's tiers.
   countRewardKills(ctx, ctx.sender, grant.outcome.rewards);

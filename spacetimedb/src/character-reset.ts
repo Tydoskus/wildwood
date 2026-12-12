@@ -3,7 +3,7 @@
 // moving a player between maps. Moved out of index.ts unchanged.
 import { boundedMapPopulation, requestLeaderboardRefresh } from "./leaderboard-refresh";
 import { playerZone, persistWorldLocation, syncPlayerMotion, syncPlayerMotionIdentity, syncPlayerMapMarker, ensureRealtimeFrameSchedules } from "./presence-runtime";
-import { clearProceduralProgress } from "./procedural-maps";
+import { clearProceduralProgress, endlessReturnFallback } from "./procedural-maps";
 import { readPlayerProgress } from "./wide-stats";
 import { defaultPlayerProgress, inventoryForProgress, inventoryWithBetaHelmet, equipmentPresentationForProgress } from "./progress-helpers";
 import { challengeAttackInterval } from "../../shared/prestige-challenge";
@@ -128,7 +128,8 @@ export function startFreshRun(ctx: any, player: any) { resetProgressToDefaults(c
 export function respawnWithProgress(ctx: any, activePlayer: any, next: any, destination = { mapId: TUTORIAL_FOREST_MAP_ID, ...PLAYER_SPAWN }) {
     const nextPlayer = { ...activePlayer, hp: next.maxHp, maxHp: next.maxHp, ...powerFieldsForProgress(ctx, next),
       speed: effectiveMovementSpeedForProgress(ctx, next), ...equipmentPresentationForProgress(ctx, next) };
-    persistWorldLocation(ctx, transitionPlayerMap(ctx, nextPlayer, destination.mapId, destination, 0));
+    const landing = endlessReturnFallback(ctx, activePlayer.identity, destination.mapId, next) ?? destination;
+    persistWorldLocation(ctx, transitionPlayerMap(ctx, nextPlayer, landing.mapId, landing, 0));
     // Kills still arriving for the map just left belong to the run that left it, never the one arriving.
     ctx.db.playerMapDeparture.identity.delete(activePlayer.identity);
     // The board is built from saved stats on a timer, so without this the

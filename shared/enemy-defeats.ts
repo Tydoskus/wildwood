@@ -69,7 +69,7 @@ export function enemyDefeatDefinition(mapId: string, enemy: string, balance?: Ma
   }
   if (!Object.prototype.hasOwnProperty.call(ENEMY_TYPES, enemy)) return null;
   // Shuffling changes positions, never the number of each species.
-  const population = campaignPopulation(mapId)?.get(enemy) ?? 0;
+  const population = campaignPopulation(mapId)?.get(enemy as EnemyKind) ?? 0;
   if (!population) return null;
   const definition = balance?.enemies[enemy] ?? ENEMY_TYPES[enemy as EnemyKind];
   return { reward: definition.reward, hp: definition.hp, population, loot: !(mapId === "beginner_desert" && definition.elite) };
@@ -88,7 +88,8 @@ export function mapEnemyPopulation(mapId: string) {
   else if (isProceduralMap(mapId)) {
     population = generatedDefinition(mapId as `endless_${number}`).camps.reduce((sum, camp) => sum + camp.count, 0);
   } else {
-    population = Object.keys(ENEMY_TYPES).reduce((sum, kind) => sum + (enemyDefeatDefinition(mapId, kind)?.population ?? 0), 0);
+    population = 0;
+    for (const count of campaignPopulation(mapId)?.values() ?? []) population += count;
   }
   // Endless levels are unbounded in number; a player only visits a handful.
   if (mapPopulations.size >= 256) mapPopulations.clear();

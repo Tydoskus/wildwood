@@ -1,7 +1,7 @@
 // Map travel: valid map ids, portal use points and arrival points, Endless
 // access, and the changeMap body that checks a portal is in reach before moving
 // the player. The changeMap declaration stays in index.ts.
-import type { ModuleReducerCtx, GameViewContext, GameReducerContext } from "./index";
+import type { ModuleReducerCtx } from "./index";
 import { WORLD_WIDTH, WORLD_HEIGHT, MAP_IDS, INTERMEDIATE_SNOWLANDS_MAP_ID, BOSS_REWARD_CLAIM_BITS, TUTORIAL_FOREST_MAP_ID, PLAYER_SPAWN, PLAYER_RADIUS, MAP_DISPLAY_NAMES } from "../../shared/rules";
 import { HOME_EXTERIOR_MAP_ID, HOME_TRAVEL_PORTAL } from "../../shared/home";
 import { isProceduralMap, PROCEDURAL_ENTRY_BOSS, generateMap, PROCEDURAL_ENTRY_MAP, proceduralMapId } from "../../shared/procedural-maps";
@@ -11,11 +11,11 @@ import { isGuildCrossingMap, guildCrossingMember, enterGuildCrossing, guildCross
 import { isTownMap, TOWN_MAP_ID, TOWN_ARRIVAL, townPortalUsePoints } from "./town";
 import { TOWN_DOORS, TOWN_RESEARCH_POSITION } from "../../shared/town";
 import { CAMPAIGN_GATEWAYS, portalUsePoint, campaignLanding, endlessEntryPortal, exitPortalFor, portalArrival } from "../../shared/map-gateways";
-import { requireControllingPlayer, isDeveloperIdentity } from "./session-guards";
+import { requireControllingPlayer } from "./session-guards";
 import { activeDuelFor } from "./duel-runtime";
 import { SenderError } from "spacetimedb/server";
 import { readPlayerProgress } from "./wide-stats";
-import { generatedMapUnlocked } from "./procedural-maps";
+import { endlessReturnFallback, generatedMapUnlocked } from "./procedural-maps";
 import { campaignMapUnlocked } from "../../shared/equipment-access";
 import { transitionPlayerMap } from "./character-reset";
 import { persistWorldLocation } from "./presence-runtime";
@@ -23,7 +23,6 @@ import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
 import { nextMapAfter } from "../../shared/onward";
 import { aggroChallengeActive } from "./aggro-challenge";
 import { cardStatFactors, type CardTotals } from "../../shared/card-effects";
-import { Identity } from "spacetimedb";
 
 export const WORLD = { width: WORLD_WIDTH, height: WORLD_HEIGHT };
 
@@ -57,15 +56,13 @@ export function changePlayerMap(ctx: ModuleReducerCtx, { mapId, x, y }: { mapId:
       // Recover already-linked accounts whose older client/server omitted
       // their Home return record. Keep their stats and unlocks intact.
       const progress = readPlayerProgress(ctx, ctx.sender);
+      const fallback = saved && endlessReturnFallback(ctx, ctx.sender, saved.mapId, progress ?? {});
       const savedMapIndex = saved ? MAP_IDS.indexOf(saved.mapId) : -1;
       // Fight only goes back to a map this run has open: a challenge run (or a reset) must not land on the main run's map 15, or its Soul Dimension.
-      const permitted = (!isSoulMap(saved?.mapId) || soulReturnOpenFor(ctx, ctx.sender)) && (!isGuildHallMap(saved?.mapId) || guildHallExists(ctx, saved!.mapId)) && (!isGuildCrossingMap(saved?.mapId) || guildCrossingMember(ctx, ctx.sender, saved!.mapId)) && Boolean(saved && (isProceduralMap(saved.mapId)
-        ? hasEndlessTravelAccess(ctx, ctx.sender) || generatedMapUnlocked(saved.mapId, ctx.db.proceduralProgress.identity.find(ctx.sender)?.completed ?? 0,
-          Boolean((progress?.bossRewardClaims ?? 0) & BOSS_REWARD_CLAIM_BITS[PROCEDURAL_ENTRY_BOSS]))
-        : savedMapIndex <= 0 || campaignMapUnlocked(savedMapIndex, progress ?? {})));
-      const destination = permitted && saved && saved.mapId !== HOME_EXTERIOR_MAP_ID && !isTownMap(saved.mapId) && VALID_MAP_IDS.has(saved.mapId)
+      const permitted = (!isSoulMap(saved?.mapId) || soulReturnOpenFor(ctx, ctx.sender)) && (!isGuildHallMap(saved?.mapId) || guildHallExists(ctx, saved!.mapId)) && (!isGuildCrossingMap(saved?.mapId) || guildCrossingMember(ctx, ctx.sender, saved!.mapId)) && (savedMapIndex <= 0 || campaignMapUnlocked(savedMapIndex, progress ?? {}));
+      const destination = fallback ?? (permitted && saved && saved.mapId !== HOME_EXTERIOR_MAP_ID && !isTownMap(saved.mapId) && VALID_MAP_IDS.has(saved.mapId)
         && [saved.x, saved.y, saved.facing].every(Number.isFinite)
-        ? saved : { mapId: TUTORIAL_FOREST_MAP_ID, ...PLAYER_SPAWN, facing: 0 };
+        ? saved : { mapId: TUTORIAL_FOREST_MAP_ID, ...PLAYER_SPAWN, facing: 0 });
       const landing = isGuildHallMap(destination.mapId) ? guildHallReturnPointFor(ctx, destination.mapId, destination.x, destination.y) : isGuildCrossingMap(destination.mapId) ? guildCrossingSpawnFor(ctx, destination.mapId) : destination;
       transitionPlayerMap(ctx, current, destination.mapId, landing, destination.facing);
     } else enterTown(ctx, current, x, y, TOWN_ARRIVAL);
@@ -199,8 +196,4 @@ export function travelOnward(ctx: ModuleReducerCtx, mapId: string, worn: CardTot
 export function destinationPortals(mapId: string) {
   if (isProceduralMap(mapId)) return generateMap(mapId).portals;
   return [...(CAMPAIGN_GATEWAYS[mapId]?.portals ?? []), ...(mapId === PROCEDURAL_ENTRY_MAP ? [endlessEntryPortal(proceduralMapId(1))] : [])];
-}
-
-export function hasEndlessTravelAccess(ctx: GameViewContext | GameReducerContext, identity: Identity) {
-  return isDeveloperIdentity(identity) || Boolean(ctx.db.endlessTravelAccess.identity.find(identity));
 }

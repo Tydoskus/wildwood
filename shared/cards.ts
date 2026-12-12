@@ -585,15 +585,16 @@ export function cardDefinition(cardId: unknown) {
 /**
  * The Needle and Striker cards: their camps left the campaign maps when attack speed and crit moved to weapons,
  * and they drop on Endless instead. Endless N's regular enemies roll those of campaign map
- * ((N - 1) mod 15) + 1: the damage and health camps its Needle card, the armor and regen camps its Striker card.
+ * ((N - 1) mod campaign length) + 1: the damage and health camps its Needle card, the armor and regen camps its Striker card.
  */
 const ENDLESS_ROLLED = new Map(CAMPAIGN_MAPS.map(map => [map.id, {
   needle: MAP_CARDS.find(card => card.mapId === map.id && card.enemy.endsWith("Needle")),
   striker: MAP_CARDS.find(card => card.mapId === map.id && card.enemy.endsWith("Striker")),
 }]));
-/** The campaign map whose Needle and Striker cards an Endless level rolls (1-15). */
-export const endlessRolledMapIndex = (endlessNumber: number) => (Math.max(1, Math.floor(endlessNumber)) - 1) % CAMPAIGN_MAPS.length + 1;
-/** Whether a card is one of those, and the first Endless level it drops on (then every fifteenth). */
+export const ENDLESS_CARD_CYCLE = CAMPAIGN_MAPS.length;
+/** The one-based campaign map whose Needle and Striker cards an Endless level rolls. */
+export const endlessRolledMapIndex = (endlessNumber: number) => (Math.max(1, Math.floor(endlessNumber)) - 1) % ENDLESS_CARD_CYCLE + 1;
+/** The first level for a Needle or Striker card, repeated once per cycle. */
 export function endlessRolledFrom(card: CardDefinition) {
   const index = CAMPAIGN_MAPS.findIndex(map => map.id === card.mapId);
   const rolled = index < 0 ? undefined : ENDLESS_ROLLED.get(card.mapId);

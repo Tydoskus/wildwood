@@ -17,26 +17,38 @@ export function applyMapBalance(snapshot: MapBalanceSnapshot) {
 }
 /** Coalesces frame-by-frame loading checks; never installs a stale response. */
 export function createMapBalanceLoader(options: { identity: () => string; mapId: () => string; fetch: (mapId: string) => Promise<MapBalanceSnapshot>; changed: (snapshot: MapBalanceSnapshot) => void }) {
-  let readyKey = '', pendingKey = '', generation = 0, retryAt = 0;
+  let visitKey = '', visit = 0, retryAt = 0, ready = false;
   let pending: Promise<void> | null = null;
   const keyFor = (mapId: string) => `${options.identity()}:${mapId}`;
+  // Retries share a visit. Leaving and returning to the same map starts a new one.
+  function reset() {
+    visit++;
+    visitKey = '';
+    ready = false;
+    pending = null;
+    retryAt = 0;
+    installMapBalance(null);
+  }
   return {
-    ready(mapId: string) { return readyKey === keyFor(mapId); },
-    reset() { generation++; readyKey = ''; pendingKey = ''; pending = null; retryAt = 0; installMapBalance(null); },
+    ready(mapId: string) { return ready && visitKey === keyFor(mapId); },
+    reset,
     async ensure(mapId: string) {
       if (!options.identity() || options.mapId() !== mapId) return;
       const key = keyFor(mapId);
-      if (readyKey === key) return;
-      if (pendingKey === key && pending) return pending;
+      if (visitKey !== key) {
+        reset();
+        visitKey = key;
+      }
+      if (ready) return;
+      if (pending) return pending;
       if (Date.now() < retryAt) throw new Error('Retrying map balance.');
-      const attempt = ++generation;
-      pendingKey = key;
+      const requestedVisit = visit;
       let timeout: ReturnType<typeof setTimeout> | undefined, timedOut = false;
       // Installs a reply while the player is still on this map with it unloaded; true when it did.
       const install = (snapshot: MapBalanceSnapshot) => {
-        if (readyKey === key || options.mapId() !== mapId || keyFor(mapId) !== key) return false;
+        if (requestedVisit !== visit || ready || options.mapId() !== mapId || keyFor(mapId) !== key) return false;
         if (snapshot.mapId !== mapId) throw new Error('Wrong map balance response.');
-        applyMapBalance(snapshot); readyKey = key; retryAt = 0; options.changed(snapshot);
+        applyMapBalance(snapshot); ready = true; retryAt = 0; options.changed(snapshot);
         return true;
       };
       const request = options.fetch(mapId);
@@ -46,16 +58,16 @@ export function createMapBalanceLoader(options: { identity: () => string; mapId:
       pending = Promise.race([request, new Promise<never>((_resolve, reject) => {
         timeout = setTimeout(() => { timedOut = true; reject(new Error('Map balance timed out. Retrying…')); }, 12_000);
       })]).then(snapshot => {
-        if (attempt !== generation) return;
         install(snapshot);
       }).catch(error => {
-        if (attempt === generation) {
+        if (requestedVisit === visit && ready) return;
+        if (requestedVisit === visit) {
           retryAt = Date.now() + 1500;
           recordConnectionDiagnostic('map-retry', { mapId, detail: `map balance: ${error instanceof Error ? error.message : 'failed'}` });
         }
         throw error;
       })
-        .finally(() => { clearTimeout(timeout); if (attempt === generation) { pendingKey = ''; pending = null; } });
+        .finally(() => { clearTimeout(timeout); if (requestedVisit === visit) pending = null; });
       return pending;
     },
   };

@@ -117,8 +117,7 @@ export function resolveMapBalance(mapId: string, settings: BalanceSettings, revi
     // Every enemy is its role's multiple of the map's damage camp on the curve; a few Forest enemies have their own
     // (CURVE_FOREST_ENEMIES): a fresh Reflect Only run must be able to kill a Bramble on 100 health.
     const index = CAMPAIGN_MAPS.findIndex(map => map.id === mapId), camp = curveCamp(index);
-    for (const kind of Object.keys(AUTHORED_ENEMIES) as EnemyKind[]) {
-      if (!campaignPopulation(mapId)?.get(kind)) continue;
+    for (const kind of campaignPopulation(mapId)?.keys() ?? []) {
       const row = AUTHORED_ENEMIES[kind], { reward, ...base } = row;
       const shape = { ...CURVE_ROLES[combatRole(row)], ...(index === 0 ? CURVE_FOREST_ENEMIES[kind] : undefined) };
       result.enemies[kind] = { ...base, hp: curveValue(camp.hp * shape.hp * factors.enemyHealth), damage: curveValue(camp.damage * shape.damage * factors.enemyDamage),

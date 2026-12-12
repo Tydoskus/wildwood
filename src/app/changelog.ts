@@ -1,4 +1,10 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.23": [
+    "Players returning from Town or logging back in while previously parked in Endless now land at their furthest unlocked campaign portal until Map 25 is cleared, keeping their Endless stage progress intact.",
+    "Fixed While You Were Away offline reward collection: closing the window collects cleanly, disconnected attempts prompt you to reconnect instead of dismissing rewards, and stale login offers can no longer overwrite newer ones.",
+    "Fixed map balance loading races when retrying or leaving and re-entering the same map.",
+    "Updated Endless Needle/Striker card cycle text and normalized campaign enemy ordering for weekly quests, offline farming, and balance snapshots.",
+  ],
   "0.922.22": [
     "Maps 21–25 open after Starfall Sanctum. Face Sunscarab in Pyramid Valley, Plaguewing in Copper Canyon, Boneking on Mirror Glacier, Jadefang in Lantern Grove, and Voidweaver in Eclipse Vault.",
     "Collect 45 new cards from the five maps and Endless.",
@@ -4287,6 +4293,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.23": "2026-12-11",
   "0.922.22": "2026-12-11",
   "0.922.21": "2026-12-11",
   "0.922.20": "2026-12-11",

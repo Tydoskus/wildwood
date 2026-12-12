@@ -2,9 +2,21 @@ import { describe, expect, it } from "vitest";
 import { WEEKLY_QUEST_COUNT, activeQuestIndices, applyQuestKills, questKillStat, weeklyQuestCandidates, weeklyQuestsFor, guildQuestBonus, soloQuestBonus, parseWeeklyQuests, questDay, questWeek, questWeekEndsAtMs } from "./weekly-quests";
 import { ENEMY_TYPES } from "./enemy-definitions";
 import { enemyDefeatDefinition } from "./enemy-defeats";
+import { CAMPAIGN_UNLOCK_FIELDS } from "./equipment-access";
+import { MAP_IDS } from "./rules";
 
 describe("weekly quests", () => {
   const id = "c200aa";
+  it("preserves the definition order used for seeded quest draws across the campaign", () => {
+    const progress = { ...Object.fromEntries(CAMPAIGN_UNLOCK_FIELDS.map(field => [field, true])), bossRewardClaims: 2 ** MAP_IDS.length - 1 };
+    const expected = MAP_IDS.flatMap(mapId => {
+      const stats = new Set(Object.entries(ENEMY_TYPES)
+        .filter(([enemy, row]) => !row.elite && enemyDefeatDefinition(mapId, enemy))
+        .map(([, row]) => row.reward.type));
+      return [...stats].map(stat => ({ mapId, stat }));
+    });
+    expect(weeklyQuestCandidates(progress)).toEqual(expected);
+  });
   it("draws fifteen map-and-stat quests a week, 50 to 100 kills each, the same all week", () => {
     const progress = { desertUnlocked: true, snowlandsUnlocked: true };
     const quests = weeklyQuestsFor(id, 2_857, progress);

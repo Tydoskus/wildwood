@@ -86,7 +86,7 @@ import { publicChatCursor, readPublicChatPage } from "./public-chat-history";
 import { createKillGems, gemKillDaily, gemLedgerTrim } from "./kill-gems";
 import { createPrestige, questReductionInPlay, scholarSpeedBonusInPlay, statRewardMultiplierFor } from "./prestige";
 import { generateMap, proceduralMapId, PROCEDURAL_ENTRY_BOSS } from "../../shared/procedural-maps";
-import { proceduralMapTables, proceduralBossKey } from "./procedural-maps";
+import { proceduralMapTables, proceduralBossKey, endlessReturnFallback, hasEndlessTravelAccess } from "./procedural-maps";
 import { ingestStoreEvent } from "./gem-store-events";
 import { gemPurchaseTables } from "./gem-purchase-tables";
 import { patreonTables } from "./patreon-tables";
@@ -200,7 +200,7 @@ import { MAINTENANCE_INTERVAL_MICROS, VIRTUAL_PLAYER_RUN_LIFETIME_MICROS, adjust
 import { autoEquip } from "./player-power";
 import { publishPlayerDeathFrame, resetProgressToDefaults, resetWholeSave, startFreshRun, respawnWithProgress, transitionPlayerMap } from "./character-reset";
 import { saveSubmittedProgress } from "./progress-save";
-import { WORLD, VALID_MAP_IDS, canonicalMapId, MAP_ARRIVALS, changePlayerMap, hasEndlessTravelAccess, teleportToResearchRoom, teleportToTownSquare as teleportToSquare, travelOnward, travelToMap as travelStraightToMap } from "./map-travel";
+import { WORLD, VALID_MAP_IDS, canonicalMapId, MAP_ARRIVALS, changePlayerMap, teleportToResearchRoom, teleportToTownSquare as teleportToSquare, travelOnward, travelToMap as travelStraightToMap } from "./map-travel";
 import { startItemUpgradeFor } from "./item-upgrade-runtime";
 import { devResetDailyBonus, devCopyCombatStats, devUpdateSave } from "./dev-save-tools";
 import { setMotionInterest, setPlayerSpeed } from "./movement-requests";
@@ -1969,11 +1969,12 @@ function enterWorldPresence(ctx: any, tabId: string, forceTakeover = false, supp
       return;
     }
     const normalizedMapId = canonicalMapId(existing.mapId);
-    const entryMapId = VALID_MAP_IDS.has(normalizedMapId) && normalizedMapId !== HOME_EXTERIOR_MAP_ID && (!isSoulMap(normalizedMapId) || soulDimensionOpenFor(ctx, ctx.sender))
+    const redirect = virtualRegistration ? null : endlessReturnFallback(ctx, ctx.sender, normalizedMapId, existingProgress);
+    const entryMapId = redirect?.mapId ?? (VALID_MAP_IDS.has(normalizedMapId) && normalizedMapId !== HOME_EXTERIOR_MAP_ID && (!isSoulMap(normalizedMapId) || soulDimensionOpenFor(ctx, ctx.sender))
       && (!isGuildHallMap(normalizedMapId) || guildHallExists(ctx, normalizedMapId))
       && (!isGuildCrossingMap(normalizedMapId) || guildCrossingMember(ctx, ctx.sender, normalizedMapId)) ? normalizedMapId // Home is retired: its players arrive in the Town.
-      : isSoulMap(normalizedMapId) || isGuildHallMap(normalizedMapId) || isGuildCrossingMap(normalizedMapId) || normalizedMapId === HOME_EXTERIOR_MAP_ID ? TOWN_MAP_ID : TUTORIAL_FOREST_MAP_ID;
-    const fallbackPosition = entryMapId === TOWN_MAP_ID ? TOWN_ARRIVAL : MAP_ARRIVALS[entryMapId as keyof typeof MAP_ARRIVALS] ?? PLAYER_SPAWN;
+      : isSoulMap(normalizedMapId) || isGuildHallMap(normalizedMapId) || isGuildCrossingMap(normalizedMapId) || normalizedMapId === HOME_EXTERIOR_MAP_ID ? TOWN_MAP_ID : TUTORIAL_FOREST_MAP_ID);
+    const fallbackPosition = redirect ?? (entryMapId === TOWN_MAP_ID ? TOWN_ARRIVAL : MAP_ARRIVALS[entryMapId as keyof typeof MAP_ARRIVALS] ?? PLAYER_SPAWN);
     const entryPosition = entryMapId === normalizedMapId && isGuildHallMap(entryMapId) ? guildHallReturnPointFor(ctx, entryMapId, existing.x, existing.y)
       : entryMapId === normalizedMapId && isGuildCrossingMap(entryMapId) ? guildCrossingSpawnFor(ctx, entryMapId)
       : entryMapId === normalizedMapId ? {
@@ -1987,7 +1988,7 @@ function enterWorldPresence(ctx: any, tabId: string, forceTakeover = false, supp
       x: entryPosition.x,
       y: entryPosition.y,
       ...playerZone(entryPosition.x, entryPosition.y),
-      facing: Number.isFinite(existing.facing) ? existing.facing : 0,
+      facing: !redirect && Number.isFinite(existing.facing) ? existing.facing : 0,
       ...stoppedMotionFields(existing, true),
       ...powerFieldsForProgress(ctx, existingProgress),
       speed: effectiveMovementSpeedForProgress(ctx, existingProgress),
@@ -3837,7 +3838,7 @@ const {
 // borrow from index.ts; removeIdentityPresence comes from the lifecycle factory
 // above, so this has to follow it.
 const { savedWorldLocation, clearOrphanPresence, applyMovementState } = createPresenceRuntime({
-  WORLD, VALID_MAP_IDS, MAP_ARRIVALS, hasEndlessTravelAccess, sameIdentity, finishLifetimeSession,
+  WORLD, VALID_MAP_IDS, MAP_ARRIVALS, sameIdentity, finishLifetimeSession,
   removeIdentityPresence, LEGACY_CLIENT_ERRORS, sessionForContext, isSupportedProtocol, sameConnection,
   activeDuelFor, effectiveMovementSpeedForProgress, equippedFeetForProgress,
 });

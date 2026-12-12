@@ -1,7 +1,7 @@
 import { CHALLENGE_ABSOLUTE_MIN_INTERVAL } from "./prestige-challenge";
 import { damageAfterArmor } from "./combat";
-import { enemyDefeatDefinition } from "./enemy-defeats";
-import { ENEMY_TYPES, type EnemyKind } from "./enemy-definitions";
+import { campaignPopulation } from "./campaign-combat";
+import { ENEMY_TYPES } from "./enemy-definitions";
 import type { MapBalanceSnapshot } from "./map-balance-types";
 import { endlessSiteLane, generateMap, generatedEnemyStats, isProceduralMap, proceduralMapId } from "./procedural-maps";
 import { MAP_IDS, REGULAR_ENEMY_RESPAWN_SECONDS } from "./rules";
@@ -90,9 +90,9 @@ export function offlineEnemyRoster(mapId: string, balance?: MapBalanceSnapshot):
       for (let site = 0; site < camp.count; site += 1) {
         // Mirrors the reward lane that enemyDefeatDefinition resolves per site.
         const lane = endlessSiteLane(camp, site);
-        const stats = balance?.lanes[lane] ?? generatedEnemyStats(map, lane);
         const existing = byLane.get(lane);
         if (existing) { existing.population += 1; continue; }
+        const stats = balance?.lanes[lane] ?? generatedEnemyStats(map, lane);
         byLane.set(lane, {
           enemy: lane,
           hp: stats.hp,
@@ -106,16 +106,14 @@ export function offlineEnemyRoster(mapId: string, balance?: MapBalanceSnapshot):
     return [...byLane.values()];
   }
   const roster: OfflineEnemy[] = [];
-  for (const enemy of Object.keys(ENEMY_TYPES)) {
-    const definition = enemyDefeatDefinition(mapId, enemy, balance);
-    if (!definition || !definition.population) continue;
-    const authored = balance?.enemies[enemy] ?? ENEMY_TYPES[enemy as EnemyKind];
+  for (const [enemy, population] of campaignPopulation(mapId) ?? []) {
+    const definition = balance?.enemies[enemy] ?? ENEMY_TYPES[enemy];
     roster.push({
       enemy,
       hp: definition.hp,
-      damage: authored.damage,
-      attacksPerSecond: authored.attackSpeed,
-      population: definition.population,
+      damage: definition.damage,
+      attacksPerSecond: definition.attackSpeed,
+      population,
       reward: { ...definition.reward },
     });
   }
@@ -227,13 +225,18 @@ export function resolveOfflineFarming(
   orderedMapIds: readonly string[],
   stats: PlayerPowerStats,
   windowSeconds: number,
-  options: { balanceFor?: (mapId: string) => MapBalanceSnapshot | undefined; respawnSeconds?: number; respawnSecondsFor?: (mapId: string) => number } = {},
+  options: {
+    balanceFor?: (mapId: string) => MapBalanceSnapshot | undefined;
+    respawnSeconds?: number;
+    respawnSecondsFor?: (mapId: string, balance: MapBalanceSnapshot | undefined) => number;
+  } = {},
 ): OfflineFarmOutcome | null {
   let best: OfflineFarmOutcome | null = null;
   for (const mapId of orderedMapIds) {
+    const balance = options.balanceFor?.(mapId);
     const outcome = simulateOfflineFarming(mapId, stats, windowSeconds, {
-      balance: options.balanceFor?.(mapId),
-      respawnSeconds: options.respawnSecondsFor?.(mapId) ?? options.respawnSeconds,
+      balance,
+      respawnSeconds: options.respawnSecondsFor?.(mapId, balance) ?? options.respawnSeconds,
     });
     if (outcome.survivable && outcome.kills > 0) return outcome;
     // Remember how far they got, so a player who survives nowhere still learns

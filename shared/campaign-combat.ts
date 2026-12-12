@@ -1,5 +1,7 @@
 import { CAMPAIGN_MAPS } from "./campaign-registry";
 import * as camps from "./enemy-camps";
+import { ENEMY_BASE_VALUES } from "./enemy-base-values";
+import type { EnemyKind } from "./enemy-definitions";
 import designs from "./map-designs.json";
 import { isProceduralMap } from "./procedural-map-core";
 import { desertBossHealthAt } from "./progression";
@@ -25,20 +27,24 @@ const CAMPS: Record<string, readonly camps.SpawnCamp[]> = {
   lantern_grove: camps.LANTERN_GROVE_CAMPS,
   eclipse_vault: camps.ECLIPSE_VAULT_CAMPS,
 };
-const campaignPopulations = new Map<string, Map<string, number>>();
-export function campaignPopulation(mapId: string) {
-  let populations = campaignPopulations.get(mapId);
+// Keep definition order for seeded quest draws, offline kill rounding and balance snapshots.
+// Camp order can differ, especially for layouts published from the map editor.
+const enemyOrder = new Map(Object.keys(ENEMY_BASE_VALUES).map((kind, index) => [kind, index]));
+const campaignPopulations = new Map<string, ReadonlyMap<EnemyKind, number>>();
+export function campaignPopulation(mapId: string): ReadonlyMap<EnemyKind, number> | null {
+  const populations = campaignPopulations.get(mapId);
   if (populations) return populations;
   const saved = (designs.maps as Record<string, { status: string; spawnCamps: camps.SpawnCamp[] }>)[mapId];
   const rows = saved?.status === "live" && saved.spawnCamps.length ? saved.spawnCamps : CAMPS[mapId];
   if (!rows) return null;
-  populations = new Map();
+  const counts = new Map<EnemyKind, number>();
   for (const camp of rows) for (let i = 0; i < camp.count; i++) {
     const kind = camp.types[i % camp.types.length];
-    populations.set(kind, (populations.get(kind) ?? 0) + 1);
+    if (enemyOrder.has(kind)) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   }
-  campaignPopulations.set(mapId, populations);
-  return populations;
+  const ordered = new Map([...counts].sort(([a], [b]) => enemyOrder.get(a)! - enemyOrder.get(b)!));
+  campaignPopulations.set(mapId, ordered);
+  return ordered;
 }
 export function combatMap(mapId: string) { return CAMPAIGN_MAPS.some(map => map.id === mapId) || isProceduralMap(mapId); }
 

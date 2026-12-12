@@ -1,3 +1,5 @@
+import { resolveOfflineGrant } from "./offline-progress";
+import { defaultBalanceSettings, resolveMapBalance } from "../../shared/map-balance";
 import { expect, it, vi } from "vitest";
 import { Timestamp } from "spacetimedb";
 import { crystalFixture, server } from "../../tests/helpers/crystal-hollows-fixture";
@@ -281,4 +283,50 @@ it("pays offline kills gold at half the in-play rate, a gold every 10 kills time
   const { kills, mapId } = fixture.db.offlineProgress.identity.find(fixture.ctx.sender);
   expect(kills).toBeGreaterThanOrEqual(10);
   expect(fixture.db.playerGold.identity.find(fixture.ctx.sender)?.gold).toBe(BigInt(Math.floor(kills / 10 * mapGoldFactor(mapId))));
+});
+
+it.each(["reflect", "aggro"])("keeps a deferred fight claimable after leaving %s", mode => {
+  const f = away(OFFLINE_WINDOW_SECONDS), identity = f.ctx.sender;
+  f.seed("playerPrestige", { identity, level: 1, perkPoints: 1, peakPower: 0, prestigedAt: f.ctx.timestamp });
+  enter(f);
+  const offer = f.db.offlineProgress.identity.find(identity);
+  expect(offer.kills).toBeGreaterThan(0);
+  f.run(mode === "reflect" ? server.startPrestigeChallenge : server.startAggroRun);
+  const collect = () => f.run(server.collectOfflineProgressAs, { activity: "fight" });
+  expect(collect).toThrow(/main run/);
+  expect(f.db.offlineProgress.identity.find(identity)).toEqual(offer);
+  expect(f.db.offlineGatherChoice.identity.find(identity).grantedAtMicros).toBe(offer.grantedAtMicros);
+  f.run(mode === "reflect" ? server.abandonPrestigeChallenge : server.abandonAggroRun);
+  const before = progressOf(f, identity).damage;
+  collect();
+  expect(progressOf(f, identity).damage).toBeGreaterThan(before);
+  expect(f.db.offlineProgress.identity.find(identity).pending).toBe(false);
+  const paid = progressOf(f, identity).damage;
+  collect();
+  expect(progressOf(f, identity).damage).toBe(paid);
+});
+
+it("preserves the other options when a fishing offer is missing", () => {
+  const f = away(3600);
+  enter(f);
+  f.db.offlineFishingChoice.identity.delete(f.ctx.sender);
+  expect(() => f.run(server.collectOfflineProgressAs, { activity: "fish" })).toThrow(/Fishing/);
+  expect(f.db.offlineProgress.identity.find(f.ctx.sender).pending).toBe(true);
+  f.run(server.collectOfflineProgressAs, { activity: "mine" });
+  expect(f.db.offlineProgress.identity.find(f.ctx.sender).pending).toBe(false);
+});
+
+it("reads balance once per attempted map and uses that snapshot for the respawn cap", () => {
+  const build = referenceBuildForMap(1);
+  const balanceFor = vi.fn((mapId: string) => ({
+    ...resolveMapBalance(mapId, defaultBalanceSettings(), 1), regularRespawnSeconds: 321,
+  }));
+  const grant = resolveOfflineGrant(CLOCK_MICROS, CLOCK_MICROS - 3_600_000_000n, {
+    stats: { ...build, attackRate: build.attackInterval }, balanceFor, enemyRespawnRank: 2, cardRespawn: .25,
+    progress: { ...Object.fromEntries(CAMPAIGN_UNLOCK_FIELDS.map(field => [field, true])), bossRewardClaims: 2 ** 20 - 1 },
+    endless: { completed: 12, unlocked: false },
+  })!;
+  expect(balanceFor.mock.calls.map(([id]) => id)).toEqual(MAP_IDS.slice(MAP_IDS.indexOf(grant.outcome.mapId), 21).reverse());
+  expect(balanceFor.mock.calls.length).toBeGreaterThan(1);
+  expect(grant.outcome.kills).toBe(3600 * 32 / ((321 - 1) / 1.25));
 });

@@ -114,11 +114,7 @@ export function createOfflineProgressSummary(dependencies: {
   }
 
   function close() {
-    if (!open) return;
-    hide();
-    reminder.hidden = true;
-    dismissedKey = null;
-    void dependencies.acknowledge();
+    if (open && !collect.disabled) void pick();
   }
 
   function statRow(kind: string, label: string, amount: string) {
@@ -190,8 +186,8 @@ export function createOfflineProgressSummary(dependencies: {
     return section;
   }
 
-  async function pick(activity: OfflineActivity) {
-    const buttons = [...choices.querySelectorAll<HTMLButtonElement>(".offline-choice-collect")];
+  async function pick(activity?: OfflineActivity) {
+    const buttons = [collect, ...choices.querySelectorAll<HTMLButtonElement>(".offline-choice-collect")];
     const enabled = buttons.filter(button => !button.disabled);
     for (const button of enabled) button.disabled = true;
     try {
@@ -201,6 +197,7 @@ export function createOfflineProgressSummary(dependencies: {
       hide();
     } catch (error) {
       note.textContent = error instanceof Error && error.message ? error.message : "That did not go through. Try again.";
+    } finally {
       for (const button of enabled) button.disabled = false;
     }
   }

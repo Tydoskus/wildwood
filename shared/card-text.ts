@@ -1,6 +1,6 @@
 import { CARD_CHANCE_CAP, CARD_DODGE_CAP, CARD_EFFECT_DEFAULTS, CARD_GUARD_CAP } from "./card-effects";
 import { PRISM_MAX_TARGETS } from "./card-bounds";
-import { endlessRolledFrom, type CardDefinition, type CardEffect, type CardEffectId, type CardSlot } from "./cards";
+import { ENDLESS_CARD_CYCLE, endlessRolledFrom, type CardDefinition, type CardEffect, type CardEffectId, type CardSlot } from "./cards";
 import { MAP_DISPLAY_NAMES } from "./rules";
 import type { RewardType } from "./enemy-definitions";
 import { formatMultiplierChange } from "./compact-number";
@@ -125,7 +125,7 @@ const endlessBand = ({ from, to }: { from: number; to?: number }) => `Endless ${
 const cardWhere = (card: CardDefinition) => {
   if (card.endless) return endlessBand(card.endless);
   const from = endlessRolledFrom(card);
-  return from === null ? mapName(card.mapId) : `Endless ${from}, ${from + 15}, ${from + 30}…`;
+  return from === null ? mapName(card.mapId) : `Endless ${from}, ${from + ENDLESS_CARD_CYCLE}, ${from + 2 * ENDLESS_CARD_CYCLE}…`;
 };
 
 /** "Elite · Tutorial Forest". */

@@ -170,7 +170,9 @@ export function clearOfflineGatherChoice(ctx: Ctx, identity: Identity) {
 export function collectOfflineGathering(ctx: Ctx, identity: Identity, choice: any, activity: "mine" | "chop" | "fish",
   inventoryForProgress?: (progress: any) => string[]) {
   const fishChoice = activity === "fish" ? ctx.db.offlineFishingChoice?.identity.find(identity) : null;
-  if (activity === "fish" && (!fishChoice || fishChoice.grantedAtMicros !== choice.grantedAtMicros)) return;
+  if (activity === "fish" && (!fishChoice || fishChoice.grantedAtMicros !== choice.grantedAtMicros)) {
+    throw new SenderError("Fishing is unavailable for this absence. Pick another activity.");
+  }
   const ores = JSON.parse(activity === "mine" ? choice.mineOres : activity === "chop" ? choice.chopOres : fishChoice.fishOres) as Counts;
   const kinds = (Object.keys(ores) as OreId[]).filter(oreId => (ores[oreId] ?? 0) > 0);
   const held = oreCountsFor(ctx, identity);

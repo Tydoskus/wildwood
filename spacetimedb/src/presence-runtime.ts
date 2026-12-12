@@ -14,9 +14,9 @@ import { GUILD_CROSSING_ARRIVAL, guildCrossingMember, guildCrossingSpawnFor, isG
 import { isTownMap, TOWN_ARRIVAL, TOWN_MAP_ID } from "../../shared/town";
 import { ScheduleAt } from "spacetimedb";
 import { SenderError } from "spacetimedb/server";
-import { generatedMapUnlocked } from "./procedural-maps";
+import { endlessReturnFallback } from "./procedural-maps";
 import { updateSnapshotRow } from "./snapshot-row-writes";
-import { generateMap, isProceduralMap, PROCEDURAL_ENTRY_BOSS } from "../../shared/procedural-maps";
+import { generateMap, isProceduralMap } from "../../shared/procedural-maps";
 import { HOME_EXTERIOR_MAP_ID } from "../../shared/home";
 import { worldBoundsFor } from "../../shared/world-bounds";
 import { isSoulMap, SOUL_ARRIVAL } from "../../shared/soul-dimension";
@@ -27,7 +27,6 @@ import { PLAYER_MOTION_DETAIL_FRAME_HZ } from "../../shared/player-motion-intere
 import { analyticalPlayerMotionAt } from "../../shared/analytical-player-motion";
 import { playerMotionSampleAt } from "../../shared/player-motion-sample";
 import {
-  BOSS_REWARD_CLAIM_BITS,
   COMPATIBLE_PROTOCOL_VERSIONS,
   PLAYER_RADIUS,
   PLAYER_SPAWN,
@@ -421,7 +420,6 @@ export type PresenceRuntimeDeps = {
   WORLD: { width: number; height: number };
   VALID_MAP_IDS: { has: (id: string) => boolean };
   MAP_ARRIVALS: Record<string, { x: number; y: number }>;
-  hasEndlessTravelAccess: (ctx: any, identity: any) => boolean;
   sameIdentity: (left: any, right: any) => boolean;
   finishLifetimeSession: (ctx: any, identity: any) => void;
   removeIdentityPresence: (ctx: any, identity: any) => void;
@@ -436,7 +434,7 @@ export type PresenceRuntimeDeps = {
 
 export function createPresenceRuntime(deps: PresenceRuntimeDeps) {
   const {
-    VALID_MAP_IDS, MAP_ARRIVALS, hasEndlessTravelAccess, sameIdentity, finishLifetimeSession,
+    VALID_MAP_IDS, MAP_ARRIVALS, sameIdentity, finishLifetimeSession,
     removeIdentityPresence, LEGACY_CLIENT_ERRORS, sessionForContext, isSupportedProtocol, sameConnection,
     activeDuelFor, effectiveMovementSpeedForProgress, equippedFeetForProgress,
   } = deps;
@@ -451,7 +449,8 @@ export function createPresenceRuntime(deps: PresenceRuntimeDeps) {
     if (isSoulMap(mapId) && !soulDimensionOpenFor(ctx, identity)) mapId = TOWN_MAP_ID;
     if (isGuildHallMap(mapId) && !guildHallExists(ctx, mapId)) mapId = TOWN_MAP_ID;
     if (isGuildCrossingMap(mapId) && !guildCrossingMember(ctx, identity, mapId)) mapId = TOWN_MAP_ID;
-    if (isProceduralMap(mapId) && !hasEndlessTravelAccess(ctx, identity) && !generatedMapUnlocked(mapId, ctx.db.proceduralProgress.identity.find(identity)?.completed ?? 0, Boolean(progress.bossRewardClaims & BOSS_REWARD_CLAIM_BITS[PROCEDURAL_ENTRY_BOSS]))) mapId = TUTORIAL_FOREST_MAP_ID;
+    const redirect = endlessReturnFallback(ctx, identity, mapId, progress);
+    if (redirect) return redirect;
     const fallback = isProceduralMap(mapId) ? generateMap(mapId).arrival : isSoulMap(mapId) ? SOUL_ARRIVAL : isGuildHallMap(mapId) ? GUILD_HALL_ARRIVAL : isGuildCrossingMap(mapId) ? GUILD_CROSSING_ARRIVAL : isTownMap(mapId) ? TOWN_ARRIVAL : mapId === TUTORIAL_FOREST_MAP_ID ? PLAYER_SPAWN : MAP_ARRIVALS[mapId as keyof typeof MAP_ARRIVALS];
     const useSavedPosition = mapId === requestedMap && saved?.mapId !== HOME_EXTERIOR_MAP_ID;
     const bounds = worldBoundsFor(mapId);

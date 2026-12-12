@@ -3,6 +3,7 @@ import { ALPHA_CARD_DROP_BOOST, CARDS, CARD_DROP_OUTCOMES, DESIGNED_CARD_DROP_OU
 import { CAMPAIGN_MAPS } from "./campaign-registry";
 import { ENEMY_TYPES } from "./enemy-definitions";
 import { enemyDefeatDefinition } from "./enemy-defeats";
+import { cardOddsText, cardOrigin } from "./card-text";
 
 const KNOWN_EFFECTS: readonly CardEffectId[] = [
   "atk", "critChance", "critDamage", "doubleStrike", "splitShot", "bossSlayer", "eliteSlayer", "raceSlayer", "rangedSlayer",
@@ -14,6 +15,21 @@ const KNOWN_EFFECTS: readonly CardEffectId[] = [
 ];
 
 describe("the cards", () => {
+  it("shows the same three Endless levels that actually roll each Needle and Striker", () => {
+    for (const card of CARDS) {
+      const first = endlessRolledFrom(card);
+      if (first === null) continue;
+      const levels = [first, first + CAMPAIGN_MAPS.length, first + 2 * CAMPAIGN_MAPS.length];
+      const where = `Endless ${levels.join(", ")}…`;
+      expect(cardOrigin(card)).toContain(where);
+      expect(cardOddsText(card, .01)).toContain(where);
+      for (const level of levels) {
+        const drops = Array.from({ length: 32 }, (_, site) => cardForEnemy(`endless_${level}`, `site:${site}`));
+        expect(drops).toContain(card);
+      }
+    }
+  });
+
   it("gives every campaign enemy and boss exactly one card, of its map and tier", () => {
     const kinds = Object.keys(ENEMY_TYPES);
     let enemies = 0;

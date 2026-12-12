@@ -55,3 +55,56 @@ it('ignores a late reply once the player has left that map', async () => {
   expect(loader.ready('home_exterior')).toBe(false);
   expect(runtimeMapBalance('home_exterior')).toBeNull();
 });
+
+it.each(['reset', 'map change'])('discards a timed-out reply from an earlier visit after a %s', async reason => {
+  vi.useFakeTimers();
+  let map = 'tutorial_forest';
+  const original = resolveMapBalance(map, defaultBalanceSettings(), 1);
+  const changed = vi.fn();
+  const replies: ((snapshot: typeof original) => void)[] = [];
+  const loader = createMapBalanceLoader({
+    identity: () => 'alice', mapId: () => map, changed,
+    fetch: () => new Promise(resolve => replies.push(resolve)),
+  });
+  const expired = expect(loader.ensure(map)).rejects.toThrow('timed out');
+  await vi.advanceTimersByTimeAsync(12000);
+  await expired;
+  if (reason === 'reset') loader.reset();
+  else {
+    map = 'home_exterior';
+    const other = loader.ensure(map);
+    replies[1](resolveMapBalance(map, defaultBalanceSettings(), 1));
+    await other;
+    map = 'tutorial_forest';
+  }
+  const current = loader.ensure(map);
+  replies[0](original);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(loader.ready(map)).toBe(false);
+  expect(runtimeMapBalance(map)).toBeNull();
+  replies.at(-1)!({ ...original, revision: 2 });
+  await current;
+  expect(runtimeMapBalance(map)?.revision).toBe(2);
+  expect(changed).not.toHaveBeenCalledWith(original);
+});
+
+it('allows a slow reply to finish a retry in the same visit exactly once', async () => {
+  vi.useFakeTimers();
+  const original = resolveMapBalance('home_exterior', defaultBalanceSettings(), 1);
+  const replies: ((snapshot: typeof original) => void)[] = [];
+  const changed = vi.fn();
+  const loader = createMapBalanceLoader({
+    identity: () => 'alice', mapId: () => original.mapId, changed,
+    fetch: () => new Promise(resolve => replies.push(resolve)),
+  });
+  const expired = expect(loader.ensure(original.mapId)).rejects.toThrow('timed out');
+  await vi.advanceTimersByTimeAsync(13500);
+  await expired;
+  const retry = loader.ensure(original.mapId);
+  replies[0](original);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(loader.ready(original.mapId)).toBe(true);
+  replies[1](original);
+  await retry;
+  expect(changed).toHaveBeenCalledOnce();
+});
