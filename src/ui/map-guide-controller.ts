@@ -1,3 +1,4 @@
+import { FRONTIER_THEMES } from "../game/frontier-themes";
 import { regularMapLoot } from "../../shared/regular-map-loot";
 import { generateMap, isProceduralMap, proceduralMapId, proceduralMapNumber } from "../../shared/procedural-maps";
 import { CAMPAIGN_GATEWAYS } from "../../shared/map-gateways";
@@ -134,6 +135,7 @@ const MAP_GUIDE_THEMES: Record<MapId, { ground: string; path: string; glow: stri
   [SUNKEN_REEF_MAP_ID]: { ground: "#173742", path: "#4e7578", glow: "#4be8d8" },
   [STORM_PEAK_MAP_ID]: { ground: "#242c3b", path: "#4a556a", glow: "#7eb8ff" },
   [STARFALL_SANCTUM_MAP_ID]: { ground: "#1a1930", path: "#353458", glow: "#e8c46a" },
+  ...FRONTIER_THEMES,
 };
 
 const MAP_GUIDE_REWARD_LABELS: Record<RewardType, string> = {

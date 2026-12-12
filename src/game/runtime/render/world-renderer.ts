@@ -30,6 +30,7 @@ import { bossForMap, type BossStates } from "../boss/boss-registry";
 import {
   NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID, SAMURAI_GARDEN_MAP_ID,
   EMBER_FOUNDRY_MAP_ID, CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID,
+  PYRAMID_VALLEY_MAP_ID, COPPER_CANYON_MAP_ID, MIRROR_GLACIER_MAP_ID, LANTERN_GROVE_MAP_ID, ECLIPSE_VAULT_MAP_ID,
   mapSpawnCamps, type MapId, type WorldDecor, type WorldPath,
 } from "../../world";
 import type { ExpansionTerrainConfig, ExpansionTerrainStyleId } from "./expansion-terrain";
@@ -352,13 +353,18 @@ export function createWorldRenderer(options: WorldRendererOptions) {
     return mapVisualTheme(options.getMapId());
   }
 
-/** Maps 16–20 bake Town-grade layered biome terrain, flagstone roads, and sanctuaries directly into worker static tiles. */
+/** Maps 16 onward bake biome terrain, roads, and arenas directly into worker static tiles. */
 const EXPANSION_TERRAIN_STYLES: Partial<Record<MapId, ExpansionTerrainStyleId>> = {
   [EMBER_FOUNDRY_MAP_ID]: "ember_foundry",
   [CRIMSON_KEEP_MAP_ID]: "crimson_keep",
   [SUNKEN_REEF_MAP_ID]: "sunken_reef",
   [STORM_PEAK_MAP_ID]: "storm_peak",
   [STARFALL_SANCTUM_MAP_ID]: "starfall_sanctum",
+  [PYRAMID_VALLEY_MAP_ID]: "pyramid_valley",
+  [COPPER_CANYON_MAP_ID]: "copper_canyon",
+  [MIRROR_GLACIER_MAP_ID]: "mirror_glacier",
+  [LANTERN_GROVE_MAP_ID]: "lantern_grove",
+  [ECLIPSE_VAULT_MAP_ID]: "eclipse_vault",
 };
 
 function expansionTerrainFor(mapId: MapId): ExpansionTerrainConfig | undefined {

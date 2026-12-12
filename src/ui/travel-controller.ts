@@ -1,3 +1,4 @@
+import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
 import { MAP_IDS, MAP_DISPLAY_NAMES } from "../../shared/rules";
 import { campaignMapUnlocked, type CampaignAccess } from "../../shared/equipment-access";
 import { isProceduralMap, proceduralMapId, proceduralMapNumber } from "../../shared/procedural-maps";
@@ -5,9 +6,7 @@ import type { MapId } from "../game/world";
 import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
 
 /** Each campaign map's boss, in MAP_IDS order. Beating one opens the next map. */
-export const CAMPAIGN_BOSSES = ["the Dragon", "the Desert Spider", "Frostclaw", "Magmalisk", "Gloomroot", "Tidewyrm", "Koi Shogun",
-  "Tempest Kirin", "Miremaw", "Prismshell", "Ironhorn", "Dreadreaper", "Voltwarden", "Gravebloom", "Aegis Prime",
-  "Cinderjaw", "Bloodthorn", "Abyssal Maw", "Tempest Rex", "Astral Crown"] as const;
+export const CAMPAIGN_BOSSES = CAMPAIGN_MAPS.map(({ bossName }, index) => index < 2 ? `the ${bossName}` : bossName);
 const ENDLESS = "endless";
 const FAILED = "Travel unavailable. Try again.";
 

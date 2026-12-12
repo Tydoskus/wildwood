@@ -1,3 +1,4 @@
+import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
 import { describe, expect, it, vi } from "vitest";
 import { crystalFixture, server } from "../../tests/helpers/crystal-hollows-fixture";
 import { resolveGuildWarFighter, guildWarSetupViewFor } from "./guild-war-roster";
@@ -15,7 +16,7 @@ describe("guild war build, formation/doctrine, and prestige-safe weekly snapshot
       damage: 1_000_000,
       armor: 150_000,
       regen: 25_000,
-      bossRewardClaims: (2 ** 20) - 1,
+      bossRewardClaims: (2 ** CAMPAIGN_MAPS.length) - 1,
       equippedRightHand: "starter_bow",
       inventoryJson: JSON.stringify(["starter_bow", "wooden_sword"]),
     });

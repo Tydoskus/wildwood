@@ -1,3 +1,4 @@
+import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
 import { describe, expect, it, vi } from "vitest";
 import { Identity, Timestamp } from "spacetimedb";
 import { crystalFixture, identity, server } from "../../tests/helpers/crystal-hollows-fixture";
@@ -231,7 +232,7 @@ describe("the Soul Level", () => {
   it("is kept through a prestige, like the soul stats", () => {
     const f = soulReady();
     seedLevel(f, 4, 123);
-    f.patch("playerProgress", { bossRewardClaims: (2 ** 20) - 1 });
+    f.patch("playerProgress", { bossRewardClaims: (2 ** CAMPAIGN_MAPS.length) - 1 });
     f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 4 });
     f.run(server.prestigeAccount, {});
     expect(f.db.playerPrestige.identity.find(f.ctx.sender).level).toBe(2);

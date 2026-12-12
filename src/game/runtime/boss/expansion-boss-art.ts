@@ -5,8 +5,14 @@ import {
   ABYSSAL_MAW_SPRITE_GROUND_OFFSET,
   TEMPEST_REX_SPRITE_GROUND_OFFSET,
   ASTRAL_CROWN_SPRITE_GROUND_OFFSET,
+  SUNSCARAB_SPRITE_GROUND_OFFSET,
+  PLAGUEWING_SPRITE_GROUND_OFFSET,
+  BONEKING_SPRITE_GROUND_OFFSET,
+  JADEFANG_SPRITE_GROUND_OFFSET,
+  VOIDWEAVER_SPRITE_GROUND_OFFSET,
 } from "../../constants";
 import type { AegisPrimeCrystalBurst, BossCone } from "../types";
+import { BOSS_ART } from "./boss-art";
 import { drawBossSheetFrame } from "./boss-frame-crop";
 
 export const CINDERJAW_ART_SOURCE = "assets/wildstat/cinderjaw-boss-v1.webp";
@@ -15,7 +21,8 @@ export const ABYSSAL_MAW_ART_SOURCE = "assets/wildstat/abyssal-maw-boss-v1.webp"
 export const TEMPEST_REX_ART_SOURCE = "assets/wildstat/tempest-rex-boss-v1.webp";
 export const ASTRAL_CROWN_ART_SOURCE = "assets/wildstat/astral-crown-boss-v1.webp";
 
-type ExpansionBossArtId = "CINDERJAW" | "BLOODTHORN" | "ABYSSAL_MAW" | "TEMPEST_REX" | "ASTRAL_CROWN";
+type FrontierArtId = "SUNSCARAB" | "PLAGUEWING" | "BONEKING" | "JADEFANG" | "VOIDWEAVER";
+type ExpansionBossArtId = "CINDERJAW" | "BLOODTHORN" | "ABYSSAL_MAW" | "TEMPEST_REX" | "ASTRAL_CROWN" | FrontierArtId;
 
 type ExpansionBossVisualSpec = {
   bossId: ExpansionBossArtId;
@@ -36,6 +43,21 @@ type ExpansionBossVisualSpec = {
   burstActiveStroke: string;
   boltColor: string;
 };
+
+function frontierSpec(
+  bossId: FrontierArtId,
+  groundOffset: number, primary: string, secondary: string, highlight: string, hoverAmplitude = 0,
+): ExpansionBossVisualSpec {
+  const art = BOSS_ART[bossId];
+  return {
+    bossId, drawSize: art.drawWidth, top: art.spriteTop, groundOffset, hoverAmplitude,
+    shadowRx: art.shadowWidth / 2, shadowRy: art.shadowHeight / 2,
+    sweepFill: primary + "24", sweepActiveFill: primary + "66", sweepStroke: primary,
+    sweepActiveStroke: highlight, sweepWave: secondary,
+    burstFill: secondary + "26", burstActiveFill: secondary + "77", burstStroke: secondary,
+    burstActiveStroke: highlight, boltColor: highlight,
+  };
+}
 
 const SPECS: Readonly<Record<ExpansionBossArtId, ExpansionBossVisualSpec>> = {
   CINDERJAW: {
@@ -68,9 +90,14 @@ const SPECS: Readonly<Record<ExpansionBossArtId, ExpansionBossVisualSpec>> = {
     sweepFill: "#9d78ff24", sweepActiveFill: "#b38cff66", sweepStroke: "#e8c46a", sweepActiveStroke: "#fff2c2", sweepWave: "#f5dc8c",
     burstFill: "#8b66f526", burstActiveFill: "#b596ff77", burstStroke: "#e8c46a", burstActiveStroke: "#fff6d6", boltColor: "#ffe999",
   },
+  SUNSCARAB: frontierSpec("SUNSCARAB", SUNSCARAB_SPRITE_GROUND_OFFSET, "#ffc65b", "#65e4d6", "#fff0b3"),
+  PLAGUEWING: frontierSpec("PLAGUEWING", PLAGUEWING_SPRITE_GROUND_OFFSET, "#c2ea56", "#df9afe", "#f5ffc5", 9),
+  BONEKING: frontierSpec("BONEKING", BONEKING_SPRITE_GROUND_OFFSET, "#6bf3c5", "#9affee", "#fff7d5"),
+  JADEFANG: frontierSpec("JADEFANG", JADEFANG_SPRITE_GROUND_OFFSET, "#55e6a2", "#ffc466", "#fff3bc"),
+  VOIDWEAVER: frontierSpec("VOIDWEAVER", VOIDWEAVER_SPRITE_GROUND_OFFSET, "#c497ff", "#ff6ac8", "#fff0fc", 5),
 };
 
-function makeBossArtDrawer(id: ExpansionBossArtId) {
+export function makeBossArtDrawer(id: ExpansionBossArtId) {
   const spec = SPECS[id];
   return function drawBossArt(
     ctx: CanvasRenderingContext2D,

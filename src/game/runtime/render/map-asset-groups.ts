@@ -12,6 +12,7 @@ import {
   MOONFEN_MAP_ID,
   CRYSTAL_HOLLOWS_MAP_ID, CLOCKWORK_RUINS_MAP_ID, DUSKFALL_ORCHARD_MAP_ID, NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID,
   EMBER_FOUNDRY_MAP_ID, CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID,
+  PYRAMID_VALLEY_MAP_ID, COPPER_CANYON_MAP_ID, MIRROR_GLACIER_MAP_ID, LANTERN_GROVE_MAP_ID, ECLIPSE_VAULT_MAP_ID,
   type MapId,
 } from "../../world";
 import type { EnemyKind } from "../../enemies";
@@ -41,7 +42,8 @@ export type MapArtAssetGroup =
   /** The Town's road tiles: the tutorial forest's paths and the road to the Town's market (forest-road.ts). */
   | "forestRoad"
   | "crystalHollowsBoss" | "clockworkRuinsBoss" | "duskfallOrchardBoss" | "neonBastionBoss" | "verdantCatacombsBoss" | "ionCitadelBoss"
-  | "emberFoundryBoss" | "crimsonKeepBoss" | "sunkenReefBoss" | "stormPeakBoss" | "starfallSanctumBoss";
+  | "emberFoundryBoss" | "crimsonKeepBoss" | "sunkenReefBoss" | "stormPeakBoss" | "starfallSanctumBoss"
+  | "pyramidValleyBoss" | "copperCanyonBoss" | "mirrorGlacierBoss" | "lanternGroveBoss" | "eclipseVaultBoss";
 
 export type MapAssetGroup = {
   /** Boss and scenery images used only by this map. */
@@ -128,6 +130,21 @@ const AUTHORED_MAP_ASSET_GROUPS = {
   }, [STARFALL_SANCTUM_MAP_ID]: {
     art: ["starfallSanctumBoss", "packNature"],
     enemies: ["Astral Runner", "Nova Slinger", "Star Regent", "Obsidian Guard", "Void Reaver", "Celestial Warden"],
+  }, [PYRAMID_VALLEY_MAP_ID]: {
+    art: ["pyramidValleyBoss"],
+    enemies: ["Sand Crawler", "Sand Spitter", "Dune Prince", "Tomb Guard", "Sun Slinger", "Temple Keeper"],
+  }, [COPPER_CANYON_MAP_ID]: {
+    art: ["copperCanyonBoss", "packNature"],
+    enemies: ["Dust Charger", "Flint Tosser", "Pit Foreman", "Copperhide", "Ridge Breaker", "Ore Keeper"],
+  }, [MIRROR_GLACIER_MAP_ID]: {
+    art: ["mirrorGlacierBoss", "packNature"],
+    enemies: ["Ice Drifter", "Hail Thrower", "Winter Herald", "Frost Shell", "Sleet Hunter", "Snow Keeper"],
+  }, [LANTERN_GROVE_MAP_ID]: {
+    art: ["lanternGroveBoss", "packNature"],
+    enemies: ["Briar Bud", "Pollen Spitter", "Bloom Queen", "Bark Shield", "Petal Dancer", "Lotus Tender"],
+  }, [ECLIPSE_VAULT_MAP_ID]: {
+    art: ["eclipseVaultBoss", "packNature"],
+    enemies: ["Dusk Watcher", "Shadow Eye", "Eclipse Seer", "Onyx Shell", "Night Hunter", "Moon Keeper"],
   },
 } as const satisfies Record<MapId, MapAssetGroup>;
 
@@ -151,4 +168,9 @@ export const MAP_ENEMY_SPRITE_GROUPS = withGeneratedMaps<readonly EnemyKind[]>({
   [MOONFEN_MAP_ID]: MAP_ASSET_GROUPS[MOONFEN_MAP_ID].enemies,
   [CRYSTAL_HOLLOWS_MAP_ID]: MAP_ASSET_GROUPS[CRYSTAL_HOLLOWS_MAP_ID].enemies, [CLOCKWORK_RUINS_MAP_ID]: MAP_ASSET_GROUPS[CLOCKWORK_RUINS_MAP_ID].enemies, [DUSKFALL_ORCHARD_MAP_ID]: MAP_ASSET_GROUPS[DUSKFALL_ORCHARD_MAP_ID].enemies, [NEON_BASTION_MAP_ID]: MAP_ASSET_GROUPS[NEON_BASTION_MAP_ID].enemies, [VERDANT_CATACOMBS_MAP_ID]: MAP_ASSET_GROUPS[VERDANT_CATACOMBS_MAP_ID].enemies, [ION_CITADEL_MAP_ID]: MAP_ASSET_GROUPS[ION_CITADEL_MAP_ID].enemies,
   [EMBER_FOUNDRY_MAP_ID]: MAP_ASSET_GROUPS[EMBER_FOUNDRY_MAP_ID].enemies, [CRIMSON_KEEP_MAP_ID]: MAP_ASSET_GROUPS[CRIMSON_KEEP_MAP_ID].enemies, [SUNKEN_REEF_MAP_ID]: MAP_ASSET_GROUPS[SUNKEN_REEF_MAP_ID].enemies, [STORM_PEAK_MAP_ID]: MAP_ASSET_GROUPS[STORM_PEAK_MAP_ID].enemies, [STARFALL_SANCTUM_MAP_ID]: MAP_ASSET_GROUPS[STARFALL_SANCTUM_MAP_ID].enemies,
+  [PYRAMID_VALLEY_MAP_ID]: MAP_ASSET_GROUPS[PYRAMID_VALLEY_MAP_ID].enemies,
+  [COPPER_CANYON_MAP_ID]: MAP_ASSET_GROUPS[COPPER_CANYON_MAP_ID].enemies,
+  [MIRROR_GLACIER_MAP_ID]: MAP_ASSET_GROUPS[MIRROR_GLACIER_MAP_ID].enemies,
+  [LANTERN_GROVE_MAP_ID]: MAP_ASSET_GROUPS[LANTERN_GROVE_MAP_ID].enemies,
+  [ECLIPSE_VAULT_MAP_ID]: MAP_ASSET_GROUPS[ECLIPSE_VAULT_MAP_ID].enemies,
 }, id => MAP_ASSET_GROUPS[id].enemies, [], []);

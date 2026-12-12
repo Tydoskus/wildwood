@@ -1,3 +1,4 @@
+import { FRONTIER_THEMES } from "./frontier-themes";
 import { generateMap, isProceduralMap } from "../../shared/procedural-maps";
 import { isGuildHallMap } from "../../shared/guild-hall";
 import { isGuildCrossingMap } from "../../shared/guild-crossing";
@@ -13,6 +14,7 @@ import {
   MOONFEN_MAP_ID,
   CRYSTAL_HOLLOWS_MAP_ID, CLOCKWORK_RUINS_MAP_ID, DUSKFALL_ORCHARD_MAP_ID, NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID,
   EMBER_FOUNDRY_MAP_ID, CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID,
+  PYRAMID_VALLEY_MAP_ID, COPPER_CANYON_MAP_ID, MIRROR_GLACIER_MAP_ID, LANTERN_GROVE_MAP_ID, ECLIPSE_VAULT_MAP_ID,
   type MapId,
 } from "./world";
 
@@ -35,6 +37,11 @@ const PORTAL_DESTINATION_COLORS: Record<MapId, string> = {
   [MOONFEN_MAP_ID]: "#82f2c4",
   [CRYSTAL_HOLLOWS_MAP_ID]: "#c3a6ff", [CLOCKWORK_RUINS_MAP_ID]: "#e3b964", [DUSKFALL_ORCHARD_MAP_ID]: "#b8df82", [NEON_BASTION_MAP_ID]: "#56f7ff", [VERDANT_CATACOMBS_MAP_ID]: "#56f7ff", [ION_CITADEL_MAP_ID]: "#56f7ff",
   [EMBER_FOUNDRY_MAP_ID]: "#ff8c42", [CRIMSON_KEEP_MAP_ID]: "#f05478", [SUNKEN_REEF_MAP_ID]: "#4be8d8", [STORM_PEAK_MAP_ID]: "#7eb8ff", [STARFALL_SANCTUM_MAP_ID]: "#e8c46a",
+  [PYRAMID_VALLEY_MAP_ID]: FRONTIER_THEMES.pyramid_valley.glow,
+  [COPPER_CANYON_MAP_ID]: FRONTIER_THEMES.copper_canyon.glow,
+  [MIRROR_GLACIER_MAP_ID]: FRONTIER_THEMES.mirror_glacier.glow,
+  [LANTERN_GROVE_MAP_ID]: FRONTIER_THEMES.lantern_grove.glow,
+  [ECLIPSE_VAULT_MAP_ID]: FRONTIER_THEMES.eclipse_vault.glow,
 };
 
 export function portalDestinationColor(destination: MapId) {

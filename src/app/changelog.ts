@@ -1,4 +1,9 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.22": [
+    "Maps 21–25 open after Starfall Sanctum. Face Sunscarab in Pyramid Valley, Plaguewing in Copper Canyon, Boneking on Mirror Glacier, Jadefang in Lantern Grove, and Voidweaver in Eclipse Vault.",
+    "Collect 45 new cards from the five maps and Endless.",
+    "Defeat Voidweaver on Map 25 to open Endless. If you’ve played Endless before, your cleared stages carry over.",
+  ],
   "0.922.21": [
     "Added Maps 16–20 to the campaign: Ember Foundry (Cinderjaw), Crimson Keep (Bloodthorn), Sunken Reef (Abyssal Maw), Storm Peak (Tempest Rex), and Starfall Sanctum (Astral Crown), featuring 5 new bosses, 40 new enemies, and 45 new collectible cards.",
     "Built layered, worker-baked terrain for Maps 16–20 with curb-trimmed flagstone roads, biome ground details, portal courtyards, boss sanctuaries, and grounded contact shadows at full frame rate.",
@@ -4282,6 +4287,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.22": "2026-12-11",
   "0.922.21": "2026-12-11",
   "0.922.20": "2026-12-11",
   "0.922.19": "2026-12-06",

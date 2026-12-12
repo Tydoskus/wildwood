@@ -1,6 +1,12 @@
 import type { WorldPath } from "../../world";
+import type { FrontierMapId } from "../../frontier-layouts";
+import { FRONTIER_THEMES } from "../../frontier-themes";
+import { paintFrontierTile } from "./frontier-terrain";
 
-export type ExpansionTerrainStyleId =
+export type ExpansionTerrainStyleId = StoneStyle | FrontierMapId;
+const isFrontier = (style: ExpansionTerrainStyleId): style is FrontierMapId => style in FRONTIER_THEMES;
+
+type StoneStyle =
   | "ember_foundry"
   | "crimson_keep"
   | "sunken_reef"
@@ -49,7 +55,7 @@ type BiomePalette = {
 
 const TAU = Math.PI * 2;
 
-const PALETTES: Readonly<Record<ExpansionTerrainStyleId, BiomePalette>> = {
+const PALETTES: Readonly<Record<StoneStyle, BiomePalette>> = {
   ember_foundry: {
     base: "#262226",
     patchDark: "#1c181d",
@@ -554,9 +560,10 @@ export function paintExpansionTerrainTile(
   tileY: number,
   tileSize: number,
 ) {
-  const palette = PALETTES[config.style];
   const originX = tileX * tileSize;
   const originY = tileY * tileSize;
+  if (isFrontier(config.style)) return paintFrontierTile(ctx, config.style, config, paths, originX, originY, tileSize);
+  const palette = PALETTES[config.style];
 
   ctx.save();
   ctx.imageSmoothingEnabled = true;

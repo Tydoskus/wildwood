@@ -105,14 +105,14 @@ it("marks where the player left and preselects it", () => {
 const campaignDone: CampaignAccess = { desertUnlocked: true, snowlandsUnlocked: true, lavaUnlocked: true, infernalUnlocked: true,
   waterUnlocked: true, samuraiUnlocked: true, cloudspireUnlocked: true, moonfenUnlocked: true, crystalHollowsUnlocked: true,
   clockworkRuinsUnlocked: true, duskfallOrchardUnlocked: true, neonBastionUnlocked: true, verdantCatacombsUnlocked: true, ionCitadelUnlocked: true,
-  bossRewardClaims: (2 ** 19) - 1 };
+  bossRewardClaims: (2 ** 24) - 1 };
 
-it("shows Endless as locked behind Astral Crown once every campaign map is open", () => {
+it("shows Endless as locked behind Voidweaver once every campaign map is open", () => {
   const s = setup(campaignDone);
   s.picker.open();
-  expect(s.names()).toHaveLength(21);
-  expect(s.rows().at(-1)!.textContent).toContain("Defeat Astral Crown in Starfall Sanctum to unlock");
-  expect(s.selected()).toBe("starfall_sanctum");
+  expect(s.names()).toHaveLength(26);
+  expect(s.rows().at(-1)!.textContent).toContain("Defeat Voidweaver in Eclipse Vault to unlock");
+  expect(s.selected()).toBe("eclipse_vault");
   expect(s.document.querySelector(".travel-stage")).toBeNull();
 });
 

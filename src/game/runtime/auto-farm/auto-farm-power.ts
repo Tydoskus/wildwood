@@ -35,6 +35,11 @@ export const MAP_ENTRY_POWER: Readonly<Record<string, number>> = {
   sunken_reef: 1745401071,
   storm_peak: 3752612302,
   starfall_sanctum: 8068116450,
+  pyramid_valley: 17346450368,
+  copper_canyon: 37294868290,
+  mirror_glacier: 80183966824,
+  lantern_grove: 172395528671,
+  eclipse_vault: 370650386643,
 };
 
 /**

@@ -8,6 +8,7 @@ import { isTownMap, TOWN_BENCH_POSITION, type TownMapId } from "../../shared/tow
 import type { SchoolBuilding } from "../../shared/weapon-mastery";
 import { generatedMapContent } from "./procedural-maps";
 import { createIonCitadelLayout } from "./ion-layout";
+import { createFrontierLayout } from "./frontier-layouts";
 import {
   createEmberFoundryLayout,
   createCrimsonKeepLayout,
@@ -107,6 +108,11 @@ export const CRIMSON_KEEP_MAP_ID = "crimson_keep";
 export const SUNKEN_REEF_MAP_ID = "sunken_reef";
 export const STORM_PEAK_MAP_ID = "storm_peak";
 export const STARFALL_SANCTUM_MAP_ID = "starfall_sanctum";
+export const PYRAMID_VALLEY_MAP_ID = "pyramid_valley";
+export const COPPER_CANYON_MAP_ID = "copper_canyon";
+export const MIRROR_GLACIER_MAP_ID = "mirror_glacier";
+export const LANTERN_GROVE_MAP_ID = "lantern_grove";
+export const ECLIPSE_VAULT_MAP_ID = "eclipse_vault";
 /** The Slot Upgrades station, in the Town's smithy (Home, which held it before the Town, is retired). */
 export const SLOT_UPGRADES_POSITION = TOWN_BENCH_POSITION;
 export type MapId =
@@ -127,12 +133,14 @@ export type MapId =
   | typeof CLOUDSPIRE_MAP_ID
   | typeof MOONFEN_MAP_ID
   | typeof CRYSTAL_HOLLOWS_MAP_ID | typeof CLOCKWORK_RUINS_MAP_ID | typeof DUSKFALL_ORCHARD_MAP_ID | typeof NEON_BASTION_MAP_ID | typeof VERDANT_CATACOMBS_MAP_ID | typeof ION_CITADEL_MAP_ID
-  | typeof EMBER_FOUNDRY_MAP_ID | typeof CRIMSON_KEEP_MAP_ID | typeof SUNKEN_REEF_MAP_ID | typeof STORM_PEAK_MAP_ID | typeof STARFALL_SANCTUM_MAP_ID;
+  | typeof EMBER_FOUNDRY_MAP_ID | typeof CRIMSON_KEEP_MAP_ID | typeof SUNKEN_REEF_MAP_ID | typeof STORM_PEAK_MAP_ID | typeof STARFALL_SANCTUM_MAP_ID
+  | typeof PYRAMID_VALLEY_MAP_ID | typeof COPPER_CANYON_MAP_ID | typeof MIRROR_GLACIER_MAP_ID | typeof LANTERN_GROVE_MAP_ID | typeof ECLIPSE_VAULT_MAP_ID;
 
 import {
   DESERT_CAMPS, SNOW_CAMPS, LAVA_CAMPS, INFERNAL_CAMPS, WATER_CAMPS, SAMURAI_CAMPS, CLOUDSPIRE_CAMPS, MOONFEN_CAMPS,
   CRYSTAL_HOLLOWS_CAMPS, CLOCKWORK_RUINS_CAMPS, DUSKFALL_ORCHARD_CAMPS, NEON_BASTION_CAMPS, VERDANT_CATACOMBS_CAMPS, ION_CITADEL_CAMPS,
   EMBER_FOUNDRY_CAMPS, CRIMSON_KEEP_CAMPS, SUNKEN_REEF_CAMPS, STORM_PEAK_CAMPS, STARFALL_SANCTUM_CAMPS,
+  PYRAMID_VALLEY_CAMPS, COPPER_CANYON_CAMPS, MIRROR_GLACIER_CAMPS, LANTERN_GROVE_CAMPS, ECLIPSE_VAULT_CAMPS,
   type SpawnCamp,
 } from "../../shared/enemy-camps";
 export type { SpawnCamp } from "../../shared/enemy-camps";
@@ -676,7 +684,8 @@ type AuthoredMapId = typeof BEGINNER_DESERT_MAP_ID | typeof INTERMEDIATE_SNOWLAN
   | typeof INFERNAL_DEPTHS_MAP_ID | typeof WATER_REACH_MAP_ID | typeof SAMURAI_GARDEN_MAP_ID | typeof CLOUDSPIRE_MAP_ID
   | typeof MOONFEN_MAP_ID | typeof CRYSTAL_HOLLOWS_MAP_ID | typeof CLOCKWORK_RUINS_MAP_ID | typeof ION_CITADEL_MAP_ID
   | typeof VERDANT_CATACOMBS_MAP_ID | typeof NEON_BASTION_MAP_ID | typeof DUSKFALL_ORCHARD_MAP_ID
-  | typeof EMBER_FOUNDRY_MAP_ID | typeof CRIMSON_KEEP_MAP_ID | typeof SUNKEN_REEF_MAP_ID | typeof STORM_PEAK_MAP_ID | typeof STARFALL_SANCTUM_MAP_ID;
+  | typeof EMBER_FOUNDRY_MAP_ID | typeof CRIMSON_KEEP_MAP_ID | typeof SUNKEN_REEF_MAP_ID | typeof STORM_PEAK_MAP_ID | typeof STARFALL_SANCTUM_MAP_ID
+  | typeof PYRAMID_VALLEY_MAP_ID | typeof COPPER_CANYON_MAP_ID | typeof MIRROR_GLACIER_MAP_ID | typeof LANTERN_GROVE_MAP_ID | typeof ECLIPSE_VAULT_MAP_ID;
 
 /** Each campaign map's built-in camps and layout, used when no saved design replaces them; the Forest uses CAMPS. */
 const AUTHORED_MAPS: Record<AuthoredMapId, { camps: readonly SpawnCamp[]; layout: () => { decor: WorldDecor[]; paths: WorldPath[] } }> = {
@@ -699,6 +708,11 @@ const AUTHORED_MAPS: Record<AuthoredMapId, { camps: readonly SpawnCamp[]; layout
   [SUNKEN_REEF_MAP_ID]: { camps: SUNKEN_REEF_CAMPS, layout: () => createSunkenReefLayout(SUNKEN_REEF_CAMPS) },
   [STORM_PEAK_MAP_ID]: { camps: STORM_PEAK_CAMPS, layout: () => createStormPeakLayout(STORM_PEAK_CAMPS) },
   [STARFALL_SANCTUM_MAP_ID]: { camps: STARFALL_SANCTUM_CAMPS, layout: () => createStarfallSanctumLayout(STARFALL_SANCTUM_CAMPS) },
+  [PYRAMID_VALLEY_MAP_ID]: { camps: PYRAMID_VALLEY_CAMPS, layout: () => createFrontierLayout("pyramid_valley", PYRAMID_VALLEY_CAMPS) },
+  [COPPER_CANYON_MAP_ID]: { camps: COPPER_CANYON_CAMPS, layout: () => createFrontierLayout("copper_canyon", COPPER_CANYON_CAMPS) },
+  [MIRROR_GLACIER_MAP_ID]: { camps: MIRROR_GLACIER_CAMPS, layout: () => createFrontierLayout("mirror_glacier", MIRROR_GLACIER_CAMPS) },
+  [LANTERN_GROVE_MAP_ID]: { camps: LANTERN_GROVE_CAMPS, layout: () => createFrontierLayout("lantern_grove", LANTERN_GROVE_CAMPS) },
+  [ECLIPSE_VAULT_MAP_ID]: { camps: ECLIPSE_VAULT_CAMPS, layout: () => createFrontierLayout("eclipse_vault", ECLIPSE_VAULT_CAMPS) },
 };
 
 function authoredWorldLayout(playerSpawn: Point, mapId: MapId) {

@@ -101,7 +101,12 @@ export const BOSS_DAMAGE_PROFILES = {
     "shatter": 16585075001279.0,
     "crystalBurst": 11609552500895.3,
     "contact": 8292537500639.5
-  }
+  },
+  "sunscarab": { shatter: 55556684239284, crystalBurst: 38889678967499, contact: 27778342119642 },
+  "plaguewing": { shatter: 186103780864755, crystalBurst: 130272646605328, contact: 93051890432377 },
+  "boneking": { shatter: 623410445140756, crystalBurst: 436387311598529, contact: 311705222570378 },
+  "jadefang": { shatter: 2088300309132504, crystalBurst: 1461810216392753, contact: 1044150154566252 },
+  "voidweaver": { shatter: 6995388375532063, crystalBurst: 4896771862872444, contact: 3497694187766032 },
 } as const;
 
 /**

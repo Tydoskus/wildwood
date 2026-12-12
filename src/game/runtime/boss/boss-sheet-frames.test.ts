@@ -52,7 +52,8 @@ describe("boss sheet frames", () => {
       "ABYSSAL_MAW", "AEGIS_PRIME", "ASTRAL_CROWN", "BLOODTHORN", "CINDERJAW", "DRAGON",
       "FROSTCLAW", "GLOOMROOT", "GRAVEBLOOM", "KOI_SHOGUN", "MAGMALISK", "MIREMAW",
       "PRISMSHELL", "SPIDER", "TEMPEST_KIRIN", "TEMPEST_REX", "VOLTWARDEN",
-    ]);
+      "SUNSCARAB", "PLAGUEWING", "BONEKING", "JADEFANG", "VOIDWEAVER",
+    ].sort());
   });
 
   for (const { entry, src, chroma } of drawnSheets) {

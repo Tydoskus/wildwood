@@ -784,6 +784,11 @@ export function createBossRenderer(options: {
       voltwarden: drawVoltwardenTelegraphs, gravebloom: drawGravebloomTelegraphs, aegisPrime: drawAegisPrimeTelegraphs,
       cinderjaw: drawCinderjawTelegraphs, bloodthorn: drawBloodthornTelegraphs, abyssalMaw: drawAbyssalMawTelegraphs,
       tempestRex: drawTempestRexTelegraphs, astralCrown: drawAstralCrownTelegraphs,
+      sunscarab: () => { if (!bosses.sunscarab.dead) drawExpansionBossAttacks("SUNSCARAB", ctx, bosses.sunscarab, hazards.sunscarab, camera); },
+      plaguewing: () => { if (!bosses.plaguewing.dead) drawExpansionBossAttacks("PLAGUEWING", ctx, bosses.plaguewing, hazards.plaguewing, camera); },
+      boneking: () => { if (!bosses.boneking.dead) drawExpansionBossAttacks("BONEKING", ctx, bosses.boneking, hazards.boneking, camera); },
+      jadefang: () => { if (!bosses.jadefang.dead) drawExpansionBossAttacks("JADEFANG", ctx, bosses.jadefang, hazards.jadefang, camera); },
+      voidweaver: () => { if (!bosses.voidweaver.dead) drawExpansionBossAttacks("VOIDWEAVER", ctx, bosses.voidweaver, hazards.voidweaver, camera); },
     } satisfies Record<BossKind, () => void>,
     drawBossHitboxes,
   };

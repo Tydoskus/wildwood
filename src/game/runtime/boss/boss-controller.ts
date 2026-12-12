@@ -26,6 +26,7 @@ import {
   MIREMAW_AGGRO_RANGE,
   PRISMSHELL_AGGRO_RANGE, IRONHORN_AGGRO_RANGE, DREADREAPER_AGGRO_RANGE, VOLTWARDEN_AGGRO_RANGE, GRAVEBLOOM_AGGRO_RANGE, AEGIS_PRIME_AGGRO_RANGE,
   CINDERJAW_AGGRO_RANGE, BLOODTHORN_AGGRO_RANGE, ABYSSAL_MAW_AGGRO_RANGE, TEMPEST_REX_AGGRO_RANGE, ASTRAL_CROWN_AGGRO_RANGE,
+  SUNSCARAB_AGGRO_RANGE, PLAGUEWING_AGGRO_RANGE, BONEKING_AGGRO_RANGE, JADEFANG_AGGRO_RANGE, VOIDWEAVER_AGGRO_RANGE,
   MIREMAW_TONGUE_HALF_ANGLE,
   PRISMSHELL_SHATTER_HALF_ANGLE, IRONHORN_SHATTER_HALF_ANGLE, DREADREAPER_SHATTER_HALF_ANGLE,
   MIREMAW_TONGUE_RANGE,
@@ -47,7 +48,7 @@ import {
 import { BOSS_DAMAGE_PROFILES } from "../../boss-damage";
 import { clamp } from "../../math";
 import type { PlayerGender } from "../../../../shared/player-gender";
-import type { BossCone, PlayerState, SpiderWeb } from "../types";
+import type { BossCone, FrontierBossKind, PlayerState, SpiderWeb } from "../types";
 import { BOSSES, BOSS_KINDS, bossForMap, clearBossAttack, perBoss, type BossHazards, type BossKind, type BossStates } from "./boss-registry";
 
 /** How far past a boss's edge still counts as touching it, as a share of the edge distance. */
@@ -211,6 +212,11 @@ const BOSS_OUTCOMES: Record<StandardKind, BossOutcome> = {
   astralCrown: {
     deathBurst: ["#e8c46a", 120, 340], revealOnArrival: true,
   },
+  sunscarab: { deathBurst: ["#ffc65b", 120, 340], revealOnArrival: true },
+  plaguewing: { deathBurst: ["#c2ea56", 120, 340], revealOnArrival: true },
+  boneking: { deathBurst: ["#6bf3c5", 120, 340], revealOnArrival: true },
+  jadefang: { deathBurst: ["#55e6a2", 120, 340], revealOnArrival: true },
+  voidweaver: { deathBurst: ["#c497ff", 120, 340], revealOnArrival: true },
 };
 
 /** A ring of hazards seeded from the encounter, dropped around the target. */
@@ -277,7 +283,8 @@ type ConeBoss = {
   spriteClock?: true;
 };
 
-type PulseKind = "voltwarden" | "gravebloom" | "aegisPrime" | "cinderjaw" | "bloodthorn" | "abyssalMaw" | "tempestRex" | "astralCrown";
+type SweepKind = "aegisPrime" | "cinderjaw" | "bloodthorn" | "abyssalMaw" | "tempestRex" | "astralCrown" | FrontierBossKind;
+type PulseKind = "voltwarden" | "gravebloom" | SweepKind;
 
 /**
  * The expansion bosses alternate a laser with rings that pulse outward; the
@@ -1173,12 +1180,12 @@ export function createBossController(options: {
     gravebloomBoss.attackClock = 3.8;
     gravebloomBoss.nextAttack = "rootGrasp";
   }
-  function startIonStyleSweep(kind: "aegisPrime" | "cinderjaw" | "bloodthorn" | "abyssalMaw" | "tempestRex" | "astralCrown", elapsedSeconds = 0, target: AbilityTarget = player) {
+  function startIonStyleSweep(kind: SweepKind, elapsedSeconds = 0, target: AbilityTarget = player) {
     const state = bosses[kind];
     state.shatter = coneAttack(state, ION_SWEEP.windup, ION_SWEEP.duration, elapsedSeconds, target);
     state.nextAttack = "ionVolley";
   }
-  function startIonStyleBurst(kind: "aegisPrime" | "cinderjaw" | "bloodthorn" | "abyssalMaw" | "tempestRex" | "astralCrown", elapsedSeconds = 0, deterministicPatternIndex: number | undefined = undefined, target: AbilityTarget = player) {
+  function startIonStyleBurst(kind: SweepKind, elapsedSeconds = 0, deterministicPatternIndex: number | undefined = undefined, target: AbilityTarget = player) {
     const state = bosses[kind];
     const list = hazards[kind];
     const pattern = deterministicPatternIndex ?? patternIndex[kind]++;
@@ -1193,7 +1200,7 @@ export function createBossController(options: {
     state.nextAttack = "shieldSweep";
   }
   const makeIonPulseBoss = (
-    kind: "aegisPrime" | "cinderjaw" | "bloodthorn" | "abyssalMaw" | "tempestRex" | "astralCrown",
+    kind: SweepKind,
     aggroRange: number,
     hitColor: string,
   ): PulseBoss => ({
@@ -1224,6 +1231,11 @@ export function createBossController(options: {
     abyssalMaw: makeIonPulseBoss("abyssalMaw", ABYSSAL_MAW_AGGRO_RANGE, "#4be8d8"),
     tempestRex: makeIonPulseBoss("tempestRex", TEMPEST_REX_AGGRO_RANGE, "#7eb8ff"),
     astralCrown: makeIonPulseBoss("astralCrown", ASTRAL_CROWN_AGGRO_RANGE, "#e8c46a"),
+    sunscarab: makeIonPulseBoss("sunscarab", SUNSCARAB_AGGRO_RANGE, "#ffc65b"),
+    plaguewing: makeIonPulseBoss("plaguewing", PLAGUEWING_AGGRO_RANGE, "#c2ea56"),
+    boneking: makeIonPulseBoss("boneking", BONEKING_AGGRO_RANGE, "#6bf3c5"),
+    jadefang: makeIonPulseBoss("jadefang", JADEFANG_AGGRO_RANGE, "#55e6a2"),
+    voidweaver: makeIonPulseBoss("voidweaver", VOIDWEAVER_AGGRO_RANGE, "#c497ff"),
   };
 
   function updatePulseBoss(kind: PulseKind, dt: number) {
@@ -1400,6 +1412,11 @@ export function createBossController(options: {
     abyssalMaw: (dt) => updatePulseBoss("abyssalMaw", dt),
     tempestRex: (dt) => updatePulseBoss("tempestRex", dt),
     astralCrown: (dt) => updatePulseBoss("astralCrown", dt),
+    sunscarab: (dt) => updatePulseBoss("sunscarab", dt),
+    plaguewing: (dt) => updatePulseBoss("plaguewing", dt),
+    boneking: (dt) => updatePulseBoss("boneking", dt),
+    jadefang: (dt) => updatePulseBoss("jadefang", dt),
+    voidweaver: (dt) => updatePulseBoss("voidweaver", dt),
   };
 
   const byKind = perBoss((kind): BossBehaviour => ({

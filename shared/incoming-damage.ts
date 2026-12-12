@@ -7,6 +7,7 @@ export const LATE_MAP_DAMAGE_TIER = {
   moonfen: 2,
   crystal_hollows: 3, clockwork_ruins: 4, duskfall_orchard: 5, neon_bastion: 6, verdant_catacombs: 7, ion_citadel: 8,
   ember_foundry: 9, crimson_keep: 10, sunken_reef: 11, storm_peak: 12, starfall_sanctum: 13,
+  pyramid_valley: 14, copper_canyon: 15, mirror_glacier: 16, lantern_grove: 17, eclipse_vault: 18,
 } as const;
 export type LateDamageMap = keyof typeof LATE_MAP_DAMAGE_TIER;
 

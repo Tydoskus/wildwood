@@ -51,19 +51,7 @@ import {
 import { createSpeedSyncTracker } from "./speed-sync";
 import { startAfterSubscriptionEnds, unsubscribeIfActive } from "./subscription-handoff";
 import {
-  ADVANCED_LAVA_WASTES_MAP_ID,
-  BEGINNER_DESERT_MAP_ID,
-  CLOUDSPIRE_MAP_ID,
-  INFERNAL_DEPTHS_MAP_ID,
-  INTERMEDIATE_SNOWLANDS_MAP_ID,
-  MOONFEN_MAP_ID,
-  CRYSTAL_HOLLOWS_MAP_ID, CLOCKWORK_RUINS_MAP_ID, DUSKFALL_ORCHARD_MAP_ID, NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID,
-  EMBER_FOUNDRY_MAP_ID, CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID,
-  PLAYER_RADIUS,
-  PLAYER_SPEED,
-  SAMURAI_GARDEN_MAP_ID,
-  TUTORIAL_FOREST_MAP_ID,
-  WATER_REACH_MAP_ID,
+  MAP_IDS, PLAYER_RADIUS, PLAYER_SPEED, TUTORIAL_FOREST_MAP_ID,
 } from "../../../shared/rules";
 import type {
   LocalPlayerState,
@@ -1345,7 +1333,7 @@ export function createPresenceService(dependencies: PresenceServiceDependencies)
           !connection ||
           !Number.isFinite(x) ||
           !Number.isFinite(y) ||
-          !isProceduralMap(mapId) && !isSoulMap(mapId) && !isGuildHallMap(mapId) && !isGuildCrossingMap(mapId) && !["home_exterior", "town", TUTORIAL_FOREST_MAP_ID, BEGINNER_DESERT_MAP_ID, INTERMEDIATE_SNOWLANDS_MAP_ID, ADVANCED_LAVA_WASTES_MAP_ID, INFERNAL_DEPTHS_MAP_ID, WATER_REACH_MAP_ID, SAMURAI_GARDEN_MAP_ID, CLOUDSPIRE_MAP_ID, MOONFEN_MAP_ID, CRYSTAL_HOLLOWS_MAP_ID, CLOCKWORK_RUINS_MAP_ID, DUSKFALL_ORCHARD_MAP_ID, NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID, EMBER_FOUNDRY_MAP_ID, CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID].includes(mapId)
+          !isProceduralMap(mapId) && !isSoulMap(mapId) && !isGuildHallMap(mapId) && !isGuildCrossingMap(mapId) && mapId !== "home_exterior" && mapId !== "town" && !MAP_IDS.includes(mapId)
         ) return false;
         return sendMapChange(mapId, () => connection.reducers.changeMap({ mapId, x, y }));
       },

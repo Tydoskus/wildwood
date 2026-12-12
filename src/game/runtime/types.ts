@@ -371,7 +371,11 @@ export type AstralCrownBossState = BossStateBase & {
   shatter: BossCone | null;
 };
 
-export type BossTarget = DragonBossState | SpiderBossState | FrostclawBossState | MagmaliskBossState | GloomrootBossState | TidewyrmBossState | KoiShogunBossState | TempestKirinBossState | MiremawBossState | PrismshellBossState | IronhornBossState | DreadreaperBossState | VoltwardenBossState | GravebloomBossState | AegisPrimeBossState | CinderjawBossState | BloodthornBossState | AbyssalMawBossState | TempestRexBossState | AstralCrownBossState;
+export type FrontierBossKind = "sunscarab" | "plaguewing" | "boneking" | "jadefang" | "voidweaver";
+export type FrontierBossState<K extends FrontierBossKind> = Omit<AstralCrownBossState, "bossKind"> & { bossKind: K };
+
+export type BossTarget = DragonBossState | SpiderBossState | FrostclawBossState | MagmaliskBossState | GloomrootBossState | TidewyrmBossState | KoiShogunBossState | TempestKirinBossState | MiremawBossState | PrismshellBossState | IronhornBossState | DreadreaperBossState | VoltwardenBossState | GravebloomBossState | AegisPrimeBossState | CinderjawBossState | BloodthornBossState | AbyssalMawBossState | TempestRexBossState | AstralCrownBossState
+  | { [K in FrontierBossKind]: FrontierBossState<K> }[FrontierBossKind];
 
 export type DuelPresentation = {
   id: bigint;

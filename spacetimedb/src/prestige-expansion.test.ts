@@ -1,3 +1,4 @@
+import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
 import { expect, it, vi } from "vitest";
 import { crystalFixture, server } from "../../tests/helpers/crystal-hollows-fixture";
 import { PRESTIGE_PERK_IDS } from "../../shared/prestige-perks";
@@ -15,7 +16,7 @@ function expansion() {
 
 it("opens prestige past 20 and the newer perks with no countdown", () => {
   const f = expansion();
-  f.patch("playerProgress", { bossRewardClaims: (2 ** 20) - 1 });
+  f.patch("playerProgress", { bossRewardClaims: (2 ** CAMPAIGN_MAPS.length) - 1 });
   f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 20 });
   f.run(server.spendPrestigePerkPoint, { perk: "bossSlayer" });
   f.run(server.prestigeAccount);
@@ -26,7 +27,7 @@ it("continues past all maxed perks and banks points instead of stopping", () => 
   const f = expansion();
   writePrestigePerkRanks(f.ctx, f.ctx.sender, Object.fromEntries(PRESTIGE_PERK_IDS.map(id => [id, 5])) as any);
   f.patch("playerPrestige", { level: 100, perkPoints: 60 });
-  f.patch("playerProgress", { bossRewardClaims: (2 ** 20) - 1 });
+  f.patch("playerProgress", { bossRewardClaims: (2 ** CAMPAIGN_MAPS.length) - 1 });
   f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 100 });
   f.run(server.prestigeAccount);
   expect(f.db.playerPrestige.identity.find(f.ctx.sender)).toMatchObject({ level: 101, perkPoints: 61 });

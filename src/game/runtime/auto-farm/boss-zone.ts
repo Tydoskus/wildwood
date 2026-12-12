@@ -11,6 +11,11 @@ const AGGRO_RANGES: Record<BossKind, number> = {
   voltwarden: C.VOLTWARDEN_AGGRO_RANGE, gravebloom: C.GRAVEBLOOM_AGGRO_RANGE, aegisPrime: C.AEGIS_PRIME_AGGRO_RANGE,
   cinderjaw: C.CINDERJAW_AGGRO_RANGE, bloodthorn: C.BLOODTHORN_AGGRO_RANGE, abyssalMaw: C.ABYSSAL_MAW_AGGRO_RANGE,
   tempestRex: C.TEMPEST_REX_AGGRO_RANGE, astralCrown: C.ASTRAL_CROWN_AGGRO_RANGE,
+  sunscarab: C.SUNSCARAB_AGGRO_RANGE,
+  plaguewing: C.PLAGUEWING_AGGRO_RANGE,
+  boneking: C.BONEKING_AGGRO_RANGE,
+  jadefang: C.JADEFANG_AGGRO_RANGE,
+  voidweaver: C.VOIDWEAVER_AGGRO_RANGE,
 };
 
 /** Kept clear of a boss's range so a step or a chase does not cross it. */

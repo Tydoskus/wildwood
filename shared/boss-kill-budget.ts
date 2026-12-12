@@ -25,6 +25,11 @@ export const BOSS_KILL_BUDGETS = [
   { damage: 2200, health: 620, hpScale: 1, hitScale: 1 }, // sunken_reef
   { damage: 2200, health: 640, hpScale: 1, hitScale: 1 }, // storm_peak
   { damage: 2200, health: 660, hpScale: 1, hitScale: 1 }, // starfall_sanctum
+  { damage: 2200, health: 680, hpScale: 1, hitScale: 1 }, // pyramid_valley
+  { damage: 2200, health: 700, hpScale: 1, hitScale: 1 }, // copper_canyon
+  { damage: 2200, health: 720, hpScale: 1, hitScale: 1 }, // mirror_glacier
+  { damage: 2200, health: 740, hpScale: 1, hitScale: 1 }, // lantern_grove
+  { damage: 2200, health: 760, hpScale: 1, hitScale: 1 }, // eclipse_vault
   { damage: 2200, health: 1150, hpScale: 1.0095916754, hitScale: 1.01450412054 }, // endless_1
  ] as const;
 /**

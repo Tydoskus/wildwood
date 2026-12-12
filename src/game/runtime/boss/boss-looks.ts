@@ -5,6 +5,7 @@ import { drawGravebloomArt, GRAVEBLOOM_ART_TOP } from "./verdant-boss-art";
 import { drawAegisPrimeArt, AEGIS_PRIME_ART_TOP } from "./ion-boss-art";
 import {
   drawCinderjawArt, drawBloodthornArt, drawAbyssalMawArt, drawTempestRexArt, drawAstralCrownArt,
+  makeBossArtDrawer,
 } from "./expansion-boss-art";
 import { bossFrameCrop, drawBossSheetFrame } from "./boss-frame-crop";
 import { createGloomrootSpriteCache, GLOOMROOT_SPRITE_FILTER, paintGloomrootAura } from "./gloomroot-sprite-cache";
@@ -19,6 +20,11 @@ import {
   CINDERJAW_SPRITE_Y_OFFSET, CINDERJAW_ART_TOP, BLOODTHORN_SPRITE_Y_OFFSET, BLOODTHORN_ART_TOP,
   ABYSSAL_MAW_SPRITE_Y_OFFSET, ABYSSAL_MAW_ART_TOP, TEMPEST_REX_SPRITE_Y_OFFSET, TEMPEST_REX_ART_TOP,
   ASTRAL_CROWN_SPRITE_Y_OFFSET, ASTRAL_CROWN_ART_TOP,
+  SUNSCARAB_SPRITE_Y_OFFSET, SUNSCARAB_ART_TOP,
+  PLAGUEWING_SPRITE_Y_OFFSET, PLAGUEWING_ART_TOP,
+  BONEKING_SPRITE_Y_OFFSET, BONEKING_ART_TOP,
+  JADEFANG_SPRITE_Y_OFFSET, JADEFANG_ART_TOP,
+  VOIDWEAVER_SPRITE_Y_OFFSET, VOIDWEAVER_ART_TOP,
   DREADREAPER_SPRITE_Y_OFFSET, FROSTCLAW_ART_TOP, FROSTCLAW_SPRITE_GROUND_OFFSET, FROSTCLAW_SPRITE_Y_OFFSET,
   GLOOMROOT_ART_TOP, GLOOMROOT_SPRITE_GROUND_OFFSET, GLOOMROOT_SPRITE_Y_OFFSET, GRAVEBLOOM_SPRITE_Y_OFFSET, IRONHORN_ART_TOP,
   IRONHORN_SPRITE_Y_OFFSET, KOI_SHOGUN_ART_TOP, KOI_SHOGUN_SPRITE_GROUND_OFFSET, KOI_SHOGUN_SPRITE_Y_OFFSET,
@@ -373,5 +379,30 @@ export const BOSS_LOOKS: { [K in BossKind]: BossLook<BossStates[K], BossHazards[
     body: "posed", drawArt: drawAstralCrownArt, cropId: "ASTRAL_CROWN", posedStatus: false,
     yOffset: ASTRAL_CROWN_SPRITE_Y_OFFSET, artTop: ASTRAL_CROWN_ART_TOP,
     status: { ...WIDE_STATUS, fillColor: "#e8c46a", name: "Astral Crown", nameColor: "#fff4d1" },
+  },
+  sunscarab: {
+    body: "posed", drawArt: makeBossArtDrawer("SUNSCARAB"), cropId: "SUNSCARAB", posedStatus: false,
+    yOffset: SUNSCARAB_SPRITE_Y_OFFSET, artTop: SUNSCARAB_ART_TOP,
+    status: { ...WIDE_STATUS, fillColor: "#ffc65b", name: BOSS_ART.SUNSCARAB.name, nameColor: "#fff" },
+  },
+  plaguewing: {
+    body: "posed", drawArt: makeBossArtDrawer("PLAGUEWING"), cropId: "PLAGUEWING", posedStatus: false,
+    yOffset: PLAGUEWING_SPRITE_Y_OFFSET, artTop: PLAGUEWING_ART_TOP,
+    status: { ...WIDE_STATUS, fillColor: "#c2ea56", name: BOSS_ART.PLAGUEWING.name, nameColor: "#fff" },
+  },
+  boneking: {
+    body: "posed", drawArt: makeBossArtDrawer("BONEKING"), cropId: "BONEKING", posedStatus: false,
+    yOffset: BONEKING_SPRITE_Y_OFFSET, artTop: BONEKING_ART_TOP,
+    status: { ...WIDE_STATUS, fillColor: "#6bf3c5", name: BOSS_ART.BONEKING.name, nameColor: "#fff" },
+  },
+  jadefang: {
+    body: "posed", drawArt: makeBossArtDrawer("JADEFANG"), cropId: "JADEFANG", posedStatus: false,
+    yOffset: JADEFANG_SPRITE_Y_OFFSET, artTop: JADEFANG_ART_TOP,
+    status: { ...WIDE_STATUS, fillColor: "#55e6a2", name: BOSS_ART.JADEFANG.name, nameColor: "#fff" },
+  },
+  voidweaver: {
+    body: "posed", drawArt: makeBossArtDrawer("VOIDWEAVER"), cropId: "VOIDWEAVER", posedStatus: false,
+    yOffset: VOIDWEAVER_SPRITE_Y_OFFSET, artTop: VOIDWEAVER_ART_TOP,
+    status: { ...WIDE_STATUS, fillColor: "#c497ff", name: BOSS_ART.VOIDWEAVER.name, nameColor: "#fff" },
   },
 };

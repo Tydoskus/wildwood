@@ -178,4 +178,38 @@ export const STARFALL_SANCTUM_CAMPS: SpawnCamp[] = [
   { name: "Nebula Walk", x: 1000, y: 3180, radius: 720, count: 4, types: ["Void Reaver"] },
   { name: "Sanctum Vault", x: 2500, y: 3700, radius: 660, count: 8, types: ["Celestial Warden"] },
 ];
-
+export const PYRAMID_VALLEY_CAMPS: SpawnCamp[] = [
+  { name: "West Tomb", x: 1450, y: 1450, radius: 580, count: 4, types: ["Sand Crawler"] },
+  { name: "Sun Gate", x: 3650, y: 940, radius: 710, count: 8, types: ["Sand Spitter", "Sand Spitter", "Sand Spitter", "Dune Prince"] },
+  { name: "Buried Court", x: 850, y: 3370, radius: 690, count: 8, types: ["Tomb Guard"] },
+  { name: "East Temple", x: 4040, y: 2410, radius: 560, count: 4, types: ["Sun Slinger"] },
+  { name: "Royal Vault", x: 2350, y: 3890, radius: 700, count: 8, types: ["Temple Keeper"] },
+];
+export const COPPER_CANYON_CAMPS: SpawnCamp[] = [
+  { name: "East Cut", x: 3730, y: 2220, radius: 580, count: 4, types: ["Dust Charger"] },
+  { name: "Dry Wash", x: 960, y: 2430, radius: 710, count: 8, types: ["Flint Tosser", "Flint Tosser", "Flint Tosser", "Pit Foreman"] },
+  { name: "High Trestle", x: 2940, y: 740, radius: 690, count: 8, types: ["Copperhide"] },
+  { name: "Tailings", x: 1860, y: 3880, radius: 560, count: 4, types: ["Ridge Breaker"] },
+  { name: "Red Mesa", x: 980, y: 780, radius: 700, count: 8, types: ["Ore Keeper"] },
+];
+export const MIRROR_GLACIER_CAMPS: SpawnCamp[] = [
+  { name: "North Shelf", x: 2330, y: 780, radius: 580, count: 4, types: ["Ice Drifter"] },
+  { name: "Blue Fissure", x: 910, y: 3670, radius: 710, count: 8, types: ["Hail Thrower", "Hail Thrower", "Hail Thrower", "Winter Herald"] },
+  { name: "Frozen Falls", x: 3850, y: 1770, radius: 690, count: 8, types: ["Frost Shell"] },
+  { name: "Glacial Tongue", x: 2450, y: 3920, radius: 560, count: 4, types: ["Sleet Hunter"] },
+  { name: "Mirror Lake", x: 850, y: 1480, radius: 700, count: 8, types: ["Snow Keeper"] },
+];
+export const LANTERN_GROVE_CAMPS: SpawnCamp[] = [
+  { name: "South Arbor", x: 2120, y: 3790, radius: 580, count: 4, types: ["Briar Bud"] },
+  { name: "Paper Bridge", x: 2130, y: 840, radius: 710, count: 8, types: ["Pollen Spitter", "Pollen Spitter", "Pollen Spitter", "Bloom Queen"] },
+  { name: "Lotus Court", x: 3880, y: 950, radius: 690, count: 8, types: ["Bark Shield"] },
+  { name: "Silk Gate", x: 750, y: 2140, radius: 560, count: 4, types: ["Petal Dancer"] },
+  { name: "Peach Terrace", x: 3880, y: 2490, radius: 700, count: 8, types: ["Lotus Tender"] },
+];
+export const ECLIPSE_VAULT_CAMPS: SpawnCamp[] = [
+  { name: "Inner Seal", x: 990, y: 2440, radius: 580, count: 4, types: ["Dusk Watcher"] },
+  { name: "Moon Dial", x: 3820, y: 1790, radius: 710, count: 8, types: ["Shadow Eye", "Shadow Eye", "Shadow Eye", "Eclipse Seer"] },
+  { name: "Outer Seal", x: 1260, y: 3950, radius: 690, count: 8, types: ["Onyx Shell"] },
+  { name: "Dark Lens", x: 2220, y: 790, radius: 560, count: 4, types: ["Night Hunter"] },
+  { name: "West Archive", x: 700, y: 860, radius: 700, count: 8, types: ["Moon Keeper"] },
+];

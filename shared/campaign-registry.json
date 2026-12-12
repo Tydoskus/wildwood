@@ -218,5 +218,60 @@
     "displayName": "Starfall Sanctum - 20",
     "bossName": "Astral Crown",
     "campsKey": "STARFALL_SANCTUM_CAMPS"
+  },
+  {
+    "id": "pyramid_valley",
+    "name": "Pyramid Valley",
+    "bossKind": "sunscarab",
+    "bossArt": "SUNSCARAB",
+    "claimIndex": 20,
+    "unlockField": "",
+    "displayName": "Pyramid Valley - 21",
+    "bossName": "Sunscarab",
+    "campsKey": "PYRAMID_VALLEY_CAMPS"
+  },
+  {
+    "id": "copper_canyon",
+    "name": "Copper Canyon",
+    "bossKind": "plaguewing",
+    "bossArt": "PLAGUEWING",
+    "claimIndex": 21,
+    "unlockField": "",
+    "displayName": "Copper Canyon - 22",
+    "bossName": "Plaguewing",
+    "campsKey": "COPPER_CANYON_CAMPS"
+  },
+  {
+    "id": "mirror_glacier",
+    "name": "Mirror Glacier",
+    "bossKind": "boneking",
+    "bossArt": "BONEKING",
+    "claimIndex": 22,
+    "unlockField": "",
+    "displayName": "Mirror Glacier - 23",
+    "bossName": "Boneking",
+    "campsKey": "MIRROR_GLACIER_CAMPS"
+  },
+  {
+    "id": "lantern_grove",
+    "name": "Lantern Grove",
+    "bossKind": "jadefang",
+    "bossArt": "JADEFANG",
+    "claimIndex": 23,
+    "unlockField": "",
+    "displayName": "Lantern Grove - 24",
+    "bossName": "Jadefang",
+    "campsKey": "LANTERN_GROVE_CAMPS"
+  },
+  {
+    "id": "eclipse_vault",
+    "name": "Eclipse Vault",
+    "bossKind": "voidweaver",
+    "bossArt": "VOIDWEAVER",
+    "claimIndex": 24,
+    "unlockField": "",
+    "displayName": "Eclipse Vault - 25",
+    "bossName": "Voidweaver",
+    "campsKey": "ECLIPSE_VAULT_CAMPS"
   }
 ]

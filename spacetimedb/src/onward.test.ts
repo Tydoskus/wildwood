@@ -36,10 +36,21 @@ describe("Onward (Warden II card)", () => {
     expect(where(walked)).toEqual(landed);
   });
 
+  it("continues an existing Starfall clear through the five new maps in order", () => {
+    const f = onMap("starfall_sanctum");
+    f.patch("playerProgress", { bossRewardClaims: (2 ** 20) - 1 });
+    const portal = MAP_PORTALS.starfall_sanctum.find(p => p.destination === "pyramid_valley")!;
+    f.run(server.changeMap, { mapId: "pyramid_valley", x: portal.x, y: portal.y });
+    for (const next of ["copper_canyon", "mirror_glacier", "lantern_grove", "eclipse_vault", "endless_1"]) {
+      reportEnemy(f, "boss");
+      expect(where(f).mapId).toBe(next);
+    }
+  });
+
   it("goes on from the last campaign map to Endless 1, and from Endless N to N + 1", () => {
-    const citadel = onMap("starfall_sanctum");
-    reportEnemy(citadel, "boss");
-    expect(where(citadel).mapId).toBe("endless_1");
+    const vault = onMap("eclipse_vault");
+    reportEnemy(vault, "boss");
+    expect(where(vault).mapId).toBe("endless_1");
     const endless = onMap("endless_11");
     endless.seed("proceduralProgress", { identity: endless.ctx.sender, completed: 10 });
     reportEnemy(endless, "boss");

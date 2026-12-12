@@ -20,7 +20,8 @@ export type BossSimulationKind =
   | "tempestKirin"
   | "miremaw"
   | "prismshell" | "ironhorn" | "dreadreaper" | "voltwarden" | "gravebloom" | "aegisPrime"
-  | "cinderjaw" | "bloodthorn" | "abyssalMaw" | "tempestRex" | "astralCrown";
+  | "cinderjaw" | "bloodthorn" | "abyssalMaw" | "tempestRex" | "astralCrown"
+  | "sunscarab" | "plaguewing" | "boneking" | "jadefang" | "voidweaver";
 
 export type BossAbilityName =
   | "cone"
@@ -53,6 +54,11 @@ type BossAbilityDefinition = {
   /** Time during which this ability has a visible or damaging effect. */
   activeDurationMs: number;
 };
+
+const SWEEP_CYCLE: readonly BossAbilityDefinition[] = [
+  { ability: "shieldSweep", slotDurationMs: 4_400, activeDurationMs: 1_900 },
+  { ability: "ionVolley", slotDurationMs: 4_850, activeDurationMs: 2_150 },
+];
 
 // These intervals preserve the existing hand-tuned boss pacing. Keeping them
 // here makes the ability order and start time addressable from server time,
@@ -125,10 +131,13 @@ const BOSS_ABILITY_CYCLES: Record<BossSimulationKind, readonly BossAbilityDefini
   ], tempestRex: [
     { ability: "shieldSweep", slotDurationMs: 4_500, activeDurationMs: 1_900 },
     { ability: "ionVolley", slotDurationMs: 4_900, activeDurationMs: 2_150 },
-  ], astralCrown: [
-    { ability: "shieldSweep", slotDurationMs: 4_400, activeDurationMs: 1_900 },
-    { ability: "ionVolley", slotDurationMs: 4_850, activeDurationMs: 2_150 },
   ],
+  astralCrown: SWEEP_CYCLE,
+  sunscarab: SWEEP_CYCLE,
+  plaguewing: SWEEP_CYCLE,
+  boneking: SWEEP_CYCLE,
+  jadefang: SWEEP_CYCLE,
+  voidweaver: SWEEP_CYCLE,
 };
 
 type BossSeedPart = string | number | bigint;

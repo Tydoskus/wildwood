@@ -20,6 +20,11 @@ import {
   ABYSSAL_MAW_RADIUS, ABYSSAL_MAW_VERTICAL_RADIUS, ABYSSAL_MAW_HITBOX_OFFSET_Y,
   TEMPEST_REX_RADIUS, TEMPEST_REX_VERTICAL_RADIUS, TEMPEST_REX_HITBOX_OFFSET_Y,
   ASTRAL_CROWN_RADIUS, ASTRAL_CROWN_VERTICAL_RADIUS, ASTRAL_CROWN_HITBOX_OFFSET_Y,
+  SUNSCARAB_RADIUS, SUNSCARAB_VERTICAL_RADIUS, SUNSCARAB_HITBOX_OFFSET_Y,
+  PLAGUEWING_RADIUS, PLAGUEWING_VERTICAL_RADIUS, PLAGUEWING_HITBOX_OFFSET_Y,
+  BONEKING_RADIUS, BONEKING_VERTICAL_RADIUS, BONEKING_HITBOX_OFFSET_Y,
+  JADEFANG_RADIUS, JADEFANG_VERTICAL_RADIUS, JADEFANG_HITBOX_OFFSET_Y,
+  VOIDWEAVER_RADIUS, VOIDWEAVER_VERTICAL_RADIUS, VOIDWEAVER_HITBOX_OFFSET_Y,
 } from "../../../../shared/boss-hitbox";
 import { BOSS_RULES } from "../../../../shared/rules";
 import {
@@ -27,6 +32,7 @@ import {
   TIDEWYRM_DEPTH_OFFSET, KOI_SHOGUN_DEPTH_OFFSET, TEMPEST_KIRIN_DEPTH_OFFSET, MIREMAW_DEPTH_OFFSET, PRISMSHELL_DEPTH_OFFSET,
   IRONHORN_DEPTH_OFFSET, DREADREAPER_DEPTH_OFFSET, VOLTWARDEN_DEPTH_OFFSET, GRAVEBLOOM_DEPTH_OFFSET, AEGIS_PRIME_DEPTH_OFFSET,
   CINDERJAW_DEPTH_OFFSET, BLOODTHORN_DEPTH_OFFSET, ABYSSAL_MAW_DEPTH_OFFSET, TEMPEST_REX_DEPTH_OFFSET, ASTRAL_CROWN_DEPTH_OFFSET,
+  SUNSCARAB_DEPTH_OFFSET, PLAGUEWING_DEPTH_OFFSET, BONEKING_DEPTH_OFFSET, JADEFANG_DEPTH_OFFSET, VOIDWEAVER_DEPTH_OFFSET,
   WORLD,
 } from "../../constants";
 import {
@@ -34,6 +40,7 @@ import {
   DUSKFALL_ORCHARD_MAP_ID, INFERNAL_DEPTHS_MAP_ID, INTERMEDIATE_SNOWLANDS_MAP_ID, ION_CITADEL_MAP_ID, MOONFEN_MAP_ID,
   NEON_BASTION_MAP_ID, SAMURAI_GARDEN_MAP_ID, TUTORIAL_FOREST_MAP_ID, VERDANT_CATACOMBS_MAP_ID, WATER_REACH_MAP_ID,
   EMBER_FOUNDRY_MAP_ID, CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID,
+  PYRAMID_VALLEY_MAP_ID, COPPER_CANYON_MAP_ID, MIRROR_GLACIER_MAP_ID, LANTERN_GROVE_MAP_ID, ECLIPSE_VAULT_MAP_ID,
   type MapId,
 } from "../../world";
 import { BOSS_ART } from "./boss-art";
@@ -56,6 +63,7 @@ import type {
   MiremawBogBurst, MiremawBossState, PrismshellBossState, PrismshellCrystalBurst, SpiderBossState, SpiderVenomPool,
   TempestKirinBossState, TempestKirinThunderbolt, TidewyrmBossState, TidewyrmWhirlpool, VoltwardenBossState, VoltwardenCrystalBurst,
   CinderjawBossState, BloodthornBossState, AbyssalMawBossState, TempestRexBossState, AstralCrownBossState,
+  FrontierBossKind, FrontierBossState,
 } from "../types";
 
 /** The hand-built world bosses, one per campaign map. */
@@ -83,7 +91,7 @@ export type BossStates = {
   abyssalMaw: AbyssalMawBossState;
   tempestRex: TempestRexBossState;
   astralCrown: AstralCrownBossState;
-};
+} & { [K in FrontierBossKind]: FrontierBossState<K> };
 
 /** Every world boss's ground hazards (rain, venom, bursts) while they play, by kind. */
 export type BossHazards = {
@@ -107,7 +115,7 @@ export type BossHazards = {
   abyssalMaw: AegisPrimeCrystalBurst[];
   tempestRex: AegisPrimeCrystalBurst[];
   astralCrown: AegisPrimeCrystalBurst[];
-};
+} & Record<FrontierBossKind, AegisPrimeCrystalBurst[]>;
 
 /** The state fields that hold an attack while it plays (a cone, a web, a roar). */
 export type BossAttackSlot<K extends BossKind> = {
@@ -318,6 +326,46 @@ export const BOSSES = {
     maxHp: () => BOSS_RULES.ASTRAL_CROWN_MAX_HP,
     firstAttack: "shieldSweep", attackSlots: ["shatter"],
     assetGroup: "starfallSanctumBoss", art: { pages: [ASTRAL_CROWN_ART_SOURCE], used: [0] },
+  },
+  sunscarab: {
+    kind: "sunscarab", mapId: PYRAMID_VALLEY_MAP_ID, name: BOSS_ART.SUNSCARAB.name, minimapColor: "#ffc65b", depthOffset: SUNSCARAB_DEPTH_OFFSET,
+    spawn: ARENA_CENTRE,
+    body: { radius: SUNSCARAB_RADIUS, verticalRadius: SUNSCARAB_VERTICAL_RADIUS, hitboxOffsetY: SUNSCARAB_HITBOX_OFFSET_Y },
+    maxHp: () => BOSS_RULES.SUNSCARAB_MAX_HP,
+    firstAttack: "shieldSweep", attackSlots: ["shatter"],
+    assetGroup: "pyramidValleyBoss", art: { pages: [sheet(BOSS_ART.SUNSCARAB.sheet)], used: [0] },
+  },
+  plaguewing: {
+    kind: "plaguewing", mapId: COPPER_CANYON_MAP_ID, name: BOSS_ART.PLAGUEWING.name, minimapColor: "#c2ea56", depthOffset: PLAGUEWING_DEPTH_OFFSET,
+    spawn: ARENA_CENTRE,
+    body: { radius: PLAGUEWING_RADIUS, verticalRadius: PLAGUEWING_VERTICAL_RADIUS, hitboxOffsetY: PLAGUEWING_HITBOX_OFFSET_Y },
+    maxHp: () => BOSS_RULES.PLAGUEWING_MAX_HP,
+    firstAttack: "shieldSweep", attackSlots: ["shatter"],
+    assetGroup: "copperCanyonBoss", art: { pages: [sheet(BOSS_ART.PLAGUEWING.sheet)], used: [0] },
+  },
+  boneking: {
+    kind: "boneking", mapId: MIRROR_GLACIER_MAP_ID, name: BOSS_ART.BONEKING.name, minimapColor: "#6bf3c5", depthOffset: BONEKING_DEPTH_OFFSET,
+    spawn: ARENA_CENTRE,
+    body: { radius: BONEKING_RADIUS, verticalRadius: BONEKING_VERTICAL_RADIUS, hitboxOffsetY: BONEKING_HITBOX_OFFSET_Y },
+    maxHp: () => BOSS_RULES.BONEKING_MAX_HP,
+    firstAttack: "shieldSweep", attackSlots: ["shatter"],
+    assetGroup: "mirrorGlacierBoss", art: { pages: [sheet(BOSS_ART.BONEKING.sheet)], used: [0] },
+  },
+  jadefang: {
+    kind: "jadefang", mapId: LANTERN_GROVE_MAP_ID, name: BOSS_ART.JADEFANG.name, minimapColor: "#55e6a2", depthOffset: JADEFANG_DEPTH_OFFSET,
+    spawn: ARENA_CENTRE,
+    body: { radius: JADEFANG_RADIUS, verticalRadius: JADEFANG_VERTICAL_RADIUS, hitboxOffsetY: JADEFANG_HITBOX_OFFSET_Y },
+    maxHp: () => BOSS_RULES.JADEFANG_MAX_HP,
+    firstAttack: "shieldSweep", attackSlots: ["shatter"],
+    assetGroup: "lanternGroveBoss", art: { pages: [sheet(BOSS_ART.JADEFANG.sheet)], used: [0] },
+  },
+  voidweaver: {
+    kind: "voidweaver", mapId: ECLIPSE_VAULT_MAP_ID, name: BOSS_ART.VOIDWEAVER.name, minimapColor: "#c497ff", depthOffset: VOIDWEAVER_DEPTH_OFFSET,
+    spawn: ARENA_CENTRE,
+    body: { radius: VOIDWEAVER_RADIUS, verticalRadius: VOIDWEAVER_VERTICAL_RADIUS, hitboxOffsetY: VOIDWEAVER_HITBOX_OFFSET_Y },
+    maxHp: () => BOSS_RULES.VOIDWEAVER_MAX_HP,
+    firstAttack: "shieldSweep", attackSlots: ["shatter"],
+    assetGroup: "eclipseVaultBoss", art: { pages: [sheet(BOSS_ART.VOIDWEAVER.sheet)], used: [0] },
   },
 } satisfies { [K in BossKind]: BossDefinitionOf<K> };
 

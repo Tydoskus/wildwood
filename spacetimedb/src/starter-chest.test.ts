@@ -1,3 +1,4 @@
+import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
 import { expect, it, vi } from "vitest";
 import { crystalFixture, identity, server } from "../../tests/helpers/crystal-hollows-fixture";
 import { progressOf } from "../../tests/helpers/progress";
@@ -54,7 +55,7 @@ it("keeps the chest opened through prestige; Reset Save lets the fresh save pick
   atChest(f);
   f.run(server.claimStarterWeapon, { kind: "staff" });
   f.seed("playerPrestige", { identity: f.ctx.sender, level: 1, perkPoints: 0, peakPower: 0, prestigedAt: f.ctx.timestamp });
-  f.patch("playerProgress", { bossRewardClaims: (2 ** 20) - 1 });
+  f.patch("playerProgress", { bossRewardClaims: (2 ** CAMPAIGN_MAPS.length) - 1 });
   f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 12 });
   f.run(server.prestigeAccount);
   expect(f.db.playerPrestige.identity.find(f.ctx.sender).level).toBe(2);

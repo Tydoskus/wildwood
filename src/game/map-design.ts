@@ -1,3 +1,4 @@
+import { FRONTIER_THEMES } from "./frontier-themes";
 import { generateMap, isProceduralMap } from "../../shared/procedural-maps";
 import { isGuildHallMap } from "../../shared/guild-hall";
 import { isGuildCrossingMap } from "../../shared/guild-crossing";
@@ -75,6 +76,10 @@ type StoredMapDesignDocument = {
 
 const document = storedMapDesigns as unknown as StoredMapDesignDocument;
 const resolvedThemeCache = new Map<string, MapVisualTheme>();
+
+function frontierTheme({ ground, path, glow }: { ground: string; path: string; glow: string }): MapVisualTheme {
+  return { ground, path, pathDetail: glow + "38", decorColors: { rock: [path, ground], skyShard: [glow, path] } };
+}
 
 const DEFAULT_MAP_THEMES: Record<MapId, MapVisualTheme> = {
   first_steps: { ground: "#31945b", path: "#8b6551", pathDetail: "rgba(68,38,29,.12)", decorColors: {} },
@@ -235,6 +240,11 @@ const DEFAULT_MAP_THEMES: Record<MapId, MapVisualTheme> = {
       rock: ["#282647", "#322f59", "#201e3b", "#3c3766"],
     },
   },
+  pyramid_valley: frontierTheme(FRONTIER_THEMES.pyramid_valley),
+  copper_canyon: frontierTheme(FRONTIER_THEMES.copper_canyon),
+  mirror_glacier: frontierTheme(FRONTIER_THEMES.mirror_glacier),
+  lantern_grove: frontierTheme(FRONTIER_THEMES.lantern_grove),
+  eclipse_vault: frontierTheme(FRONTIER_THEMES.eclipse_vault),
 };
 
 function clone<T>(value: T): T {
