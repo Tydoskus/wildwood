@@ -97,6 +97,7 @@ export const ERASURE_TARGETS: readonly ErasureTarget[] = [
   { table: "mailboxEquipment", columns: ["identity"], pk: "key", mode: "index", index: "identity" },
   { table: "mailboxReceipt", columns: ["identity"], pk: "key", mode: "index", index: "identity" },
   { table: "mapBalanceVersion", columns: ["editor"], pk: "revision", mode: "scan" },
+  { table: "offlineFarmHistory", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "offlineProgress", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "patreonAnnouncement", columns: ["identity"], pk: "user_id", mode: "scan" },
   { table: "patreonLink", columns: ["identity"], pk: "identity", mode: "key" },

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <path id="sword" transform="rotate(-45 32 30)" d="
+      M30.6 -3 Q32 -5 33.4 -3 L38 5 Q38.5 6 38.5 8 L37.5 43
+      H43 Q45 43 45 45 V48 Q45 50 43 50 H35.5 V57
+      H36 Q38 57 38 59 V62 Q38 64 36 64 H28 Q26 64 26 62 V59 Q26 57 28 57
+      H28.5 V50 H21 Q19 50 19 48 V45 Q19 43 21 43 H26.5
+      L25.5 8 Q25.5 6 26 5 Z"/>
+    <g id="raised" stroke="#0c0c0c" stroke-linejoin="round">
+      <use href="#sword" y="3" fill="#969696" stroke-width="3"/>
+      <use href="#sword" fill="#fff" stroke-width="1.6"/>
+    </g>
+  </defs>
+  <use href="#raised" transform="translate(64 0) scale(-1 1)"/>
+  <use href="#raised"/>
+</svg>

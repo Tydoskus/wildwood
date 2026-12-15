@@ -1,4 +1,6 @@
 import { formatTimerMs } from "../../shared/timer-format";
+import { RESEARCH_DEFINITIONS } from "../../shared/research";
+import { isUpgradeSlot, UPGRADE_SLOT_LABELS } from "../../shared/slot-upgrades";
 import type { ActiveItemUpgrade } from "../wildstat-coop";
 import type { ActiveResearch } from "./tech-tree-controller";
 import { setAttr, setHidden, setText } from "./dom-write";
@@ -43,17 +45,25 @@ export function createHudProgressTimers(elements: TimerElements, sources: TimerS
   const render = (element: HTMLElement, label: string, remaining: string | null, paused = false) => {
     setHidden(element, remaining === null);
     if (remaining === null) return;
-    setText(element, `${label} ${remaining}`);
-    setAttr(element, "aria-label", `${label === "Tech" ? "Tech research" : `Slot Upgrade ${label}`} ${paused ? "paused with" : "finishes in"} ${remaining}`);
+    if (!element.firstElementChild) element.replaceChildren(document.createElement("span"), document.createElement("strong"));
+    setText(element.firstElementChild!, label + " ");
+    setText(element.lastElementChild!, `${paused ? "Paused " : ""}${remaining}`);
+    setAttr(element, "aria-label", `${label} ${paused ? "paused with" : "finishes in"} ${remaining}`);
   };
 
   function tick() {
-    const timers = hudProgressTimers(sources.connected(), sources.research(), sources.upgrades(), (sources.nowMs ?? Date.now)());
+    const research = sources.research(), upgrades = sources.upgrades();
+    const timers = hudProgressTimers(sources.connected(), research, upgrades, (sources.nowMs ?? Date.now)());
     const visible = sources.visible();
-    render(elements.research, "Tech", visible.research ? timers.research : null);
-    render(elements.slotOne, "Queue 1", visible.slotOne ? timers.slotOne?.remaining ?? null : null, timers.slotOne?.paused);
-    render(elements.slotTwo, "Queue 2", visible.slotTwo ? timers.slotTwo?.remaining ?? null : null, timers.slotTwo?.paused);
-    render(elements.slotThree, "Queue 3", visible.slotThree ? timers.slotThree?.remaining ?? null : null, timers.slotThree?.paused);
+    const inTasks = elements.research.parentElement?.parentElement?.id === "upgradeWork";
+    const topic = inTasks && research && RESEARCH_DEFINITIONS[research.researchId];
+    render(elements.research, topic && research ? `${topic.title} Lv ${research.targetRank}` : "Research", inTasks || visible.research ? timers.research : null);
+    for (const [key, slot] of [["slotOne", 1], ["slotTwo", 2], ["slotThree", 3]] as const) {
+      const job = inTasks && upgrades.find(item => item.slot === slot);
+      const label = job && isUpgradeSlot(job.itemId) ? `${UPGRADE_SLOT_LABELS[job.itemId]} +${job.targetLevel}` : `Queue ${slot}`;
+      const timer = timers[key];
+      render(elements[key], label, inTasks || visible[key] ? timer?.remaining ?? null : null, timer?.paused);
+    }
   }
 
   tick();

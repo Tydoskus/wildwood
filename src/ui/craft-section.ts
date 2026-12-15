@@ -1,12 +1,13 @@
+import { createSmithRecipes } from "./smith-recipes";
 import { itemDisplayName, itemStats } from "../../shared/items";
 import { CRAFTED_REFINE, CRAFT_MAX_LEVEL, CRAFT_SKILLS, CRAFT_SKILL_NAMES, MATERIAL_NAMES, type CraftSkill } from "../../shared/crafting";
 import {
   craftMaterialsShort, craftProgress, gradeCraftLevel, gradeCraftMaterials, gradeCraftNeed, gradeCraftOffer, gradeCraftSkill, isCraftable, lineCraftSkill,
 } from "../../shared/grade-craft";
 import { isSkillWeapon, weaponRollLines, type WeaponSkillRoll } from "../../shared/weapon-skills";
-import { ARMOR_CLASS_DETAILS, ARMOR_CLASS_NAMES, BOOT_STYLE_NAMES, GEAR_GRADES, GEAR_GRADE_NAMES, gradeIndex, type GearGrade } from "../../shared/gear-grades";
+import { ARMOR_CLASS_DETAILS, ARMOR_CLASS_NAMES, BOOT_STYLE_NAMES, GEAR_GRADE_NAMES, gradeIndex, type GearGrade } from "../../shared/gear-grades";
 import { armorClassOf, bootStyleOf, gradeEquipmentKindOf, gradeOf, type GradeItemId } from "../../shared/grade-equipment";
-import { GRADE_SHOP_LINES, gradeShopItemId, gradeShopLineKey, masteryLevels, type GradeShopLine, type MasteryLevels } from "../../shared/grade-shop";
+import { gradeShopItemId, masteryLevels, type GradeShopLine, type MasteryLevels } from "../../shared/grade-shop";
 import { bagSlotsWithOres } from "../../shared/ore-bag";
 import { bagSlotCapacity } from "../../shared/gems";
 import type { OreId } from "../../shared/refine";
@@ -143,6 +144,7 @@ export type CraftSectionDeps = {
   ores: () => Ores;
   masteryLevels: () => MasteryLevels;
   bagFull: () => boolean;
+  freeSlots?: () => number;
   craft: (itemId: string) => Promise<Result>;
   /** Makes `crafts` batches of an arrow (craft_arrows); without it the Craft tab lists no arrows. */
   craftArrows?: (arrowId: ArrowId, crafts: number) => Promise<Result>;
@@ -155,15 +157,12 @@ export type CraftSectionDeps = {
 
 const copyKey = (item: { itemId: string; copyId: bigint }) => `${item.itemId}:${item.copyId}`;
 
-/**
- * The Smith's crafting card: Smithing, Fletching and Enchanting side by side, each with its level and progress. His
- * Craft tab has a tile per line (craftTiles); the line picked shows its craft line (craftDetail), offering the best grade
- * that craft's level opens, with a stepper whose grade every tile then shows (gradeCraftOffer), its materials and a button:
- * "Craft Common Sword ★2", always a new piece. Arrows have tiles of their own (arrowTiles), each a batch from a log and an ore
- * with a stepper for how many batches (craft_arrows). His Reforge tab has a tile per weapon copy held (reforgeTiles), and the
- * one picked shows one Reforge (reforgeDetail). The server decides (craft_grade_item, reforge_weapon).
- */
-export function createCraftSection(deps: CraftSectionDeps, options: { onChange?: () => void } = {}) {
+/** One exact recipe per line. Arrow batches and reforges use the same material checks. */
+export function createCraftSection(deps: CraftSectionDeps, options: {
+  onChange?: () => void;
+  identity?: () => string;
+  beforeCraft?: (itemId: string) => () => void;
+} = {}) {
   const section = document.createElement("section");
   section.className = "smith-shop craft-section";
   section.setAttribute("aria-label", "Crafting");
@@ -174,14 +173,13 @@ export function createCraftSection(deps: CraftSectionDeps, options: { onChange?:
     + `</ul><p class="craft-note">Crafted gear starts at ${refineStars(CRAFTED_REFINE)} with luckier skills. Higher grades need a higher craft level.</p></div>`;
   /** The piece being crafted, or the copy being reforged. */
   let crafting: string | null = null, rendered = "";
-  /** The grade picked for every line at once; each line's best open one until the player steps. */
-  let picked: GearGrade | null = null;
+  const recipes = createSmithRecipes(options.identity ?? (() => ""), () => changed());
   /** Batches picked on each arrow; one until the player steps. */
   const batches = new Map<ArrowId, number>();
 
   function state() {
     const skills = deps.craftSkills();
-    return JSON.stringify([CRAFT_SKILLS.map(skill => String(skills[skill] ?? 0n)), deps.ores(), deps.masteryLevels(), deps.bagFull(), crafting, picked, [...batches],
+    return JSON.stringify([CRAFT_SKILLS.map(skill => String(skills[skill] ?? 0n)), deps.ores(), deps.masteryLevels(), deps.bagFull(), deps.freeSlots?.(), crafting, recipes.state(), CRAFT_SKILLS.map(skill => deps.craftToolLevel?.(skill)), [...batches],
       reforgeable().map(weapon => [copyKey(weapon), weapon.equipped, weapon.roll, deps.refineLevel(weapon.itemId, weapon.copyId)])]);
   }
 
@@ -208,30 +206,40 @@ export function createCraftSection(deps: CraftSectionDeps, options: { onChange?:
   /** A line's piece at the grade picked (or its best open), whether its craft level opens it, what it takes, and whether it can be made now. */
   function craftOffer(line: GradeShopLine) {
     const skill = lineCraftSkill(line), offer = gradeCraftOffer(line, skillLevel(skill));
-    const grade = picked ?? offer.grade, itemId = gradeShopItemId(line, grade), open = offer.grades.includes(grade);
+    const grade = recipes.gradeFor(line) ?? offer.grade, itemId = gradeShopItemId(line, grade), open = offer.grades.includes(grade);
     const materials = costOf(itemId), lacking = craftMaterialsShort(materials, deps.ores()).length > 0;
-    return { skill, offer, grade, itemId, open, materials, lacking, ready: open && !lacking && !deps.bagFull() };
+    // An exhausted stack makes room for the new piece. The server decides after any tool savings.
+    const free = deps.freeSlots?.() ?? (deps.bagFull() ? 0 : 1);
+    const ores = deps.ores();
+    const emptied = Object.entries(materials).filter(([id, needed]) => ores[id as OreId] === needed).length;
+    const room = free + emptied > 0;
+    return { skill, offer, grade, itemId, open, materials, lacking, room, ready: open && !lacking && room };
   }
 
-  /** Every grade some line's craft level opens: what the one stepper picks from. */
-  const openGrades = () => GEAR_GRADES.filter(grade => GRADE_SHOP_LINES.some(line => gradeCraftOffer(line, skillLevel(lineCraftSkill(line))).grades.includes(grade)));
-
-  /**
-   * A line's craft line, by the craft that makes it, at the grade picked (or the best open): a labelled grade stepper
-   * with what the next grade needs, the materials held against needed, and a button naming what it makes, or why it waits.
-   */
-  function craftLine(line: GradeShopLine) {
-    const { skill, offer, grade, itemId, open, materials, lacking, ready } = craftOffer(line), ores = deps.ores();
-    const piece = `${GEAR_GRADE_NAMES[grade]} ${KIND_NAMES[gradeEquipmentKindOf(itemId)!]}`;
-    const text = crafting === itemId ? "Crafting…" : !open ? "Locked" : lacking ? `Need More For ${piece}` : deps.bagFull() ? "Bag Full" : `Craft ${piece} ${refineStars(CRAFTED_REFINE)}`;
+  function craftLine(offer: ReturnType<typeof craftOffer>) {
+    const { grade, itemId, open, materials, lacking, room, ready } = offer, ores = deps.ores();
+    const piece = armorClassOf(itemId) || bootStyleOf(itemId) ? nameOf(itemId) : `${GEAR_GRADE_NAMES[grade]} ${KIND_NAMES[gradeEquipmentKindOf(itemId)!]}`;
+    const missing = craftMaterialsShort(materials, ores)[0];
+    const text = crafting === itemId ? "Crafting…" : !open ? gradeCraftNeed(itemId) + " required"
+      : lacking ? `Need ${count(materials[missing] - (ores[missing as OreId] ?? 0))} more ${MATERIAL_NAMES[missing] ?? missing}`
+      : !room ? "Bag Full" : `Craft ${piece}`;
     const button = offerButton(text, ready && crafting === null, () => { void craft(itemId); });
     button.classList.add("craft-action");
-    const head = document.createElement("span");
-    head.className = "craft-head";
-    head.append(gradeStepper(grade));
-    // The grade past the best open one, and the craft level it waits for.
-    if (open && offer.next) head.append(hint(`${GEAR_GRADE_NAMES[gradeOf(offer.next)!]} needs ${CRAFT_SKILL_NAMES[skill]} Lv ${gradeCraftLevel(offer.next)}`, "craft-next"));
-    const element = offerLine([head, materialList(materials, ores)], button);
+    const slots = deps.freeSlots?.();
+    const element = offerLine([materialList(materials, ores)], button);
+    if (missing) {
+      const where = document.createElement("details");
+      where.className = "smith-location";
+      const show = document.createElement("summary");
+      show.textContent = `Find ${MATERIAL_NAMES[missing] ?? missing}`;
+      const location = missing.endsWith("_log") ? "Timberwood · West of Town"
+        : missing === "starshard" ? "Mysterious rocks · Copper Hills, east of Town"
+        : missing === "arcane_crystal" ? "Crystal rocks · Copper Hills, east of Town"
+        : "Copper Hills · East of Town";
+      where.append(show, location);
+      button.before(where);
+    }
+    if (slots !== undefined) button.before(hint(`Bag · ${Math.max(0, slots)} free`, "craft-next"));
     element.classList.add("craft-offer", "craft-line");
     return { itemId, open, line: element };
   }
@@ -329,39 +337,32 @@ export function createCraftSection(deps: CraftSectionDeps, options: { onChange?:
     return made.row;
   }
 
-  /** Craft's tiles: one per line, at the grade picked or the best open, dimmed while it cannot be made. */
-  function craftTiles(): StationTile[] {
-    return GRADE_SHOP_LINES.map(line => {
-      const offer = craftOffer(line);
-      return { key: gradeShopLineKey(line), itemId: offer.itemId, waits: !offer.ready, why: offer.open ? undefined : `Needs ${gradeCraftNeed(offer.itemId)}` };
-    });
-  }
-
-  /** The line or arrow picked on Craft: the piece, then its craft line. */
-  function craftDetail(key: string) {
-    const arrowId = key.startsWith("arrow:") ? key.slice(6) : "";
-    if (isArrowId(arrowId)) return arrowDetail(arrowId);
-    const line = GRADE_SHOP_LINES.find(each => gradeShopLineKey(each) === key);
-    if (!line) return null;
-    const made = craftLine(line), { row, deal } = gradeItemRow(made.itemId, 0, made.open ? [] : [{ text: `Needs ${gradeCraftNeed(made.itemId)}`, met: false }]);
+  function renderRecipe(host: HTMLElement, firstArrow?: string) {
+    const line = recipes.current(), offer = craftOffer(line);
+    recipes.render(host, firstArrow, offer.grade, skillLevel(offer.skill), crafting !== null);
+    if (recipes.arrows()) {
+      const id = recipes.key().slice(6);
+      return isArrowId(id) ? arrowDetail(id) : null;
+    }
+    const made = craftLine(offer);
+    const { row, deal } = gradeItemRow(made.itemId, CRAFTED_REFINE);
     deal.append(made.line);
     return row;
-  }
-
-  function gradeStepper(grade: GearGrade) {
-    return gradeStepperElement(openGrades(), grade, {
-      label: "Grade to craft", busy: crafting !== null,
-      onPick: to => { picked = to; changed(); },
-    });
   }
 
   async function craft(itemId: GradeItemId) {
     if (crafting) return;
     crafting = itemId;
+    // A level-up in the response must not select a different recipe on the next tap.
+    recipes.retain(gradeOf(itemId)!);
+    const onCrafted = options.beforeCraft?.(itemId);
     changed();
     try {
       const result = await deps.craft(itemId);
-      if (result?.ok) deps.showMessage(`Crafted · ${nameOf(itemId)} ${refineStars(CRAFTED_REFINE)}. Equip it from your bag.`, "#ffd75e");
+      if (result?.ok) {
+        onCrafted?.();
+        deps.showMessage(`Crafted · ${nameOf(itemId)} ${refineStars(CRAFTED_REFINE)}`, "#fff");
+      }
       else deps.showMessage(result?.error ?? "Not Connected", "#ff9b91");
     } finally {
       crafting = null;
@@ -405,15 +406,13 @@ export function createCraftSection(deps: CraftSectionDeps, options: { onChange?:
   return {
     element: section,
     render,
-    craftTiles,
-    arrowTiles,
-    craftDetail,
+    recipes, renderRecipe, arrowTiles,
+    selectedItem: () => recipes.arrows() ? null : craftOffer(recipes.current()).itemId,
     reforgeTiles,
     reforgeDetail,
     /** What the rows show, for the window that lists them. */
     state,
-    /** Each visit starts at each line's best grade, and one batch of arrows. */
-    reset() { picked = null; batches.clear(); rendered = ""; },
+    reset() { recipes.reset(); batches.clear(); rendered = ""; },
   };
 }
 
@@ -471,9 +470,13 @@ export const heldItemsFor = (coop: CraftCoop | null | undefined, inventory: Craf
 
 /** The bag as the server counts it (freeBagSlots): items, kept copies, ore stacks. */
 export function bagFullFor(coop: CraftCoop | null | undefined, inventory: CraftInventory) {
+  return freeSlotsFor(coop, inventory) <= 0;
+}
+
+function freeSlotsFor(coop: CraftCoop | null | undefined, inventory: CraftInventory) {
   const capacity = bagSlotCapacity(coop?.inventorySlotsUnlocked?.() ?? 0, coop?.research?.().inventorySlots ?? 0);
   const equipped = [inventory.equippedHead, inventory.equippedChest, inventory.equippedFeet ?? "", inventory.equippedRightHand, inventory.equippedLeftHand];
-  return bagSlotsWithOres({ owned: inventory.itemIds, equipped, extraCopies: coop?.equipmentCopies?.().length ?? 0, ores: coop?.ores?.() ?? {}, capacity }) >= capacity;
+  return capacity - bagSlotsWithOres({ owned: inventory.itemIds, equipped, extraCopies: coop?.equipmentCopies?.().length ?? 0, ores: coop?.ores?.() ?? {}, capacity });
 }
 
 /** Every weapon copy held: the bag's first copies, worn or not, and the kept copies, each with its skills. */
@@ -494,6 +497,7 @@ export function craftDepsFor(coop: () => CraftCoop | null | undefined, inventory
     ores: () => coop()?.ores?.() ?? {},
     masteryLevels: () => masteryLevels(coop()?.weaponMastery?.() ?? {}),
     bagFull: () => bagFullFor(coop(), inventory),
+    freeSlots: () => freeSlotsFor(coop(), inventory),
     craft: async itemId => coop()?.craftGradeItem?.(itemId) ?? { ok: false, error: "Not Connected" },
     craftArrows: async (arrowId, crafts) => coop()?.craftArrows?.(arrowId, crafts) ?? { ok: false, error: "Not Connected" },
     weapons: () => heldWeaponsFor(coop(), inventory),

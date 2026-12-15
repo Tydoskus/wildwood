@@ -18,29 +18,42 @@ export function installHudProgressSettings(panel: HTMLElement, onChange: () => v
   const visible = {} as Record<HudTimerKind, boolean>;
   const anchor = panel.querySelector("#statTrackerToggle")?.closest(".setting-row");
   const document = panel.ownerDocument;
+  const load: (() => void)[] = [];
   for (const setting of SETTINGS) {
-    const shownByDefault = setting.shownByDefault ?? true;
-    let stored: string | null = null;
-    try { stored = storage?.getItem(setting.key) ?? null; } catch { /* Use the default. */ }
-    visible[setting.kind] = stored === null ? shownByDefault : stored !== "false";
+    // Classic starts with its countdowns on the HUD. Compact keeps them inside
+    // Upgrade Tasks until pinned, without changing the player's Classic layout.
+    const compactPin = () => setting.shownByDefault !== false && document.documentElement.classList.contains("compact-hud");
+    const key = () => compactPin() ? setting.key + "-compact" : setting.key;
     const row = document.createElement("div");
     row.className = "setting-row";
     const label = document.createElement("span");
     label.textContent = setting.label;
     const button = document.createElement("button");
+    button.id = "hudTimer-" + setting.kind;
     button.className = "setting-toggle";
     button.type = "button";
     button.setAttribute("aria-label", setting.label.toLowerCase());
     const render = () => renderBooleanSetting(button, visible[setting.kind]);
+    const read = () => {
+      let stored: string | null = null;
+      try { stored = storage?.getItem(key()) ?? null; } catch { /* Use the default. */ }
+      visible[setting.kind] = stored === null ? !compactPin() && setting.shownByDefault !== false : stored !== "false";
+      render();
+    };
+    load.push(read);
     button.addEventListener("click", () => {
       visible[setting.kind] = !visible[setting.kind];
-      try { storage?.setItem(setting.key, String(visible[setting.kind])); } catch { /* Keep current session choice. */ }
+      try { storage?.setItem(key(), String(visible[setting.kind])); } catch { /* Keep current session choice. */ }
       render();
       onChange();
     });
-    render();
+    read();
     row.append(label, button);
     if (anchor) anchor.before(row); else panel.append(row);
   }
+  document.defaultView?.addEventListener("wildstat:hud-layout", () => {
+    for (const read of load) read();
+    onChange();
+  });
   return { visible: (kind: HudTimerKind) => visible[kind] };
 }

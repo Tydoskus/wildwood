@@ -304,9 +304,9 @@ describe("player stat golden fixtures", () => {
         "attackInterval": 0.2941176471,
         "critChance": 0.47,
         "critMultiplier": 8,
-        "damage": 296176787.3,
+        "damage": 296892487.1,
         "doubleStrikeChance": 0.08,
-        "maxHp": 1945705662,
+        "maxHp": 1948394679,
         "moveSpeed": 441.91,
         "range": 138,
         "reflectChance": 0.24,
@@ -319,8 +319,8 @@ describe("player stat golden fixtures", () => {
     `);
     expect(profileRows(fixture)).toMatchInlineSnapshot(`
       [
-        "health | 2.50m 777.82 = 1.95b | Soul +1,500, Tech ×2.1, Equipment ×51.19, Slot Upgrade ×3.27, Refine ×2.29, Cards ×0.96",
-        "damage | 180,400 1641.78 = 296m | Soul +400, Tech ×2.2, Equipment ×76.28, Slot Upgrade ×3.37, Refine ×2.49, Class Set ×1.05, Cards ×1.11",
+        "health | 2.50m 777.82 = 1.95b | Soul +4,957, Tech ×2.1, Equipment ×51.19, Slot Upgrade ×3.27, Refine ×2.29, Cards ×0.96",
+        "damage | 180,836 1641.78 = 297m | Soul +836, Tech ×2.2, Equipment ×76.28, Slot Upgrade ×3.37, Refine ×2.49, Class Set ×1.05, Cards ×1.11",
         "armor | 2,460 2.14 = 5,259 (57.7% Block) | Soul +60, Tech ×2, Cards ×1.07",
         "attack | 3.40/s (Max) 1.00 = 3.40/s (Max) (3.40/s) 3.40/s Cap | Soul +0.000/s, Equipment +1.18/s",
         "range | 75 1.84 = 138 | Tech +50 range, Prestige +10 range, Cards +3 range",
@@ -334,23 +334,23 @@ describe("player stat golden fixtures", () => {
         "riposte | 0% 24% = 24% (Reflects 100% of each hit before armor, up to half your max health; no cap in Reflect Only; half in duels) | Prestige +24%",
       ]
     `);
-    expect(profilePower(profileOf(fixture), fixture.soul)).toMatchInlineSnapshot(`8690279216`);
+    expect(profilePower(profileOf(fixture), fixture.soul)).toMatchInlineSnapshot(`8709253382`);
     expect(autoFarmStats(fixture)).toMatchInlineSnapshot(`
       {
         "armor": 5259.48,
         "attackRate": 0.2941176471,
-        "damage": 296176787.3,
-        "dps": 4320034619,
-        "maxHp": 1945705662,
-        "power": 8690279216,
+        "damage": 296892487.1,
+        "dps": 4330473817,
+        "maxHp": 1948394679,
+        "power": 8709253382,
         "regen": 530376.9489,
       }
     `);
     expect(trackerStats(fixture)).toMatchInlineSnapshot(`
       {
         "armor": 5259.48,
-        "damage": 296176787.3,
-        "maxHp": 1945705662,
+        "damage": 296892487.1,
+        "maxHp": 1948394679,
         "regen": 530376.9489,
       }
     `);

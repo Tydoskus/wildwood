@@ -209,6 +209,22 @@ export function createSlotUpgradesController(elements: SlotUpgradesElements, dep
   /** Which slot each queue is set to advance, before it is started. */
   const selectedSlots = new Map<SlotUpgradeQueue, UpgradeSlot>();
   let selectedQueue: SlotUpgradeQueue | null = null;
+  const targets = dependencies.host ? document.createElement("div") : null;
+  if (targets) {
+    targets.className = "smith-slot-targets";
+    elements.prompt.before(targets);
+  }
+  function chooseTarget(slot: UpgradeSlot) {
+    if (busy || confirming) return;
+    const active = activeUpgrades().find(job => job.itemId === slot);
+    const free = (queue: SlotUpgradeQueue) => isQueueUnlocked(queue) && !activeUpgradeForQueue(queue);
+    const queue = active?.slot ?? (selectedQueue && free(selectedQueue) ? selectedQueue : UPGRADE_QUEUES.find(free));
+    if (!queue || (!active && dependencies.slotTier(slot) >= MAX_SLOT_UPGRADE_TIER)) return;
+    selectedSlots.clear();
+    selectedQueue = queue;
+    if (!active) selectedSlots.set(queue, slot);
+    render(true);
+  }
   const stationLatch = createStationLatch();
   let busy = false;
   let lastRenderKey = "";
@@ -261,6 +277,7 @@ export function createSlotUpgradesController(elements: SlotUpgradesElements, dep
     dependencies.setPaused(true);
     selectedSlots.clear();
     selectedQueue = activeUpgrades()[0]?.slot ?? null;
+    if (targets) selectedQueue = UPGRADE_QUEUES.find(queue => isQueueUnlocked(queue) && !activeUpgradeForQueue(queue)) ?? selectedQueue;
     lastRenderKey = "";
     render();
   }
@@ -358,7 +375,7 @@ export function createSlotUpgradesController(elements: SlotUpgradesElements, dep
   }
 
   function remainingFor(job: ActiveItemUpgrade) {
-    return Math.max(0, job.completesAtMs - nowMs());
+    return Math.max(0, job.paused ? job.remainingMs : job.completesAtMs - nowMs());
   }
 
   function renderSpeedUp(cost: bigint) {
@@ -404,7 +421,9 @@ export function createSlotUpgradesController(elements: SlotUpgradesElements, dep
     const remaining = selectedJob ? remainingFor(selectedJob) : 0;
     const speedUpCost = selectedJob && remaining > 0 ? itemUpgradeSpeedUpGemCost(remaining) : 0n;
     const candidateKey = UPGRADE_QUEUES.map((queue) => eligibleSlots(queue).join(",")).join(";");
+    const equipped = isUpgradeSlot(itemId) ? dependencies.equippedIn(itemId) : "";
     const renderKey = [
+      equipped, equipped && dependencies.refineLevel?.(equipped), dependencies.slotUpgradeSpeedRank?.(), dependencies.scholarSpeedBonus?.(),
       jobs.map((job) => `${job.slot}:${job.itemId}:${job.targetLevel}:${job.paused}`).join(","),
       selectedQueue ?? 0,
       selectedSlots.get(1) ?? "",
@@ -415,11 +434,32 @@ export function createSlotUpgradesController(elements: SlotUpgradesElements, dep
       dependencies.gemBalance(),
       selectedJob ? Math.ceil(remaining / 1_000) : 0,
       candidateKey,
+      targets ? UPGRADE_SLOTS.map(slot => dependencies.slotTier(slot)).join(",") : "",
       busy,
     ].join("|");
     if (!force && renderKey === lastRenderKey) return;
     lastRenderKey = renderKey;
 
+    if (targets) {
+      const available = UPGRADE_QUEUES.some(q => isQueueUnlocked(q) && !jobs.some(job => job.slot === q));
+      targets.replaceChildren(...UPGRADE_SLOTS.map(slot => {
+        const button = document.createElement("button");
+        button.type = "button";
+        const current = dependencies.slotTier(slot);
+        const active = jobs.find(job => job.itemId === slot);
+        button.disabled = busy || (!active && (!available || current >= MAX_SLOT_UPGRADE_TIER));
+        button.setAttribute("aria-pressed", String(slot === itemId));
+        button.dataset.slot = slot;
+        const label = document.createElement("strong");
+        label.textContent = UPGRADE_SLOT_LABELS[slot];
+        const tier = document.createElement("span");
+        tier.textContent = active ? `+${current} · Q${active.slot}` : current >= MAX_SLOT_UPGRADE_TIER
+          ? `+${current} Max` : `+${current} → +${current + 1}`;
+        button.append(label, tier);
+        button.addEventListener("click", () => chooseTarget(slot));
+        return button;
+      }));
+    }
     const queueOneJob = jobs.find((job) => job.slot === 1) ?? null;
     const queueTwoJob = jobs.find((job) => job.slot === 2) ?? null;
     const queueThreeJob = jobs.find((job) => job.slot === 3) ?? null;
@@ -434,21 +474,23 @@ export function createSlotUpgradesController(elements: SlotUpgradesElements, dep
     renderStatGain(itemId, level);
 
     const slotName = isUpgradeSlot(itemId) ? UPGRADE_SLOT_LABELS[itemId] : "";
-    if (!selectedQueue) elements.prompt.textContent = "Pick A Queue";
+    if (targets && !slotName) elements.prompt.textContent = "Choose a slot to upgrade";
+    else if (!selectedQueue) elements.prompt.textContent = "Pick A Queue";
     else if (selectedJob) elements.prompt.textContent = `Upgrading ${slotName} To +${level + 1}`;
+    else if (targets) elements.prompt.textContent = itemId === "HAND" ? "All weapons · Both hands" : `All ${slotName.toLowerCase()}${itemId === "HEAD" ? "s" : ""}`;
     else if (slotName) elements.prompt.textContent = `${slotName} · +${level} → +${level + 1}`;
     else elements.prompt.textContent = `Pick A Slot For Queue ${selectedQueue}`;
 
     elements.timer.hidden = !itemId;
     elements.timer.textContent = selectedJob
-      ? `Upgrading · ${formatTimerMs(remaining)}`
+      ? `${selectedJob.paused ? "Paused" : "Upgrading"} · ${formatTimerMs(remaining)}`
       : itemId ? `Upgrade Time · ${formatTimerMs(slotUpgradeDurationWithResearch(itemUpgradeDurationMs(level), dependencies.slotUpgradeSpeedRank?.() ?? 0, dependencies.scholarSpeedBonus?.() ?? 0))}` : "";
     elements.action.classList.toggle("is-cancel", Boolean(selectedJob));
-    elements.action.textContent = selectedJob ? "Cancel" : "Upgrade";
+    elements.action.textContent = selectedJob ? "Cancel" : targets && slotName ? `Upgrade ${slotName} +${level + 1}` : "Upgrade";
     elements.action.hidden = !itemId;
     elements.action.disabled = busy || !itemId || (!selectedJob && level >= MAX_SLOT_UPGRADE_TIER);
-    elements.speedUp.hidden = !selectedJob || remaining <= 0;
-    if (selectedJob && remaining > 0) {
+    elements.speedUp.hidden = !selectedJob || selectedJob.paused || remaining <= 0;
+    if (!elements.speedUp.hidden) {
       renderSpeedUp(speedUpCost);
       elements.speedUp.disabled = busy || dependencies.gemBalance() < speedUpCost;
     }
@@ -548,7 +590,7 @@ export function createSlotUpgradesController(elements: SlotUpgradesElements, dep
     if (result?.ok) {
       dependencies.showMessage("Second Queue Unlocked", "#f3a6ce");
       render();
-      openPicker(2);
+      selectQueue(2);
     } else {
       dependencies.showMessage(result?.error ?? "Could Not Unlock Queue", "#ff7a7a");
       render();
@@ -571,7 +613,7 @@ export function createSlotUpgradesController(elements: SlotUpgradesElements, dep
     if (result?.ok) {
       dependencies.showMessage("Third Queue Unlocked", "#f3a6ce");
       render();
-      openPicker(3);
+      selectQueue(3);
     } else {
       dependencies.showMessage(result?.error ?? "Could Not Unlock Queue", "#ff7a7a");
       render();
@@ -593,6 +635,14 @@ export function createSlotUpgradesController(elements: SlotUpgradesElements, dep
       closePicker();
       lastRenderKey = "";
       render();
+      return;
+    }
+    if (targets) {
+      const selected = selectedQueue && selectedSlots.get(selectedQueue);
+      selectedSlots.clear();
+      selectedQueue = queue;
+      if (selected && eligibleSlots(queue).includes(selected)) selectedSlots.set(queue, selected);
+      render(true);
       return;
     }
     openPicker(queue);
@@ -640,7 +690,7 @@ export function createSlotUpgradesController(elements: SlotUpgradesElements, dep
     if (busy || confirming || !selectedQueue) return;
     const queue = selectedQueue;
     const job = activeUpgradeForQueue(queue);
-    if (!job) return;
+    if (!job || job.paused) return;
     const cost = itemUpgradeSpeedUpGemCost(remainingFor(job));
     if (dependencies.gemBalance() < cost) {
       dependencies.showMessage(`Not Enough Gems · Need ${cost}`, "#ff9b91");
@@ -691,6 +741,7 @@ export function createSlotUpgradesController(elements: SlotUpgradesElements, dep
     open,
     /** The view's element and switch, for a host window (the Smith) to mount and show. */
     element: elements.panel,
+    chooseTarget,
     setShown: (shown: boolean) => { if (shown) show(); else hide(); },
     render: () => render(true),
     tick: render,

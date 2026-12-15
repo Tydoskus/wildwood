@@ -1376,6 +1376,17 @@ export const NameChangeStatus = __t.object("NameChangeStatus", {
 });
 export type NameChangeStatus = __Infer<typeof NameChangeStatus>;
 
+export const OfflineFarmHistory = __t.object("OfflineFarmHistory", {
+  identity: __t.identity(),
+  campaignLength: __t.u32(),
+  absoluteStage: __t.f64(),
+  highestEndless: __t.f64(),
+  probes: __t.u32(),
+  reason: __t.string(),
+  grantedAtMicros: __t.u64(),
+});
+export type OfflineFarmHistory = __Infer<typeof OfflineFarmHistory>;
+
 export const OfflineFishingChoice = __t.object("OfflineFishingChoice", {
   identity: __t.identity(),
   grantedAtMicros: __t.u64(),

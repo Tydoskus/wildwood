@@ -372,7 +372,9 @@ describe("Slot Upgrades inside a host window", () => {
     expect(controller.isOpen()).toBe(false);
     controller.setShown(true);
     expect(controller.isOpen()).toBe(true);
-    expect(element("prompt").textContent).toBe("Pick A Queue");
+    expect((element("action") as HTMLButtonElement).disabled).toBe(true);
+    controller.chooseTarget("HEAD");
+    expect((element("action") as HTMLButtonElement).disabled).toBe(false);
     expect(element("back").hidden).toBe(true);
     expect(element("queueTwo").getAttribute("aria-label")).toBe("Unlock A Second Queue For 150 Gems");
     controller.close();

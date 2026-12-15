@@ -15,8 +15,6 @@ import {
   createCardCopyToast,
   type CardCopy,
   type ProgressCompletionKind,
-  createQuestProgressToast,
-  updateQuestProgressToast,
   createStatRewardToast,
   formatStatRewardToastAmount,
   statRewardToastModel,
@@ -35,6 +33,7 @@ const GEM_FLIGHT_MS = 650;
 type RuntimeHudElements = {
   message: HTMLElement;
   pickupLog: HTMLElement;
+  pickupNotices: HTMLElement;
   itemDropReveal: HTMLElement;
   hpFill: HTMLElement;
   hpText: HTMLElement;
@@ -122,7 +121,7 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
   function refreshStatRewardLifetime(stat: string, reward: ActiveStatReward) {
     window.clearTimeout(reward.fadeTimer);
     window.clearTimeout(reward.removeTimer);
-    // Extending the hold must not replay the card's one-time entrance animation.
+    // Extending the hold must not replay the popup's one-time entrance animation.
     reward.entry.classList.remove("is-expiring");
     reward.fadeTimer = window.setTimeout(() => {
       reward.entry.classList.add("is-expiring");
@@ -156,6 +155,7 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
     if (model && active && active.entry.parentElement === elements.pickupLog) {
       active.total = model.capped ? 0 : active.total + model.value;
       const amount = model.capped ? model.amount : formatStatRewardToastAmount(model.stat, active.total);
+      active.entry.classList.toggle("is-capped", model.capped);
       active.entry.querySelector<HTMLElement>(".stat-reward-value")!.textContent = amount;
       active.entry.setAttribute("aria-label", `${model.label} ${amount}`);
       refreshStatRewardLifetime(model.stat, active);
@@ -163,11 +163,12 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
     }
 
     const entry = createStatRewardToast(text, color, attackSpeedCapped);
-    elements.pickupLog.appendChild(entry);
     if (!model) {
+      elements.pickupNotices.appendChild(entry);
       window.setTimeout(() => entry.remove(), 2_400);
       return;
     }
+    elements.pickupLog.prepend(entry);
     const reward = {
       entry,
       total: model.value,
@@ -178,35 +179,19 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
     refreshStatRewardLifetime(model.stat, reward);
   }
 
-  /** One pop-up per quest enemy, counting up in place as kills land. */
-  function showQuestProgress(enemy: string, count: number, target: number) {
-    const key = `quest:${enemy}`;
-    const active = activeStatRewards.get(key);
-    if (active && active.entry.parentElement === elements.pickupLog) {
-      updateQuestProgressToast(active.entry, enemy, count, target);
-      refreshStatRewardLifetime(key, active);
-      return;
-    }
-    const entry = createQuestProgressToast(enemy, count, target);
-    elements.pickupLog.appendChild(entry);
-    const reward = { entry, total: 0, fadeTimer: 0, removeTimer: 0 };
-    activeStatRewards.set(key, reward);
-    refreshStatRewardLifetime(key, reward);
-  }
-
   function showProgressCompletion(kind: ProgressCompletionKind, detail: string, icon: string, color: string) {
     const entry = createProgressCompletionToast(kind, detail, icon, color);
-    elements.pickupLog.appendChild(entry);
+    elements.pickupNotices.appendChild(entry);
     const key = `completion:${++completionToastId}`;
     const reward = { entry, total: 0, fadeTimer: 0, removeTimer: 0 };
     activeStatRewards.set(key, reward);
     refreshStatRewardLifetime(key, reward);
   }
 
-  /** Another copy of a card already owned: a line in the pickup log, as a stat reward shows. */
+  /** Another copy of a card already owned goes with the other item notices. */
   function showCardCopy(copy: CardCopy) {
     const entry = createCardCopyToast(copy);
-    elements.pickupLog.appendChild(entry);
+    elements.pickupNotices.appendChild(entry);
     const key = `completion:${++completionToastId}`;
     const reward = { entry, total: 0, fadeTimer: 0, removeTimer: 0 };
     activeStatRewards.set(key, reward);
@@ -243,8 +228,7 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
     showNextItemDrop();
   }
 
-  // A gem earned from kills pops the way an item does, then a copy of it flies
-  // to the wallet in the top bar so the counter change reads as the payoff.
+  // A gem earned from kills pops the way an item does, then flies toward its balance.
   // The ad's Gems arrive the same way and only say where they came from.
   function showGemDrop(amount: number, source = "Earned from enemy kills") {
     showItemDrop({
@@ -257,11 +241,16 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
   }
 
   function flyGemToWallet() {
-    const wallet = document.getElementById("hudGemWallet");
+    let wallet = document.getElementById("hudGemWallet");
+    if (wallet?.closest("[hidden]")) {
+      const bag = document.getElementById("inventoryBtn");
+      wallet = bag && !bag.closest("[hidden]") ? bag : document.getElementById("compactMenuButton");
+    }
     const art = elements.itemDropReveal.querySelector<HTMLElement>(".item-drop-art");
     if (!wallet) return;
-    const from = (art ?? elements.itemDropReveal).getBoundingClientRect();
     const to = wallet.getBoundingClientRect();
+    if (!to.width || !to.height) return;
+    const from = (art ?? elements.itemDropReveal).getBoundingClientRect();
     const gem = document.createElement("span");
     gem.className = "gem-drop-flight";
     gem.style.backgroundImage = `url(${GEM_DROP_ART})`;
@@ -271,6 +260,7 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
     gem.style.setProperty("--gem-flight-y", `${to.top + to.height / 2 - (from.top + from.height / 2)}px`);
     document.body.appendChild(gem);
     const land = () => {
+      if (!gem.isConnected) return;
       gem.remove();
       wallet.classList.remove("is-gem-pulse");
       void wallet.offsetWidth;
@@ -290,6 +280,7 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
     }
     activeStatRewards.clear();
     elements.pickupLog.replaceChildren();
+    elements.pickupNotices.replaceChildren();
     itemDropQueue.length = 0;
     itemDropActive = false;
     if (itemDropTimer !== null) window.clearTimeout(itemDropTimer);
@@ -451,7 +442,6 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
     logPickup,
     showProgressCompletion,
     showCardCopy,
-    showQuestProgress,
     showItemDrop,
     showGemDrop,
     setDuelCountdown,

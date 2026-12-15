@@ -1,4 +1,4 @@
-import { isSoulMap, SOUL_MAP_ID } from "../../../shared/soul-dimension";
+import { isSoulMap, SOUL_MAP_ID, withoutSoulStats } from "../../../shared/soul-dimension";
 import { isDeveloperIdentity } from "../developer";
 import { createSoulDimensionWindow } from "../../ui/soul-dimension-window";
 import type { MapId } from "../../game/world";
@@ -31,6 +31,9 @@ export function createSoulDimension(deps: Parameters<typeof createSoulDimensionR
         tier: runtime.tier(),
         kills: runtime.rewardKills(),
         soul: runtime.soulStats(),
+        active: runtime.inPlay(),
+        base: withoutSoulStats({ damage: deps.player.damage, maxHp: deps.player.baseMaxHp,
+          armor: deps.player.armor, regen: deps.player.regen, attackRate: deps.player.attackRate }, runtime.inPlay(), deps.player.attackRate),
         soulLevel: runtime.soulLevel(),
       };
     },

@@ -3,7 +3,7 @@ import { TOWN_FEET_OFFSET } from "../../shared/town";
 type StationWindow = { isOpen: () => boolean; close: () => void };
 
 /** Whether the player's feet are within `reach` of a station's spot (where its keeper's feet are). */
-const withinStationReach = (player: { x: number; y: number }, at: { x: number; y: number }, reach: number) =>
+export const withinStationReach = (player: { x: number; y: number }, at: { x: number; y: number }, reach: number) =>
   Math.hypot(player.x - at.x, player.y + TOWN_FEET_OFFSET - at.y) <= reach;
 
 /**

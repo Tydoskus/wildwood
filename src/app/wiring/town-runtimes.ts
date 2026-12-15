@@ -2,7 +2,8 @@ import { COOK_FIRES, FIRE_REACH } from "../../../shared/cooking";
 import { prestigeScholarSpeedBonus } from "../../../shared/prestige-perks";
 import { TOWN_FEET_OFFSET } from "../../../shared/town";
 import { createCookingFire } from "../../ui/cooking-fire";
-import { createStationLatch, STATION_REARM_DISTANCE } from "../../ui/station-reach";
+import type { InventorySmith } from "../../ui/inventory-controller";
+import { createStationLatch, STATION_REARM_DISTANCE, closeStationsOutOfReach, withinStationReach } from "../../ui/station-reach";
 import type { WeaponSkillRoll } from "../../../shared/weapon-skills";
 import type { WeaponSchool } from "../../../shared/weapon-mastery";
 import {
@@ -12,7 +13,6 @@ import type { createGameElements } from "../../ui/game-elements";
 import { bindTownTeleportButton, paintTownTeleportButton } from "../../ui/town-teleport-button";
 import { createOxShopRuntime } from "../../ui/ox-shop-controller";
 import { createSlotUpgradesController } from "../../ui/slot-upgrades-controller";
-import { closeStationsOutOfReach } from "../../ui/station-reach";
 import {
   TOWN_ARMOR_SELLER_POSITION, TOWN_CARD_SELLER_POSITION, TOWN_CARD_SELLER_SERVER_REACH, TOWN_EXCHANGE_POSITION, TOWN_EXCHANGE_SERVER_REACH, TOWN_GEAR_SELLER_SERVER_REACH, TOWN_OX_POSITION, TOWN_OX_REACH, TOWN_QUEST_BOARD_POSITION, TOWN_SCHOOL_POSITIONS, TOWN_SCHOOL_SERVER_REACH, TOWN_SMITH_POSITION,
   TOWN_SMITH_SERVER_REACH, TOWN_WEAPON_SELLER_POSITION, TOWN_DOORS, TOWN_RESEARCH_POSITION, townRoomAt,
@@ -100,7 +100,6 @@ export function createTownRuntimes(deps: TownRuntimeDeps) {
     },
   });
   const fireLatch = createStationLatch();
-  const smith = createSmithRuntime({ coop: client, inventory, showMessage, clearInput, inTown });
   const gearSellers = createGearSellerRuntime({ coop: client, inventory, showMessage, clearInput, inTown });
   const cardSeller = createCardSellerRuntime({ coop: client, showMessage, clearInput, inTown });
   const exchange = createExchangeRuntime({ coop: client, inventory, identity: coop.identity, showMessage, clearInput, inTown,
@@ -163,6 +162,7 @@ export function createTownRuntimes(deps: TownRuntimeDeps) {
     unlockSecondQueue: async () => coop.client?.unlockSecondUpgradeSlot?.(),
     unlockThirdQueue: async () => coop.client?.unlockThirdUpgradeSlot?.(),
     beforeOpen: deps.beforeUpgradesOpen,
+    host: { open: () => smith.open("upgrade", true), close: () => { smith.close(); } },
     setPaused: () => {},
     clearPlayerInput: clearInput,
     onInventoryChanged: () => {
@@ -178,7 +178,24 @@ export function createTownRuntimes(deps: TownRuntimeDeps) {
     showMessage,
   });
 
+  const smith = createSmithRuntime({ coop: client, inventory, showMessage, clearInput, inTown, identity: coop.identity, upgrades: slotUpgrades });
+
+  const inventorySmith: InventorySmith = {
+    inReach: () => inTown() && !deps.isMapTransitioning() && withinStationReach(player, TOWN_SMITH_POSITION, TOWN_SMITH_SERVER_REACH),
+    refine(itemId, copyId) {
+      if (!inventorySmith.inReach()) return;
+      deps.beforeUpgradesOpen();
+      smith.openCopy({ itemId, copyId });
+    },
+    upgrade(slot) {
+      if (!inventorySmith.inReach()) return;
+      deps.beforeUpgradesOpen();
+      smith.openSlot(slot);
+    },
+    clearCopy: smith.clearCopy,
+  };
   return {
+    inventorySmith,
     fire, oxShop, smith, cardSeller, exchange, gearSellers, schools, starterChest, slotUpgrades,
     /** Research Ready's tap: through the Town teleport into the Research building; false when it cannot go now. */
     goToResearch() {
@@ -206,7 +223,7 @@ export function createTownRuntimes(deps: TownRuntimeDeps) {
         paintTownTeleportButton(e.townButton, deps.currentMapId(), gatheringShown);
       }
       closeStationsOutOfReach(player, inTown() && !deps.isMapTransitioning(), [
-        [smith, TOWN_SMITH_POSITION, TOWN_SMITH_SERVER_REACH],
+        [smith, smith.fromBench() ? SLOT_UPGRADES_POSITION : TOWN_SMITH_POSITION, smith.fromBench() ? 75 : TOWN_SMITH_SERVER_REACH],
         [cardSeller, TOWN_CARD_SELLER_POSITION, TOWN_CARD_SELLER_SERVER_REACH],
         [exchange, TOWN_EXCHANGE_POSITION, TOWN_EXCHANGE_SERVER_REACH],
         [oxShop, TOWN_OX_POSITION, TOWN_OX_REACH + 30],

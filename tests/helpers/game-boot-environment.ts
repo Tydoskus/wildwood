@@ -78,22 +78,24 @@ const DOM_CLASSES = [
  * Stubs the browser globals the game reads at startup, on a linkedom copy of public/index.html.
  * There is no coop client unless a test adds one; undo with vi.unstubAllGlobals().
  */
-export function stubGameBootEnvironment() {
+export function stubGameBootEnvironment(storage: { localStorage?: Storage; sessionStorage?: Storage } = {}) {
   const { window, document } = parseHTML(entryHtml);
-  installGameShell(document);
-  indexIds(document);
   const frames: FrameRequestCallback[] = [];
   const view = window as unknown as Record<string, unknown>;
   const canvasPrototype = (window as unknown as { HTMLCanvasElement: { prototype: Record<string, unknown> } }).HTMLCanvasElement.prototype;
   canvasPrototype.getContext = function getContext(this: unknown, kind: string) {
     return kind === "2d" ? nullContext2d(this) : null;
   };
+  // A Shop preview stays mounted after Back, but a closed dialog has no painted boxes.
+  canvasPrototype.getClientRects ??= function getClientRects(this: HTMLCanvasElement) {
+    return !this.isConnected || this.closest("[hidden], dialog:not([open])") ? [] : [this.getBoundingClientRect()];
+  };
   const elementPrototype = (window as unknown as { Element: { prototype: Record<string, unknown> } }).Element.prototype;
   elementPrototype.getBoundingClientRect ??= () => ({ x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 });
   installDialogs(window);
   const globals: Record<string, unknown> = {
     window, document, self: window,
-    localStorage: memoryStorage(), sessionStorage: memoryStorage(),
+    localStorage: storage.localStorage ?? memoryStorage(), sessionStorage: storage.sessionStorage ?? memoryStorage(),
     location: new URL("https://wildstatmmo.com/"),
     innerWidth: 390, innerHeight: 844, devicePixelRatio: 2,
     Image: StubImage, Audio: StubAudio,
@@ -115,6 +117,10 @@ export function stubGameBootEnvironment() {
   view.location = globals.location;
   view.localStorage = globals.localStorage;
   view.sessionStorage = globals.sessionStorage;
+  // Layout preferences are read while the shell is built. A fresh page must not see
+  // the preceding scenario's storage, and a reload must see this player's saved choices.
+  installGameShell(document);
+  indexIds(document);
   /** Runs the animation frames requested so far, as the browser's next paint would. */
   function runFrames(count: number, startMs = 1_000) {
     for (let frame = 0; frame < count; frame += 1) {

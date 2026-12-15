@@ -82,16 +82,17 @@ export function renderPlayerHud(
       elements.playerName.replaceChildren();
       appendPlayerNameTags(elements.playerName, identity, isDeveloper);
       elements.playerName.append(nameText);
+      if (guest) elements.playerName.append(Object.assign(document.createElement("span"), {
+        className: "player-hud-guest", textContent: " (guest)",
+      }));
       appendPrestigeBadge(elements.playerName, identity);
       appendPlayerGenderIcon(elements.playerName, gender);
-      // The guest note follows the marks, the way chat orders them, so the
-      // badge stays against the name it belongs to instead of after the note.
-      if (guest) elements.playerName.append(document.createTextNode(" (guest)"));
       elements.playerName.dataset.renderedName = nameKey;
     }
   }
   const powerText = formatCompactNumber(power);
   if (elements.playerPower.dataset.renderedPower !== powerText) {
+    elements.playerPower.classList.toggle("is-long", powerText.length > 6);
     // Power climbs with nearly every kill: change the number, keep the icon.
     let powerValue = elements.playerPower.querySelector<HTMLElement>(":scope > .power-value");
     if (!powerValue || !elements.playerPower.querySelector(":scope > .power-icon")) {
@@ -260,16 +261,18 @@ function renderEquipmentSlot(
   element.classList.toggle("is-cosmetic-inherited", Boolean(inheritedItem));
   element.classList.toggle("is-cosmetic-hidden", cosmeticHidden);
   const tierSlot = destination === "HEAD" || destination === "CHEST" ? destination : destination === "FEET" ? null : "HAND";
-  const level = (tierSlot && slotTier ? slotTier(tierSlot) : item ? upgradeLevel(itemId) : 0);
+  const level = mode === "EQUIPMENT" && tierSlot ? slotTier?.(tierSlot) ?? (item ? upgradeLevel(itemId) : 0) : 0;
+  const levelLabel = level > 0 ? `+${level}` : "";
+  const slotDescription = levelLabel ? `${label}, Lvl ${levelLabel}` : label;
   // A slot holds the item's first copy, so its refine is the first copy's. Cosmetics only change the look.
   const refine = item && mode === "EQUIPMENT" ? refineLevel?.(itemId) ?? 0 : 0;
   element.setAttribute("aria-label", item
-    ? `${label}${tierSlot ? `, Lvl +${level}` : ""}: ${withRefineStars(itemDisplayName(itemId), refine)}. Tap to inspect.`
+    ? `${slotDescription}: ${withRefineStars(itemDisplayName(itemId), refine)}. Tap to inspect.`
     : cosmeticHidden
       ? `${label}: wearing nothing over equipped item. Tap to show equipment.`
       : inheritedItem
         ? `${label}: showing equipped ${itemDisplayName(inheritedItemId)}. Tap to wear nothing over it.`
-        : mode === "COSMETICS" ? `${label}: nothing equipped` : `${label}: empty`);
+        : mode === "COSMETICS" ? `${label}: nothing equipped` : `${slotDescription}: empty. Tap to filter the bag.`);
   element.title = cosmeticHidden ? "Show equipped item" : inheritedItem ? "Wear nothing over equipped item" : "";
   const slotLabel = document.createElement("span");
   slotLabel.className = "equipment-slot-label";
@@ -292,13 +295,11 @@ function renderEquipmentSlot(
   }
   const name = document.createElement("span");
   name.className = "equipment-slot-name";
-  // A filled equipment slot reads as its upgrade level rather than the item's
-  // name: the name is on the artwork, and the level is the thing this panel is
-  // for. Cosmetic slots have no level, so they keep saying what is in them.
+  // Slot upgrades survive unequipping. The plus sign already marks an empty slot.
   const equipped = item && mode === "EQUIPMENT";
-  name.textContent = tierSlot
-    ? `Lvl: +${level}`
-    : item?.name ?? (cosmeticHidden ? "NOTHING" : inheritedItem ? "GEAR VISIBLE" : mode === "COSMETICS" ? "NOTHING" : "EMPTY");
+  name.textContent = mode === "COSMETICS"
+    ? cosmeticHidden ? "Hidden" : inheritedItem ? "Gear" : item?.name ?? ""
+    : levelLabel;
   element.replaceChildren(slotLabel, art, name);
   setTileGrade(element, item ? itemId : undefined);
   element.classList.toggle("is-filled", Boolean(equipped));

@@ -1,4 +1,4 @@
-import { SOUL_STAT_DETAILS, soulEnemyId, type SoulStatId } from "../../../shared/soul-dimension";
+import { SOUL_STAT_DETAILS, soulAdjustedGain, soulEnemyId, type SoulStatId, type SoulStats } from "../../../shared/soul-dimension";
 import { addAttackSpeedRating, attackCapInterval, attackIntervalWithGear, cleanRating, type AttackCapArg } from "../../../shared/stat-rating";
 import { compareAutoFarmTargets, farmGroupMatches, type AutoFarmGroup, type AutoFarmPriority } from './auto-farm/auto-farm-priority';
 import { isMeleeWeapon, weaponAttackRange, segmentCircleHit, segmentEllipseHit } from "../weapon-combat";
@@ -196,6 +196,7 @@ export function createPlayerCombatController(options: {
   /** The Soul Dimension: the soul stat an enemy pays (its kill pays no run stats), and what to do with one. */
   soulStatOf?: (enemy: EnemyState) => SoulStatId | null;
   onSoulKill?: (stat: SoulStatId) => void;
+  soulInPlay?: () => SoulStats;
   /** What each soul kill pays now, the Soul Level's doubling: 1 at level 1. */
   soulRewardMultiplier?: () => number;
   onCombat?: () => void;
@@ -601,6 +602,11 @@ export function createPlayerCombatController(options: {
   function applyReward(reward: RuntimeReward, x: number, y: number) {
     // Bounty cards add to the stat gain of their reward's type, as the server pays it.
     const enhanced = { ...reward, amount: reward.amount * researchRewardMultiplier() * cardStatGainFactor(wornCards(), reward.type) };
+    if (enhanced.type !== "speed" && enhanced.type !== "crit") {
+      const stat = enhanced.type === "health" ? "maxHp" : enhanced.type;
+      const points = options.soulInPlay?.()[stat] ?? 0;
+      if (points) enhanced.amount = soulAdjustedGain(stat, stat === "maxHp" ? player.baseMaxHp : player[stat], points, enhanced.amount);
+    }
     switch (enhanced.type) {
       case "damage": player.damage += enhanced.amount; break;
       case "health": addPlayerBaseMaxHealth(player, enhanced.amount, options.healthMultiplierBonus()); break;
@@ -617,13 +623,20 @@ export function createPlayerCombatController(options: {
     saveProgress();
   }
 
-  /**
-   * A soul enemy's reward: flat (no research or prestige multiplier, only the Soul Level's), straight
-   * onto the player like a run stat so the fight feels it now; the server's
-   * soul row is what keeps it.
-   */
+  /** Credit the permanent ledger first. Only the increase in its active bonus affects this run. */
   function applySoulReward(stat: SoulStatId, x: number, y: number) {
-    const amount = SOUL_STAT_DETAILS[stat].reward * Math.max(1, options.soulRewardMultiplier?.() ?? 1);
+    let amount = SOUL_STAT_DETAILS[stat].reward * Math.max(1, options.soulRewardMultiplier?.() ?? 1);
+    const before = options.soulInPlay?.();
+    options.onSoulKill?.(stat);
+    const after = options.soulInPlay?.();
+    if (before && after) {
+      if (stat === "attackSpeed" || stat === "critDamage") {
+        if (after[stat] === before[stat]) amount = 0;
+      } else {
+        const field = stat === "health" ? "maxHp" : stat;
+        amount = soulAdjustedGain(field, field === "maxHp" ? player.baseMaxHp : player[field], before[field], 0, after[field]);
+      }
+    }
     switch (stat) {
       case "damage": player.damage += amount; break;
       case "health": addPlayerBaseMaxHealth(player, amount, options.healthMultiplierBonus()); break;
@@ -634,7 +647,6 @@ export function createPlayerCombatController(options: {
       case "attackSpeed": player.attackRate = Math.min(player.attackRate, Math.max(attackCapInterval(attackCap()), 1 / (1 / player.attackRate + amount))); break;
       case "critDamage": break;
     }
-    options.onSoulKill?.(stat);
     spawnBurst(x, y, SOUL_STAT_DETAILS[stat].color, 16, 110);
   }
 

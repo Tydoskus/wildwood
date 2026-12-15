@@ -15,7 +15,7 @@ export const CHAT_CLOSED_EVENT = "wildwood:chat-closed";
 export function townTeleportLook(mapId: string, gathering = false) {
   const inTown = mapId === "town";
   return inTown && !gathering
-    ? { label: "Fight", ariaLabel: "Return to enemy map", icon: "assets/wildstat/icons/Icon_AutoFarm.svg" }
+    ? { label: "Fight", ariaLabel: "Return to enemy map", icon: "assets/wildstat/icons/Icon_Fight.svg" }
     : { label: "Town", ariaLabel: inTown ? "Teleport to the Town square" : "Teleport to Town", icon: "assets/wildstat/icons/Icon_Home.svg" };
 }
 

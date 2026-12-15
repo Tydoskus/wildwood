@@ -1,3 +1,4 @@
+import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
 import { MAP_DISPLAY_NAMES, numberedMapName } from "../../shared/rules";
 import { isProceduralMap, proceduralMapNumber } from "../../shared/procedural-maps";
 import type { OfflineActivity, OfflineProgressSummary } from "../coop/services/offline-progress-watch";
@@ -58,6 +59,7 @@ export function createOfflineProgressSummary(dependencies: {
   pending: () => OfflineProgressSummary | null | undefined;
   /** False while the world is not yet somewhere the player can act. */
   readyToShow: () => boolean;
+  endless?: () => { completed: number; unlocked: boolean };
 }) {
   // Built from the same pieces every other game window uses — the overlay, the
   // .modal frame, .window-title, the stat rows the Dragon notice reports gains
@@ -191,7 +193,14 @@ export function createOfflineProgressSummary(dependencies: {
     const enabled = buttons.filter(button => !button.disabled);
     for (const button of enabled) button.disabled = true;
     try {
+      const collecting = shownSummary;
       await dependencies.acknowledge(activity);
+      const current = dependencies.pending();
+      if (current && collecting && summaryKey(current) !== summaryKey(collecting)) {
+        show(current);
+        note.textContent = "Fight rewards changed. Review your new offer.";
+        return;
+      }
       dismissedKey = null;
       reminder.hidden = true;
       hide();
@@ -222,7 +231,13 @@ export function createOfflineProgressSummary(dependencies: {
         oreRows(fish.fishOres, "Fishing XP", fish.experienceGain), fish.catches > 0));
     }
     choices.replaceChildren(...items);
-    note.textContent = "Gathering goes at half speed while you are away.";
+    const endless = dependencies.endless?.();
+    const farm = proceduralMapNumber(summary.mapId);
+    const step = !endless?.completed || !summary.mapId || summary.blocked ? ""
+      : farm ? (farm < endless.completed ? `Cleared ${endless.completed} · Farming ${farm}.` : "")
+      : endless.unlocked ? "No Endless stage was safe to farm."
+        : `Defeat ${CAMPAIGN_MAPS[CAMPAIGN_MAPS.length - 1].bossName} to reopen Endless.`;
+    note.textContent = [step, "Gathering runs at half speed."].filter(Boolean).join(" ");
   }
 
   function show(summary: OfflineProgressSummary) {

@@ -70,8 +70,11 @@ export function installDesktopHotkeys(doc: Document = document) {
     const back = topBackButton(doc);
     const own = opened.get(hotkey.action);
     if (back && back === own) { back.click(); opened.delete(hotkey.action); return true; }
-    const button = doc.querySelector<HTMLElement>(hotkey.selector);
-    if (!clickable(button)) return false;
+    const button = doc.querySelector<HTMLButtonElement>(hotkey.selector);
+    if (!button || button.hidden || button.disabled) return false;
+    // The same action remains available through Menu when its grid is folded.
+    const target = button.closest("#compactMenu[hidden]") ? doc.getElementById("compactMenuButton") : button;
+    if (!clickable(target)) return false;
     button.click();
     opened.delete(hotkey.action);
     // The window draws on the next frame; remember its Back then.

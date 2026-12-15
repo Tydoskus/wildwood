@@ -160,7 +160,8 @@ describe("Tools at the Smith", () => {
     const materials = Object.keys(top.materials) as OreId[];
     // The Smith's window opens as she walks up to him; the Tools view lists the tools.
     expect(await walkUpToTheSmith(ann.tab)).toBe(true);
-    await press(ann.tab, ann.tab.document.querySelector<HTMLButtonElement>('[data-view="tools"]'));
+    await press(ann.tab, ann.tab.document.querySelector<HTMLButtonElement>('button[data-view="upgrade"]'));
+    ann.tab.tap("smithTools");
     // The gold is spent elsewhere before her tap lands (this window has not heard): refused, nothing taken.
     world.setup(ctx => takeGold(ctx, ann.player.identity, top.gold));
     await press(ann.tab, pickaxeButton(ann.tab));
@@ -168,11 +169,13 @@ describe("Tools at the Smith", () => {
     expect(materials.map(id => held.ore(id))).toEqual(materials.map(id => top.materials[id]));
     // The gold comes back; she steps away from the Smith and back, and his window opens again.
     held.give({}, top.gold);
-    await press(ann.tab, ann.tab.element("smithTitle").closest("dialog")!.querySelector<HTMLButtonElement>(".window-back-button"));
+    ann.tab.tap("smithBack"); // Return to slots.
+    ann.tab.tap("smithBack");
     expect(ann.tab.shown("smithTitle")).toBe(false);
     await ann.tab.hold("KeyA", 600);
     expect(await walkUpToTheSmith(ann.tab)).toBe(true);
-    await press(ann.tab, ann.tab.document.querySelector<HTMLButtonElement>('[data-view="tools"]'));
+    await press(ann.tab, ann.tab.document.querySelector<HTMLButtonElement>('button[data-view="upgrade"]'));
+    ann.tab.tap("smithTools");
     await press(ann.tab, pickaxeButton(ann.tab));
     expect(held.tool("pickaxe")).toBe(10);
     expect([held.gold(), ...materials.map(id => held.ore(id))]).toEqual([0n, ...materials.map(() => 0)]);
@@ -302,25 +305,30 @@ describe("The Quest Board and Research in Town", () => {
   const tracker = (tab: GameTab) => tab.document.querySelector<HTMLElement>(".quest-tracker");
   const tracking = (tab: GameTab) => Boolean(tracker(tab) && !tracker(tab)!.hidden);
 
-  it("quests stay off the HUD until the board is first opened, then show on every device", async () => {
+  it("unlocks quests on arrival in Town without opening the board and keeps them on another device", async () => {
     const world = gameWorld();
     const square = { x: TOWN_ARRIVAL.x, y: TOWN_ARRIVAL.y };
-    // Kills already drew her week's quests.
-    const ann = await gatherer(world, "Ann", { at: square, before: player => player.call("refreshDailyQuests", {}) });
+    const forest = { mapId: TUTORIAL_FOREST_MAP_ID, x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y };
+    // Kills can already have drawn the week before Ann discovers Town.
+    const ann = await gatherer(world, "Ann", { at: square, before: player => {
+      player.patch("player", forest);
+      player.call("refreshDailyQuests", {});
+    } });
     await ann.tab.play(3_000);
     expect(ann.tab.coop.weeklyQuests()?.quests.length).toBeGreaterThan(0);
     expect(tracking(ann.tab)).toBe(false);
+    ann.tab.tap("townBtn");
+    expect(await ann.tab.until(() => tracking(ann.tab), 10_000)).toBe(true);
+    expect(ann.tab.document.querySelector(".quest-sheet[open]")).toBeNull();
     await ann.tab.close();
-    // Where she stands when her next page opens. Standing at the board opens it; from then on the HUD tracks quests.
-    const standAt = (spot: { x: number; y: number }) => world.player("Ann").patch("playerLastLocation", { mapId: "town", ...spot });
-    standAt(standingAt(clearSpotNear({ x: TOWN_QUEST_BOARD_POSITION.x, y: TOWN_QUEST_BOARD_POSITION.y + 10 }, 30)));
-    const atBoard = await playAs(world, "Ann");
-    expect(await atBoard.until(() => tracking(atBoard), 5_000)).toBe(true);
-    await atBoard.close();
-    // Another device, back on the square: still on.
-    standAt(square);
+    world.player("Ann").patch("playerLastLocation", forest);
     const phone = await playAs(world, "Ann");
     expect(await phone.until(() => tracking(phone), 5_000)).toBe(true);
+    await phone.close();
+    // The board remains usable after the automatic unlock.
+    world.player("Ann").patch("playerLastLocation", { mapId: "town", ...standingAt(clearSpotNear({ x: TOWN_QUEST_BOARD_POSITION.x, y: TOWN_QUEST_BOARD_POSITION.y + 10 }, 30)) });
+    const atBoard = await playAs(world, "Ann");
+    expect(await atBoard.until(() => !!atBoard.document.querySelector<HTMLDialogElement>(".quest-sheet")?.open, 5_000)).toBe(true);
   });
 
   it("tapping Research Ready away from the Town lands inside the Research building, and Fight goes back", async () => {

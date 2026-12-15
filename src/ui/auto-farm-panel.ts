@@ -83,6 +83,7 @@ export function createAutoFarmPanel(options: {
   sheet.hidden = true;
   sheet.setAttribute('aria-labelledby', 'autoFarmTitle');
   sheet.innerHTML = `<header class="farm-header"><button type="button" class="farm-toggle farm-card-handle" aria-expanded="false" aria-controls="autoFarmContent"><span id="autoFarmTitle" class="visually-hidden">Auto Farm</span><span class="farm-badge"></span><span class="farm-card-caret" aria-hidden="true">▸</span></button>`
+    + `<button type="button" class="farm-stop-shortcut" hidden>Stop</button>`
     + `<button type="button" class="farm-help-toggle" aria-expanded="false" aria-controls="autoFarmHelp" aria-label="How Auto Farm Works" title="How Auto Farm Works">?</button></header>`
     + `<div id="autoFarmContent" class="farm-card-content" hidden>`
     + `<div id="autoFarmHelp" class="farm-help" hidden><dl class="farm-help-list"></dl></div>`
@@ -400,7 +401,9 @@ export function createAutoFarmPanel(options: {
   }
 
   /** The card's whole label, collapsed or open: "Autofarm: On" or "Autofarm: Off", in the hills "Auto Mine: On". */
-  const badgeText = () => `${gather()?.name ?? 'Autofarm'}: ${farming() ? 'On' : 'Off'}`;
+  const shortcut = sheet.querySelector<HTMLButtonElement>('.farm-stop-shortcut')!;
+  const compactHud = () => sheet.ownerDocument.documentElement.classList.contains('compact-hud');
+  const badgeText = () => compactHud() && content.hidden ? (gather()?.name.replace(/^Auto /, '') ?? 'Farm') : `${gather()?.name ?? 'Autofarm'}: ${farming() ? 'On' : 'Off'}`;
 
   function refresh() {
     options.farm.refresh();
@@ -427,6 +430,7 @@ export function createAutoFarmPanel(options: {
       ? `Open Auto Farm. ${state.active ? `Farming ${state.selectedLabel}. ` : ''}Drag or use arrow keys to move; Home to reset position.`
       : 'Close Auto Farm');
     if (!mining()) setAttr(toggle, 'title', `${state.active ? `${state.selectedLabel} · ${state.status} · ` : ''}Click to ${content.hidden ? 'open' : 'close'} · Drag to move · F to ${state.active ? 'stop' : 'start'}`);
+    setHidden(shortcut, !compactHud() || !content.hidden || !farming());
     const text = badgeText();
     setText(badge, text);
     setHidden(badge, !text);
@@ -439,6 +443,8 @@ export function createAutoFarmPanel(options: {
   } });
   /** Stops whichever is running here: Auto Mine or Auto Chop in their areas, Auto Farm elsewhere. */
   const stopRunning = () => { const here = gather(); if (here) here.run.stop(); else options.farm.stop(); };
+  shortcut.addEventListener('click', () => { if (farming()) stopRunning(); refresh(); });
+  window.addEventListener('wildstat:hud-layout', refresh);
   backButton.addEventListener('click', () => {
     if (help.hidden && farming()) { stopRunning(); close(); return; }
     back();

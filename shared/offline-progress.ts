@@ -3,7 +3,7 @@ import { damageAfterArmor } from "./combat";
 import { campaignPopulation } from "./campaign-combat";
 import { ENEMY_TYPES } from "./enemy-definitions";
 import type { MapBalanceSnapshot } from "./map-balance-types";
-import { endlessSiteLane, generateMap, generatedEnemyStats, isProceduralMap, proceduralMapId } from "./procedural-maps";
+import { endlessSiteLane, generateMap, generatedEnemyStats, isProceduralMap, proceduralMapId, proceduralMapNumber } from "./procedural-maps";
 import { MAP_IDS, REGULAR_ENEMY_RESPAWN_SECONDS } from "./rules";
 import { campaignMapUnlocked, type CampaignAccess } from "./equipment-access";
 import { critPowerFactor, type PlayerPowerStats } from "./player-power";
@@ -41,18 +41,6 @@ export const OFFLINE_INCOMING_PRESSURE = .25;
  * is what survivability is judged against.
  */
 export const OFFLINE_DEFAULT_ATTACKS_PER_SECOND = 1;
-/**
- * How many Endless rungs the fallback will walk.
- *
- * This runs inside world entry, and each generated rung costs a map
- * generation, so an account sitting on Endless 300 must not turn a login into
- * three hundred of them. Nobody unlocks more than a few rungs past what they
- * can hold, so eight rungs covers every honest account. Campaign maps cost no
- * generation, so every unlocked one is searched below them: a build that
- * cannot hold its top maps lands on the highest one it can, not on map 1.
- */
-export const OFFLINE_MAP_SEARCH_LIMIT = 8;
-
 export type OfflineEnemy = {
   /** The species key for campaign maps, or the reward lane for endless ones. */
   enemy: string;
@@ -190,58 +178,90 @@ export function simulateOfflineFarming(
   return { mapId, survivable, secondsToDie, killsPerSecond, kills, rewards };
 }
 
-/**
- * The maps an account may farm unattended, hardest first. Only ground already
- * earned is listed, so a fallback can never reach past the campaign rung the
- * player actually unlocked.
- */
+/** Endless is a continuous range. Keep its upper bound, even for accounts thousands of stages ahead. */
+export type OfflineLadder = { highestEndless: number; campaign: string[] };
+
 export function offlineFarmableMaps(
   progress: CampaignAccess,
   endless: { completed: number; unlocked: boolean },
-  limit = OFFLINE_MAP_SEARCH_LIMIT,
-): string[] {
-  const campaign = MAP_IDS.filter((_mapId, index) => campaignMapUnlocked(index, progress));
-  const ladder = [...campaign];
-  if (endless.unlocked) {
-    const highest = Math.max(0, Math.floor(endless.completed)) + 1;
-    // Only the rungs the search can actually reach are worth building.
-    for (let number = Math.max(1, highest - limit + 1); number <= highest; number += 1) ladder.push(proceduralMapId(number));
-  }
-  const candidates = ladder.reverse();
-  // The first campaign map is the floor: always reachable, always survivable
-  // for anyone who has left it, so the search can never come back empty-handed.
-  return candidates.includes(MAP_IDS[0]) ? candidates : [...candidates, MAP_IDS[0]];
+): OfflineLadder {
+  const campaign = MAP_IDS.filter((_mapId, index) => campaignMapUnlocked(index, progress)).reverse();
+  if (!campaign.includes(MAP_IDS[0])) campaign.push(MAP_IDS[0]);
+  const completed = Number.isSafeInteger(endless.completed) ? Math.max(0, endless.completed) : 0;
+  return { campaign, highestEndless: endless.unlocked ? Math.min(Number.MAX_SAFE_INTEGER, completed + 1) : 0 };
 }
 
+type OfflineSearchOptions = {
+  balanceFor?: (mapId: string) => MapBalanceSnapshot | undefined;
+  respawnSeconds?: number;
+  respawnSecondsFor?: (mapId: string, balance: MapBalanceSnapshot | undefined) => number;
+  /** The current visit can be on a different balance revision. */
+  pinnedMapId?: string;
+  /** The last viable absolute stage, before any change in campaign length. A hint only. */
+  lastFarmStage?: number;
+};
+
 /**
- * Farm the hardest map the player can actually survive for the whole window.
- *
- * Stepping down is the point: an account that out-levelled a map still earns
- * there, and one that unlocked ground it cannot hold earns on the ground it
- * can. The search walks the ladder in order rather than jumping, because a
- * single rung down is usually the honest answer.
+ * Every generated stage has the same lane populations and respawn settings. Health and hits
+ * increase together until capped. For a fixed build and duration, a failure rules out every
+ * harder stage on this revision. Exclude the one pinned visit from that inference.
  */
+function bestEndlessFarm(high: number, probe: (id: string) => OfflineFarmOutcome, options: OfflineSearchOptions) {
+  const pinned = proceduralMapNumber(options.pinnedMapId ?? "") ?? 0;
+  const pays = (n: number) => probe(proceduralMapId(n)).kills > 0;
+  if (pays(high)) return high;
+  // Search the ordinary stages by rank, skipping a pin even when it is the highest stage.
+  const skip = pinned > 0 && pinned <= high;
+  const stage = (rank: number) => skip && rank >= pinned ? rank + 1 : rank;
+  const top = high - Number(skip);
+  if (!top) return 0;
+  let good = 0, bad = top + 1;
+  const test = (rank: number) => {
+    if (pays(stage(rank))) good = rank;
+    else bad = rank;
+  };
+  test(top);
+  const hint = (options.lastFarmStage ?? 0) - MAP_IDS.length;
+  if (!good && hint > 0 && hint < high && hint !== pinned) {
+    const rank = skip && hint > pinned ? hint - 1 : hint;
+    if (Number.isSafeInteger(rank) && rank < bad) test(rank);
+  }
+  // Nearby misses are common. Double the distance until a lower bound is found.
+  for (let gap = 1; !good && bad > 1; gap *= 2) test(Math.max(1, bad - gap));
+  while (bad - good > 1) test(good + Math.floor((bad - good) / 2));
+  const best = good ? stage(good) : 0;
+  return skip && pinned > best && pays(pinned) ? pinned : best;
+}
+
+/** Explicit lists (including campaign maps) have no monotonicity requirement. */
 export function resolveOfflineFarming(
-  orderedMapIds: readonly string[],
+  ladder: OfflineLadder | readonly string[],
   stats: PlayerPowerStats,
   windowSeconds: number,
-  options: {
-    balanceFor?: (mapId: string) => MapBalanceSnapshot | undefined;
-    respawnSeconds?: number;
-    respawnSecondsFor?: (mapId: string, balance: MapBalanceSnapshot | undefined) => number;
-  } = {},
+  options: OfflineSearchOptions = {},
 ): OfflineFarmOutcome | null {
-  let best: OfflineFarmOutcome | null = null;
-  for (const mapId of orderedMapIds) {
+  const tried = new Map<string, OfflineFarmOutcome>();
+  let first: OfflineFarmOutcome | null = null;
+  function probe(mapId: string) {
+    const cached = tried.get(mapId);
+    if (cached) return cached;
     const balance = options.balanceFor?.(mapId);
     const outcome = simulateOfflineFarming(mapId, stats, windowSeconds, {
       balance,
       respawnSeconds: options.respawnSecondsFor?.(mapId, balance) ?? options.respawnSeconds,
     });
-    if (outcome.survivable && outcome.kills > 0) return outcome;
-    // Remember how far they got, so a player who survives nowhere still learns
-    // which map turned them back instead of seeing an empty summary.
-    if (!best) best = outcome;
+    tried.set(mapId, outcome);
+    first ??= outcome;
+    return outcome;
   }
-  return best;
+  if ("highestEndless" in ladder && ladder.highestEndless > 0) {
+    const best = bestEndlessFarm(ladder.highestEndless, probe, options);
+    if (best) return probe(proceduralMapId(best));
+  }
+  for (const mapId of "campaign" in ladder ? ladder.campaign : ladder) {
+    const outcome = probe(mapId);
+    if (outcome.kills > 0) return outcome;
+  }
+  // A blocked report should name the highest map the player attempted.
+  return first;
 }

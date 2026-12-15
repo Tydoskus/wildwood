@@ -69,7 +69,7 @@ it('opens without blocking the toolbar and closes when another toolbar window is
   const { document, window } = parseHTML('<html><body><div class="settings-wrap"><button id="shop">Shop</button><button id="inventory">Inventory</button></div></body></html>');
   vi.stubGlobal('window', window); vi.stubGlobal('document', document);
   const setOpen = vi.fn();
-  const controller = createGemShopController({ button: document.querySelector<HTMLButtonElement>('#shop')!, setOpen });
+  const controller = createGemShopController({ button: document.querySelector<HTMLButtonElement>('#shop')!, setOpen, supporterNames: () => ['Ann', 'Sky'] });
   const dialog = document.querySelector('dialog')!;
   const show = vi.fn(() => { dialog.open = true; });
   const showModal = vi.fn();
@@ -77,6 +77,7 @@ it('opens without blocking the toolbar and closes when another toolbar window is
   controller.open();
   expect(show).toHaveBeenCalledOnce();
   expect(showModal).not.toHaveBeenCalled();
+  expect(dialog.querySelector('.shop-supporter-credits')?.textContent).toContain('Ann, Sky');
   expect(document.getElementById('shop')!.getAttribute('aria-expanded')).toBe('true');
   document.getElementById('inventory')!.dispatchEvent(new window.Event('click', { bubbles: true }));
   expect(controller.isOpen()).toBe(false);

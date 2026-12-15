@@ -449,6 +449,15 @@ describe("the bag and the profile", () => {
     const entry = (itemId: string) => bagItems(tab).find(item => item.itemId === itemId && item.copyId === 0n)?.node;
     const firstAction = () => tab.element("itemInspectionPanel").querySelector<HTMLButtonElement>("[class*=action] button")!;
 
+    // An empty slot is a shortcut to matching items. Filtering never equips one.
+    expect(wornItems(tab).head).toBe("");
+    tab.tap("equippedHeadSlot");
+    const filters = tab.element("inventoryPanel").querySelector(".inventory-filters")!;
+    expect(filters.querySelector('[aria-pressed="true"]')?.textContent).toBe("Helmets");
+    expect(bagItems(tab).map(item => item.itemId)).toEqual(["crude_light_helmet"]);
+    expect(wornItems(tab).head).toBe("");
+    press(tab, filters.querySelector("button"));
+
     // From the bag to the hand and the head: the profile and the server agree, the old bow back in the bag.
     press(tab, entry("rare_bow"));
     press(tab, firstAction());
@@ -727,11 +736,12 @@ describe("slot upgrades", () => {
     const tab = await playAs(world, "Ann");
     const session = tab.network.players.get("Ann")!;
     await playUntil(tab, () => tab.shown("slotUpgradesQueueOne"), "the bench opens");
-    const pick = async (queue: string, slotIndex: number) => {
+    const pick = async (queue: string, slot: "HAND" | "HEAD") => {
       tab.tap(queue);
-      await playUntil(tab, () => tab.shown("slotUpgradesPickerItems"), "the slot picker opens");
-      // Picking the slot starts its upgrade; there is no second button to press.
-      press(tab, tab.element("slotUpgradesPickerItems").querySelectorAll("button")[slotIndex]);
+      press(tab, tab.element("slotUpgradesPanel").querySelector(`button[data-slot="${slot}"]`));
+      expect(world.db.activeItemUpgradeSlotTwo.identity.find(ann.identity)).toBeFalsy();
+      if (slot === "HAND") expect(world.db.activeItemUpgrade.identity.find(ann.identity)).toBeFalsy();
+      tab.tap("slotUpgradesAction");
     };
     const buyQueue = async (queue: string) => {
       const cost = shownNumber(tab.element(queue).textContent), gems = gemsOf(world, ann);
@@ -743,20 +753,20 @@ describe("slot upgrades", () => {
     };
 
     // Queue one: the weapon slot.
-    await pick("slotUpgradesQueueOne", 0);
+    await pick("slotUpgradesQueueOne", "HAND");
     await playUntil(tab, () => world.db.activeItemUpgrade.identity.find(ann.identity)?.itemId === "HAND", "the weapon slot upgrade runs");
     // Queues two and three are bought at the price on them, then run beside it.
     await buyQueue("slotUpgradesQueueTwo");
     await playUntil(tab, () => tab.shown("slotUpgradesQueueThree"), "a third queue is offered");
     await buyQueue("slotUpgradesQueueThree");
-    // The busy weapon slot is not offered again: the first slot listed now is another.
-    await pick("slotUpgradesQueueTwo", 0);
+    // The weapon slot stays in queue one while the helmet starts in queue two.
+    await pick("slotUpgradesQueueTwo", "HEAD");
     await playUntil(tab, () => Boolean(world.db.activeItemUpgradeSlotTwo.identity.find(ann.identity)), "a second slot upgrade runs");
     const second = world.db.activeItemUpgradeSlotTwo.identity.find(ann.identity)!.itemId;
     expect(second).not.toBe("HAND");
 
     // The weapon slot's time passes: it finishes on the server and the inventory button is flagged.
-    tab.tap("slotUpgradesBack");
+    tab.tap("smithBack");
     const flagBefore = visible(tab, tab.element("inventoryBtn").querySelector("span[aria-hidden=true]"));
     expect(flagBefore).toBe(false);
     const job = world.db.activeItemUpgrade.identity.find(ann.identity)!;

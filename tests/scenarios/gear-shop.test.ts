@@ -118,7 +118,12 @@ describe("the gear sellers and the Smith", () => {
     const tab = await playAs(world, "Ann");
     await playUntil(tab, () => Boolean(smithWindow(tab)), "the Smith opens");
     press(tab, smithWindow(tab)!.querySelector("button[data-view=craft]"));
-    const craftRow = (itemId: string) => pick(tab, smithWindow(tab), "craft", itemId);
+    const craftRow = () => smithWindow(tab)!.querySelector<HTMLElement>("[data-view=craft] [aria-live=polite]");
+    const chooseRecipe = (kind: string, grade: string) => {
+      press(tab, smithWindow(tab)!.querySelector(`button[data-kind="${kind}"]`));
+      press(tab, smithWindow(tab)!.querySelector(`button[data-grade="${grade}"]`));
+    };
+    chooseRecipe("bow", "crude");
     /** What a row says it takes: material id to the count needed. */
     const needs = (row: Element | null) => Object.fromEntries([...(row?.querySelectorAll<HTMLElement>("[data-material]") ?? [])]
       .map(item => [item.dataset.material!, Number(/\/\s*([\d,]+)/.exec(item.textContent ?? "")![1].replace(/,/g, ""))]));
@@ -126,9 +131,9 @@ describe("the gear sellers and the Smith", () => {
     const copies = () => [...world.db.playerEquipmentCopy.identity.filter(ann.identity)].filter(copy => copy.itemId === "crude_bow");
 
     // Craft: the shown materials leave the bag and the bow arrives at ★2, not worn.
-    const bow = needs(craftRow("crude_bow"));
+    const bow = needs(craftRow());
     expect(Object.keys(bow).length).toBeGreaterThan(0);
-    press(tab, action(craftRow("crude_bow")));
+    press(tab, action(craftRow()));
     await playUntil(tab, () => serverBag(ann).includes("crude_bow"), "the bow is crafted");
     for (const [oreId, count] of Object.entries(bow)) expect(oresOf(world, ann, oreId as OreId)).toBe(60 - count);
     expect(refineOf(world, ann, "crude_bow")).toBe(CRAFTED_REFINE);
@@ -138,16 +143,21 @@ describe("the gear sellers and the Smith", () => {
     expect(world.db.playerCraftLevel.key.find(`${ann.hex}:fletching`)?.level).toBeGreaterThan(1);
 
     // The same bow again: a second bow of its own, at ★2, beside the first in the bag.
-    await playUntil(tab, () => Boolean(craftRow("common_bow")), "the line offers the next grade");
-    press(tab, craftRow("common_bow")!.querySelector("[role=group] button"));
-    press(tab, action(craftRow("crude_bow")));
+    await playUntil(tab, () => action(craftRow())?.disabled === false, "the repeat craft is ready");
+    chooseRecipe("dagger", "divine");
+    expect(action(craftRow())?.disabled).toBe(true);
+    press(tab, smithWindow(tab)!.querySelector("button[data-kind=bow]"));
+    expect(needs(craftRow())).toEqual(bow);
+    press(tab, action(craftRow()));
     await playUntil(tab, () => copies().length === 1, "a second bow is crafted");
     expect(refineOf(world, ann, "crude_bow", copies()[0].id)).toBe(CRAFTED_REFINE);
     await playUntil(tab, () => bagItems(tab).filter(item => item.itemId === "crude_bow").length === 2, "the bag shows both bows");
 
     // Reforge lists each bow; the second one is rerolled for the same materials and experience, and the first keeps its refine.
     world.setup(ctx => setRefineLevel(ctx, ann.identity, "crude_bow", 0n, 5));
-    press(tab, smithWindow(tab)!.querySelector("button[data-view=reforge]"));
+    await playUntil(tab, () => tab.shown("smithRefineCraft"), "the second bow is identified");
+    tab.tap("smithRefineCraft");
+    tab.tap("smithReforge");
     const reforgeRow = (copyId: bigint) => pick(tab, smithWindow(tab), "reforge", "crude_bow", copyId);
     await playUntil(tab, () => Boolean(reforgeRow(0n) && reforgeRow(copies()[0].id)), "Reforge lists both bows");
     const second = copies()[0], ores = oresOf(world, ann, "pine_log");
@@ -160,7 +170,9 @@ describe("the gear sellers and the Smith", () => {
 
     // Short of one material: the row waits, and the server takes nothing, not even what there is.
     press(tab, smithWindow(tab)!.querySelector("button[data-view=craft]"));
-    const staff = craftRow("crude_staff");
+    await playUntil(tab, () => smithWindow(tab)!.querySelector<HTMLButtonElement>("button[data-kind=staff]")?.disabled === false, "the reforge is settled");
+    chooseRecipe("staff", "crude");
+    const staff = craftRow();
     expect(Object.keys(needs(staff))).toContain("arcane_crystal");
     expect(action(staff)?.disabled).toBe(true);
     const pine = oresOf(world, ann, "pine_log");
@@ -231,6 +243,7 @@ describe("the gear sellers and the Smith", () => {
     const tab = await playAs(world, "Ann", { client: network });
     await playUntil(tab, () => Boolean(smithWindow(tab)), "the Smith opens");
     press(tab, smithWindow(tab)!.querySelector("button[data-view=refine]"));
+    pick(tab, smithWindow(tab), "refine", "crude_bow", 0n);
     const focus = () => smithWindow(tab)!.querySelector<HTMLElement>("[data-view=refine] [aria-live=polite]")!;
     // The manual Refine leads the action row; Auto Refine sits beside it.
     const refineButton = () => focus().querySelector<HTMLButtonElement>(".smith-refine-actions button")!;
@@ -264,12 +277,30 @@ describe("the gear sellers and the Smith", () => {
     expect(oresOf(world, ann, "copper_ore")).toBe(held);
 
     // The star shows on the worn slot and in the item window.
-    press(tab, smithWindow(tab)!.querySelector("footer button"));
+    tab.tap("smithBack");
     tab.tap("inventoryBtn");
     expect(tab.element("equippedRightHandSlot").textContent).toContain(refineStars(safe));
     tab.tap("equippedRightHandSlot");
     expect(tab.shown("itemInspectionTitle")).toBe(true);
     expect(tab.element("itemInspectionContent").textContent).toContain(refineStars(safe));
+
+    // Use the worn copy's shortcut. No further ore is spent by selecting it.
+    const fromBag = (action: string) => [...tab.element("itemInspectionPanel").querySelectorAll("button")]
+      .find(button => button.textContent?.trim().toLowerCase() === action);
+    press(tab, fromBag("refine"));
+    expect(tab.shown("itemInspectionTitle")).toBe(false);
+    expect(tab.shown("inventoryPanel")).toBe(false);
+    expect(tab.shown("smithTitle")).toBe(true);
+    expect(parseFloat(shownChance())).toBeCloseTo(expected, 1);
+    expect(oresOf(world, ann, "copper_ore")).toBe(held);
+    tab.tap("smithBack");
+    tab.tap("inventoryBtn");
+    tab.tap("equippedRightHandSlot");
+    press(tab, fromBag("upgrade"));
+    expect(tab.shown("slotUpgradesAction")).toBe(true);
+    expect(world.db.activeItemUpgrade.identity.find(ann.identity)).toBeFalsy();
+    tab.tap("slotUpgradesAction");
+    await playUntil(tab, () => world.db.activeItemUpgrade.identity.find(ann.identity)?.itemId === "HAND", "the Smith upgrades the weapon slot");
   }, 60_000);
 
   it("GEAR-08 the HUD points at gear in Town while the gold buys an upgrade, and not once it is all bought", async () => {

@@ -39,11 +39,13 @@ export function installDpsBreakdown(options: {
   let enabled = read(ENABLED_KEY), collapsed = read(COLLAPSED_KEY), shownSources = "";
   let integrated = read("wildstat-stat-tracker-dps-switch");
 
+  const compactHud = () => document.documentElement.classList.contains("compact-hud");
+  if (compactHud()) collapsed = true;
   function renderCollapsed() {
     panel.classList.toggle("is-collapsed", collapsed);
     handle.setAttribute("aria-expanded", String(!collapsed));
     handle.setAttribute("aria-label", `${collapsed ? "Expand" : "Collapse"} DPS breakdown. Double-click or double-tap to lock or unlock position.`);
-    handle.textContent = `DPS Breakdown ${collapsed ? "▸" : "▾"}`;
+    handle.textContent = compactHud() && collapsed ? "DPS" : `DPS Breakdown ${collapsed ? "▸" : "▾"}`;
     movable.place();
   }
   function refresh() {
@@ -89,12 +91,16 @@ export function installDpsBreakdown(options: {
     integrated = (event as CustomEvent<boolean>).detail;
     refresh();
   });
-  const movable = installMovableHudCard({ panel, handle, storage: options.storage, positionKey: POSITION_KEY, lockKey: "wildstat-dps-breakdown-position-locked", toggle: () => {
-    collapsed = !collapsed;
-    write(COLLAPSED_KEY, collapsed);
-    renderCollapsed();
-    refresh();
-  } });
+  const movable = installMovableHudCard({ panel, handle, storage: options.storage, positionKey: POSITION_KEY, lockKey: "wildstat-dps-breakdown-position-locked",
+    profileHeight: "--breakdown-height",
+    fold: active => { collapsed = active || read(COLLAPSED_KEY); renderCollapsed(); refresh(); },
+    toggle: () => {
+      collapsed = !collapsed;
+      if (!compactHud()) write(COLLAPSED_KEY, collapsed);
+      renderCollapsed();
+      refresh();
+    },
+  });
   window.setInterval(() => { if (!document.hidden) refresh(); }, 500);
   if (toggle) renderBooleanSetting(toggle, enabled);
   renderCollapsed();

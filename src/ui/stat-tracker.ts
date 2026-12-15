@@ -293,7 +293,7 @@ export function installStatTracker(options: {
   // Pointer activation should not move keyboard focus onto the reset button.
   reset.addEventListener('pointerdown', event => event.preventDefault());
   // Dragging, keyboard moves and keeping its touches out of the world: the shared HUD card.
-  const movable = installMovableHudCard({ panel, handle, storage: () => options.storage, positionKey: POSITION_KEY, lockKey: 'wildstat-stat-tracker-position-locked', toggle: () => {
+  const movable = installMovableHudCard({ panel, handle, storage: () => options.storage, positionKey: POSITION_KEY, sharedPosition: true, lockKey: 'wildstat-stat-tracker-position-locked', toggle: () => {
     collapsed = !collapsed;
     try { options.storage.setItem(COLLAPSED_KEY, String(collapsed)); } catch {}
     renderCollapsed();

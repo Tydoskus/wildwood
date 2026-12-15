@@ -11,7 +11,8 @@ import { SPACETIME_AUTH_CLIENT_ID, SPACETIME_AUTH_ISSUER } from "../../shared/ru
 import { Identity } from "../../tests/helpers/spacetime-memory-db";
 import { progressOf } from "../../tests/helpers/progress";
 import { CAMPAIGN_UNLOCK_FIELDS } from "../../shared/equipment-access";
-import { MAP_IDS } from "../../shared/rules";
+import { MAP_IDS, BOSS_REWARD_CLAIM_BITS } from "../../shared/rules";
+import { PROCEDURAL_ENTRY_BOSS } from "../../shared/procedural-maps";
 import { mapGoldFactor } from "../../shared/gold";
 vi.mock("spacetimedb/server", () => import("../../tests/helpers/spacetime-module"));
 
@@ -329,4 +330,48 @@ it("reads balance once per attempted map and uses that snapshot for the respawn 
   expect(balanceFor.mock.calls.map(([id]) => id)).toEqual(MAP_IDS.slice(MAP_IDS.indexOf(grant.outcome.mapId), 21).reverse());
   expect(balanceFor.mock.calls.length).toBeGreaterThan(1);
   expect(grant.outcome.kills).toBe(3600 * 32 / ((321 - 1) / 1.25));
+});
+
+it("replaces a changed fight after Later without spending or rerolling the choice", () => {
+  const f = away(3600);
+  enter(f);
+  const id = f.ctx.sender;
+  const offer = () => f.db.offlineProgress.identity.find(id);
+  const first = offer();
+  const gather = f.db.offlineGatherChoice.identity.find(id);
+  f.patch("playerProgress", { maxHp: 1e10, armor: 1e9, damage: 1e8 });
+  f.ctx.timestamp = new Timestamp(f.ctx.timestamp.microsSinceUnixEpoch + 1000000n);
+  f.run(server.collectOfflineProgressAs, { activity: "fight" });
+  const updated = offer();
+  expect(updated.grantedAtMicros).not.toBe(first.grantedAtMicros);
+  expect(updated.pending).toBe(true);
+  expect(progressOf(f, id).damage).toBe(1e8);
+  expect(f.db.offlineGatherChoice.identity.find(id)).toEqual({ ...gather, grantedAtMicros: updated.grantedAtMicros });
+  expect(f.db.offlineFishingChoice.identity.find(id).grantedAtMicros).toBe(updated.grantedAtMicros);
+  f.run(server.collectOfflineProgressAs, { activity: "fight" });
+  expect(offer().pending).toBe(false);
+  expect(progressOf(f, id).damage).toBe(1e8 + updated.damage);
+});
+
+it("pays the recovered Endless offer once and keeps the player's best separate from the farm", () => {
+  const f = away(OFFLINE_WINDOW_SECONDS, {
+    maxHp: 2e39, damage: 2e39, armor: 1e37, regen: 2e35, attackRate: .2,
+    bossRewardClaims: BOSS_REWARD_CLAIM_BITS[PROCEDURAL_ENTRY_BOSS],
+    ...Object.fromEntries(CAMPAIGN_UNLOCK_FIELDS.map(field => [field, true])),
+  });
+  const identity = f.ctx.sender;
+  f.seed("proceduralProgress", { identity, completed: 100 });
+  enter(f);
+  const offer = f.db.offlineProgress.identity.find(identity);
+  const history = f.db.offlineFarmHistory.identity.find(identity);
+  expect(offer.mapId).toMatch(/^endless_/);
+  expect(history.highestEndless).toBe(101);
+  expect(history.probes).toBeLessThan(20);
+  expect(history.absoluteStage).toBe(MAP_IDS.length + Number(offer.mapId.split("_")[1]));
+  expect(offer.damage).toBeGreaterThan(0);
+  const before = progressOf(f, identity).damage;
+  f.run(server.collectOfflineProgressAs, { activity: "fight" });
+  f.run(server.collectOfflineProgressAs, { activity: "fight" });
+  expect(progressOf(f, identity).damage).toBe(before + offer.damage);
+  expect(f.db.proceduralProgress.identity.find(identity).completed).toBe(100);
 });

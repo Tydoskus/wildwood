@@ -70,13 +70,13 @@ export function resolveMapBalance(mapId: string, settings: BalanceSettings, revi
   // Endless's boss is defined here; asking personal-bosses would resolve it again.
   const definition = generated ? { kind: 'procedural', respawnSeconds: PROCEDURAL_BOSS_RESPAWN_SECONDS } : campaignBossDefinition(mapId)!;
   if (generated) {
-    // Endless N carries on from map 15 by the curve's steps, N more of them, the same for every camp.
+    // Endless N carries on from the campaign endpoint by the curve's steps, N more of them, the same for every camp.
     const map = generateMap(mapId), depth = Math.min(map.number, 1_000);
     const steps = { health: CURVE_STEPS.health, hit: CURVE_STEPS.damage, reward: CURVE_STEPS.reward, bossHealth: CURVE_STEPS.health };
     const last = resolveMapBalance(CAMPAIGN_ENDPOINT.mapId, settings, revision, configurationVersion);
     const cap = (n: number) => Math.min(rules.MAX_PLAYER_STAT, Number.isFinite(n) ? n : rules.MAX_PLAYER_STAT);
     const grow = (n: number, step: number) => cap(n * step ** depth);
-    // A camp's values on map 15. It has some camps only as an elite (its regen
+    // A camp's values on the last campaign map. It has some camps only as an elite (its regen
     // camp): the other version is scaled by the damage camp's elite-to-regular ratio.
     const camp = (type: string, elite: boolean) => {
       const rows = Object.values(last.enemies);

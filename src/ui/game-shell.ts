@@ -1,3 +1,4 @@
+import { installCompactHud } from "./compact-hud";
 import { installFeedbackControls } from "./feedback-settings";
 import { installSettingsTabs } from "./settings-tabs";
 import { hudReminderMarkup } from "./hud-reminders";
@@ -520,9 +521,6 @@ export function installGameShell(doc: Document = document) {
     doc.getElementById("slotUpgradesQueueTwo")?.insertAdjacentHTML("afterend", `
       <button id="slotUpgradesQueueThree" class="inventory-item slot-upgrades-queue is-locked" type="button" aria-label="Unlock A Third Queue For 200 Gems" aria-pressed="false" hidden></button>`);
   }
-  installSettingsTabs(doc);
-  // From the title screen on, so a controller can sign in too.
-  installGamepadControls(doc);
   const start = doc.getElementById("start");
   if (!start) throw new Error("WildStat startup shell is missing #start");
   if (!doc.getElementById("chatMessageActions")) {
@@ -534,6 +532,10 @@ export function installGameShell(doc: Document = document) {
   if (!doc.getElementById("gameOver")) {
     coopScript.insertAdjacentHTML("beforebegin", afterUpdateGateShell);
   }
+  installCompactHud(doc);
+  installSettingsTabs(doc);
+  // From the title screen on, so a controller can sign in too.
+  installGamepadControls(doc);
 }
 
 if (typeof document !== "undefined") {

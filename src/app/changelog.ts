@@ -1,4 +1,17 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.922.29": [
+    "Offline fights now find the highest Endless stage your build can farm, even after a campaign expansion. If the fight changes after you choose Later, you can review it before collecting.",
+    "Compact HUD is on by default on phones. Open Menu for Inventory, Shop and Town. Gold and Gems are at the top of Inventory. Switch back in Settings under Display & HUD.",
+    "The compact player display leaves more of the map visible. The Leaderboard makes room for rankings in shorter windows.",
+    "Tap an empty equipment slot to find matching gear. Compact Inventory keeps your tools and bag count together above the item filters.",
+    "A red dot on Menu marks ready tasks. Open Upgrade Tasks for quests, research and upgrades. Watch Ad stays below the map.",
+    "Open Menu → Quick Settings to show other players, toggle the original Stat Tracker and choose what stays on screen. Tap All Settings for the full list.",
+    "Stat gains stack under your portrait with white labels and colored amounts. Quest counts stay in the tracker and Upgrade Tasks.",
+    "Quests unlock when you first visit Town. You can still visit the Quest Board for weekly progress.",
+    "Game Tips are in Settings beside Tutorial. Supporter names are now in Shop.",
+    "The Smith lets you choose the gear type and tier to craft, refine a specific copy and upgrade a slot. The bench opens the same Upgrade view.",
+    "Soul damage, health, armor and regen now give the larger of your earned points or a growing share of your base stat, up to 10%.",
+  ],
   "0.922.28": [
     "Merged floating damage numbers now flash gold with a crit glint on critical hits and blue with a reflect ring on reflected hits, then return to white on plain hits so every crit and reflect stays visible.",
     "Incoming red damage to your character now merges into a single growing red number instead of stacking.",
@@ -4308,6 +4321,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.922.29": "2026-12-15",
   "0.922.28": "2026-12-12",
   "0.922.27": "2026-12-12",
   "0.922.26": "2026-12-12",

@@ -39,7 +39,6 @@ export type WorldPlacesDeps = {
   later: {
     invalidateDepthOrder: () => void;
     fadeToWorld: FadeToWorld;
-    showQuestProgress: RuntimeHud["showQuestProgress"];
     showProgressCompletion: RuntimeHud["showProgressCompletion"];
   };
 };
@@ -59,7 +58,8 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
   const quests = createQuestBoardRuntime({
     source, atHome, tracker: questTracker, pause: () => {}, clearInput,
     mapName: id => mapConfig[id as MapId]?.name ?? id,
-    showProgress: (enemy, count, target) => later.showQuestProgress(enemy, count, target),
+    // The tracker and Upgrade Tasks already display each kill. Only announce completion.
+    showProgress: (_label, count, target) => { if (count >= target) deps.showMessage("Quest complete"); },
   });
   const travel = createTravelController({
     source, travel: mapController.travelFromHome, departure: mapController.homeDeparture, atHome, pause: () => {}, clearInput,

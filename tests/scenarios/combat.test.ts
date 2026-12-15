@@ -364,22 +364,25 @@ describe("combat in the booted game", { timeout: 60_000 }, () => {
     expect(hp).toBe(maxHp);
   });
 
-  it("stat gains add up on one card to exactly what the server paid, and none show with Stat Gain Popups off", async () => {
+  it("stat gains add up on one line to exactly what the server paid, and none show with Stat Gain Popups off", async () => {
     const world = gameWorld();
     // In the middle of the Desert's archer camp, which comes as one; every one of them pays Max Health.
     const camp = createSpawnSites({ x: 0, y: 0 }, "beginner_desert").filter(site => site.groupAggro);
     const centre = { x: camp.reduce((sum, site) => sum + site.x, 0) / camp.length, y: camp.reduce((sum, site) => sum + site.y, 0) / camp.length };
     const ann = characterAt(world, "Ann", { mapId: "beginner_desert", ...centre });
-    // One throw kills; research makes each gain a fraction the card's two decimals would round.
+    // Research makes each gain a fraction the displayed two decimals would round.
     const research = { vitality: 7, foraging: 1 };
     ann.patch("playerResearch", research);
     ann.patch("playerProgress", { damage: 1e5, maxHp: 1e7, desertUnlocked: true, bossRewardClaims: 1 });
     const before = ann.progress()!;
     const tab = await playAs(world, "Ann");
-    // The first few kills, while the card's total stays under a thousand.
+    // The first few kills, while the displayed total stays under a thousand.
     await tab.until(() => (popupAmount(tab) ?? 0) > 300, 10_000, 20);
+    const gains = tab.element("pickupLog").querySelectorAll(".stat-gain-toast");
+    expect(gains).toHaveLength(1);
+    expect(Array.from(gains[0].children, child => child.className)).toEqual(["stat-reward-label", "stat-reward-value"]);
     const shown = popupAmount(tab)!;
-    // Sent straight away: the report holds exactly the kills the card counts.
+    // Send immediately so the report covers the same kills as the popup.
     await sendQueuedKills(tab);
     const kills = Object.values(reportedKills(tab)).reduce((sum, count) => sum + count, 0);
     expect(kills).toBeGreaterThan(1);

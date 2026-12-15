@@ -1,6 +1,7 @@
 import type { ItemLevel } from "../../shared/items";
 import { hasApprovedGameSession } from "../coop/startup-state-machine";
 import { effectivePlayerPowerStats, playerPowerForStats, unroundedPlayerPower } from "../../shared/player-power";
+import { installStatTracker } from "./stat-tracker";
 import type { TrackerBuild, TrackerValues } from "./stat-tracker-model";
 import { attackCapInterval, attackSpeedLabel, attackSpeedRatingForInterval, critDamageLabel, type AttackCapArg } from "../../shared/stat-rating";
 import { criticalDamage, type CriticalDamageParts } from "../../shared/critical-damage";
@@ -69,4 +70,8 @@ export function createStatTrackerSource(deps: {
       build: { run: coop.aggroChallenge?.()?.active ? "aggro" : coop.prestigeChallenge?.()?.active ? "reflect" : "main",
         basePower: unroundedPlayerPower(base) } };
   };
+}
+
+export function installPlayerStatTracker(deps: Parameters<typeof createStatTrackerSource>[0]) {
+  installStatTracker({ storage: localStorage, read: createStatTrackerSource(deps) });
 }

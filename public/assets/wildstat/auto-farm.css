@@ -281,7 +281,7 @@
   text-shadow: none;
 }
 #autoFarmSheet.farm-card[hidden], #hud.chat-large #autoFarmSheet { display: none; }
-#chatPanel[hidden] ~ #autoFarmSheet { bottom: calc(var(--toolbar-height) + 12px); }
+:root:not(.compact-hud) #chatPanel[hidden] ~ #autoFarmSheet { bottom: calc(var(--toolbar-height) + 12px); }
 #autoFarmSheet.farm-card.is-world-gesture, #autoFarmSheet.farm-card.is-world-gesture * { pointer-events: none; }
 #autoFarmSheet.farm-card .farm-header { display: flex; align-items: center; padding: 0; }
 #autoFarmSheet .farm-card-handle {
@@ -1098,3 +1098,104 @@ html.text-outline-shadow .inventory-stack-count { text-shadow: 1px 0 0 #080b08, 
 }
 .has-fullscreen-window .non-modal-sheet { display: none; }
 .cooking-fire [hidden], .cook-sub-sheet [hidden] { display:none !important; }
+
+/* Keep the recipe, selected copy or slot in the same window as its action. */
+.smith-workshop { --guild-line: #ffffff20; background: var(--window-surface-green); }
+.smith-workshop .smith-views { width: 100%; border-radius: 0; background: none; padding: 0; }
+.smith-workshop .smith-views .inventory-filter { flex: 1; min-height: 42px; min-width: 0; padding: 4px; border-radius: 0; border-bottom: 2px solid var(--guild-line); }
+.smith-workshop .smith-views .inventory-filter[aria-pressed="true"] { color: #fff; border-bottom: 2px solid #fff; background: none; text-shadow: var(--text-shadow); }
+.smith-workshop .smith-views-bar { margin: 0 10px 8px; }
+.smith-workshop :is(.smith-recipe-picker, .smith-slot-targets) { display: grid; gap: 6px; }
+.smith-workshop :is(.smith-types, .smith-categories) { display: flex; gap: 4px; }
+.smith-workshop :is(.smith-recipe-picker, .smith-slot-targets) button,
+.smith-workshop :is(.smith-focus, .farm-actions) > .inventory-filter {
+  display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; min-height: 44px; min-width: 0; padding: 4px; border: 1px solid var(--guild-line);
+  background: #191b1b; color: #eee; font: 900 13px/1.2 var(--font-rounded); border-radius: 7px;
+  text-shadow: var(--text-shadow); white-space: normal; overflow-wrap: anywhere; touch-action: manipulation;
+}
+.smith-workshop :is(.smith-recipe-picker, .smith-slot-targets) button[aria-pressed="true"] { color: #fff; border-color: white; box-shadow: inset 0 0 0 1px white; background: #303332; }
+.smith-workshop .smith-types button > span { position: relative; display: grid; place-items: center; width: 36px; height: 36px; }
+.smith-workshop .smith-types :is(img, svg) { width: 100%; height: 100%; object-fit: contain; }
+.smith-workshop .smith-tier-title { padding: 4px 0 2px; font: 900 14px/1.2 var(--font-rounded); color: #fff; }
+.smith-workshop .smith-tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.smith-workshop .smith-tiers button { position: relative; padding: 3px 3px 3px 18px; }
+.smith-workshop .smith-tiers button small { color: #bdbfbe; font-size: 11px; }
+.smith-workshop .smith-tiers button small:first-child { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); }
+.smith-workshop .smith-tiers button.is-locked { color: #bdbfbe; background: #212323; }
+.smith-workshop .smith-slot-targets { width: 100%; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.smith-workshop .smith-slot-targets button { gap: 6px; min-height: 62px; }
+.smith-workshop .smith-slot-targets button:disabled { opacity: .65; }
+.smith-workshop .smith-upgrade { overflow-y: auto; overscroll-behavior: contain; }
+.smith-workshop .slot-upgrades-panel:not([hidden]) { position: static; display: block; width: auto; padding: 6px 12px 16px; overflow: visible; background: none; }
+.smith-workshop #slotUpgradesTitle, .smith-workshop [hidden] { display: none !important; }
+.smith-workshop .slot-upgrades-content { gap: 10px; max-width: 470px; }
+.smith-workshop .slot-upgrades-action:not(.is-cancel, .slot-upgrades-speed-up, :disabled),
+.smith-workshop .farm-start.smith-refine:not(:disabled) { background: #468c48; border-radius: 7px; color: #fff; }
+.smith-workshop .smith-focus > .inventory-filter { width: 100%; margin-top: 8px; }
+.smith-workshop .smith-copy-info { display: block; color: #d9d9d9; margin-top: 4px; font: 800 13px/1.28 var(--font-rounded); white-space: normal; overflow-wrap: anywhere; }
+.smith-workshop .smith-filters { flex-wrap: wrap; }
+.smith-workshop .smith-filters .inventory-filter[aria-pressed="true"] { color: #fff; background: #222; border-color: #fff; }
+.smith-workshop .smith-location { color: #ccc; font-size: 12px; line-height: 1.3; }
+.smith-workshop .smith-location summary { cursor: pointer; color: #fff; padding: 5px; text-decoration: underline; }
+.smith-workshop .farm-actions { display: flex; gap: 6px; }
+.smith-workshop .farm-actions > button { flex: 1 1 0; min-width: 0; min-height: 44px; height: auto; white-space: normal; overflow-wrap: anywhere; }
+.smith-workshop .smith-recipe .craft-action, .smith-workshop .smith-refine-actions,
+.smith-workshop #slotUpgradesAction { position: sticky; bottom: 0; z-index: 1; }
+.smith-workshop .smith-recipe .craft-action { width: 100%; max-width: none; min-height: 44px; white-space: normal; }
+.smith-workshop .smith-recipe .craft-action:enabled { background: #468c48; }
+.smith-workshop .smith-refine-actions { background: var(--window-surface-green); }
+.smith-workshop .smith-slot-targets button, .smith-workshop .smith-types button { min-width: 0; }
+.smith-workshop .slot-upgrades-content { margin-inline: auto; }
+.smith-workshop .slot-upgrades-queue[aria-pressed="true"] { border-color: white; box-shadow: none; }
+.smith-workshop .slot-upgrades-timer { color: white; }
+.smith-workshop .smith-view .station-scroll { overscroll-behavior: contain; }
+.smith-workshop .station-detail { flex: 0 1 auto; max-height: 59%; }
+.smith-workshop .smith-recipe .station-detail { max-height: 48%; }
+.smith-workshop .smith-recipe .smith-shop-row { border-radius: 7px; grid-template-columns: 42px minmax(0,1fr); gap: 4px 10px; padding: 8px; }
+.smith-workshop :is(.smith-shop-stat, .smith-shop-grade, .smith-stat, .smith-copy strong) { white-space: normal; overflow-wrap: anywhere; }
+.smith-workshop .craft-section .craft-card { padding: 8px 0; border-radius: 0; background: none; border-top: 1px solid var(--guild-line); }
+.smith-workshop .craft-section .craft-skills { gap: 4px; }
+.smith-workshop .craft-line .craft-next { text-align: center; }
+.smith-workshop .craft-line .craft-materials { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.smith-workshop .smith-recipe .station-scroll { padding-inline: 10px; }
+@media (max-width: 390px) {
+  .smith-workshop .smith-categories button { font-size: 11px; padding-inline: 1px; }
+  .smith-workshop .smith-tiers button { font-size: 12px; padding-left: 15px; }
+  .smith-workshop .smith-tiers button small { font-size: 10px; }
+}
+@media (orientation: landscape) and (min-width: 535px) {
+  .smith-workshop.station-sheet .station-view:not([hidden]), .smith-workshop.station-sheet .smith-recipe:not([hidden]) {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch;
+  }
+  .smith-workshop .smith-view .station-scroll { grid-column: 1; grid-row: 1; min-height: 0; }
+  .smith-workshop .smith-view .station-detail { grid-column: 2; grid-row: 1; max-height: none; margin-left: 0; }
+  .smith-workshop .smith-tiers button { font-size: 12px; }
+}
+
+/* Leave room for the corner buttons when a station fills a narrow screen. */
+@media (max-width: 600px) {
+  .compact-hud .non-modal-sheet { --window-bottom-inset: calc(var(--compact-bottom) + var(--compact-step)); }
+}
+.compact-hud #hud:has(.non-modal-sheet[open]) :is(.quest-tracker,.stat-tracker,.dps-breakdown) { visibility: hidden; }
+
+/* Keep Stop available independently of the Farm setup handle. */
+#autoFarmSheet .farm-stop-shortcut[hidden] { display: none; }
+.compact-hud #autoFarmSheet.farm-card.is-collapsed {
+  left: auto; right: var(--hud-safe-right); bottom: calc(var(--compact-bottom) + var(--compact-step));
+  height: 46px; min-width: var(--compact-menu-width); transform: none; border-radius: 8px;
+  border: var(--compact-edge); background: var(--compact-button); box-shadow: var(--compact-shadow);
+}
+.compact-hud #autoFarmSheet.farm-card.is-collapsed .farm-card-handle { flex: 1; justify-content: center; min-width: 44px; padding: 0 6px 3px; }
+.compact-hud #autoFarmSheet.farm-card.is-collapsed .farm-badge {
+  color: #fff; font: 900 14px/1 var(--font-rounded); -webkit-text-stroke: .14em #000; paint-order: stroke fill; text-shadow: var(--text-shadow);
+}
+.compact-hud #autoFarmSheet.farm-card.is-collapsed .farm-help-toggle,
+.compact-hud #autoFarmSheet.farm-card.is-collapsed .farm-card-caret { display: none; }
+.compact-hud #autoFarmSheet.farm-card .farm-stop-shortcut {
+  margin: 0; padding: 0 9px; min-width: 46px; min-height: 44px; border: none;
+  border-left: 1px solid #666; border-radius: 0 6px 6px 0; background: #812f32; color: white;
+  font: 800 13px/1 var(--font-rounded);
+}
+.compact-hud.has-fullscreen-window #autoFarmSheet.farm-card.is-collapsed,
+.compact-hud:has(#compactMenu:not([hidden])) #autoFarmSheet.farm-card.is-collapsed { display: none; }

@@ -187,6 +187,36 @@ export function cleanSoulStats(soul: Partial<SoulStats> | null | undefined): Sou
   return clean;
 }
 
+/** Permanent points stay in their original units. Compare their flat value with a capped
+ * share of the matching run stat before equipment. A million level-one kills gives 5%.
+ * The logarithm keeps later Soul levels useful as each one doubles the points per kill. */
+export type SoulBaseStat = "damage" | "maxHp" | "armor" | "regen";
+export const SOUL_RATE_LIMIT = .10;
+const SOUL_RATE_HALF = Math.log1p(1000);
+export function soulGrowthRate(stat: SoulBaseStat, points: number) {
+  if (!(points > 0) || !Number.isFinite(points)) return 0;
+  const value = SOUL_STAT_DETAILS[stat === "maxHp" ? "health" : stat].reward;
+  const growth = Math.log1p(points / (1000 * value));
+  return SOUL_RATE_LIMIT * growth / (growth + SOUL_RATE_HALF);
+}
+
+export function soulBonus(stat: SoulBaseStat, base: number, points: number) {
+  return points > 0 ? Math.max(points, base * soulGrowthRate(stat, points)) : 0;
+}
+
+/** The larger of two increasing functions has the smaller of their two inverses. */
+export function earnedBeforeSoul(stat: SoulBaseStat, total: number, points: number) {
+  if (!(points > 0)) return total;
+  return Math.max(0, Math.min(total - points, total / (1 + soulGrowthRate(stat, points))));
+}
+
+/** On a live kill the player's total already contains the old bonus. Only apply the difference. */
+export function soulAdjustedGain(stat: SoulBaseStat, total: number, points: number, earned: number, nextPoints = points) {
+  if (!points && !nextPoints) return earned;
+  const base = earnedBeforeSoul(stat, total, points);
+  return earned + (soulBonus(stat, base + earned, nextPoints) - soulBonus(stat, base, points));
+}
+
 /**
  * A run's base stats with the soul's added: what every combat read starts
  * from. The soul's attack speed adds its attacks a second flat (soulAttackSpeedBonus) on top of the run's,
@@ -205,10 +235,10 @@ export function withSoulStats<T extends { damage: number; maxHp: number; armor: 
   const faster = bonus > 0 ? Math.max(attackCapInterval(minInterval), 1 / (1 / interval + bonus)) : interval;
   return {
     ...progress,
-    damage: progress.damage + clean.damage,
-    maxHp: progress.maxHp + clean.maxHp,
-    armor: progress.armor + clean.armor,
-    regen: progress.regen + clean.regen,
+    damage: progress.damage + soulBonus("damage", progress.damage, clean.damage),
+    maxHp: progress.maxHp + soulBonus("maxHp", progress.maxHp, clean.maxHp),
+    armor: progress.armor + soulBonus("armor", progress.armor, clean.armor),
+    regen: progress.regen + soulBonus("regen", progress.regen, clean.regen),
     attackRate: Math.min(interval, faster),
   };
 }
@@ -234,10 +264,10 @@ export function withoutSoulStats<T extends { damage: number; maxHp: number; armo
   }
   return {
     ...progress,
-    damage: Math.max(0, progress.damage - clean.damage),
-    maxHp: Math.max(1, progress.maxHp - clean.maxHp),
-    armor: Math.max(0, progress.armor - clean.armor),
-    regen: Math.max(0, progress.regen - clean.regen),
+    damage: Math.max(0, earnedBeforeSoul("damage", progress.damage, clean.damage)),
+    maxHp: Math.max(1, earnedBeforeSoul("maxHp", progress.maxHp, clean.maxHp)),
+    armor: Math.max(0, earnedBeforeSoul("armor", progress.armor, clean.armor)),
+    regen: Math.max(0, earnedBeforeSoul("regen", progress.regen, clean.regen)),
     attackRate,
   };
 }

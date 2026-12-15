@@ -34,6 +34,7 @@ type Dependencies = {
 export function createHudTimerColumn(elements: Elements, dependencies: Dependencies) {
   const column = document.createElement("div");
   column.className = "hud-timer-column";
+  column.id = "hudTimerColumn";
   const timer = (kind: "tech" | "slot" | "run", label: string) => {
     const element = document.createElement("div");
     element.className = `hud-progress-timer hud-progress-timer-${kind}`;
@@ -59,6 +60,13 @@ export function createHudTimerColumn(elements: Elements, dependencies: Dependenc
   const settings = installHudProgressSettings(elements.settingsPanel, () => { timers.tick(); tickRun(); rewardedGemAd.sync(); }, storage);
   const reminders = installHudReminders({ column, before: elements.enemyRespawnAdBtn, townButton: elements.townButton, settingsPanel: elements.settingsPanel, inTown: dependencies.inTown,
     goToResearch: dependencies.goToResearch, storage });
+  // Keep the ad available below the map even while the timer column is in Upgrade Tasks.
+  function placeAd() {
+    if (meta && document.documentElement.classList.contains("compact-hud")) column.before(elements.enemyRespawnAdBtn);
+    else column.append(elements.enemyRespawnAdBtn);
+  }
+  placeAd();
+  window.addEventListener("wildstat:hud-layout", placeAd);
   const rewardedGemAd = createRewardedGemAdController({
     button: elements.enemyRespawnAdBtn,
     status: elements.enemyRespawnAdStatus,
@@ -82,6 +90,7 @@ export function createHudTimerColumn(elements: Elements, dependencies: Dependenc
     slotTwo: settings.visible("slotTwo"),
     slotThree: settings.visible("slotThree"),
   }) });
+  window.addEventListener("wildstat:upgrade-tasks", timers.tick);
   const tickRun = () => {
     const text = settings.visible("run") && dependencies.connected() ? runTimerText(dependencies.runTiming?.(), dependencies.runHistory?.() ?? []) : null;
     setHidden(runTimer, text === null);

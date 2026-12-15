@@ -42,7 +42,7 @@ export function createFullscreenMovementGate(setVisible: (visible: boolean, idle
       const chat = doc.getElementById("chatPanel");
       const refresh = () => {
         const fullscreen = panels.some(panel => panel.tagName === "DIALOG"
-          ? panel.hasAttribute("open") : !panel.hidden) || Boolean(chat && !chat.hidden && chat.classList.contains("is-large"));
+          ? panel.hasAttribute("open") : !panel.hidden && !panel.closest(".non-modal-sheet")) || Boolean(chat && !chat.hidden && chat.classList.contains("is-large"));
         doc.documentElement.classList.toggle("has-fullscreen-window", fullscreen);
         setFullscreen(fullscreen);
       };

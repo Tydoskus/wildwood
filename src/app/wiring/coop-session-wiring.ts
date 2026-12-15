@@ -90,6 +90,10 @@ export function createCoopSessionWiring(deps: CoopSessionWiringDeps) {
   const offlineProgressSummary = createOfflineProgressSummary({
     acknowledge: activity => client?.acknowledgeOfflineProgress?.(activity),
     pending: () => client?.pendingOfflineProgress?.(),
+    endless: () => ({
+      completed: client?.proceduralCompleted?.() ?? 0,
+      unlocked: Boolean(client?.proceduralMapUnlocked?.("endless_1")),
+    }),
     readyToShow: () => !deps.inTutorial() && deps.isRunning(),
   });
 

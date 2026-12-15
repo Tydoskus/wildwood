@@ -74,6 +74,12 @@ describe("The Auto Farm card (FARM-11)", () => {
     await another.play(5_000);
     pressKey(another, "KeyF");
     expect(await another.until(ann.farming, 10_000)).toBe(true);
+
+    // Compact keeps a stop action outside the setup window.
+    if (another.element("compactHudToggle").getAttribute("aria-pressed") !== "true") another.tap("compactHudToggle");
+    tapSelector(another, "#autoFarmSheet .farm-stop-shortcut");
+    expect(await another.until(() => !ann.farming(), 6_000)).toBe(true);
+    expect(another.shown("autoFarmContent")).toBe(false);
   }, 90_000);
 
   it("in the phone app, a farm comes back after the app restarts its WebView", async () => {

@@ -9,7 +9,7 @@ import type { PlayerState } from "../game/runtime/types";
 import { createBuildActions } from "./build-actions";
 import { cardsPort } from "./cards-tab";
 import type { createGameElements } from "./game-elements";
-import { createInventoryController } from "./inventory-controller";
+import { createInventoryController, type InventorySmith } from "./inventory-controller";
 import { createHudArrowChip } from "./hud-arrow-chip";
 import { createHudFoodChip } from "./hud-food-chip";
 import { createItemInspectionController } from "./item-inspection-controller";
@@ -17,6 +17,7 @@ import { formatFoodBuffClock, formatFoodBuffStats } from "../../shared/cooking";
 import { fishById } from "../../shared/fishing";
 
 export type InventoryRuntimeDeps = {
+  smith?: () => InventorySmith;
   coop: CoopAccess;
   e: ReturnType<typeof createGameElements>;
   inventory: ReturnType<typeof createGameBootstrap>["inventory"];
@@ -49,6 +50,7 @@ export function createInventoryRuntime(deps: InventoryRuntimeDeps) {
     inventory, player, coop: () => client, healthMultiplierBonus: deps.healthMultiplierBonus, movementSpeed: deps.equipmentMoveSpeed,
   });
   const inventoryController = createInventoryController({
+    smith: deps.smith,
     inventory,
     itemInspection,
     equipBest: () => {

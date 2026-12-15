@@ -36,7 +36,19 @@ export function installFeedbackSettings(doc: Document, storage: Pick<Storage, "g
       renderBooleanSetting(button, enabled);
       onChange?.(enabled);
     });
-    return () => enabled;
+    const current = () => enabled;
+    if (key === OWN_NAME_PLATE_KEY) {
+      let explicit = false;
+      try { explicit = storage?.getItem(key) != null; } catch { /* Session only. */ }
+      button.addEventListener("click", () => { explicit = true; });
+      doc.defaultView?.addEventListener("wildstat:hud-layout", () => {
+        if (explicit) return;
+        enabled = !doc.documentElement.classList.contains("compact-hud");
+        renderBooleanSetting(button, enabled);
+        onChange?.(enabled);
+      });
+    }
+    return current;
   }
   const toolbarHapticsEnabled = toggle("toolbarHapticsToggle", TOOLBAR_HAPTICS_KEY, true);
   // Off by default: the player sprite sits where you are trying to walk, so the
@@ -46,7 +58,7 @@ export function installFeedbackSettings(doc: Document, storage: Pick<Storage, "g
   toggle("scientificNotationToggle", SCIENTIFIC_NOTATION_KEY, false, enabled => setNumberNotation(enabled ? "scientific" : "suffix"));
   if (doc.getElementById("statPopupsToggle")) toggle("statPopupsToggle", STAT_POPUPS_KEY, true, setStatPopupsEnabled);
   if (doc.getElementById("chatTimestampsToggle")) toggle("chatTimestampsToggle", CHAT_TIMESTAMPS_KEY, false, setChatTimestampsEnabled);
-  if (doc.getElementById("ownNamePlateToggle")) toggle("ownNamePlateToggle", OWN_NAME_PLATE_KEY, true, setOwnNamePlateEnabled);
+  if (doc.getElementById("ownNamePlateToggle")) toggle("ownNamePlateToggle", OWN_NAME_PLATE_KEY, !doc.documentElement.classList.contains("compact-hud"), setOwnNamePlateEnabled);
   // Off by default: "[TheG]" before every name crowded plates and chat.
   if (doc.getElementById("guildTagsToggle")) toggle("guildTagsToggle", GUILD_TAGS_KEY, false, setGuildTagsVisible);
   if (doc.getElementById("enemyHpNumbersToggle")) toggle("enemyHpNumbersToggle", ENEMY_HP_NUMBERS_KEY, true, setEnemyHpNumbersEnabled);
@@ -55,7 +67,7 @@ export function installFeedbackSettings(doc: Document, storage: Pick<Storage, "g
   // Capture before navigation; only direct toolbar buttons, not settings inside it.
   doc.addEventListener("click", event => {
     const target = event.target as Element | null;
-    const button = target?.closest?.("#toolbar > button") as HTMLButtonElement | null;
+    const button = target?.closest?.("#toolbar > button, #compactLinks > button, #compactMenuButton, #shopBtn, #leaderboardBtn") as HTMLButtonElement | null;
     if (!button || button.disabled || button.getAttribute("aria-disabled") === "true" || !toolbarHapticsEnabled()) return;
     try { haptic(); } catch { /* Feedback must never interrupt navigation. */ }
   }, true);
@@ -78,7 +90,6 @@ export function installFeedbackControls(doc: Document) {
     ["damageNumbersToggle", "Damage Numbers", true],
     ["cardFoundPopupsToggle", "Card Found Popups", true],
     ["keepScreenOnToggle", "Keep Screen On", false],
-    ["gameTickerToggle", "Game Tips", true],
     // Account-scoped and server-backed, so this only builds the row; the
     // binding lives with the connection that owns the preference.
     ["offlineProgressToggle", "Offline Progress", true],

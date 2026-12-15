@@ -31,25 +31,30 @@ describe("combat effects pool", () => {
     expect(effects.damageNumbers).toHaveLength(2);
     expect(effects.skillEffects.some((fx) => fx.kind === "ring" && fx.color === "#6fc8ff")).toBe(true);
 
-    // A crit on the first enemy flashes gold with "!", pops upward, and spawns a gold crit glint.
+    // A crit on the first enemy flashes gold and spawns a gold crit glint without snapping or jittering position.
     effects.update(.25);
     const yBeforeCrit = effects.damageNumbers[0].y;
     effects.spawnDamageNumber(112, 200, 60, true, false, false, firstEnemy);
     expect(effects.damageNumbers).toHaveLength(2);
     expect(effects.damageNumbers[0]).toMatchObject({
-      x: 112,
+      x: 100,
+      targetX: 112,
       amount: 100,
-      text: "-100!",
+      text: "-100",
       critical: true,
       reflected: false,
       opacity: 1,
       target: firstEnemy,
     });
-    expect(effects.damageNumbers[0].y).toBeLessThan(yBeforeCrit);
+    expect(effects.damageNumbers[0].y).toBeCloseTo(yBeforeCrit);
     expect(effects.skillEffects.some((fx) => fx.kind === "crit" && fx.color === "#ffe36b")).toBe(true);
 
-    // A reflect hit immediately overrides the flash to blue so reflects stay visible even after a crit.
+    // Smooth tracking glides toward the updated enemy x on subsequent frames instead of jumping on impact.
     effects.update(.2);
+    expect(effects.damageNumbers[0].x).toBeGreaterThan(100);
+    expect(effects.damageNumbers[0].x).toBeLessThan(112);
+
+    // A reflect hit immediately overrides the flash to blue so reflects stay visible even after a crit.
     effects.spawnDamageNumber(112, 200, 25, false, false, true, firstEnemy);
     expect(effects.damageNumbers[0]).toMatchObject({
       amount: 125,
@@ -73,7 +78,7 @@ describe("combat effects pool", () => {
     effects.spawnDamageNumber(54, 50, 45, false, true, false, player);
     const playerNumbers = effects.damageNumbers.filter((entry) => entry.damageTaken);
     expect(playerNumbers).toHaveLength(1);
-    expect(playerNumbers[0]).toMatchObject({ x: 54, amount: 75, text: "-75", damageTaken: true });
+    expect(playerNumbers[0]).toMatchObject({ x: 50, targetX: 54, amount: 75, text: "-75", damageTaken: true });
 
     // Once faded out, the next hit on an enemy starts a fresh total.
     effects.update(2);

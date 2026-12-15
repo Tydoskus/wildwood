@@ -1,5 +1,5 @@
 import {
-  soulAttackSpeedBonus, SOUL_LEVEL_CAP, SOUL_STAT_DETAILS, SOUL_STAT_ORDER, SOUL_TIER_COUNT, SOUL_TIER_KILL_TYPES, soulStatsUnlocked, soulStatValue, soulTierKillsNeeded,
+  soulBonus, soulGrowthRate, SOUL_RATE_LIMIT, type SoulBaseStat, soulAttackSpeedBonus, SOUL_LEVEL_CAP, SOUL_STAT_DETAILS, SOUL_STAT_ORDER, SOUL_TIER_COUNT, SOUL_TIER_KILL_TYPES, soulStatsUnlocked, soulStatValue, soulTierKillsNeeded,
   type RewardKillCounts, type SoulStats, type SoulTierKillType,
 } from "../../shared/soul-dimension";
 import { formatCompactNumber as compactNumber } from "../../shared/compact-number";
@@ -19,6 +19,8 @@ export type SoulWindowState = {
   tier: number;
   kills: RewardKillCounts;
   soul: SoulStats;
+  active?: SoulStats;
+  base?: Record<SoulBaseStat, number>;
   soulLevel: SoulLevelProgress;
 };
 
@@ -99,7 +101,26 @@ export function createSoulDimensionWindow(deps: {
     levelNote.textContent = progress.max ? "Every soul reward is at its highest." : `Each soul kill gives 1 Soul XP. Level ${progress.level + 1} doubles every soul reward.`;
     level.append(levelNote);
     const stats = section("Soul Stats");
-    for (const stat of SOUL_STAT_ORDER) row(stats, SOUL_STAT_DETAILS[stat].label, soulValue(state.soul, stat), SOUL_STAT_DETAILS[stat].color);
+    const rule = document.createElement("p");
+    rule.className = "soul-note";
+    rule.textContent = `Damage, health, armor and regen use the higher of your Soul points or a share of your base stat (up to ${SOUL_RATE_LIMIT * 100}%).`;
+    stats.append(rule);
+    for (const stat of SOUL_STAT_ORDER) {
+      const detail = SOUL_STAT_DETAILS[stat];
+      let value = soulValue(state.soul, stat);
+      if (state.base && stat !== "attackSpeed" && stat !== "critDamage") {
+        const field = stat === "health" ? "maxHp" : stat;
+        const points = state.soul[field], base = state.base[field];
+        const now = soulBonus(field, base, points);
+        const next = soulBonus(field, base, points + detail.reward * progress.multiplier);
+        const rate = soulGrowthRate(field, points);
+        const source = now > points ? `${Number((100 * rate).toPrecision(3))}%` : "flat";
+        value = `+${compactNumber(now)} (${source})`;
+        if (points && state.active && !state.active[field]) value += " · Off";
+        else if (next > now && soulStatsUnlocked(state.tier).includes(stat)) value += ` · +${compactNumber(next - now)}/kill`;
+      }
+      row(stats, detail.label, value, detail.color);
+    }
     const unlocked = soulStatsUnlocked(state.tier);
     const tiers = section(state.tier >= SOUL_TIER_COUNT ? `Tier ${state.tier}: Every Soul Enemy Awake` : `Tier ${state.tier} of ${SOUL_TIER_COUNT}`);
     const spawning = document.createElement("p");

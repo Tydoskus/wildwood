@@ -12,18 +12,19 @@ export function createInventoryFilters(onFilter: (filter: InventoryFilter) => vo
   filters.setAttribute("aria-label", "Filter inventory");
   let active: InventoryFilter = "ALL";
   const buttons = new Map<InventoryFilter, HTMLButtonElement>();
+  function select(filter: InventoryFilter) {
+    if (active === filter) return;
+    active = filter;
+    for (const [key, tab] of buttons) tab.setAttribute("aria-pressed", String(key === active));
+    onFilter(filter);
+  }
   for (const [filter, label] of [["ALL", "All"], ["HAND", "Weapons"], ["CHEST", "Armor"], ["HEAD", "Helmets"], ["FEET", "Boots"], ["ORE", "Materials"]] as const) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = label;
     button.className = "inventory-filter";
     button.setAttribute("aria-pressed", String(filter === active));
-    button.addEventListener("click", () => {
-      if (active === filter) return;
-      active = filter;
-      for (const [key, tab] of buttons) tab.setAttribute("aria-pressed", String(key === active));
-      onFilter(filter);
-    });
+    button.addEventListener("click", () => select(filter));
     buttons.set(filter, button);
     filters.append(button);
   }
@@ -33,5 +34,5 @@ export function createInventoryFilters(onFilter: (filter: InventoryFilter) => vo
   equip.textContent = "Equip best";
   equip.addEventListener("click", onEquipBest);
   bar.append(filters, equip);
-  return { bar, setCosmetics: (cosmetics: boolean) => { equip.hidden = cosmetics; } };
+  return { bar, select, setCosmetics: (cosmetics: boolean) => { equip.hidden = cosmetics; } };
 }

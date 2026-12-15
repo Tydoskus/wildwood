@@ -14,7 +14,7 @@ export type QuestBoardSource = {
   weeklyQuests?: () => QuestState | null;
   guildQuestRanking?: (week: number) => RankingRow[];
   refreshWeeklyQuests?: () => Promise<unknown>;
-  /** Whether this account has opened the board (null while unknown), and the call that records it. */
+  /** The account's quest unlock, shared by the Town and its board. Null while unknown. */
   questBoardSeen?: () => boolean | null;
   markQuestBoardSeen?: () => void;
   isConnected?: () => boolean;
@@ -212,7 +212,7 @@ export function createQuestBoardController(deps: {
     if (!deps.atHome() || dialog.open) return;
     // Draws today's quests on the server the first time anyone looks.
     void deps.source()?.refreshWeeklyQuests?.()?.catch?.(() => {});
-    // From the first visit on, the HUD tracker shows the quests.
+    // Also cover opening the board immediately on arrival.
     deps.source()?.markQuestBoardSeen?.();
     render(); paintTracker();
     deps.clearInput?.();
@@ -234,19 +234,30 @@ export function createQuestBoardController(deps: {
  * draw today's quests until they arrive.
  */
 export function createQuestBoardRuntime(deps: Parameters<typeof createQuestBoardController>[0] & {
-  /** Shows a quest enemy's pop-up: its name and the quest's count. */
-  showProgress?: (enemy: string, count: number, target: number) => void;
+  /** Called as soon as a kill advances an active quest. */
+  showProgress?: (label: string, count: number, target: number) => void;
 }) {
   const board = createQuestBoardController(deps);
+  const unlocked = () => deps.source()?.questBoardSeen?.() === true;
   let refreshAt = 0;
+  let retryUnlockAt = 0;
   /** Asks the server to draw this week's quests until they arrive, at most once a minute; the tracker calls it away from home. */
   function refresh() {
     const source = deps.source();
     if (!source?.isConnected?.()) return;
+    const now = performance.now();
+    // Town updates even when the HUD tracker is switched off. The existing
+    // account flag is optimistic, so retry a failed save without spamming it.
+    if (!source.questBoardSeen?.()) {
+      if (!deps.atHome() || now < retryUnlockAt) return;
+      retryUnlockAt = now + 5_000;
+      source.markQuestBoardSeen?.();
+    }
+    if (now < refreshAt) return;
+    refreshAt = now + 60_000;
     const state = source.weeklyQuests?.();
     const today = questDay(BigInt(Math.floor(source.serverNowMs?.() ?? Date.now())) * 1000n);
-    if ((state && questWeek(state.day) === questWeek(today)) || performance.now() < refreshAt) return;
-    refreshAt = performance.now() + 60_000;
+    if (state && questWeek(state.day) === questWeek(today)) return;
     void source.refreshWeeklyQuests?.()?.catch?.(() => {});
   }
   // The server's counts with the kills it has not taken yet, counted as it will count them. Kills it refused are in
@@ -256,8 +267,9 @@ export function createQuestBoardRuntime(deps: Parameters<typeof createQuestBoard
   const withPending = (quests: WeeklyQuest[], mapId: string, pending: { enemy: string; count: number }[]) =>
     pending.length ? applyQuestKills(quests, mapId, pending, reduction()).quests : quests;
   return {
-    /** A regular enemy died (already queued for the server): pop up the quest it counts for, ahead of the report. */
+    /** Count the kill immediately, including earlier kills still awaiting the server. */
     noteKill(mapId: string, enemy: string) {
+      if (!unlocked()) return;
       const state = deps.source()?.weeklyQuests?.();
       if (!state) return;
       const queued = pendingOn(mapId);
@@ -269,16 +281,17 @@ export function createQuestBoardRuntime(deps: Parameters<typeof createQuestBoard
       if (index < 0) return;
       const quest = after[index];
       const target = effectiveQuestTarget(quest.target, reduction());
-      deps.showProgress?.(quest.stat ? rewardStatLabel({ type: quest.stat, amount: 0 }) : enemy, Math.min(quest.progress, target), target);
+      const label = quest.stat ? rewardStatLabel({ type: quest.stat, amount: 0 }) : enemy;
+      deps.showProgress?.(label, Math.min(quest.progress, target), target);
     },
     board,
+    unlocked,
     /**
      * The quests in play for the HUD tracker: the server's counts and this map's kills it has not taken yet, the
-     * same as the kill pop-ups.
+     * same as the board.
      */
     trackerView(mapId: string) {
-      // Nothing on the HUD until the player has found the board in Town.
-      if (deps.source()?.questBoardSeen?.() !== true) return null;
+      if (!unlocked()) return null;
       const state = deps.source()?.weeklyQuests?.() ?? null;
       return questTrackerView(state && { ...state, quests: withPending(state.quests, mapId, pendingOn(mapId)) }, mapId, deps.mapName, reduction());
     },

@@ -12,7 +12,13 @@ export function installMovableHudCard(options: {
   handle: HTMLButtonElement;
   storage: () => CardStorage | undefined;
   positionKey: string;
+  /** Cards with the same layout in both HUDs keep their original saved position. */
+  sharedPosition?: boolean;
+  /** Only trackers docked under the profile reserve space above the stat gains. */
+  profileHeight?: '--quest-height' | '--breakdown-height';
   toggle: () => void;
+  /** Fold other trackers in Compact. Restore each Classic preference when leaving. */
+  fold?: (compact: boolean) => void;
   /** Whether it can move now (Auto Farm opened is a fixed window); always, by default. */
   movable?: () => boolean;
   /** Opt in to persistent double-click/tap locking instead of position reset. */
@@ -20,6 +26,7 @@ export function installMovableHudCard(options: {
 }) {
   const movable = () => options.movable?.() ?? true;
   const { panel, handle } = options;
+  const gainLog = options.profileHeight && panel.ownerDocument.getElementById('pickupLog');
   const cleanup: (() => void)[] = [];
   function listen(target: EventTarget, type: string, listener: EventListener, capture = false) {
     target.addEventListener(type, listener, capture);
@@ -39,20 +46,36 @@ export function installMovableHudCard(options: {
     handle.setAttribute('aria-description', handle.title);
   }
   paintLock();
-  try {
-    const saved = JSON.parse(options.storage()?.getItem(options.positionKey) ?? 'null');
-    if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) position = { x: saved.x, y: saved.y };
-  } catch { /* Use the default position. */ }
+  const compact = () => panel.ownerDocument.documentElement.classList.contains('compact-hud');
+  const positionKey = () => !options.sharedPosition && compact()
+    ? options.positionKey + (window.innerWidth > window.innerHeight ? '.landscape' : '.portrait')
+    : options.positionKey;
+  let activeKey = positionKey();
+  function loadPosition() {
+    activeKey = positionKey();
+    position = null;
+    try {
+      const saved = JSON.parse(options.storage()?.getItem(activeKey) ?? 'null');
+      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) position = { x: saved.x, y: saved.y };
+    } catch { /* Use the default position. */ }
+  }
+  loadPosition();
   const save = () => {
-    try { options.storage()?.setItem(options.positionKey, JSON.stringify(position)); } catch { /* Keep it for this session. */ }
+    try { options.storage()?.setItem(activeKey, JSON.stringify(position)); } catch { /* Keep it for this session. */ }
   };
   /** Where a card at `desired` fits: on screen and clear of the toolbar, whatever the window is now. */
   function clamp(desired: Position): Position {
-    const toolbarTop = panel.ownerDocument.getElementById('toolbar')?.getBoundingClientRect().top;
-    const floor = toolbarTop && toolbarTop > panel.offsetHeight + 16 ? Math.min(window.innerHeight, toolbarTop) : window.innerHeight;
+    const doc = panel.ownerDocument;
+    const inCompact = compact();
+    const nav = doc.getElementById(inCompact ? 'compactMenuButton' : 'toolbar')?.getBoundingClientRect();
+    const profile = inCompact ? doc.querySelector('.player-hud-stack')?.getBoundingClientRect() : undefined;
+    const left = Math.max(8, profile?.left ?? 0);
+    const top = Math.max(8, profile?.top ?? 0);
+    const right = inCompact && nav?.right ? nav.right : window.innerWidth - 8;
+    const floor = nav && nav.top > panel.offsetHeight + top + 8 ? Math.min(window.innerHeight, nav.top) : window.innerHeight;
     return {
-      x: Math.max(8, Math.min(desired.x, window.innerWidth - panel.offsetWidth - 8)),
-      y: Math.max(8, Math.min(desired.y, floor - panel.offsetHeight - 8)),
+      x: Math.max(left, Math.min(desired.x, right - panel.offsetWidth)),
+      y: Math.max(top, Math.min(desired.y, floor - panel.offsetHeight - 8)),
     };
   }
   /**
@@ -62,10 +85,18 @@ export function installMovableHudCard(options: {
    * keeping the pull sent the card to the top for good.
    */
   function place() {
+    if (activeKey !== positionKey()) loadPosition();
+    if (gainLog && options.profileHeight) {
+      const height = position || panel.hidden ? 0 : panel.offsetHeight;
+      const space = !height ? '0px' : panel.classList.contains('is-collapsed') ? `${height + 6}px`
+        : `calc(${height + 6}px + var(--tracker-open-gap, 0px))`;
+      if (gainLog.style.getPropertyValue(options.profileHeight) !== space) gainLog.style.setProperty(options.profileHeight, space);
+    }
     if (!movable() || panel.hidden || panel.offsetWidth === 0 || panel.offsetHeight === 0) return;
     // A window this small is one still being restored; the next resize is the real one.
     if (window.innerWidth < 120 || window.innerHeight < 120) return;
     if (!position) for (const property of ['left', 'top', 'right', 'bottom', 'transform']) panel.style.removeProperty(property);
+    if (!position && !options.sharedPosition && compact()) return; // CSS follows cutouts and neighbouring trackers.
     const bounds = panel.getBoundingClientRect();
     const desired = position ?? { x: bounds.left, y: bounds.top };
     const { x, y } = clamp(desired);
@@ -121,6 +152,22 @@ export function installMovableHudCard(options: {
     paintLock();
     place();
   }
+  function toggle() {
+    if (options.fold && compact() && panel.classList.contains('is-collapsed')) {
+      window.dispatchEvent(new window.CustomEvent('wildstat:tracker-open', { detail: panel }));
+    }
+    options.toggle();
+  }
+  if (options.fold) listen(window, 'wildstat:tracker-open', event => {
+    if ((event as CustomEvent).detail !== panel && !panel.classList.contains('is-collapsed')) options.fold?.(true);
+  });
+  listen(window, 'wildstat:hud-layout', () => {
+    if (pendingTap !== undefined) { clearTimeout(pendingTap); pendingTap = undefined; }
+    loadPosition();
+    options.fold?.(compact());
+    place();
+  });
+  listen(window, 'wildstat:hud-reset', home);
   listen(handle, 'dblclick', () => { if (!options.lockKey && movable()) home(); });
   listen(handle, 'click', raw => {
     if (suppressClick && (raw as MouseEvent).detail !== 0) { suppressClick = false; return; }
@@ -128,10 +175,10 @@ export function installMovableHudCard(options: {
       if (pendingTap !== undefined) {
         clearTimeout(pendingTap); pendingTap = undefined;
         toggleLock();
-      } else pendingTap = setTimeout(() => { pendingTap = undefined; options.toggle(); }, 350);
+      } else pendingTap = setTimeout(() => { pendingTap = undefined; toggle(); }, 350);
       return;
     }
-    options.toggle();
+    toggle();
   });
   listen(handle, 'keydown', raw => {
     const event = raw as KeyboardEvent;
@@ -175,5 +222,10 @@ export function installMovableHudCard(options: {
   // Expanding settings, help, or More can change the card's height.
   const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(place);
   observer?.observe(panel);
-  return { place, destroy() { if (pendingTap !== undefined) clearTimeout(pendingTap); observer?.disconnect(); for (const dispose of cleanup) dispose(); } };
+  return { place, destroy() {
+    if (pendingTap !== undefined) clearTimeout(pendingTap);
+    observer?.disconnect();
+    if (gainLog && options.profileHeight) gainLog.style.removeProperty(options.profileHeight);
+    for (const dispose of cleanup) dispose();
+  } };
 }

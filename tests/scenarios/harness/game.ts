@@ -196,7 +196,7 @@ export type GameOptions = {
  */
 export async function bootGame(world: ScenarioWorld, options: GameOptions = {}) {
   freshModules();
-  const base = stubGameBootEnvironment();
+  const base = stubGameBootEnvironment(options);
   // linkedom's window writes defined properties through to Node's globalThis, where
   // the client pins window.wildstatCoop for good; a window of this page's own takes them.
   const window = Object.create(base.window) as typeof base.window;
@@ -205,10 +205,6 @@ export async function bootGame(world: ScenarioWorld, options: GameOptions = {}) 
   vi.stubGlobal("removeEventListener", window.removeEventListener.bind(window));
   const env = { ...base, window };
   Object.assign(window, options.windowProps ?? {});
-  for (const kind of ["localStorage", "sessionStorage"] as const) {
-    const kept = options[kind];
-    if (kept) { vi.stubGlobal(kind, kept); (env.window as any)[kind] = kept; }
-  }
   // document.currentScript, as the browser reports it while game.js runs.
   let currentScript: unknown = null;
   const documentClass = Object.getPrototypeOf(env.document).constructor;

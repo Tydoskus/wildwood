@@ -1728,7 +1728,7 @@ export const markPortalCutsceneSeen = spacetimedb.reducer({ cutscene: t.string()
   ctx.db.playerCutsceneHistory.identity.update({ ...history, seenMask: history.seenMask | bit });
 });
 
-/** The player opened the Quest Board: their HUD shows quests from now on, on every device. */
+/** The first visit to Town unlocks quests on every device. Older clients call this at the board. */
 export const markQuestBoardSeen = spacetimedb.reducer({}, (ctx) => {
   requireControllingPlayer(ctx);
   const history = ensureCutsceneHistory(ctx, ctx.sender);

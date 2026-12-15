@@ -1,5 +1,5 @@
 import { regularEnemySimulationTick } from "../../../shared/regular-enemy-simulation";
-import type { SoulStatId } from "../../../shared/soul-dimension";
+import type { SoulStatId, SoulStats } from "../../../shared/soul-dimension";
 import { TUTORIAL_FOREST_MAP_ID, type MapId, type SpawnSite } from "../world";
 import type { createMapMusicController } from "./audio";
 import type { createCombatEffects } from "./combat-effects";
@@ -41,6 +41,7 @@ export type PlayerCombatWiringDeps = {
       defeated: (enemy: EnemyState) => boolean;
       soulStatOf: (enemy: EnemyState) => SoulStatId | null;
       soulKill: (stat: SoulStatId) => void;
+      inPlay: () => SoulStats;
       rewardMultiplier: () => number;
       critDamage: () => number;
       playerDied: () => void;
@@ -73,6 +74,7 @@ export function createPlayerCombat(deps: PlayerCombatWiringDeps) {
     onEnemyDefeated: enemy => later.soul().defeated(enemy) || (later.onboarding()?.enemyDefeated() ?? false),
     soulStatOf: enemy => later.soul().soulStatOf(enemy),
     onSoulKill: stat => later.soul().soulKill(stat),
+    soulInPlay: () => later.soul().inPlay(),
     soulRewardMultiplier: () => later.soul().rewardMultiplier(),
     player, enemies: deps.world.enemies, spawnSites: deps.world.spawnSites, projectileStore: deps.world.projectileStore,
     bosses: deps.world.bosses,

@@ -17,9 +17,9 @@ it("groups existing controls without nesting, preserving state and handlers and 
   installSettingsTabs(document as unknown as Document);
   const panel = document.getElementById("settings-game-panel")!;
   const groups = [...panel.querySelectorAll("details")];
-  expect(groups).toHaveLength(3);
+  expect(groups).toHaveLength(4);
   expect(groups.map(group => group.querySelector("summary > span")!.textContent))
-    .toEqual(["Display & HUD", "Players & Social", "Device & Performance"]);
+    .toEqual(["Display & HUD", "Players & Social", "Device & Performance", "Game Tips"]);
   expect(panel.querySelector("details details")).toBeNull();
   expect(groups.every(group => !group.hasAttribute("open"))).toBe(true);
   expect(groups[0].querySelector("#attackRangeToggle")).toBe(toggle);

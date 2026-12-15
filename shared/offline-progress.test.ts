@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   OFFLINE_APPROACH_SECONDS,
-  OFFLINE_MAP_SEARCH_LIMIT,
   OFFLINE_WINDOW_SECONDS,
   offlineEnemyRoster,
   offlineFarmableMaps,
   resolveOfflineFarming,
   simulateOfflineFarming,
 } from "./offline-progress";
+import { defaultBalanceSettings, resolveMapBalance } from "./map-balance";
 import { referenceBuildForMap } from "./progression";
 import { MAP_IDS } from "./rules";
 
@@ -127,7 +127,8 @@ describe("offline throughput", () => {
 describe("choosing the offline map", () => {
   it("lists only earned ground, hardest first", () => {
     const maps = offlineFarmableMaps({ desertUnlocked: true, snowlandsUnlocked: true }, { completed: 0, unlocked: false });
-    expect(maps).toEqual(["intermediate_snowlands", "beginner_desert", "tutorial_forest"]);
+    expect(maps.highestEndless).toBe(0);
+    expect(maps.campaign).toEqual(["intermediate_snowlands", "beginner_desert", "tutorial_forest"]);
   });
 
   it("puts generated maps above the campaign once they are open", () => {
@@ -138,11 +139,11 @@ describe("choosing the offline map", () => {
       true,
     ]));
     const maps = offlineFarmableMaps(access, { completed: 2, unlocked: true });
-    expect(maps[0]).toBe("endless_3");
-    expect(maps.at(-1)).toBe("tutorial_forest");
+    expect(maps.highestEndless).toBe(3);
+    expect(maps.campaign.at(-1)).toBe("tutorial_forest");
   });
 
-  it("walks at most the search limit of Endless rungs, however deep Endless goes, then every campaign map", () => {
+  it("keeps all unlocked campaign fallbacks under a bounded Endless range", () => {
     const access = {
       ...Object.fromEntries([
         "desertUnlocked", "snowlandsUnlocked", "lavaUnlocked", "infernalUnlocked", "waterUnlocked", "samuraiUnlocked",
@@ -152,12 +153,10 @@ describe("choosing the offline map", () => {
       bossRewardClaims: (2 ** MAP_IDS.length) - 1,
     };
     const maps = offlineFarmableMaps(access, { completed: 400, unlocked: true });
-    expect(maps.filter(map => map.startsWith("endless_"))).toHaveLength(OFFLINE_MAP_SEARCH_LIMIT);
-    expect(maps[0]).toBe("endless_401");
-    // A build that cannot hold Endless steps down the whole campaign, not straight to map 1.
-    expect(maps.slice(OFFLINE_MAP_SEARCH_LIMIT)).toEqual([...MAP_IDS].reverse());
+    expect(maps.highestEndless).toBe(401);
+    expect(maps.campaign).toEqual([...MAP_IDS].reverse());
     // The campaign floor is always reachable, so nobody is left with nothing.
-    expect(maps.at(-1)).toBe(MAP_IDS[0]);
+    expect(maps.campaign.at(-1)).toBe(MAP_IDS[0]);
   });
 
   it("falls back down the ladder until it finds ground the player can hold", () => {
@@ -175,5 +174,44 @@ describe("choosing the offline map", () => {
     expect(outcome?.mapId).toBe("ion_citadel");
     expect(outcome?.survivable).toBe(false);
     expect(outcome?.kills).toBe(0);
+  });
+});
+
+describe("Endless offline fallback", () => {
+  const settings = defaultBalanceSettings();
+  const stats = { maxHp: 2e39, damage: 2e39, armor: 1e37, regen: 2e35, attackRate: .2 };
+  const balanceFor = (id: string) => resolveMapBalance(id, settings, 80);
+  const ladder = offlineFarmableMaps({}, { completed: 100, unlocked: true });
+
+  it("recovers the old stage after ten new campaign steps", () => {
+    const farm = resolveOfflineFarming(ladder, stats, OFFLINE_WINDOW_SECONDS, { balanceFor });
+    expect(farm).toMatchObject({ mapId: "endless_90", kills: 6693 });
+    expect(farm?.rewards).toEqual(simulateOfflineFarming("endless_90", stats, OFFLINE_WINDOW_SECONDS,
+      { balance: balanceFor("endless_90") }).rewards);
+    const locked = offlineFarmableMaps({}, { completed: 100, unlocked: false });
+    expect(resolveOfflineFarming(locked, stats, 3600, { balanceFor, lastFarmStage: 115 })?.mapId).toBe(MAP_IDS[0]);
+  });
+
+  it("agrees with an exhaustive search even across old pins, changed gear and stale farm hints", () => {
+    const all = [...Array.from({ length: 101 }, (_, i) => "endless_" + (101 - i)), ...ladder.campaign];
+    for (const pinned of [0, 1, 89, 90, 91, 97, 101]) {
+      const pinnedMapId = "endless_" + pinned;
+      const resolve = (id: string) => id !== pinnedMapId ? balanceFor(id)
+        : { ...balanceFor(pinned <= 90 ? "endless_120" : "endless_12"), mapId: id };
+      for (const seconds of [60, 28800]) {
+        const options = { balanceFor: resolve, pinnedMapId, lastFarmStage: pinned + 25 };
+        expect(resolveOfflineFarming(ladder, stats, seconds, options)).toEqual(resolveOfflineFarming(all, stats, seconds, options));
+      }
+    }
+  });
+
+  it("needs logarithmic work even for a very deep clear record and never repeats a balance lookup", () => {
+    const visits: string[] = [];
+    const farm = resolveOfflineFarming(offlineFarmableMaps({}, { completed: 100000, unlocked: true }), stats, 28800, {
+      balanceFor: id => { visits.push(id); return balanceFor(id); },
+    });
+    expect(farm?.mapId).toBe("endless_90");
+    expect(new Set(visits).size).toBe(visits.length);
+    expect(visits.length).toBeLessThan(38);
   });
 });

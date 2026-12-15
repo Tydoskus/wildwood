@@ -13,7 +13,8 @@ import {
 } from "../../shared/offline-progress";
 import { applyEnemyRewards } from "../../shared/enemy-defeats";
 import { enemyRespawnSecondsWithResearch, offlineWindowSecondsWithResearch } from "../../shared/utility-research";
-import { REGULAR_ENEMY_RESPAWN_SECONDS } from "../../shared/rules";
+import { proceduralMapNumber } from "../../shared/procedural-map-core";
+import { MAP_IDS, REGULAR_ENEMY_RESPAWN_SECONDS } from "../../shared/rules";
 import type { PlayerPowerStats } from "../../shared/player-power";
 import type { MapBalanceSnapshot } from "../../shared/map-balance-types";
 import { readCritRating, readPlayerProgress } from "./wide-stats";
@@ -25,6 +26,12 @@ import { tirelessWindowSecondsInPlay } from "./prestige";
 import type { OfflineActivity } from "../../shared/offline-gathering";
 
 export const offlineProgressTables = {
+  /** One diagnostic and search hint per player. Never used to authorize a stage or a reward. */
+  offlineFarmHistory: table({ name: "offline_farm_history", public: false }, {
+    identity: t.identity().primaryKey(),
+    campaignLength: t.u32(), absoluteStage: t.f64(), highestEndless: t.f64(),
+    probes: t.u32(), reason: t.string(), grantedAtMicros: t.u64(),
+  }),
   /**
    * One row per account, holding both halves of offline progress: when the
    * unattended window opened, and the grant that is waiting to be shown.
@@ -113,6 +120,8 @@ export type OfflineGrantDependencies = {
   progress: Record<string, unknown>;
   endless: { completed: number; unlocked: boolean };
   balanceFor?: (mapId: string) => MapBalanceSnapshot | undefined;
+  pinnedMapId?: string;
+  lastFarmStage?: number;
   offlineWindowRank?: number;
   /** The whole window in seconds, when more than the rank gives (the guild hall's Hearth). */
   offlineWindowSeconds?: number;
@@ -124,6 +133,8 @@ export type OfflineGrantDependencies = {
 export type OfflineGrant = {
   seconds: number;
   outcome: OfflineFarmOutcome;
+  highestEndless: number;
+  probes: number;
 };
 
 /**
@@ -142,15 +153,20 @@ export function resolveOfflineGrant(
     dependencies.offlineWindowSeconds ?? offlineWindowSecondsWithResearch(dependencies.offlineWindowRank ?? 0));
   if (!seconds) return null;
   const maps = offlineFarmableMaps(dependencies.progress as any, dependencies.endless);
-  if (!maps.length) return null;
+  let probes = 0;
   const outcome = resolveOfflineFarming(maps, dependencies.stats, seconds, {
-    balanceFor: dependencies.balanceFor,
+    pinnedMapId: dependencies.pinnedMapId,
+    lastFarmStage: dependencies.lastFarmStage,
+    balanceFor: mapId => {
+      probes++;
+      return dependencies.balanceFor?.(mapId);
+    },
     respawnSecondsFor: (_mapId, balance) => respawnSecondsWithCards(enemyRespawnSecondsWithResearch(
       balance?.regularRespawnSeconds ?? REGULAR_ENEMY_RESPAWN_SECONDS,
       dependencies.enemyRespawnRank ?? 0,
     ), dependencies.cardRespawn ?? 0),
   });
-  return outcome ? { seconds, outcome } : null;
+  return outcome ? { seconds, outcome, highestEndless: maps.highestEndless, probes } : null;
 }
 
 /**
@@ -171,6 +187,16 @@ export function storeOfflineGrant(
     // someone who refreshed before the dialog opened.
     writeRow(ctx, { ...(existing ?? emptyOfflineProgressRow(identity)), identity, awaySinceMicros: 0n });
     return;
+  }
+  if (grant) {
+    const { outcome, highestEndless, probes } = grant;
+    const farm = proceduralMapNumber(outcome.mapId);
+    const absoluteStage = !outcome.kills ? 0 : farm ? MAP_IDS.length + farm : MAP_IDS.findIndex(id => id === outcome.mapId) + 1;
+    const reason = !outcome.kills ? "blocked" : !highestEndless ? "campaign-gate"
+      : !farm ? "endless-unsafe" : farm < highestEndless ? "step-down" : "highest";
+    const history = { identity, highestEndless, probes, absoluteStage, campaignLength: MAP_IDS.length, reason, grantedAtMicros: nowMicros };
+    if (ctx.db.offlineFarmHistory.identity.find(identity)) ctx.db.offlineFarmHistory.identity.update(history);
+    else ctx.db.offlineFarmHistory.insert(history);
   }
   writeRow(ctx, {
     identity,
@@ -223,6 +249,8 @@ function resolveFight(ctx: any, progress: any, ports: OfflineGrantPorts, nowMicr
     enemyRespawnRank: researchInPlay(ctx, ctx.sender)?.enemyRespawn ?? 0,
     cardRespawn: cardStatFactors(activeCardTotalsFor(ctx, ctx.sender)).respawn,
     stats: ports.effectiveStats(ctx, progress),
+    pinnedMapId: ctx.db.playerMapBalance.identity.find(ctx.sender)?.mapId,
+    lastFarmStage: ctx.db.offlineFarmHistory.identity.find(ctx.sender)?.absoluteStage,
     progress,
     endless: {
       completed: ctx.db.proceduralProgress.identity.find(ctx.sender)?.completed ?? 0,
@@ -288,8 +316,22 @@ function payFight(ctx: any, row: OfflineProgressRow, ports: OfflineGrantPorts) {
   if (!progress || !row.kills || row.blocked) throw new SenderError("No offline fight is available. Pick a gathering activity.");
   const grant = resolveFight(ctx, progress, ports, row.grantedAtMicros, row.grantedAtMicros - BigInt(row.seconds) * MICROS_PER_SECOND);
   if (!grant) throw new SenderError("Return to your main run to collect this fight, or pick a gathering activity.");
-  if (!grant.outcome.rewards.length) throw new SenderError("You can't collect this fight right now. Try later or pick a gathering activity.");
-  ports.writeProgress(ctx, fightResult(ctx, progress, grant, ports).next);
+  const { next, gains } = grant.outcome.rewards.length ? fightResult(ctx, progress, grant, ports)
+    : { next: progress, gains: NO_GAINS };
+  // Later can span a new build, prestige or expansion. Keep the choice pending if the offer
+  // changed materially. A new key replaces the preview without rerolling any gathering loot.
+  const changed = (Object.keys(gains) as (keyof typeof gains)[]).some(key =>
+    Math.abs(row[key] - gains[key]) > Math.max(1e-9, Math.abs(row[key]) * 1e-6));
+  if (!grant.outcome.rewards.length || grant.outcome.mapId !== row.mapId || grant.outcome.kills !== row.kills || changed) {
+    const grantedAtMicros = ctx.timestamp.microsSinceUnixEpoch;
+    for (const table of [ctx.db.offlineGatherChoice, ctx.db.offlineFishingChoice]) {
+      const old = table?.identity.find(ctx.sender);
+      if (old?.grantedAtMicros === row.grantedAtMicros) table.identity.update({ ...old, grantedAtMicros });
+    }
+    storeOfflineGrant(ctx, ctx.sender, grant, gains);
+    return false;
+  }
+  ports.writeProgress(ctx, next);
   // Offline farming is campaign or Endless farming: its kills count towards the Soul Dimension's tiers.
   countRewardKills(ctx, ctx.sender, grant.outcome.rewards);
   // Gold at half the in-play rate; loot rolls, kill gems and boss clears stay where they are.
@@ -298,6 +340,7 @@ function payFight(ctx: any, row: OfflineProgressRow, ports: OfflineGrantPorts) {
   if (lifetime) {
     ctx.db.playerLifetime.identity.update({ ...lifetime, enemyKills: lifetime.enemyKills + BigInt(grant.outcome.kills) });
   }
+  return true;
 }
 
 /**
@@ -309,7 +352,9 @@ export function collectOfflineProgress(ctx: any, activity: OfflineActivity, port
   if (!row?.pending) return;
   const choice = ctx.db.offlineGatherChoice.identity.find(ctx.sender);
   if (choice?.grantedAtMicros === row.grantedAtMicros) {
-    if (activity === "fight") payFight(ctx, row, ports);
+    if (activity === "fight") {
+      if (!payFight(ctx, row, ports)) return;
+    }
     else collectOfflineGathering(ctx, ctx.sender, choice, activity, ports.inventoryForProgress);
   }
   clearOfflineGatherChoice(ctx, ctx.sender);

@@ -21,7 +21,8 @@ import { gameConfirm, type ConfirmPrompt, type ConfirmRequest } from "./confirm-
 import { type WeaponSkillRoll } from "../../shared/weapon-skills";
 import { createInventoryDeleteMode } from "./inventory-delete-mode";
 import { withRefineStars } from "./refine-badge";
-import { REFINE_ORES, salvageOre, type OreId } from "../../shared/refine";
+import { upgradeSlotForItem } from "../../shared/slot-upgrades";
+import { isRefinableItem, REFINE_ORES, salvageOre, type OreId } from "../../shared/refine";
 import { gradeShopSalePrice } from "../../shared/grade-shop";
 import { cardDetailRequest, createCardsTab, type CardsPort } from "./cards-tab";
 import { cardDefinition } from "../../shared/cards";
@@ -51,7 +52,15 @@ export function cosmeticReach(itemId: string) {
 
 export type KeptEquipmentCopy = { id: bigint; itemId: string; roll: WeaponSkillRoll };
 
+export type InventorySmith = {
+  inReach: () => boolean;
+  refine: (itemId: string, copyId: bigint) => void;
+  upgrade: (slot: "HAND" | "HEAD" | "CHEST") => void;
+  clearCopy: (itemId: string) => void;
+};
+
 type InventoryDependencies = {
+  smith?: () => InventorySmith;
   inventory: SelectableInventory;
   move: (itemId: string, destination: EquipmentSlot | "BAG") => boolean;
   moveCosmetic: (itemId: string, destination: EquipmentSlot | "BAG") => boolean;
@@ -146,22 +155,21 @@ export function createInventoryController(dependencies: InventoryDependencies) {
   }
   const bagSection = items.closest<HTMLElement>(".bag-section");
   const tabs = equipmentTab.closest(".inventory-tabs");
+  const scroll = document.createElement("div");
   if (tabs) {
     // Only the content scrolls; the tabs stay pinned above it.
-    const scroll = document.createElement("div");
     scroll.className = "inventory-scroll";
     content.before(scroll);
     scroll.append(content);
   }
   const countRow = count.closest(".inventory-section-title");
-  if (countRow) items.after(countRow);
   const cosmeticsNote = document.createElement("p");
   cosmeticsNote.className = "inventory-cosmetics-note";
   cosmeticsNote.textContent = "Permanent looks change appearance only. Unlock an owned item's look for 10 Gems; keep the item.";
   cosmeticsNote.hidden = true;
   items.before(cosmeticsNote);
   function syncSlotSizes() {
-    if (!loadout || !items.clientWidth) return;
+    if (!loadout || document.documentElement.classList.contains("compact-hud") || !items.clientWidth) return;
     const trackWidth = parseFloat(getComputedStyle(items).gridTemplateColumns);
     if (!Number.isFinite(trackWidth) || trackWidth <= 0) return;
     const size = `${trackWidth}px`;
@@ -173,6 +181,7 @@ export function createInventoryController(dependencies: InventoryDependencies) {
   const filters = createInventoryFilters(next => {
     filter = next;
     render();
+    items.scrollTop = 0;
   }, () => {
     if (mode !== "EQUIPMENT" || !dependencies.equipBest) return;
     const changed = dependencies.equipBest();
@@ -181,6 +190,17 @@ export function createInventoryController(dependencies: InventoryDependencies) {
     render();
   });
   items.before(filters.bar);
+  // Keep one set of live controls when switching HUD layouts. Tools are
+  // always available from the bag and never occupy an equipment slot.
+  function placeBagControls() {
+    if (!countRow || !loadout) return;
+    if (document.documentElement.classList.contains("compact-hud")) {
+      if (toolSlot.parentElement !== filters.bar) filters.bar.prepend(toolSlot, countRow);
+    } else if (countRow.previousElementSibling !== items || toolSlot.parentElement !== loadout) {
+      loadout.append(toolSlot);
+      items.after(countRow);
+    }
+  }
   let renderedState = "";
   let mode: InventoryMode = "EQUIPMENT";
   let unlockingSlot = false;
@@ -415,6 +435,13 @@ export function createInventoryController(dependencies: InventoryDependencies) {
         if (move(itemId, action.destination)) dependencies.itemInspection.close();
       },
     }));
+    const smith = dependencies.smith?.();
+    const smithActions: ItemInspectionAction[] = [];
+    if (mode === "EQUIPMENT" && smith?.inReach()) {
+      if (isRefinableItem(itemId)) smithActions.push({ label: "Refine", kind: "SECONDARY", onActivate: () => smith.refine(itemId, copyId) });
+      const slot = upgradeSlotForItem(itemId);
+      if (slot) smithActions.push({ label: "Upgrade", kind: "SECONDARY", onActivate: () => smith.upgrade(slot) });
+    }
     dependencies.itemInspection.open({
       itemId,
       upgradeLevel: dependencies.upgradeLevel(itemId),
@@ -426,7 +453,7 @@ export function createInventoryController(dependencies: InventoryDependencies) {
       ...(mode === "COSMETICS" ? { context: `Cosmetic · ${cosmeticReach(itemId)}` } : {}),
       ...(copy ? { skills: copy.roll } : {}),
       actions: [...(copy ? copyEquipActions(copy) : moves),
-        ...conversionActions(itemId), ...trashActions(itemId, copyId)],
+        ...smithActions, ...conversionActions(itemId), ...trashActions(itemId, copyId)],
     });
   }
 
@@ -444,6 +471,7 @@ export function createInventoryController(dependencies: InventoryDependencies) {
       disabled: !dependencies.selectEquipmentCopy,
       onActivate: async () => {
         {
+          dependencies.smith?.().clearCopy(copy.itemId);
           const result = await dependencies.selectEquipmentCopy?.(copy.id);
           if (!result?.ok) {
             dependencies.showMessage(result?.error ?? "NOT CONNECTED", "#ff9b91");
@@ -571,6 +599,7 @@ export function createInventoryController(dependencies: InventoryDependencies) {
       (inventory.cosmeticItemIds ?? []).map(itemId => dependencies.lookRefine?.(itemId) ?? 0)]);
     if (nextState === renderedState) return;
     renderedState = nextState;
+    placeBagControls();
     const cosmeticsActive = mode === "COSMETICS";
     cosmeticsNote.hidden = !cosmeticsActive;
     filters.setCosmetics(cosmeticsActive);
@@ -669,7 +698,12 @@ export function createInventoryController(dependencies: InventoryDependencies) {
       }
       return;
     }
-    if (!itemDefinition(itemId)) return;
+    if (!itemDefinition(itemId)) {
+      if (deleteMode.active() || lockMode.active()) return;
+      filters.select(destination === "RIGHT_HAND" || destination === "LEFT_HAND" ? "HAND" : destination);
+      items.scrollTop = 0;
+      return;
+    }
     inspect(itemId, destination);
   }
 
@@ -688,6 +722,7 @@ export function createInventoryController(dependencies: InventoryDependencies) {
     buildsShown = next === "BUILDS";
     if (next !== "CARDS" && next !== "BUILDS") mode = next;
     clearInventorySelection(dependencies.inventory);
+    scroll.scrollTop = items.scrollTop = 0;
     render();
   };
   tabViews.forEach(([tab, view], index) => {

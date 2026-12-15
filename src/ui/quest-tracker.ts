@@ -2,7 +2,7 @@ import { installMovableHudCard } from "./movable-hud-card";
 import type { QuestTrackerView } from "./quest-board-controller";
 import { REWARD_DATA, rewardStatLabel } from "../game/enemies";
 import { renderBooleanSetting } from "./settings";
-import { setHidden } from "./dom-write";
+import { setAttr, setHidden, setText } from "./dom-write";
 
 const COLLAPSED_KEY = "wildstat-quest-tracker-collapsed-v1";
 const POSITION_KEY = "wildstat-quest-tracker-position-v1";
@@ -25,7 +25,8 @@ export function createQuestTrackerSetting(storage: Pick<Storage, "getItem" | "se
  */
 export function installQuestTracker(options: {
   view: () => QuestTrackerView | null;
-  /** Home, a cutscene, the tutorial: anywhere the tracker should stay out of the way. */
+  unlocked?: () => boolean;
+  /** During a cutscene or the tutorial the tracker stays out of the way. */
   hiddenHere: () => boolean;
   storage: Pick<Storage, "getItem" | "setItem">;
   /** Draws this week's quests if they have not arrived (rate-limited by the caller). */
@@ -62,8 +63,25 @@ export function installQuestTracker(options: {
   toggle?.addEventListener("click", () => { options.set?.(!options.enabled()); render(); });
   const week = panel.querySelector<HTMLElement>(".quest-tracker-week")!;
   const list = panel.querySelector<HTMLOListElement>(".quest-tracker-list")!;
+  const tasks = document.getElementById("upgradeQuests");
+  const taskCount = document.getElementById("upgradeQuestCount");
+  const taskEmpty = document.getElementById("upgradeQuestEmpty");
+  let reviewing = false;
+  // Reuse the live rows and Auto Quests action. Turning off the floating tracker
+  // does not turn off the on-demand list in Upgrade Tasks.
+  function moveQuests() {
+    if (!tasks) return;
+    reviewing = !tasks.closest("[hidden]");
+    if (reviewing) tasks.append(list, autoFooter);
+    else confirm.before(list, autoFooter);
+    render();
+  }
   const read = () => { try { return options.storage.getItem(COLLAPSED_KEY) === "true"; } catch { return false; } };
-  let collapsed = read();
+  const compact = () => document.documentElement.classList.contains("compact-hud");
+  let collapsed = compact() || read();
+  const objective = document.createElement("span");
+  objective.className = "compact-objective";
+  header.append(objective);
   let signature = "";
   function applyCollapsed() {
     panel.classList.toggle("is-collapsed", collapsed);
@@ -71,31 +89,47 @@ export function installQuestTracker(options: {
     header.setAttribute("aria-label", `${collapsed ? "Show" : "Hide"} quests. Drag to move; double tap to put it back.`);
   }
   // Dragged by its header like the stat tracker (the shared HUD card); a double tap puts it back under the gem row.
-  const movable = installMovableHudCard({ panel, handle: header, storage: () => options.storage, positionKey: POSITION_KEY, toggle: () => {
-    collapsed = !collapsed;
-    confirming(false);
-    try { options.storage.setItem(COLLAPSED_KEY, String(collapsed)); } catch { /* the choice still holds this session */ }
-    applyCollapsed();
-    movable.place();
-  } });
+  const movable = installMovableHudCard({ panel, handle: header, storage: () => options.storage, positionKey: POSITION_KEY,
+    profileHeight: "--quest-height",
+    fold: active => { collapsed = active || read(); confirming(false); applyCollapsed(); render(); },
+    toggle: () => {
+      collapsed = !collapsed;
+      confirming(false);
+      if (!compact()) try { options.storage.setItem(COLLAPSED_KEY, String(collapsed)); } catch { /* the choice still holds this session */ }
+      applyCollapsed();
+      if (!collapsed) render();
+      movable.place();
+    },
+  });
   applyCollapsed();
 
   function render() {
     if (toggle) renderBooleanSetting(toggle, options.enabled());
-    const showing = options.enabled() && !options.hiddenHere();
+    const showing = (reviewing || options.enabled()) && !options.hiddenHere();
     if (showing) options.ensure?.();
     const view = showing ? options.view() : null;
+    if (reviewing && taskCount && taskEmpty) {
+      setText(taskCount, view ? `${view.done}/${view.total} this week` : "");
+      setHidden(taskEmpty, Boolean(view?.items.length));
+      setText(taskEmpty, options.unlocked?.() === false ? "Visit Town to unlock quests" : "No active quests");
+      setHidden(list, !view?.items.length);
+      if (!view) setHidden(autoFooter, true);
+    } else setHidden(list, false);
     if (!view) { setHidden(panel, true); return; }
     const wasHidden = panel.hidden;
-    panel.hidden = false;
-    if (wasHidden) movable.place();
+    setHidden(panel, reviewing);
+    if (wasHidden && !reviewing) movable.place();
     const autoUnlocked = Boolean(options.autoQuest?.unlocked());
     const autoRunning = autoUnlocked && Boolean(options.autoQuest?.active());
     setHidden(autoFooter, !autoUnlocked);
     panel.classList.toggle("is-auto-running", autoRunning);
     autoButton.classList.toggle("is-running", autoRunning);
-    autoButton.setAttribute("aria-pressed", String(autoRunning));
-    autoButton.textContent = autoRunning ? "Stop Auto" : "Auto Quests";
+    setAttr(autoButton, "aria-pressed", String(autoRunning));
+    setText(autoButton, autoRunning ? "Stop Auto" : "Auto Quests");
+    const first = view.items.find(item => item.onMap) ?? view.items[0];
+    const name = first?.enemy || (first?.stat && rewardStatLabel({ type: first.stat, amount: 0 }));
+    setText(objective, first && name ? `${name} ${first.count}/${first.target}` : `Quests ${view.done}/${view.total}`);
+    if (!reviewing && collapsed && compact()) return;
     const next = JSON.stringify(view);
     if (next === signature) return;
     signature = next;
@@ -145,6 +179,13 @@ export function installQuestTracker(options: {
   }
   // Nothing to repaint while the tab is hidden; it catches up on the next tick after.
   const timer = window.setInterval(() => { if (!document.hidden) render(); }, 400);
+  window.addEventListener("wildstat:upgrade-tasks", moveQuests);
   render();
-  return { render, destroy() { window.clearInterval(timer); panel.remove(); } };
+  return { render, destroy() {
+    window.clearInterval(timer);
+    window.removeEventListener("wildstat:upgrade-tasks", moveQuests);
+    movable.destroy();
+    panel.remove();
+    if (reviewing) { list.remove(); autoFooter.remove(); }
+  } };
 }

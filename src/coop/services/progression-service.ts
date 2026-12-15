@@ -212,7 +212,7 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
   let keptAggro: { from: AggroChallenge | null; value: AggroChallenge & { parked: boolean } } = { from: null, value: { active: false, completed: 0, parked: false } };
   let keptPerks: { aggro: AggroChallenge; perks: PlayerPrestigePerks | null; expansion: typeof expansionPerks; cards: typeof cardPerks; utility: typeof utilityPerks; quest: typeof questPerks; bonus: typeof bonusPerks; off: ReadonlySet<string>; value: PlayerPrestigePerks } | null = null;
   let freeRespecUsed = false;
-  // Null until the server's history row arrives; set once the player opens the Quest Board.
+  // Null until the server's history arrives. Entering Town unlocks quests on every device.
   let questBoardSeen: boolean | null = null;
   let weeklyQuest: WeeklyQuestState | null = null;
   const guildQuestWeeks = new Map<string, { week: number; guildId: string; guildName: string; points: number }>();
@@ -1176,7 +1176,7 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
       refreshWeeklyQuests() {
         return reducerResult("daily quests", (active) => active.reducers.refreshDailyQuests({}))();
       },
-      /** Whether this account has opened the Quest Board; null while unknown. */
+      /** Whether quests are unlocked on this account. The original board flag still applies. */
       questBoardSeen: () => questBoardSeen,
       markQuestBoardSeen() {
         if (questBoardSeen) return;

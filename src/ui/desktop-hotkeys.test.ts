@@ -72,6 +72,24 @@ describe("PC keyboard", () => {
     expect(panel.hidden).toBe(true);
   });
 
+  it("keeps inventory bindings behind a folded Menu only while its launcher can be used", () => {
+    const s = setup(`<button id="compactMenuButton">Menu</button><div id="compactMenu" hidden><button id="inventoryBtn">Inventory</button></div><div id="sheet"></div>`);
+    const open = s.pick("#inventoryBtn");
+    const click = vi.fn();
+    open.addEventListener("click", click);
+    s.place(s.pick("#compactMenuButton"), 0);
+    installDesktopHotkeys(s.document);
+    s.key("KeyI");
+    dispatchControlAction(s.document as unknown as Document, "inventory");
+    expect(click).toHaveBeenCalledTimes(2);
+    open.hidden = true;
+    s.key("KeyI");
+    open.hidden = false;
+    s.place(s.pick("#sheet"), 0);
+    s.key("KeyI");
+    expect(click).toHaveBeenCalledTimes(2);
+  });
+
   it("follows a rebound key, names it on the button, and answers a controller's press", () => {
     const s = setup(`<button id="inventoryBtn" aria-label="Open inventory">Inventory</button><div id="panel" hidden><button id="close">Back</button></div>`);
     const open = s.pick("#inventoryBtn"), panel = s.pick("#panel"), close = s.pick("#close");

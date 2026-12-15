@@ -108,6 +108,6 @@ describe("Town toolbar teleport", () => {
     expect(button.querySelector(".toolbar-label")!.textContent).toBe("Town");
     paintTownTeleportButton(button, "town");
     expect(button.querySelector(".toolbar-label")!.textContent).toBe("Fight");
-    expect(button.querySelector("img")!.getAttribute("src")).toContain("Icon_AutoFarm");
+    expect(button.querySelector("img")!.getAttribute("src")).toBe("assets/wildstat/icons/Icon_Fight.svg");
   });
 });

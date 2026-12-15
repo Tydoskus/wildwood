@@ -1,5 +1,6 @@
 import { nativeTestPurchases } from '../app/native-purchases';
 import { GEM_PACKS } from '../../shared/gem-packs';
+import { PATREON_TICKER_CHANGED } from '../../shared/patreon-ticker';
 import { isNativePreview } from '../app/native-preview';
 import { PATREON_PAGE, avatarFrameAsset } from '../../shared/avatar-frames';
 import { SERVER_BOOST_DURATION_MS, SERVER_BOOST_MULTIPLIER } from '../../shared/server-boost';
@@ -15,6 +16,7 @@ export function createGemShopController(options: {
   setOpen: (open: boolean) => void;
   openSupporter?: () => void;
   supporter?: Pick<SupporterActions, 'patreonStatus' | 'beginPatreonLink'>;
+  supporterNames?: () => readonly string[];
   /** Draws a player wearing the Diamond Galaxy set, shown under the Diamond frame. */
   drawDiamondLook?: (canvas: HTMLCanvasElement) => void;
   serverBoost?: ServerBoostShopActions | null;
@@ -29,6 +31,7 @@ export function createGemShopController(options: {
     <div class="gem-shop-content">
       <header class="gem-shop-header">
         <h1 id="gemShopTitle" class="window-banner window-banner--purple"><span>Shop</span></h1>
+        <p id="gemShopBalance" hidden></p>
       </header>
       <div class="gem-shop-scroll">
         ${nativeShop ? '<div class="gem-shop-packs"></div><p class="gem-shop-notice">Purchases coming soon</p>' : ''}
@@ -98,7 +101,7 @@ export function createGemShopController(options: {
       + '<li><strong>Gems Without Ads</strong>Collect ad Gems with one tap, no ad to watch.</li>'
       + '<li><strong>Supporter Frame</strong>A Silver, Gold or Diamond frame on your portrait, by tier.</li>'
       + '<li><strong>Diamond Galaxy Set</strong>Diamond supporters wear the whole set while their tier is active.</li>'
-      + '<li><strong>Your Name in the Ticker</strong>Supporters are thanked in the ticker above chat.</li>'
+      + '<li><strong>Supporter Credits</strong>Your name appears in the Shop while you support WildStat.</li>'
       + '</ul>';
     const tiers = note.querySelector('.shop-frame-tiers')!;
     // The Diamond tier also lends the Diamond Galaxy set; a player wearing it stands under that frame.
@@ -129,6 +132,15 @@ export function createGemShopController(options: {
     const patreonRows = dialog.querySelectorAll('.shop-patreon-button, .shop-patreon-connect, .shop-patreon-status');
     patreonRows[patreonRows.length - 1].after(note);
     if (options.serverBoost) note.after(createServerBoostShopRow(options.serverBoost));
+  }
+  const credits = document.createElement('p');
+  credits.className = 'shop-supporter-credits';
+  credits.hidden = true;
+  dialog.querySelector('.shop-dev-note')!.append(credits);
+  function refreshCredits() {
+    const names = options.supporterNames?.() ?? [];
+    credits.hidden = !names.length;
+    credits.textContent = names.length ? `Thanks to our supporters! ${names.join(', ')}` : '';
   }
   let loadTestProducts = async () => {};
   if (nativeShop) {
@@ -198,6 +210,7 @@ export function createGemShopController(options: {
   document.body.append(dialog);
   function close() { if (dialog.open) dialog.close(); }
   dialog.addEventListener('close', () => {
+    dialog.ownerDocument.defaultView?.removeEventListener(PATREON_TICKER_CHANGED, refreshCredits);
     options.setOpen(false);
     options.button.setAttribute('aria-expanded', 'false');
     if (dialog.contains(document.activeElement) || document.activeElement === document.body) options.button.focus();
@@ -210,15 +223,21 @@ export function createGemShopController(options: {
   dialog.addEventListener('keyup', event => event.stopPropagation());
   back.addEventListener('click', close);
   // The catalog is a normal game window, so the toolbar can switch away from it.
-  options.button.closest('.settings-wrap')?.addEventListener('click', event => {
+  (document.getElementById('toolbar') ?? options.button.closest('.settings-wrap'))?.addEventListener('click', event => {
     const button = (event.target as Element).closest('button');
     if (button && button !== options.button) close();
   }, true);
   return {
     open() {
       if (dialog.open) return;
+      const balance = dialog.querySelector<HTMLElement>('#gemShopBalance')!;
+      const exact = document.getElementById('hudGemBalance')?.textContent;
+      balance.hidden = !exact;
+      balance.textContent = exact ? `${exact} Gems` : '';
       // Non-modal dialogs leave the shared bottom toolbar interactive.
       dialog.show();
+      refreshCredits();
+      dialog.ownerDocument.defaultView?.addEventListener(PATREON_TICKER_CHANGED, refreshCredits);
       options.setOpen(true);
       options.button.setAttribute('aria-expanded', 'true');
       back.focus();

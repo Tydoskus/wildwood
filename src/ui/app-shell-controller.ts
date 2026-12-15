@@ -67,9 +67,17 @@ type AppShellDependencies = {
 function watchSecondaryRow() {
   const row = document.querySelector<HTMLElement>(".hud-secondary-controls");
   if (!row || typeof ResizeObserver === "undefined") return;
+  // The compact name can wrap. Move the rest of the HUD only when the card actually changes size.
+  const card = document.querySelector<HTMLElement>(".player-hud-card");
+  if (card) new ResizeObserver(() => {
+    if (card.offsetHeight) document.body.style.setProperty("--compact-card-height", `${card.offsetHeight}px`);
+  }).observe(card);
   new ResizeObserver(() => {
     const line = Math.max(0, ...[...row.children].map(child => (child as HTMLElement).offsetHeight));
-    document.body.style.setProperty("--hud-secondary-wrap", `${Math.max(0, row.offsetHeight - line)}px`);
+    const height = row.offsetHeight;
+    document.body.style.setProperty("--hud-secondary-wrap", `${Math.max(0, height - line)}px`);
+    // Compact has no permanent row. Only reserve space for active food, arrows or a pin.
+    document.body.style.setProperty("--hud-secondary-space", `${height ? height + 6 : 0}px`);
   }).observe(row);
 }
 

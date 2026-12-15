@@ -1,10 +1,9 @@
 import { installOfflineProgressSetting } from "./ui/offline-progress-setting";
 import { rewardLabelContextFrom } from "./game/runtime/reward-labels";
 import { runtimeMapBalance } from "../shared/map-balance-runtime";
-import { installStatTracker } from "./ui/stat-tracker";
 import { installGraphicsReport } from "./app/graphics-report";
 import { installQuestTracker } from "./ui/quest-tracker";
-import { createStatTrackerSource } from "./ui/stat-tracker-source";
+import { installPlayerStatTracker } from "./ui/stat-tracker-source";
 import { refreshMapBalanceEnemies } from "./game/runtime/enemies/map-balance-enemies";
 import { createMapBalanceLoader } from "./game/runtime/map-balance-loader";
 import { createDiamondLookDrawer } from "./game/runtime/diamond-look-preview";
@@ -13,7 +12,6 @@ import { MAP_IDS as CAMPAIGN_MAP_IDS } from "../shared/rules";
 import { weaponAttackRange } from "./game/weapon-combat";
 import { createPlayerVisibilityToggle } from "./ui/player-visibility-toggle";
 import { createFullscreenMovementGate } from "./ui/fullscreen-movement";
-import { installGameTicker } from "./ui/game-ticker";
 import { createPersonalBosses } from "./game/runtime/boss/personal-bosses";
 import { createLocalCorpses } from "./game/runtime/enemies/local-corpses";
 import { ONBOARDING_MAP_ID, ONBOARDING_WORLD } from "../shared/onboarding";
@@ -310,6 +308,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
   const { itemInspection: itemInspectionController, inventoryController } = createInventoryRuntime({
     coop: coopAccess, e: gameElements, inventory, player, healthMultiplierBonus, equipmentMoveSpeed, applyEquipmentStats,
     powerForEquipment, isDueling, saveProgress, showMessage,
+    smith: () => town.inventorySmith,
   });
   const renderInventory = inventoryController.render;
   const playerInput = createPlayerInputController({
@@ -496,7 +495,6 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     isBusy: () => isDueling() || inTutorial() || Boolean(session?.isPaused()) || !session?.isRunning(),
     later: {
       invalidateDepthOrder: () => worldRenderRuntime.invalidateDepthOrder(), fadeToWorld: (action, ms) => session.fadeToWorld(action, ms),
-      showQuestProgress: (enemy, count, target) => runtimeHud.showQuestProgress(enemy, count, target),
       showProgressCompletion: (kind, detail, icon, color) => runtimeHud.showProgressCompletion(kind, detail, icon, color),
     },
   });
@@ -728,14 +726,14 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
   installGraphicsReport({
     canvas: () => canvas, snapshot: performanceMonitor.snapshot, playing: () => session.isRunning(), fullRate: () => session.fullFrameRate(),
   });
-  installStatTracker({ storage: localStorage, read: createStatTrackerSource({ coop: () => coop, player, inventory,
+  installPlayerStatTracker({ coop: () => coop, player, inventory,
     hasStarted: session.hasStarted, isLoadedFor: progress.isLoadedFor, inTutorial, researchRanks, kills: () => totalKills,
     displayedProgress: displayedPlayerPowerProgress, attackCap: coopAccess.attackCap,
     critParts: () => ({ ...research.criticalDamageParts(), soul: soulDimension.critDamage(),
       rating: (player.critRating ?? 0) + research.weaponRatings().crit }),
-    criticalChance: research.criticalChance }) });
+    criticalChance: research.criticalChance });
   installQuestTracker({ storage: localStorage, enabled: questTracker.enabled, set: questTracker.set, ensure: () => quests.refresh(),
-    view: () => quests.trackerView(currentMapId),
+    view: () => quests.trackerView(currentMapId), unlocked: quests.unlocked,
     autoQuest: { unlocked: autoQuest.unlocked, active: autoQuest.isActive, toggle: autoQuest.toggle },
     hiddenHere: () => !session.hasStarted() || inTutorial() || document.body.matches(".is-cutscene, .is-replaying, .is-dueling") });
   const giftsAndMail = createGiftsAndMail({
@@ -858,7 +856,6 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     onLayoutChange: canvasRuntime.resize,
   });
   chatRuntime.init();
-  installGameTicker(gameElements.chatPanel, localStorage, () => coop?.patreonSupporterNames?.() ?? []);
   offlineProgressSetting = installOfflineProgressSetting(document, () => coop);
 
   createAutoFarmPanel({

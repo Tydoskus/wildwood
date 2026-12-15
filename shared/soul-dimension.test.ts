@@ -2,7 +2,7 @@ import { challengeMinimumInterval } from "./prestige-challenge";
 import { RATING_MAX, attackIntervalForRating, attackSpeedRatingForInterval } from "./stat-rating";
 import { describe, expect, it } from "vitest";
 import {
-  addSoulXp, cleanSoulLevel, mergeSoulLevels, soulLevelTotalXp, soulLevelXpNeeded, soulRewardMultiplier, SOUL_LEVEL_BASE_XP, SOUL_LEVEL_CAP, SOUL_LEVEL_GROWTH,
+  soulBonus, soulAdjustedGain, soulGrowthRate, SOUL_RATE_LIMIT, addSoulXp, cleanSoulLevel, mergeSoulLevels, soulLevelTotalXp, soulLevelXpNeeded, soulRewardMultiplier, SOUL_LEVEL_BASE_XP, SOUL_LEVEL_CAP, SOUL_LEVEL_GROWTH,
   addSoulKills, cleanSoulStats, EMPTY_SOUL_STATS, soulAttackSpeedBonus, soulAttackSpeedRatingAfterKills, soulCritRatingAfterKills, soulDimensionAccess, soulEnemyStats, soulStatsUnlocked, soulTier, soulTierKillsNeeded, withSoulStats, withoutSoulStats, SOUL_CAMPS, SOUL_POPULATION, SOUL_TIER_KILL_TYPES,
 } from "./soul-dimension";
 import { MIN_ATTACK_INTERVAL } from "./rules";
@@ -211,5 +211,34 @@ describe("the Soul Level", () => {
     expect(mergeSoulLevels({ level: 2, xp: 100 }, { level: 1, xp: 250 })).toEqual({ level: 2, xp: 350 });
     expect(mergeSoulLevels({ level: 1, xp: 200 }, { level: 1, xp: 200 })).toEqual({ level: 2, xp: 100 });
     expect(mergeSoulLevels(null, { level: 4, xp: 9 })).toEqual({ level: 4, xp: 9 });
+  });
+});
+
+describe("Soul investment scales with run stats", () => {
+  it("keeps the larger of the flat and percentage bonuses, with matching units and diminishing returns", () => {
+    for (const [field, unit] of [["damage", 1], ["armor", 1], ["maxHp", 10], ["regen", .1]] as const) {
+      const points = 1e6 * unit;
+      expect(soulBonus(field, 1, points)).toBe(points);
+      expect(soulGrowthRate(field, points)).toBeCloseTo(.05, 10);
+      expect(soulGrowthRate(field, points * 1e20)).toBeLessThan(SOUL_RATE_LIMIT);
+      expect(soulBonus(field, 1e35, 0)).toBe(0);
+      const base = 1e35 * unit;
+      expect(soulBonus(field, base, points) / base).toBeCloseTo(.05, 12);
+      const total = base + soulBonus(field, base, points);
+      const afterRun = total + soulAdjustedGain(field, total, points, base);
+      const afterSoul = afterRun + soulAdjustedGain(field, afterRun, points, 0, points * 2);
+      expect(afterSoul / (base * 2 + soulBonus(field, base * 2, points * 2))).toBeCloseTo(1, 13);
+    }
+  });
+  it("round trips without adding the bonus to saved stats, even at the crossover", () => {
+    for (const magnitude of [1000, 2e7 - 1, 2e7, 2e7 + 1, 1e35, 1e120]) {
+      const soul = { damage: 1e6, armor: 1e6, maxHp: 1e7, regen: 1e5 };
+      let run = { damage: magnitude, maxHp: magnitude * 10, armor: magnitude, regen: magnitude / 10, attackRate: .5 };
+      for (let i = 0; i < 50; i++) run = withoutSoulStats(withSoulStats(run, soul), soul, .5);
+      expect(run.damage / magnitude).toBeCloseTo(1, 12);
+      expect(run.maxHp / magnitude).toBeCloseTo(10, 12);
+      expect(run.armor / magnitude).toBeCloseTo(1, 12);
+      expect(run.regen / magnitude).toBeCloseTo(.1, 12);
+    }
   });
 });
