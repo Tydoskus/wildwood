@@ -75,12 +75,15 @@ export function createScheduledUpdateController(d: {
       pause(stopped);
       const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
       const duration = Math.max(1, Math.ceil((active.startsAt - active.updatedAt) / 1000));
-      d.render({ text: seconds ? (restart ? "Map 1 reset in" : "Update in") : "Preparing update…",
+      d.render({ text: seconds ? (restart ? "Reset to Map 1 in" : "Update in") : "Preparing update…",
         blocking: stopped, urgent: seconds <= 10,
         countdown: seconds ? { clock, fraction: Math.min(1, seconds / duration) } : undefined });
       return;
     }
-    if (!d.playing()) return;
+    if (!d.playing()) {
+      d.render({ text: "", blocking: false, urgent: false });
+      return;
+    }
     pause(true);
     const message = restart ? "Returning everyone to Map 1…" : "Updating… You’ll reconnect automatically.";
     d.render({ text: active.phase === "draining" && acknowledged !== active.id ? "Saving progress…" : message, blocking: true, urgent: false });

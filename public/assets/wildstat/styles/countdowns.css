@@ -7,7 +7,6 @@
   background: var(--window-surface-green); color: #fff; font: 900 14px/1.2 var(--font-rounded);
   -webkit-text-stroke: var(--text-outline-width) #000; paint-order: stroke fill; text-shadow: var(--text-shadow);
 }
-.scheduled-update[hidden] { display: none; }
 .scheduled-update > time { font-variant-numeric: tabular-nums; min-width: 4ch; text-align: right; }
 .scheduled-update::after {
   content: ""; position: absolute; inset: auto 0 0; height: 2px; background: currentColor;
