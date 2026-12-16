@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseHTML } from "linkedom";
-import { createPrestigeUnlockPopup, prestigeLevelToAnnounce, prestigeUnlockStorageKey, screenIsBusy } from "./prestige-unlock-popup";
+import { createPrestigeUnlockPopup, prestigeLevelToAnnounce, prestigeUnlockStorageKey } from "./prestige-unlock-popup";
+import { screenIsBusy } from "./gameplay-windows";
 
 const IDENTITY = "c200abc";
 
@@ -14,11 +15,12 @@ function memoryStorage(initial: Record<string, string> = {}) {
 }
 
 function setup(options: {
-  level?: number; campaign?: boolean; endless?: number; ready?: boolean; blocked?: boolean;
+  start?: number; level?: number; campaign?: boolean; endless?: number; ready?: boolean; blocked?: boolean;
   storage?: ReturnType<typeof memoryStorage>; run?: () => Promise<any>; html?: string;
 } = {}) {
   const { document } = parseHTML(`<html><body>${options.html ?? ""}</body></html>`);
   const state = {
+    timing: { prestige: options.level ?? 0, startPlayedMs: options.start ?? 0 },
     level: options.level ?? 0, campaign: options.campaign ?? true, endless: options.endless ?? 0,
     ready: options.ready ?? true, blocked: options.blocked ?? false, time: 10_000,
   };
@@ -28,7 +30,7 @@ function setup(options: {
   const popup = createPrestigeUnlockPopup({
     root: document as unknown as Document, storage, now: () => state.time, settleMs: 1_000,
     identity: () => IDENTITY, ready: () => state.ready, blocked: () => state.blocked,
-    level: () => state.level, campaignComplete: () => state.campaign, completedEndless: () => state.endless,
+    level: () => state.level, runTiming: () => state.timing, campaignComplete: () => state.campaign, completedEndless: () => state.endless,
     runPrestige, showMessage,
   });
   const overlay = document.getElementById("prestigeUnlock") as any;
@@ -85,7 +87,7 @@ describe("prestige unlock popup", () => {
     const s = setup();
     s.settle();
     expect(s.popup.isOpen()).toBe(true);
-    expect(s.storage.values.get(prestigeUnlockStorageKey(IDENTITY))).toBe("1");
+    expect(s.storage.values.get(prestigeUnlockStorageKey(IDENTITY))).toBe("0:1");
     s.tick(1_000);
     s.pick(".prestige-unlock-later-button").click();
     expect(s.popup.isOpen()).toBe(false);
@@ -104,21 +106,46 @@ describe("prestige unlock popup", () => {
     expect(reloaded.popup.isOpen()).toBe(false);
   });
 
+  it("can announce Prestige 1 again after a restart, even with a higher pre-reset record", () => {
+    const storage = memoryStorage({ [prestigeUnlockStorageKey(IDENTITY)]: "43000:108" });
+    const fresh = setup({ storage, start: 88_000 });
+    fresh.settle();
+    expect(fresh.popup.isOpen()).toBe(true);
+    const reloaded = setup({ storage, start: 88_000 });
+    reloaded.settle();
+    expect(reloaded.popup.isOpen()).toBe(false);
+    reloaded.state.timing.startPlayedMs = 120_000;
+    reloaded.settle();
+    expect(reloaded.popup.isOpen()).toBe(true);
+  });
+
+  it("keeps an unlock pending through mini chat and full chat", () => {
+    const s = setup({ html: '<div id="chatPanel" class="is-quick"></div>' });
+    s.settle();
+    expect(s.popup.isOpen()).toBe(false);
+    s.document.getElementById("chatPanel")!.className = "is-large";
+    s.tick(2_000);
+    expect(s.storage.values.size).toBe(0);
+    s.document.getElementById("chatPanel")!.className = "";
+    s.tick();
+    expect(s.popup.isOpen()).toBe(true);
+  });
+
   it("shows on startup for an eligible account that was never told about this level", () => {
-    const s = setup({ level: 2, endless: 2, storage: memoryStorage({ [prestigeUnlockStorageKey(IDENTITY)]: "2" }) });
+    const s = setup({ level: 2, endless: 2, storage: memoryStorage({ [prestigeUnlockStorageKey(IDENTITY)]: "0:2" }) });
     s.settle();
     expect(s.pick("#prestigeUnlockTitle").textContent).toBe("Prestige 3");
   });
 
   it("stays shut when the level was already announced", () => {
-    const s = setup({ storage: memoryStorage({ [prestigeUnlockStorageKey(IDENTITY)]: "1" }) });
+    const s = setup({ storage: memoryStorage({ [prestigeUnlockStorageKey(IDENTITY)]: "0:1" }) });
     s.settle();
     s.tick(5_000);
     expect(s.popup.isOpen()).toBe(false);
   });
 
   it("keeps each identity's record apart", () => {
-    const s = setup({ storage: memoryStorage({ [prestigeUnlockStorageKey("someone-else")]: "5" }) });
+    const s = setup({ storage: memoryStorage({ [prestigeUnlockStorageKey("someone-else")]: "0:5" }) });
     s.settle();
     expect(s.popup.isOpen()).toBe(true);
   });
@@ -144,7 +171,7 @@ describe("prestige unlock popup", () => {
     s.settle();
     s.tick(5_000);
     expect(s.popup.isOpen()).toBe(false);
-    expect(storage.values.get(prestigeUnlockStorageKey(IDENTITY))).toBe("13");
+    expect(storage.values.get(prestigeUnlockStorageKey(IDENTITY))).toBeUndefined();
   });
 
   it("queues behind a paused game, another window, a cutscene, a duel and the death screen", () => {
@@ -184,7 +211,7 @@ describe("prestige unlock popup", () => {
   });
 
   it("announces the next level once its Endless stage is cleared", () => {
-    const s = setup({ level: 11, endless: 0, storage: memoryStorage({ [prestigeUnlockStorageKey(IDENTITY)]: "11" }) });
+    const s = setup({ level: 11, endless: 0, storage: memoryStorage({ [prestigeUnlockStorageKey(IDENTITY)]: "0:11" }) });
     s.settle();
     expect(s.popup.isOpen()).toBe(false);
     s.state.endless = 12;

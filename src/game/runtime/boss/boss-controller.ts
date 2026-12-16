@@ -489,7 +489,10 @@ export function createBossController(options: {
     const localContribution = result.contributors.find((entry) => entry.identity === localIdentity());
     const cutscene = options.portalCutscenes[kind];
     if (localContribution && cutscene && onMap(kind) && !cutscene.seen()) {
-      if (cutscene.start() === false) return;
+      if (cutscene.start() === false) {
+        encounter.pendingResult = result.encounter;
+        return;
+      }
       encounter.pendingResult = null;
       encounter.queuedResult = result;
       return;
@@ -517,9 +520,10 @@ export function createBossController(options: {
     }
     const localContribution = result.contributors.find((entry) => entry.identity === localIdentity());
     const cutscene = options.portalCutscenes.dragon;
-    if (localContribution && cutscene && !cutscene.seen()) {
+    if (localContribution && cutscene && onMap("dragon") && !cutscene.seen()) {
+      if (cutscene.start() === false) return;
+      encounter.pendingResult = null;
       encounter.queuedResult = result;
-      cutscene.start();
       return;
     }
     encounter.shownResult = result.encounter;

@@ -244,6 +244,22 @@
   }
   #sceneFade.is-visible { opacity: 1; pointer-events: auto; }
   #cutsceneOverlay { position: fixed; inset: 0; z-index: 21; background: transparent; pointer-events: auto; }
+  #skipPortalCutscene {
+    position: absolute;
+    right: calc(16px + env(safe-area-inset-right, 0px));
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    min-width: 88px;
+    min-height: 44px;
+    padding: 8px 18px 11px;
+    margin: 0;
+    border-radius: 7px;
+    background: var(--window-surface-green);
+    box-shadow: var(--button-shadow);
+    font-size: 16px;
+    -webkit-text-stroke: 2px #000;
+    paint-order: stroke fill;
+  }
+  #skipPortalCutscene:active { box-shadow: var(--button-pressed-shadow); }
   body.is-cutscene #hud { visibility: hidden; }
 
   .duel-modal { width: var(--game-window-width); border-color: rgba(198,208,210,.56); }

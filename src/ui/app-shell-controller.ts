@@ -376,6 +376,7 @@ export function createAppShellController(dependencies: AppShellDependencies) {
     lowPerformanceMode: () => lowPerformanceMode,
     idleThrottle: () => idleThrottle,
     selfProfileTapEnabled: feedback.selfProfileTapEnabled,
+    portalCutscenes: feedback.portalCutscenes,
     refreshFullscreen,
     refreshSettings,
     refreshStatus,

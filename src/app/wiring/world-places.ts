@@ -30,7 +30,6 @@ export type WorldPlacesDeps = {
   research: Pick<ReturnType<typeof createResearchController>, "effectiveArmor" | "criticalDamageMultiplier">;
   regenerationPerSecond: () => number;
   autoFarm: AutoQuestFarm;
-  mapUnlocked: (mapId: MapId) => boolean;
   isBusy: () => boolean;
   logPickup: (text: string, color: string, value?: number) => void;
   showMessage: (text: string, color?: string) => void;
@@ -93,7 +92,7 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
     unlocked: () => autoQuestUnlockedFor(coop.client?.prestigePerks?.()),
     activeQuests: () => quests.trackerView(currentMapId())?.items ?? [],
     currentMapId,
-    mapUnlocked: deps.mapUnlocked,
+    mapUnlocked: coop.mapUnlocked,
     travelTo: mapId => currentMapId() === "town"
       ? mapController.travelFromHome(mapId, true)
       : mapController.teleportToMap(mapId, async () => Boolean(await coop.client?.travelToMap?.(mapId))),

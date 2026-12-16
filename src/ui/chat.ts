@@ -851,13 +851,19 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     });
     elements.form.addEventListener("submit", async (event) => {
       event.preventDefault();
+      const message = elements.input.value.trim();
+      if (!message) {
+        if (quick.active()) {
+          elements.input.value = "";
+          quick.close();
+        }
+        return;
+      }
       if (!enabled || !ageOk() || submitting || muteDisplay.isMuted()) return;
       if (Date.now() < chatCooldownUntil) {
         showMessage(`CHAT READY IN ${Math.ceil((chatCooldownUntil - Date.now()) / 1000)}S`, "#ffdb84");
         return;
       }
-      const message = elements.input.value.trim();
-      if (!message) return;
       const bugCommand = channel === "public" ? /^\/bug(?:\s|$)/i.exec(message) : null;
       if (bugCommand && !message.slice(bugCommand[0].length).trim()) {
         showMessage("USE /BUG FOLLOWED BY A DESCRIPTION", "#ff9b91");

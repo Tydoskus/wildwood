@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { gameWorld, playAs } from "./harness/game";
+import { answerConfirm, typeInto, withTextInput } from "./harness/social";
+import { setActiveCards } from "../helpers/active-cards";
+import { addCard } from "../../spacetimedb/src/gear-cards";
+import { campaignClaimsThrough } from "../../shared/campaign-registry";
 import { effectivePlayerPowerStats, unroundedPlayerPower } from "../../shared/player-power";
 import { truePowerScore } from "../../shared/true-power";
 import { PLAYER_SPAWN, PLAYER_SPEED } from "../../shared/rules";
@@ -11,6 +15,15 @@ import { readyToPrestige } from "./harness/gear";
 import { acceptedKillReports, bossPayouts, campSites, nearest, characterAt, popupAmount, seedBrowserRandom, reportedKills, sendQueuedKills, startReflectOnly, tapSwitch, lastSentPosition, enemyIndex } from "./harness/combat";
 
 const distanceTo = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+
+function beforeFrostclaw() {
+  const world = gameWorld();
+  const { frostclaw } = createGameBootstrap().bosses;
+  const ann = characterAt(world, "Ann", { mapId: "intermediate_snowlands", x: frostclaw.x,
+    y: frostclaw.y + (frostclaw.hitboxOffsetY ?? 0) + (frostclaw.ry ?? frostclaw.r) + 60 });
+  ann.patch("playerProgress", { damage: frostclaw.maxHp / 5, maxHp: 1e6, desertUnlocked: true, snowlandsUnlocked: true, bossRewardClaims: 3 });
+  return { world, ann };
+}
 
 describe("combat in the booted game", { timeout: 60_000 }, () => {
   it("a regular kill lands on the attack timeline, is claimed once, paid by the server and shown as paid", async () => {
@@ -42,13 +55,72 @@ describe("combat in the booted game", { timeout: 60_000 }, () => {
     expect(Math.abs(popupAmount(tab)! - worth)).toBeLessThanOrEqual(.005 + 1e-9);
   });
 
-  it("a boss defeat pays once and its portal reveal plays once: not again on a replayed report or a reload onto the dead boss", async () => {
+  it.each(["chat", "inventory"])("waits for %s to close before revealing the portal and honors the skip choice", async window => {
+    const { world, ann } = beforeFrostclaw();
+    const tab = await playAs(world, "Ann");
+    const chat = window === "chat";
+    const wasEnabled = tab.element("portalCutscenesToggle").getAttribute("aria-pressed");
+    tab.tap(chat ? "chatMessages" : "inventoryBtn");
+    if (chat) {
+      expect(tab.shown("chatBackBtn")).toBe(true);
+      typeInto(withTextInput(tab), tab.element("chatInput"), "still typing");
+    }
+    expect(await tab.until(() => !!ann.progress()?.lavaUnlocked, 30_000)).toBe(true);
+    await tab.play(2_500);
+    expect(tab.shown("cutsceneOverlay")).toBe(false);
+    if (chat) expect((tab.element("chatInput") as HTMLTextAreaElement).value).toBe("still typing");
+    else expect(tab.shown("inventoryPanel")).toBe(true);
+    tab.tap(chat ? "chatBackBtn" : "closeInventoryBtn");
+    expect(await tab.until(() => tab.shown("skipPortalCutscene"), 3_000)).toBe(true);
+    tab.tap("skipPortalCutscene");
+    expect(tab.shown("cutsceneOverlay")).toBe(false);
+    expect(tab.shown("gameConfirm")).toBe(true);
+    expect(tab.element("portalCutscenesToggle").getAttribute("aria-pressed")).toBe(wasEnabled);
+    answerConfirm(tab, chat);
+    await tab.play(400);
+    expect(tab.element("portalCutscenesToggle").getAttribute("aria-pressed")).toBe(String(!chat));
+    expect(ann.row("playerCutsceneHistory")?.seenMask).toBeGreaterThan(0);
+    expect(tab.shown("cutsceneOverlay")).toBe(false);
+    if (chat) {
+      const again = await tab.reload();
+      expect(await again.until(again.playing, 20_000)).toBe(true);
+      expect(again.element("portalCutscenesToggle").getAttribute("aria-pressed")).toBe("false");
+      again.tap("portalCutscenesToggle");
+      expect(again.element("portalCutscenesToggle").getAttribute("aria-pressed")).toBe("true");
+    }
+  });
+
+  it("Warden II moves past the Map 15 portal and the Prestige unlock waits for the bag", async () => {
     const world = gameWorld();
-    const { frostclaw } = createGameBootstrap().bosses;
-    // Ann, strong enough to kill Frostclaw in a few hits, stands below it on the Snowlands.
-    const ann = characterAt(world, "Ann", { mapId: "intermediate_snowlands", x: frostclaw.x,
-      y: frostclaw.y + (frostclaw.hitboxOffsetY ?? 0) + (frostclaw.ry ?? frostclaw.r) + 60 });
-    ann.patch("playerProgress", { damage: frostclaw.maxHp / 5, maxHp: 1e6, desertUnlocked: true, snowlandsUnlocked: true, bossRewardClaims: 3 });
+    const boss = createGameBootstrap().bosses.aegisPrime;
+    const ann = characterAt(world, "Ann", { mapId: "ion_citadel", x: boss.x,
+      y: boss.y + (boss.hitboxOffsetY ?? 0) + (boss.ry ?? boss.r) + 60 });
+    ann.patch("playerProgress", { damage: boss.maxHp / 5, maxHp: boss.maxHp, ionCitadelUnlocked: true, bossRewardClaims: campaignClaimsThrough(14) });
+    world.setup(ctx => {
+      addCard(ctx as never, ann.identity, "warden_ii_card", 1);
+      setActiveCards(ctx, ann.identity, ["warden_ii_card"]);
+    });
+    const tab = await playAs(world, "Ann");
+    if (!ann.row("playerMultiplayerPreference")?.enabled) tab.tap("playerVisibilityToggle");
+    tab.tap("inventoryBtn");
+    expect(await tab.until(() => tab.coop.localState()?.mapId === "ember_foundry", 30_000)).toBe(true);
+    await tab.play(2_000);
+    expect(tab.shown("cutsceneOverlay")).toBe(false);
+    expect(tab.shown("inventoryPanel")).toBe(true);
+    expect(tab.shown("prestigeUnlock")).toBe(false);
+    tab.tap("closeInventoryBtn");
+    expect(await tab.until(() => tab.shown("prestigeUnlock"), 4_000)).toBe(true);
+    await tab.play(800);
+    tab.element("prestigeUnlock").querySelector<HTMLButtonElement>(".prestige-unlock-later-button")!.click();
+    expect(tab.shown("prestigeUnlock")).toBe(false);
+    const arrival = ann.row("player")!.x;
+    await tab.hold("KeyD", 1_000);
+    await tab.play(500);
+    expect(ann.row("player")!.x).toBeGreaterThan(arrival + 50);
+  });
+
+  it("a boss defeat pays once and its portal reveal plays once: not again on a replayed report or a reload onto the dead boss", async () => {
+    const { world, ann } = beforeFrostclaw();
     const before = bossPayouts(world, ann);
     const tab = await playAs(world, "Ann");
 

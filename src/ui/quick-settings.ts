@@ -11,6 +11,7 @@ const quickSettings = [
   ["Guilds", "pinGuildToggle"],
   ["Rank", "pinRankToggle"],
   ["Chat lines", "pinChatToggle"],
+  ["Cutscenes", "portalCutscenesToggle"],
 ] as const;
 
 export function installQuickSettings(controls: HTMLElement) {

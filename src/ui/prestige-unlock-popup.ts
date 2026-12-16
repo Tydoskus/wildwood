@@ -2,17 +2,12 @@ import { setPrestigeBadgeLevel } from "./prestige-badge";
 import { prestigeCapped, prestigeEndlessRequirement, prestigeRequirementHint } from "../../shared/prestige";
 import { PRESTIGE_ARMED_WARNING, PRESTIGE_COST, prestigeRewardLabel, submitPrestige, type PrestigeResult } from "./prestige-panel";
 import { setHidden } from "./dom-write";
+import { screenIsBusy } from "./gameplay-windows";
 
-/** Per identity: the highest prestige level this browser has announced, or seen the account reach. */
-export const PRESTIGE_UNLOCK_ANNOUNCED_KEY = "wildstat.prestigeUnlockAnnounced.926";
+/** One record per identity. Older level-only records predate the map restart. */
+export const PRESTIGE_UNLOCK_ANNOUNCED_KEY = "wildstat.prestigeUnlockAnnounced.v2";
 export const prestigeUnlockStorageKey = (identity: string) => `${PRESTIGE_UNLOCK_ANNOUNCED_KEY}:${identity}`;
 
-/** Anything that owns the screen. The popup waits for all of it to clear. */
-// Not is-loading-game-assets: it is added when game.js is requested and never
-// removed, so it would hold the window back for the whole session. ready()
-// already waits for a running game.
-const BUSY_BODY_STATES = ".is-cutscene, .is-replaying, .is-onboarding, .is-dueling";
-const WINDOW_SELECTOR = '[role="dialog"], [role="alertdialog"], dialog[open]';
 /** The boss's death, its loot and the kill toasts land first; then the window. */
 const SETTLE_MS = 1_200;
 /**
@@ -33,11 +28,8 @@ export const AUTO_CLOSE_MS = 60_000;
 /**
  * The level to announce, or 0 for none.
  *
- * Due when the same boss requirement as the panel and server is met
- * and that level has never been
- * announced to this identity. It does not look for a transition: whichever
- * reading first meets the requirement is the moment, and the stored level
- * keeps reloads, reconnects and re-renders from saying it twice.
+ * The panel and server use the same boss requirement. The stored level
+ * prevents a reload or reconnect from repeating an announcement this run.
  */
 export function prestigeLevelToAnnounce(state: {
   level: number; campaignComplete: boolean; completedEndless: number; announced: number; expanded?: boolean;
@@ -45,24 +37,6 @@ export function prestigeLevelToAnnounce(state: {
   const next = Math.max(0, Math.floor(state.level)) + 1;
   if (prestigeCapped(next, state.expanded) || !state.campaignComplete || state.completedEndless < prestigeEndlessRequirement(next)) return 0;
   return state.announced >= next ? 0 : next;
-}
-
-function shown(element: Element) {
-  if (element.closest("[hidden]")) return false;
-  const check = (element as HTMLElement).checkVisibility;
-  return typeof check === "function" ? check.call(element) : true;
-}
-
-/** Whether another window, a cutscene, a duel, a replay or the death screen is up. */
-export function screenIsBusy(root: Document, own?: Element) {
-  if (root.body.matches(BUSY_BODY_STATES)) return true;
-  const gameOver = root.getElementById("gameOver");
-  if (gameOver && shown(gameOver)) return true;
-  for (const window of root.querySelectorAll(WINDOW_SELECTOR)) {
-    if (own?.contains(window)) continue;
-    if (shown(window)) return true;
-  }
-  return false;
 }
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
@@ -78,6 +52,7 @@ export type PrestigeUnlockPopupDependencies = {
   /** Gameplay paused by another window, a duel: anything the DOM cannot show. */
   blocked?: () => boolean;
   level: () => number;
+  runTiming: () => { prestige: number; startPlayedMs: number } | null;
   campaignComplete: () => boolean;
   completedEndless: () => number;
   expanded?: () => boolean;
@@ -91,7 +66,7 @@ export type PrestigeUnlockPopupDependencies = {
 };
 
 /**
- * "Prestige N unlocked": raised once per level per identity, the first time
+ * "Prestige N unlocked": raised once per run per identity, the first time
  * the account meets that level's requirement with nothing else on screen.
  *
  * Built from the prestige window's own pieces — its frame, its footer, its red
@@ -108,7 +83,7 @@ export function createPrestigeUnlockPopup(dependencies: PrestigeUnlockPopupDepen
     : dependencies.storage;
   // Also the fallback when private browsing refuses storage: remembering for
   // this session is the most that is left.
-  const remembered = new Map<string, number>();
+  const remembered = new Map<string, { start: number; level: number }>();
 
   const overlay = root.createElement("div");
   overlay.id = "prestigeUnlock";
@@ -140,23 +115,24 @@ export function createPrestigeUnlockPopup(dependencies: PrestigeUnlockPopupDepen
   let open = false, preview = false, armed = false, pending = false;
   let openedAt = 0, armedAt = 0;
   /** The level waiting to be announced and when it first became due, so the boss's own moment lands first. */
-  let due: { identity: string; level: number; since: number } | null = null;
+  let due: { identity: string; start: number; level: number; since: number } | null = null;
 
   /** Read from storage once per identity; this runs on every HUD tick. */
-  function announced(identity: string) {
+  function announced(identity: string, start: number) {
     let known = remembered.get(identity);
-    if (known === undefined) {
-      known = 0;
-      try { known = Math.max(0, Number(storage?.getItem(prestigeUnlockStorageKey(identity))) || 0); } catch { /* storage refused */ }
+    if (!known) {
+      let saved: string | null = null;
+      try { saved = storage?.getItem(prestigeUnlockStorageKey(identity)) ?? null; } catch { /* storage refused */ }
+      const [savedStart, level] = (saved ?? "").split(":").map(Number);
+      known = { start: savedStart, level: level || 0 };
       remembered.set(identity, known);
     }
-    return known;
+    return known.start === start ? known.level : 0;
   }
 
-  function markAnnounced(identity: string, level: number) {
-    const highest = Math.max(level, announced(identity));
-    remembered.set(identity, highest);
-    try { storage?.setItem(prestigeUnlockStorageKey(identity), String(highest)); } catch { /* storage refused */ }
+  function markAnnounced(identity: string, start: number, level: number) {
+    remembered.set(identity, { start, level });
+    try { storage?.setItem(prestigeUnlockStorageKey(identity), `${start}:${level}`); } catch { /* storage refused */ }
   }
 
   function disarm() {
@@ -200,25 +176,25 @@ export function createPrestigeUnlockPopup(dependencies: PrestigeUnlockPopupDepen
     const identity = dependencies.identity();
     if (!identity || !dependencies.ready()) { due = null; return; }
     const current = Math.max(0, Math.floor(dependencies.level()));
-    // A level already reached needs no announcing, so it counts as announced.
-    // This is also the guard for a reconnect: the prestige row is dropped on
-    // disconnect and can arrive after the campaign row, and for that moment
-    // the account reads as level 0 with the campaign done.
-    if (current > announced(identity)) markAnnounced(identity, current);
+    // A restart can unlock the very same prestige again. Wait for the run
+    // timer and level to agree after a reconnect before trusting either one.
+    const run = dependencies.runTiming();
+    if (!run || run.prestige !== current) { due = null; return; }
+    const start = run.startPlayedMs;
     const level = prestigeLevelToAnnounce({
       level: current,
       campaignComplete: dependencies.campaignComplete(),
       completedEndless: dependencies.completedEndless(),
-      announced: announced(identity),
+      announced: announced(identity, start),
       expanded: dependencies.expanded?.(),
     });
     if (!level) { due = null; return; }
-    if (due?.identity !== identity || due.level !== level) due = { identity, level, since: now() };
+    if (due?.identity !== identity || due.start !== start || due.level !== level) due = { identity, start, level, since: now() };
     if (now() - due.since < settleMs) return;
     if (dependencies.blocked?.() || screenIsBusy(root, overlay)) return;
     due = null;
-    markAnnounced(identity, level);
     show(level, false);
+    markAnnounced(identity, start, level);
   }
 
   confirmButton.addEventListener("click", async () => {

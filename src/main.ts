@@ -13,11 +13,11 @@ import { showsMapPower } from "./game/power-display";
 import { weaponAttackRange } from "./game/weapon-combat";
 import { createPlayerVisibilityToggle } from "./ui/player-visibility-toggle";
 import { createFullscreenMovementGate } from "./ui/fullscreen-movement";
+import { installPortalSkip, portalCutsceneBlocked } from "./ui/portal-cutscene-controls";
 import { createPersonalBosses } from "./game/runtime/boss/personal-bosses";
 import { createLocalCorpses } from "./game/runtime/enemies/local-corpses";
 import { ONBOARDING_MAP_ID, ONBOARDING_WORLD } from "../shared/onboarding";
 import { createPlayerStatsRuntime } from "./game/runtime/player-stats-runtime";
-import { isProceduralMap } from "../shared/procedural-maps";
 import { createPrestigeExpansionRuntime } from "./ui/prestige-expansion-runtime";
 import { createProceduralBossController } from "./game/runtime/boss/procedural-boss-controller";
 import { bindPlayerNameTags } from "./app/player-name-tags";
@@ -83,7 +83,6 @@ import {
   type MapId,
 } from "./game/world";
 import { createChatRuntimeController } from "./ui/chat-runtime-controller";
-import { campaignMapUnlocked } from "../shared/equipment-access";
 import { createAppShellController } from "./ui/app-shell-controller";
 import { createDeathScreenController } from "./ui/death-screen-controller";
 import { createGameElements } from "./ui/game-elements";
@@ -451,6 +450,8 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     portalIntent: autoFarm.portalIntent,
     onTravelRefused: destination => autoFarm.travelRefused(destination),
     markPortalCutsceneSeen: (cutscene) => coop?.markPortalCutsceneSeen?.(cutscene),
+    portalCutscenesEnabled: appShell.portalCutscenes.enabled,
+    portalCutsceneBlocked: () => session.isPaused() || portalCutsceneBlocked(cutsceneOverlayEl),
     mapConfig: MAP_CONFIG,
     getCurrentMapId: () => currentMapId,
     setCurrentMapId: setCurrentMap,
@@ -474,9 +475,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     syncStoppedPosition: () => { if (!inTutorial()) coop?.correctMovementPosition?.(player.x, player.y, true); },
     resetPresentationState: presentation.reset,
     fadeToWorld,
-    mapUnlocked: (mapId) => isProceduralMap(mapId)
-      ? Boolean(coop?.proceduralMapUnlocked(mapId))
-      : !CAMPAIGN_MAP_IDS.includes(mapId) || campaignMapUnlocked(CAMPAIGN_MAP_IDS.indexOf(mapId), coopAccess.savedProgress() ?? {}),
+    mapUnlocked: coopAccess.mapUnlocked,
     syncMapMusic,
     rebuildWorld: () => playerController.rebuildWorld(),
     spawnFromSite,
@@ -488,13 +487,11 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     onCutsceneFinished: () => bossController.onPortalCutsceneFinished(),
     onServerMove: (from, to) => onwardCue(coop?.activeCardStats?.().onward, from, to, showMessage),
   });
+  installPortalSkip(gameElements.skipPortalCutscene, mapController.skipPortalCutscene, () => appShell.portalCutscenes.set(false));
   const { questTracker, quests, travel, soulDimension, guildHall, autoQuest } = createWorldPlaces({
     playGameSound,
     coop: coopAccess, world: bootstrap, currentMapId: () => currentMapId, spawnFromSite, mapController, playerInput, playerCombat,
     research, regenerationPerSecond, autoFarm, logPickup, showMessage, spawnBurst, camera,
-    mapUnlocked: (mapId) => isProceduralMap(mapId)
-      ? Boolean(coop?.proceduralMapUnlocked(mapId))
-      : !CAMPAIGN_MAP_IDS.includes(mapId) || campaignMapUnlocked(CAMPAIGN_MAP_IDS.indexOf(mapId), coopAccess.savedProgress() ?? {}),
     isBusy: () => isDueling() || inTutorial() || Boolean(session?.isPaused()) || !session?.isRunning(),
     later: {
       invalidateDepthOrder: () => worldRenderRuntime.invalidateDepthOrder(), fadeToWorld: (action, ms) => session.fadeToWorld(action, ms),
@@ -514,7 +511,8 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     running: () => session.isRunning(),
     currentMapId: () => currentMapId,
     portalCutsceneActive: () => mapController.isCutsceneActive(),
-    portalCutscenes: bossPortalCutscenes((cutscene) => coop?.hasSeenPortalCutscene?.(cutscene) ?? true, mapController),
+    portalCutscenes: bossPortalCutscenes(cutscene => !appShell.portalCutscenes.enabled()
+      || (coop?.hasSeenPortalCutscene?.(cutscene) ?? true), mapController),
     spawnBurst,
     damagePlayer: (amount) => playerCombat.damagePlayerFromBoss(amount),
     damageEnemies: (attack, amount, inside) => playerCombat.damageEnemiesFromBoss(attack, amount, inside),
@@ -617,7 +615,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
   });
   const prestigeUnlock = createPrestigeUnlockRuntime({
     coop, expanded: expansionNotice.unlocked, showMessage, runPrestige, playing: () => session?.hasStarted() && !inTutorial(),
-    blocked: () => session.isPaused(), pause: () => {},
+    blocked: () => session.isPaused() || mapController.isMapTransitioning() || mapController.serverMovePending(),
   });
   const duplicateLogin = createDuplicateLoginRuntime({
     coop, started: () => session?.hasStarted(), pause: (paused: boolean) => setGameplayPause("duplicate-login", paused),

@@ -1,4 +1,10 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.928": [
+    "Tap Skip during a portal cutscene to skip just that scene or all future ones. Turn them back on in Quick Settings.",
+    "Portal cutscenes wait while you type or use a window. Tapping Send with an empty mini chat closes the box.",
+    "Warden II now takes you straight to the next map without getting stuck on the portal reveal.",
+    "Prestige unlocks appear again after a reset, even if you reached that level before.",
+  ],
   "0.927": [
     "Everyone starts on Map 1 with fresh Power and Prestige. Clear bosses again to open the campaign and Endless. Saved challenge runs also start on Map 1.",
     "You keep gear, cards, skills, research, Souls, currencies and challenge wins. Perks and unspent Prestige points reset.",
@@ -4364,6 +4370,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.928": "2026-12-15",
   "0.927": "2026-12-15",
   "0.926": "2026-12-15",
   "0.925": "2026-12-15",

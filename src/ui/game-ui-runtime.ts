@@ -134,6 +134,7 @@ export function createPrestigeUnlockRuntime(d: Record<string, any>) {
     ready: () => Boolean(d.playing() && !coop?.prestigeChallenge?.()?.active && coop?.isConnected?.() && coop?.localState?.() && !coop?.accountState?.()?.sessionConflict),
     blocked: d.blocked,
     level: () => coop?.prestige?.()?.level ?? 0,
+    runTiming: () => coop?.runTiming?.() ?? null,
     campaignComplete: () => Boolean(coop?.prestigeCampaignComplete?.((coop?.prestige?.()?.level ?? 0) + 1)),
     completedEndless: () => coop?.proceduralCompleted?.() ?? 0,
     expanded: d.expanded,

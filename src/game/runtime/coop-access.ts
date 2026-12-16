@@ -1,6 +1,9 @@
 import type { wildstatCoop } from "../../wildstat-coop";
 import { prestigePerkValue, type PrestigePerkId } from "../../../shared/prestige-perks";
 import { DEFAULT_SKIN_TONE } from "../player-appearance";
+import { campaignMapUnlocked } from "../../../shared/equipment-access";
+import { isProceduralMap } from "../../../shared/procedural-maps";
+import { MAP_IDS } from "../../../shared/rules";
 
 /** The browser coop API, whose keys src/coop/wildstat-coop-api-contract.ts pins. */
 export type CoopClient = typeof wildstatCoop;
@@ -23,6 +26,12 @@ export function createCoopAccess(client: CoopClient | null) {
     accountState: () => client?.accountState?.(),
     localState: () => client?.localState?.(),
     savedProgress: () => client?.savedProgress?.(),
+    /** Portal reveals, travel and Auto Quest use the same acknowledged unlocks. */
+    mapUnlocked(mapId: string) {
+      if (isProceduralMap(mapId)) return Boolean(client?.proceduralMapUnlocked(mapId));
+      const index = MAP_IDS.indexOf(mapId);
+      return index < 0 || campaignMapUnlocked(index, client?.savedProgress?.() ?? {});
+    },
     serverNowMs: () => client?.serverNowMs?.() ?? Date.now(),
     gemBalance: () => client?.gemBalance?.() ?? 0n,
     prestigeLevel: () => client?.prestige?.()?.level ?? 0,

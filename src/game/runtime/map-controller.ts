@@ -71,6 +71,7 @@ export type MapController = {
   startProceduralPortalCutscene: () => boolean;
   startBossPortalCutscene: (boss: PortalCutsceneBoss) => boolean;
   updatePortalCutscene: (dt: number) => boolean;
+  skipPortalCutscene: () => boolean;
   isCutsceneActive: () => boolean;
   isMapTransitioning: () => boolean;
   /** Through a portal and walking, while the server has yet to confirm the move: no other travel meanwhile. */
@@ -93,6 +94,8 @@ export function createMapController(options: {
   /** The server refused a crossing to this map. */
   onTravelRefused?: (destination: string) => void;
   mapConfig: MapConfig;
+  portalCutscenesEnabled?: () => boolean;
+  portalCutsceneBlocked?: () => boolean;
   markPortalCutsceneSeen: (cutscene: string) => void;
   getCurrentMapId: () => MapId;
   setCurrentMapId: (mapId: MapId) => void;
@@ -327,12 +330,10 @@ export function createMapController(options: {
   }
 
   function updatePortal(dt: number) {
-    if (pendingPortalReveal && pendingPortalReveal.mapId !== getCurrentMapId()) pendingPortalReveal = null;
-    if (pendingPortalReveal && !mapTransitioning && !portalCutscene.active && !isDueling() && player.hp > 0
-      && mapUnlocked(pendingPortalReveal.portal.destination)) {
-      const reveal = pendingPortalReveal;
-      pendingPortalReveal = null;
-      startMapPortalCutscene(reveal.portal, "");
+    const reveal = pendingPortalReveal;
+    if (reveal) {
+      const obsolete = reveal.mapId !== getCurrentMapId() || options.portalCutscenesEnabled?.() === false;
+      if (obsolete || startMapPortalCutscene(reveal.portal, "")) pendingPortalReveal = null;
     }
     portalCooldown = Math.max(0, portalCooldown - dt);
     if (mapTransitioning || arrivalPending || portalCutscene.active || portalCooldown > 0 || isDueling()) return;
@@ -450,23 +451,20 @@ export function createMapController(options: {
     }, goBack);
   }
 
-  /** A first-time portal cutscene showing, or about to start now the server opened its portal. */
-  function cutsceneDue() {
-    return portalCutscene.active || Boolean(pendingPortalReveal && pendingPortalReveal.mapId === getCurrentMapId()
-      && player.hp > 0 && mapUnlocked(pendingPortalReveal.portal.destination));
-  }
-
   function serverMovePending() {
     if (!running() || arrivalPending || isDueling()) return false;
     const state = localMapState();
     return Boolean(state && state.mapId !== getCurrentMapId() && state.mapId in mapConfig);
   }
 
-  /** Follows a move the server made: after any portal cutscene, it fades to the server's map and spot. */
+  /** Onward can unlock the exit and move the player in the same update. Once maps
+   * differ the world stops ticking, so never wait for updatePortal to play a reveal. */
   function reconcileMapFromServer() {
-    if (mapTransitioning || cutsceneDue() || !serverMovePending()) return;
+    if (mapTransitioning || !serverMovePending()) return;
     const state = localMapState()!;
     mapTransitioning = true;
+    pendingPortalReveal = null;
+    if (portalCutscene.active) restorePortalView();
     const attempt = mapLoadGeneration;
     const shimmer = options.onServerMove?.(getCurrentMapId(), state.mapId) ?? false;
     if (shimmer) { keys.clear(); stopTouchMove(); player.moving = false; beginTownTeleport(); }
@@ -488,7 +486,9 @@ export function createMapController(options: {
   }
 
   function startMapPortalCutscene(portal: MapPortal | null, seenKey: string) {
-    if (!portal || portalCutscene.active || !mapUnlocked(portal.destination)) return false;
+    if (!portal || portalCutscene.active || mapTransitioning || arrivalPending || isDueling()
+      || player.hp <= 0 || !running() || options.portalCutscenesEnabled?.() === false
+      || !mapUnlocked(portal.destination) || serverMovePending() || options.portalCutsceneBlocked?.()) return false;
     // A local boss death is provisional until its reward unlock is acknowledged.
     // Warming destination art must not turn a failed request into an unhandled rejection.
     void options.prepareMapAssets(portal.destination).catch(() => {});
@@ -508,29 +508,43 @@ export function createMapController(options: {
 
   function startBossPortalCutscene(boss: PortalCutsceneBoss) {
     const scene = BOSS_PORTAL_CUTSCENES[boss];
-    return startMapPortalCutscene(mapConfig[scene.mapId][scene.portal] ?? null, scene.seenKey);
+    return scene.mapId === getCurrentMapId() && startMapPortalCutscene(mapConfig[scene.mapId][scene.portal] ?? null, scene.seenKey);
   }
 
   function updatePortalCutscene(dt: number) {
+    if (!portalCutscene.active) return false;
     const frame = portalCutscene.update(dt);
-    camera.x = frame.camera.x;
-    camera.y = frame.camera.y;
-    camera.zoom = frame.camera.zoom;
+    if (frame.finished || options.portalCutsceneBlocked?.() || options.portalCutscenesEnabled?.() === false) {
+      finishPortalCutscene();
+      return false;
+    }
+    Object.assign(camera, frame.camera);
     portalCutsceneIntensity = frame.portalIntensity;
     portalCutsceneBlackoutOpacity = frame.blackoutOpacity;
     portalCutsceneDestinationOpacity = frame.destinationOpacity;
-    if (!frame.finished) return true;
+    return true;
+  }
+
+  function finishPortalCutscene() {
+    if (!restorePortalView()) return false;
+    reconcileMapFromServer();
+    return true;
+  }
+
+  function restorePortalView() {
+    const original = portalCutscene.finish();
+    if (!original) return false;
+    Object.assign(camera, original);
     portalCutsceneIntensity = -1;
     portalCutsceneBlackoutOpacity = 0;
     portalCutsceneDestinationOpacity = 0;
     cutsceneOverlay.hidden = true;
     document.body.classList.remove("is-cutscene");
     resizeViewport();
+    resetPresentationState();
     if (portalCutsceneSeenKey) options.markPortalCutsceneSeen(portalCutsceneSeenKey);
     onCutsceneFinished();
-    // A move the server made meanwhile (Onward) waited for the cutscene.
-    reconcileMapFromServer();
-    return false;
+    return true;
   }
 
   return {
@@ -561,13 +575,12 @@ export function createMapController(options: {
     reconcileMapFromServer,
     serverMovePending,
     queuePortalReveal: (mapId) => {
-      if (mapId !== getCurrentMapId()) return;
+      if (mapId !== getCurrentMapId() || options.portalCutscenesEnabled?.() === false) return;
       const portal = mapConfig[mapId].secondaryPortal;
       // Capture the locked -> earned transition before queuing the authoritative reward.
       if (portal && !mapUnlocked(portal.destination)) pendingPortalReveal = { mapId, portal };
     },
     startProceduralPortalCutscene: () => {
-      if (mapTransitioning || portalCutscene.active || isDueling()) return false;
       const mapId = getCurrentMapId();
       const portal = mapConfig[mapId].secondaryPortal;
       if (!mapId.startsWith("endless_") || !portal) return false;
@@ -575,6 +588,7 @@ export function createMapController(options: {
     },
     startBossPortalCutscene,
     updatePortalCutscene,
+    skipPortalCutscene: finishPortalCutscene,
     isCutsceneActive: () => portalCutscene.active,
     isMapTransitioning: () => mapTransitioning,
     isArrivalPending: () => arrivalPending,

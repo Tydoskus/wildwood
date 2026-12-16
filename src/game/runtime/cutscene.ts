@@ -41,6 +41,13 @@ export function createPortalCutscene() {
     elapsed = 0;
   }
 
+  function finish() {
+    const originalCamera = start;
+    start = null;
+    target = null;
+    return originalCamera;
+  }
+
   function update(dt: number): PortalCutsceneFrame {
     if (!start || !target) return {
       active: false,
@@ -79,10 +86,6 @@ export function createPortalCutscene() {
         : 1;
     const finished = returnProgress === 1;
     const destinationOpacity = clamp((revealElapsed - FLICKER_SECONDS) / .5, 0, 1);
-    if (finished) {
-      start = null;
-      target = null;
-    }
     return {
       active: true,
       finished,
@@ -95,5 +98,5 @@ export function createPortalCutscene() {
     };
   }
 
-  return { begin, update, get active() { return start !== null; } };
+  return { begin, update, finish, get active() { return start !== null; } };
 }

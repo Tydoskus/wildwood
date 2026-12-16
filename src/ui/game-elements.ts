@@ -17,6 +17,7 @@ export function createGameElements(skinTones: SkinToneOptions) {
   });
 
   return {
+    skipPortalCutscene: requiredElement<HTMLButtonElement>("skipPortalCutscene"),
     slotUpgradeNotice: requiredElement<HTMLButtonElement>("slotUpgradeNotice"),
     mailboxToggle: requiredElement<HTMLButtonElement>("mailboxToggle"),
     playerVisibilityToggle: requiredElement<HTMLButtonElement>("playerVisibilityToggle"),

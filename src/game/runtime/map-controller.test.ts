@@ -40,6 +40,7 @@ function portalArrivalHarness(destinationArrival: { x: number; y: number }, over
     mapConfig: {
       ...bootstrap.mapConfig,
       endless_40: bootstrap.mapConfig.endless_40,
+      endless_41: bootstrap.mapConfig.endless_41,
       [tutorialMapId]: {
         portal: { x: 100, y: 100, width: 100, height: 100, depth: 100, destination: desertMapId },
         arrival: { x: 100, y: 168 },
@@ -135,6 +136,83 @@ describe("developer direct travel", () => {
 });
 
 describe("cutscene completion", () => {
+  it("skips mid-pan, restores the camera and consumes the result exactly once", () => {
+    const { document } = parseHTML("<html><body></body></html>");
+    vi.stubGlobal("document", document);
+    const camera = { x: 318, y: 227, zoom: 1.7 };
+    const initial = { ...camera };
+    const cutsceneOverlay = document.createElement("div");
+    const onCutsceneFinished = vi.fn();
+    const h = portalArrivalHarness({ x: 300, y: 400 }, { camera, cutsceneOverlay, onCutsceneFinished });
+    expect(h.controller.startBossPortalCutscene("dragon")).toBe(true);
+    h.controller.updatePortalCutscene(2);
+    expect(camera).not.toEqual(initial);
+    expect(h.controller.skipPortalCutscene()).toBe(true);
+    expect(h.controller.skipPortalCutscene()).toBe(false);
+    expect(h.controller.updatePortalCutscene(20)).toBe(false);
+    expect(camera).toEqual(initial);
+    expect(cutsceneOverlay.hidden).toBe(true);
+    expect(document.body.classList.contains("is-cutscene")).toBe(false);
+    expect(h.controller.portalRevealIntensity()).toBe(-1);
+    expect(h.controller.portalBlackoutOpacity()).toBe(0);
+    expect(h.controller.portalDestinationOpacity()).toBe(0);
+    expect(h.markPortalCutsceneSeen).toHaveBeenCalledExactlyOnceWith(DRAGON_PORTAL_CUTSCENE_SEEN_KEY);
+    expect(onCutsceneFinished).toHaveBeenCalledOnce();
+  });
+
+  it("releases the overlay if a full-screen window takes over mid-scene", () => {
+    vi.stubGlobal("document", { body: { classList: { add: vi.fn(), remove: vi.fn() } } });
+    let blocked = false;
+    const h = portalArrivalHarness({ x: 300, y: 400 }, { portalCutsceneBlocked: () => blocked });
+    expect(h.controller.startBossPortalCutscene("dragon")).toBe(true);
+    blocked = true;
+    expect(h.controller.updatePortalCutscene(.1)).toBe(false);
+    expect(h.controller.isCutsceneActive()).toBe(false);
+    expect(h.controller.startBossPortalCutscene("dragon")).toBe(false);
+  });
+
+  it.each(["queued", "playing"])("follows Warden II to Endless 41 with a %s reveal, even without another world tick", async phase => {
+    vi.useFakeTimers();
+    vi.stubGlobal("document", { body: { classList: { add: vi.fn(), remove: vi.fn() } } });
+    const onServerMove = vi.fn(() => true);
+    const h = portalArrivalHarness({ x: 300, y: 400 }, { onServerMove });
+    h.setMap("endless_40");
+    h.setUnlocked(false);
+    h.controller.queuePortalReveal("endless_40");
+    h.setUnlocked(true);
+    if (phase === "playing") {
+      h.controller.updatePortal(.1);
+      expect(h.controller.isCutsceneActive()).toBe(true);
+    }
+    h.setServerMap({ mapId: "endless_41", x: 920, y: 630, facing: 1 });
+    h.controller.reconcileMapFromServer();
+    h.controller.reconcileMapFromServer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onServerMove).toHaveBeenCalledExactlyOnceWith("endless_40", "endless_41");
+    expect(h.currentMapId()).toBe("endless_41");
+    expect(h.player).toMatchObject({ x: 920, y: 630 });
+    expect(h.controller.isMapTransitioning()).toBe(false);
+    expect(h.controller.isCutsceneActive()).toBe(false);
+    expect(h.controller.serverMovePending()).toBe(false);
+    expect(h.markPortalCutsceneSeen).not.toHaveBeenCalled();
+  });
+
+  it("respects the setting for early, queued and Endless reveals without changing unlocks", () => {
+    let enabled = false;
+    const h = portalArrivalHarness({ x: 300, y: 400 }, { portalCutscenesEnabled: () => enabled });
+    expect(h.controller.startBossPortalCutscene("dragon")).toBe(false);
+    h.setMap("endless_40");
+    h.setUnlocked(false);
+    h.controller.queuePortalReveal("endless_40");
+    h.setUnlocked(true);
+    expect(h.controller.startProceduralPortalCutscene()).toBe(false);
+    expect(h.controller.portalIsUnlocked(h.controller.secondaryPortal()!)).toBe(true);
+    enabled = true;
+    h.controller.updatePortal(.1);
+    expect(h.controller.isCutsceneActive()).toBe(false);
+    expect(h.markPortalCutsceneSeen).not.toHaveBeenCalled();
+  });
+
   it("persists the cutscene as seen once it finishes", () => {
     vi.stubGlobal("document", { body: { classList: { add: vi.fn(), remove: vi.fn() } } });
     const { controller, markPortalCutsceneSeen } = portalArrivalHarness({ x: 300, y: 400 });

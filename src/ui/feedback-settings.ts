@@ -15,6 +15,7 @@ const STAT_POPUPS_KEY = "wildstat-stat-popups-v1";
 const CHAT_TIMESTAMPS_KEY = "wildstat-chat-timestamps-v1";
 const ENEMY_HP_NUMBERS_KEY = "wildstat-enemy-hp-numbers-v1";
 const DAMAGE_NUMBERS_KEY = "wildstat-damage-numbers-v1";
+const PORTAL_CUTSCENES_KEY = "wildstat-portal-cutscenes-v1";
 const CARD_FOUND_POPUPS_KEY = "wildstat-card-found-popups-v1";
 const OWN_NAME_PLATE_KEY = "wildstat-own-name-plate-v1";
 const GUILD_TAGS_KEY = "wildstat-guild-tags-v1";
@@ -30,13 +31,13 @@ export function installFeedbackSettings(doc: Document, storage: Pick<Storage, "g
     let enabled = read(key, fallback);
     renderBooleanSetting(button, enabled);
     onChange?.(enabled);
-    button.addEventListener("click", () => {
-      enabled = !enabled;
+    function set(value: boolean) {
+      enabled = value;
       try { storage?.setItem(key, String(enabled)); } catch {}
       renderBooleanSetting(button, enabled);
       onChange?.(enabled);
-    });
-    const current = () => enabled;
+    }
+    button.addEventListener("click", () => set(!enabled));
     if (key === OWN_NAME_PLATE_KEY) {
       let explicit = false;
       try { explicit = storage?.getItem(key) != null; } catch { /* Session only. */ }
@@ -48,12 +49,13 @@ export function installFeedbackSettings(doc: Document, storage: Pick<Storage, "g
         onChange?.(enabled);
       });
     }
-    return current;
+    return { enabled: () => enabled, set };
   }
-  const toolbarHapticsEnabled = toggle("toolbarHapticsToggle", TOOLBAR_HAPTICS_KEY, true);
+  const toolbarHapticsEnabled = toggle("toolbarHapticsToggle", TOOLBAR_HAPTICS_KEY, true).enabled;
   // Off by default: the player sprite sits where you are trying to walk, so the
   // tap opened the profile by accident. The HUD card is the deliberate target.
-  const selfProfileTapEnabled = toggle("selfProfileTapToggle", SELF_PROFILE_TAP_KEY, false);
+  const selfProfileTapEnabled = toggle("selfProfileTapToggle", SELF_PROFILE_TAP_KEY, false).enabled;
+  const portalCutscenes = toggle("portalCutscenesToggle", PORTAL_CUTSCENES_KEY, true);
   // Big numbers as 1.23e45 instead of suffixes. Display only: windows pick it up on their next draw.
   toggle("scientificNotationToggle", SCIENTIFIC_NOTATION_KEY, false, enabled => setNumberNotation(enabled ? "scientific" : "suffix"));
   if (doc.getElementById("statPopupsToggle")) toggle("statPopupsToggle", STAT_POPUPS_KEY, true, setStatPopupsEnabled);
@@ -71,7 +73,7 @@ export function installFeedbackSettings(doc: Document, storage: Pick<Storage, "g
     if (!button || button.disabled || button.getAttribute("aria-disabled") === "true" || !toolbarHapticsEnabled()) return;
     try { haptic(); } catch { /* Feedback must never interrupt navigation. */ }
   }, true);
-  return { selfProfileTapEnabled };
+  return { selfProfileTapEnabled, portalCutscenes };
 }
 
 /** The settings shell loads after startup, keeping the entry page small. */
@@ -88,6 +90,7 @@ export function installFeedbackControls(doc: Document) {
     ["guildTagsToggle", "Show Guild Tags", false],
     ["enemyHpNumbersToggle", "Enemy HP Numbers", true],
     ["damageNumbersToggle", "Damage Numbers", true],
+    ["portalCutscenesToggle", "Portal Cutscenes", true],
     ["cardFoundPopupsToggle", "Card Found Popups", true],
     ["keepScreenOnToggle", "Keep Screen On", false],
     // Account-scoped and server-backed, so this only builds the row; the

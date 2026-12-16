@@ -68,6 +68,22 @@ it("opens a quick send on the preview and full chat on the icon", async () => {
   expect(chat.isMaximized()).toBe(true);
 });
 
+it.each(["", "  \n "])("closes an empty quick send (%j) without sending or closing full chat", blank => {
+  const { elements, chat, coop, quick, submit } = setup();
+  const send = vi.spyOn(coop, "sendChatMessage");
+  elements.messages.click();
+  elements.input.value = blank;
+  submit();
+  expect(quick()).toBe(false);
+  expect(elements.input.value).toBe("");
+  expect(elements.backButton.hidden).toBe(true);
+  expect(elements.panel.style.getPropertyValue("--chat-keyboard")).toBeFalsy();
+  elements.sizeToggle.click();
+  submit();
+  expect(chat.isMaximized()).toBe(true);
+  expect(send).not.toHaveBeenCalled();
+});
+
 it("sends to the active guild and leaves full chat closed", async () => {
   const { elements, chat, coop, quick, submit } = setup();
   const guild = vi.spyOn(coop.social!, "sendGuildMessage");
