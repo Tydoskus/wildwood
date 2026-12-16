@@ -53,6 +53,8 @@ describe("settings", () => {
     let { tab } = await open(world);
     expect(tab.shown("compactMenuButton")).toBe(true);
     expect(isOn(tab, toggle(tab, "compactHudToggle"))).toBe(true);
+    expect(isOn(tab, toggle(tab, "pinChatToggle"))).toBe(true);
+    expect(tab.document.documentElement.classList.contains("hud-pin-chat")).toBe(true);
     const actions = ["inventoryBtn", "shopBtn", "townBtn"];
     const wallets = ["hudGoldWallet", "hudGemWallet"];
     tab.tap("settingsBtn");
@@ -120,7 +122,9 @@ describe("settings", () => {
     press(tab, quick("statTrackerToggle"));
     expect(handle.closest("section")!.hidden).toBe(false);
     expect(handle.getAttribute("aria-expanded")).toBe("false");
+    expect(isOn(tab, quick("pinChatToggle"))).toBe(true);
     press(tab, quick("pinChatToggle"));
+    expect(tab.document.documentElement.classList.contains("hud-pin-chat")).toBe(false);
     expect(tab.shown("compactQuickSettings")).toBe(true);
     tab.tap("compactMenuBack");
     expect(tab.shown("compactLinks")).toBe(true);
@@ -169,7 +173,8 @@ describe("settings", () => {
     expect(isOn(tab, toggle(tab, "compactHudToggle"))).toBe(true);
     expect(isOn(tab, toggle(tab, "pinGuildToggle"))).toBe(true);
     expect(isOn(tab, toggle(tab, "pinRankToggle"))).toBe(true);
-    expect(isOn(tab, toggle(tab, "pinChatToggle"))).toBe(true);
+    expect(isOn(tab, toggle(tab, "pinChatToggle"))).toBe(false);
+    expect(tab.document.documentElement.classList.contains("hud-pin-chat")).toBe(false);
     expect(isOn(tab, toggle(tab, "hudTimer-research"))).toBe(true);
     expect(isOn(tab, toggle(tab, "hudTimer-slotOne"))).toBe(false);
     tab.tap("compactMenuButton");

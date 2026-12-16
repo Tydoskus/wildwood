@@ -46,7 +46,7 @@ export function createHudRuntime(deps: HudRuntimeDeps) {
   const { coop, e, appShell } = deps;
   const client = coop.client;
   const runtimeHud = createGameRuntimeHud({
-    e, coop: client, player: deps.player,
+    e, coop: client, player: deps.player, setPlayerZoom: deps.mapMusic.setPlayerZoom,
     activeDuel: deps.duelSession.activeDuel, duelOpponentName: deps.duelSession.duelOpponentName,
     applyProfileIcon: deps.applyProfileIcon, playerPower: deps.playerPower, powerJump: deps.powerJump, playerShield: deps.playerShield,
     setDeveloperAccess: deps.setDeveloperAccess, applyVitalityResearch: deps.applyVitalityResearch,

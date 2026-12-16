@@ -76,10 +76,10 @@ it("adds the soul stats once, however many saves and loads go round, and none du
     pending = runtime.withoutSoul({ ...playing, maxHp: playing.maxHp + 1 }, saved.attackRate) as never;
     playing = runtime.withSoul(mergeProgress(saved, pending!))!;
   }
-  expect(playing.damage).toBe(200);
-  expect(playing.armor).toBe(40);
-  expect(playing.regen).toBe(4);
-  expect(playing.maxHp).toBe(2_005);
+  expect(playing.damage).toBeCloseTo(60.5, 9);
+  expect(playing.armor).toBeCloseTo(12.1, 9);
+  expect(playing.regen).toBeCloseTo(1.21, 9);
+  expect(playing.maxHp).toBeCloseTo(610, 9);
   // Soul attack speed adds its attacks a second flat on top of the run's (soulAttackSpeedBonus), once.
   expect(1 / playing.attackRate).toBeCloseTo(1 + soulAttackSpeedBonus(.5), 9);
   // A challenge plays from its own start: no soul stats at all.
@@ -163,20 +163,35 @@ describe("the Soul Level on the client", () => {
     c.runtime.soulKill("critDamage");
     c.switchAccount();
     c.server(null, { level: 4, xp: 9 });
-    expect(c.runtime.soulLevel()).toMatchObject({ level: 4, xp: 9, multiplier: 8 });
+    expect(c.runtime.soulLevel()).toMatchObject({ level: 4, xp: 9, multiplier: 1.1 ** 3 });
     expect(c.runtime.inPlay()).toMatchObject({ attackSpeed: 0, critDamage: 0 });
     expect(c.levelUps).toEqual([]);
   });
 
   it("shows XP and keeps rating payouts at the confirmed multiplier", () => {
     const c = leveled({ level: 3, xp: 10 });
-    expect(c.runtime.rewardMultiplier()).toBe(4);
+    expect(c.runtime.rewardMultiplier()).toBeCloseTo(1.21, 9);
     c.runtime.soulKill("damage"); c.runtime.soulKill("regen"); c.runtime.soulKill("attackSpeed");
-    expect(c.runtime.inPlay()).toMatchObject({ damage: 3, regen: 3 });
-    expect(soulAttackSpeedBonus(c.runtime.inPlay().attackSpeed)).toBeCloseTo(.004, 9);
-    expect(c.logged).toEqual(["+1 Soul XP", "+1 Soul XP", "+0.004/s Soul Attack Speed"]);
-    expect(soulRewardText("critDamage", 4)).toBe("+0.008×");
-    expect(c.runtime.soulLevel()).toEqual({ level: 3, xp: 13, needed: 507, multiplier: 4 });
+    expect(c.runtime.inPlay().damage).toBeCloseTo(.21, 9);
+    expect(c.runtime.inPlay().regen).toBeCloseTo(.21, 9);
+    expect(soulAttackSpeedBonus(c.runtime.inPlay().attackSpeed)).toBeCloseTo(.00121, 9);
+    expect(c.logged).toEqual(["+1 Soul XP", "+1 Soul XP", "+0.00121/s Soul Attack Speed"]);
+    expect(soulRewardText("critDamage", c.runtime.rewardMultiplier())).toBe("+0.00242×");
+    expect(c.runtime.soulLevel()).toEqual({ level: 3, xp: 13, needed: 507, multiplier: 1.1 ** 2 });
+  });
+
+  it("keeps just the unconfirmed fractional rewards after a partial server report", () => {
+    const c = leveled({ level: 2, xp: 0 });
+    for (const stat of ["attackSpeed", "critDamage"] as const) {
+      c.runtime.soulKill(stat);
+      c.runtime.soulKill(stat);
+    }
+    const predicted = c.runtime.soulStats();
+    const partial = addSoulKills(addSoulKills(null, "attackSpeed", 1, 1.1), "critDamage", 1, 1.1);
+    c.server(partial, { level: 2, xp: 2 });
+    const remaining = c.runtime.soulStats();
+    expect(remaining.attackSpeed).toBeCloseTo(predicted.attackSpeed, 9);
+    expect(remaining.critDamage).toBeCloseTo(predicted.critDamage, 9);
   });
 
   it("predicts what the server pays for the report, and counts it once when the row comes back", () => {
@@ -204,16 +219,16 @@ describe("the Soul Level on the client", () => {
     expect(c.runtime.soulLevel()).toEqual({ level: 1, xp: 300, needed: 300, multiplier: 1 });
     expect(c.levelUps).toEqual([]);
     c.server(addSoulKills(null, "damage", 10), { level: 2, xp: 5 });
-    expect(c.runtime.soulLevel()).toEqual({ level: 2, xp: 5, needed: 390, multiplier: 2 });
-    expect(c.levelUps).toEqual([[2, 2]]);
-    expect(c.runtime.rewardMultiplier()).toBe(2);
+    expect(c.runtime.soulLevel()).toEqual({ level: 2, xp: 5, needed: 390, multiplier: 1.1 });
+    expect(c.levelUps).toEqual([[2, 1.1]]);
+    expect(c.runtime.rewardMultiplier()).toBe(1.1);
   });
 
   it("announces nothing when the account's row loads in, and keeps a goal at level 50", () => {
     const c = leveled(null);
     expect(c.runtime.soulLevel()).toMatchObject({ level: 1, xp: 0, multiplier: 1 });
     c.server(null, { level: 50, xp: 0 });
-    expect(c.runtime.soulLevel()).toEqual({ level: 50, xp: 0, needed: soulLevelXpNeeded(50), multiplier: 2 ** 49 });
+    expect(c.runtime.soulLevel()).toEqual({ level: 50, xp: 0, needed: soulLevelXpNeeded(50), multiplier: 1.1 ** 49 });
     expect(c.levelUps).toEqual([]);
   });
 });

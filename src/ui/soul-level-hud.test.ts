@@ -7,14 +7,14 @@ import { createSoulDimensionWindow, type SoulWindowState } from "./soul-dimensio
 afterEach(() => vi.unstubAllGlobals());
 
 const first = { level: 1, multiplier: 1, xp: 296, needed: 300 };
-const second = { level: 2, multiplier: 2, xp: 4, needed: 390 };
+const second = { level: 2, multiplier: 1.1, xp: 4, needed: 390 };
 
 it("measures XP across level boundaries and drops stale estimates", () => {
   const timing = createSoulPace();
   expect(timing.sample(first, 0)).toBeNull();
   const pace = timing.sample(second, 8_000);
   expect(pace).toEqual({ xpPerMinute: 60, seconds: 386 });
-  expect(soulLevelText(second, pace)).toMatchObject({ current: "×2", next: "×4", time: "~06:26" });
+  expect(soulLevelText(second, pace)).toMatchObject({ current: "×1.1", next: "×1.21", time: "~06:26" });
   expect(timing.sample(second, 19_000)).toBeNull();
   timing.reset();
   expect(timing.sample(first, 21_000)).toBeNull();
@@ -26,11 +26,11 @@ it("opens the live progress sheet beside the minimap without traveling or moving
   vi.stubGlobal("document", document);
   const soul = soulStatsAtLevel(null, 1);
   const state: SoulWindowState = {
-    inside: true, access: "open", open: true, developer: false, tier: 1,
+    inside: true, access: "open", tier: 1,
     kills: EMPTY_REWARD_KILLS, soul, active: soul, soulLevel: first, pace: null, xpBonus: 0,
   };
   const enter = vi.fn(async () => true);
-  const sheet = createSoulDimensionWindow({ state: () => state, enter, setOpen: async () => false });
+  const sheet = createSoulDimensionWindow({ state: () => state, enter });
   const hud = createSoulLevelHud(() => sheet.open());
   hud.render(first, null);
   const button = document.querySelector<HTMLButtonElement>(".minimap-meta > .hud-soul-level")!;
@@ -44,7 +44,7 @@ it("opens the live progress sheet beside the minimap without traveling or moving
   state.soulLevel = second;
   state.pace = { xpPerMinute: 60, seconds: 386 };
   sheet.refresh();
-  expect(document.querySelector("[data-current]")?.textContent).toBe("×2");
+  expect(document.querySelector("[data-current]")?.textContent).toBe("×1.1");
   expect(document.querySelector("[data-time]")?.textContent).toContain("06:26");
   expect(enter).not.toHaveBeenCalled();
   sheet.close();
@@ -54,4 +54,9 @@ it("opens the live progress sheet beside the minimap without traveling or moving
   sheet.open();
   expect(go.hidden).toBe(false);
   expect(go.disabled).toBe(false);
+  expect(document.querySelectorAll("#soulDimension button")).toHaveLength(2);
+  state.access = "locked";
+  sheet.refresh();
+  expect(go.disabled).toBe(true);
+  expect(document.querySelector("#soulDimension .farm-selection")?.textContent).toBe("Prestige once to enter.");
 });

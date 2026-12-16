@@ -133,6 +133,7 @@ describe("the gear sellers and the Smith", () => {
     // Craft: the shown materials leave the bag and the bow arrives at ★2, not worn.
     const bow = needs(craftRow());
     expect(Object.keys(bow).length).toBeGreaterThan(0);
+    craftRow()!.querySelector(".smith-cost")!.setAttribute("open", "");
     press(tab, action(craftRow()));
     await playUntil(tab, () => serverBag(ann).includes("crude_bow"), "the bow is crafted");
     for (const [oreId, count] of Object.entries(bow)) expect(oresOf(world, ann, oreId as OreId)).toBe(60 - count);
@@ -144,6 +145,7 @@ describe("the gear sellers and the Smith", () => {
 
     // The same bow again: a second bow of its own, at ★2, beside the first in the bag.
     await playUntil(tab, () => action(craftRow())?.disabled === false, "the repeat craft is ready");
+    expect(craftRow()!.querySelector(".smith-cost[open]")).toBeTruthy();
     chooseRecipe("dagger", "divine");
     expect(action(craftRow())?.disabled).toBe(true);
     press(tab, smithWindow(tab)!.querySelector("button[data-kind=bow]"));
@@ -161,8 +163,12 @@ describe("the gear sellers and the Smith", () => {
     const reforgeRow = (copyId: bigint) => pick(tab, smithWindow(tab), "reforge", "crude_bow", copyId);
     await playUntil(tab, () => Boolean(reforgeRow(0n) && reforgeRow(copies()[0].id)), "Reforge lists both bows");
     const second = copies()[0], ores = oresOf(world, ann, "pine_log");
-    press(tab, action(reforgeRow(second.id)));
+    const row = reforgeRow(second.id)!;
+    expect(row.querySelector(".smith-cost[open]")).toBeNull();
+    row.querySelector(".smith-cost")!.setAttribute("open", "");
+    press(tab, action(row));
     await playUntil(tab, () => fletching() === once * 3n, "the reforge trains Fletching again");
+    expect(smithWindow(tab)!.querySelector("[data-view=reforge] .smith-cost[open]")).toBeTruthy();
     expect(oresOf(world, ann, "pine_log")).toBe(ores - (bow.pine_log ?? 0));
     expect(copies()).toHaveLength(1);
     for (const skill of ["arrowStorm", "ricochet", "piercingShot"] as const) expect(copies()[0][skill]).toBeGreaterThanOrEqual(second[skill]);
@@ -247,6 +253,7 @@ describe("the gear sellers and the Smith", () => {
     const focus = () => smithWindow(tab)!.querySelector<HTMLElement>("[data-view=refine] [aria-live=polite]")!;
     // The manual Refine leads the action row; Auto Refine sits beside it.
     const refineButton = () => focus().querySelector<HTMLButtonElement>(".smith-refine-actions button")!;
+    const costDetails = () => focus().querySelector(".smith-cost")!;
     const shownChance = () => focus().querySelector("dd")!.textContent!;
     const power = () => world.db.player.identity.find(ann.identity)!.powerLevel;
 
@@ -254,8 +261,13 @@ describe("the gear sellers and the Smith", () => {
     const cost = refineCost("crude_bow", 1)!;
     const before = { ores: Object.fromEntries(Object.keys(cost).map(id => [id, oresOf(world, ann, id as OreId)])), power: power() };
     expect(refineSafeLimit("crude_bow")).toBeGreaterThanOrEqual(1);
+    costDetails().setAttribute("open", "");
     press(tab, refineButton());
+    expect(costDetails().hasAttribute("open")).toBe(true);
     await playUntil(tab, () => refineOf(world, ann, "crude_bow") === 1, "the bow is refined");
+    await playUntil(tab, () => !refineButton().disabled && refineButton().textContent?.includes("★2") === true, "the next try is ready");
+    expect(costDetails().hasAttribute("open")).toBe(true);
+    expect(costDetails().querySelector('[data-material="copper_ore"]')!.textContent).toContain("49 / 1");
     for (const [oreId, count] of Object.entries(cost)) expect(oresOf(world, ann, oreId as OreId)).toBe(before.ores[oreId] - count!);
     expect(power()).toBeGreaterThan(before.power);
 
@@ -272,7 +284,10 @@ describe("the gear sellers and the Smith", () => {
     const held = oresOf(world, ann, "copper_ore");
     press(tab, refineButton());
     expect(refineButton().disabled).toBe(true);
+    expect(costDetails().hasAttribute("open")).toBe(true);
+    costDetails().removeAttribute("open");
     await playUntil(tab, () => !refineButton().disabled, "the button frees itself", 20_000);
+    expect(costDetails().hasAttribute("open")).toBe(false);
     network.hold = false;
     expect(oresOf(world, ann, "copper_ore")).toBe(held);
 

@@ -237,7 +237,7 @@
   <div class="minimap-meta">
     <div id="minimapMapName" class="minimap-map-name" aria-live="polite"></div>
     <div id="minimapPlayers" class="minimap-players">Server 1: 0 Online</div>
-    <button id="minimapVersion" class="minimap-version" type="button" aria-label="Game alpha version v0.923. Open release notes">alpha v0.923</button>
+    <button id="minimapVersion" class="minimap-version" type="button" aria-label="Game alpha version v0.924. Open release notes">alpha v0.924</button>
   </div>
   <button id="enemyRespawnAdBtn" class="respawn-ad-button" type="button" aria-label="Watch ad · +10 Gems" aria-controls="enemyRespawnAdPrompt" aria-expanded="false" aria-haspopup="dialog" hidden>
     <span class="respawn-ad-video-icon" aria-hidden="true"><span class="respawn-ad-glow"></span></span>
@@ -260,7 +260,7 @@
       <span>WORLD CHAT</span>
       <div id="topMeta">
         <div id="coopStatus">Server 1: 1 Online</div>
-        <div id="version">alpha v0.923</div>
+        <div id="version">alpha v0.924</div>
       </div>
       <button id="chatSizeToggle" class="chat-size-toggle" type="button" aria-label="Expand chat" aria-expanded="false"><span class="chat-size-icon" aria-hidden="true"></span></button>
     </div>
@@ -306,8 +306,11 @@
     <div class="loading-status" role="status" aria-live="polite">
     <p id="loadingDetail" class="loading-detail">Loading Connection</p>
     <button id="connectionRetryBtn" class="secondary-button connection-retry-button" type="button" hidden>RETRY NOW</button>
-    <button id="sessionTakeoverBtn" type="button" hidden>SIGN IN ANYWAY</button>
-    <p id="sessionTakeoverNote" class="session-takeover-note" hidden>This signs out the other tab.</p>
+    </div>
+    <div id="sessionConflictActions" hidden>
+      <p id="sessionTakeoverNote" class="session-takeover-note">Signing in here signs out the other tab.</p>
+      <button id="sessionTakeoverBtn" class="signin-primary" type="button" aria-describedby="sessionTakeoverNote">Sign In Anyway</button>
+      <button id="sessionBackBtn" type="button">Back to Sign In</button>
     </div>
     </div>
   </div>
@@ -336,7 +339,7 @@
     <p id="accountCharacter" class="account-character" aria-live="polite">Character found: <strong id="accountCharacterName">none</strong></p>
     <button id="useAnotherAccountBtn" class="account-switch-button" type="button" hidden>Use Another Account</button>
     </div>
-    <button id="signInFromStartBtn" type="button">Register</button>
+    <button id="signInFromStartBtn" class="signin-primary" type="button">Register</button>
     <button id="continueGuestBtn" class="secondary-button" type="button">Play as Guest</button>
     <p id="accountChoiceDetail" class="loading-detail" hidden></p>
   </div>
@@ -348,7 +351,7 @@
       <ul id="updateNoticeItems" class="signin-update-history"></ul>
     </div>
   </aside>
-  <button id="signinVersion" class="signin-version" type="button" aria-expanded="false" aria-controls="updateNotice" aria-label="WildStat alpha version v0.923. Toggle release notes">alpha v0.923</button>
+  <button id="signinVersion" class="signin-version" type="button" aria-expanded="false" aria-controls="updateNotice" aria-label="WildStat alpha version v0.924. Toggle release notes">alpha v0.924</button>
   <div id="newPlayerPanel" class="modal onboarding-modal" hidden>
     <h1 class="wildstat-wordmark-title welcome-wordmark-title" aria-label="Welcome to WildStat">
       <span class="welcome-wordmark-prefix" aria-hidden="true">WELCOME TO</span>

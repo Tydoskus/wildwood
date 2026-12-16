@@ -14,7 +14,7 @@ import type { MapId, SpawnSite } from "../../world";
 import type { MapPortal } from "../map-controller";
 import type { EnemyState, PlayerState } from "../types";
 import { createSoulDefenseForce } from "./soul-defense-force";
-import { RATING_MAX, type AttackCapArg } from "../../../../shared/stat-rating";
+import { critDamageForLevels, ratingLevels, RATING_MAX, type AttackCapArg } from "../../../../shared/stat-rating";
 
 /** Long enough for any kill report to come back: soul kills the server has not counted by then never will be. */
 const PENDING_SOUL_KILL_MS = 15_000;
@@ -27,7 +27,6 @@ export type SoulDimensionSource = {
   soulLevel?: () => SoulLevel | null;
   rewardKills?: () => RewardKillCounts;
   soulDimensionOpen?: () => boolean;
-  setSoulDimensionOpen?: (open: boolean) => Promise<boolean>;
   prestigeChallenge?: () => { active?: boolean } | null;
   aggroChallenge?: () => { active?: boolean } | null;
   /** The bonus item ids switched off (shared/bonus-toggles.ts): a soul stat off reads zero in combat. */
@@ -112,15 +111,16 @@ export function createSoulDimensionRuntime(deps: {
   function settle(server: SoulStats | null) {
     const before = cleanSoulStats(lastServerSoul), after = cleanSoulStats(server);
     lastServerSoul = server;
+    // Count the actual rating gain. A level 2 kill is worth 1.1 base kills, including on a partial receipt.
     const speedCounted = (soulAttackSpeedBonus(after.attackSpeed) - soulAttackSpeedBonus(before.attackSpeed)) / SOUL_STAT_DETAILS.attackSpeed.reward;
-    pendingSpeedKills = Number.isFinite(speedCounted) ? Math.max(0, pendingSpeedKills - Math.max(0, Math.round(speedCounted))) : 0;
-    // The fewest kills that reach the server's rating: each kill at a higher Soul Level counts as several.
-    let low = 0, high = pendingCritKills;
-    while (low < high) {
-      const mid = Math.floor((low + high) / 2);
-      if (soulCritRatingAfterKills(before.critDamage, mid) < after.critDamage - 1e-9) low = mid + 1; else high = mid;
-    }
-    pendingCritKills -= low;
+    const critCounted = (critDamageForLevels(ratingLevels(after.critDamage)) - critDamageForLevels(ratingLevels(before.critDamage))) / SOUL_STAT_DETAILS.critDamage.reward;
+    pendingSpeedKills = remaining(pendingSpeedKills, speedCounted, after.attackSpeed);
+    pendingCritKills = remaining(pendingCritKills, critCounted, after.critDamage);
+  }
+  function remaining(pending: number, counted: number, rating: number) {
+    if (rating >= RATING_MAX || !Number.isFinite(counted)) return 0;
+    const rest = pending - Math.max(0, counted);
+    return rest > 1e-7 ? rest : 0;
   }
   /** A new level row takes off the Soul XP it counts, and a higher level is announced. */
   function settleLevel(server: SoulLevel | null) {

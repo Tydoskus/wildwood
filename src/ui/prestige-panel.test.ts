@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { parseHTML } from "linkedom";
 import { createPrestigeController, prestigeRewardLabel, submitPrestige, type PrestigeRow } from "./prestige-panel";
 
-function setup(options: { row?: PrestigeRow | null; unlocked?: boolean; completed?: number; goal?: { label: string; met: boolean } | null; run?: () => Promise<any>; perks?: any; spend?: () => Promise<any>; respec?: () => Promise<any> } = {}) {
+function setup(options: { row?: PrestigeRow | null; expanded?: boolean; unlocked?: boolean; completed?: number; goal?: { label: string; met: boolean } | null; run?: () => Promise<any>; perks?: any; spend?: () => Promise<any>; respec?: () => Promise<any> } = {}) {
   const { document } = parseHTML(`<html><body>
     <div id="own" hidden><button id="open" disabled>Prestige</button></div>
     <div id="overlay" hidden>
@@ -19,7 +19,7 @@ function setup(options: { row?: PrestigeRow | null; unlocked?: boolean; complete
     openButton: pick("open"), ownActions: pick("own"), overlay: pick("overlay"),
     closeButton: pick("close"), confirmButton: pick("confirm"), level: pick("level"), bonus: pick("bonus"),
     points: pick("points"), peak: pick("peak"), cost: pick("cost"), status: pick("status"),
-    prestige: () => options.row ?? null, unlocked: () => options.unlocked ?? false, completed: () => options.completed ?? 0,
+    expanded: () => options.expanded ?? false, prestige: () => options.row ?? null, unlocked: () => options.unlocked ?? false, completed: () => options.completed ?? 0,
     perkList: pick("perks"), perks: () => options.perks ?? null, spendPerk: spendPerk as any,
     runPrestige, showMessage, respec,
     ...(options.goal === undefined ? {} : { challenge: () => options.goal !== null, challengeGoal: () => options.goal ?? null }),
@@ -91,7 +91,7 @@ describe("prestige panel", () => {
     click(s.pick("confirm"));
     click(s.pick("confirm"));
     expect(run).not.toHaveBeenCalled();
-    expect(s.pick("status").textContent).toContain("Endless 1");
+    expect(s.pick("status").textContent).toContain("Endless 12");
   });
 
   it("shows the standing bonus and what the next prestige pays", () => {
@@ -234,16 +234,23 @@ describe("profile stat gain breakdown", () => {
   });
 });
 
-describe("each prestige asks for one Endless stage more", () => {
-  it("keeps the twelfth prestige shut until Endless 1 is cleared this run, and says so", () => {
+describe("prestige after the campaign", () => {
+  it.each([97, 107, 108])("checks Prestige 108 against %i cleared stages", completed => {
+    const s = setup({ expanded: true, unlocked: true, completed, row: { level: 107, perkPoints: 0, peakPower: 5 } });
+    s.controller.refresh(true);
+    click(s.pick("open"));
+    expect(s.pick("confirm").disabled).toBe(completed < 108);
+    if (completed < 108) expect(s.pick("status").textContent).toContain("Endless 108 boss");
+  });
+  it("keeps the twelfth prestige shut until Endless 12 is cleared this run, and says so", () => {
     const short = setup({ unlocked: true, completed: 0, row: { level: 11, perkPoints: 1, peakPower: 5 } });
     short.controller.refresh(true);
     click(short.pick("open"));
     // Shown and explained, but not pressable until the stage is cleared.
     expect(short.pick("confirm").hidden).toBe(false);
     expect(short.pick("confirm").disabled).toBe(true);
-    expect(short.pick("status").textContent).toContain("Endless 1 boss");
-    const ready = setup({ unlocked: true, completed: 1, row: { level: 11, perkPoints: 1, peakPower: 5 } });
+    expect(short.pick("status").textContent).toContain("Endless 12 boss");
+    const ready = setup({ unlocked: true, completed: 12, row: { level: 11, perkPoints: 1, peakPower: 5 } });
     ready.controller.refresh(true);
     click(ready.pick("open"));
     expect(ready.pick("confirm").hidden).toBe(false);
@@ -253,7 +260,7 @@ describe("each prestige asks for one Endless stage more", () => {
     // The cleared-stage row is subscribed, so the gate reads the real count
     // and a ready player's press goes through.
     const run = vi.fn(async () => ({ ok: true }));
-    const s = setup({ unlocked: true, completed: 1, run, row: { level: 11, perkPoints: 0, peakPower: 5 } });
+    const s = setup({ unlocked: true, completed: 12, run, row: { level: 11, perkPoints: 0, peakPower: 5 } });
     s.controller.refresh(true);
     click(s.pick("open"));
     expect(s.pick("confirm").hidden).toBe(false);
@@ -267,7 +274,7 @@ describe("each prestige asks for one Endless stage more", () => {
     const s = setup({ unlocked: false, completed: 0, row: { level: 11, perkPoints: 0, peakPower: 5 } });
     s.controller.refresh(true);
     click(s.pick("open"));
-    expect(s.pick("status").textContent).toBe("Clear the Endless 1 boss to prestige.");
+    expect(s.pick("status").textContent).toBe("Clear the Endless 12 boss to prestige.");
   });
 
   it("asks for Aegis Prime only for the very first prestige", () => {
@@ -280,7 +287,7 @@ describe("each prestige asks for one Endless stage more", () => {
     const later = setup({ unlocked: false, completed: 0, row: { level: 13, perkPoints: 0, peakPower: 5 } });
     later.controller.refresh(true);
     click(later.pick("open"));
-    expect(later.pick("status").textContent).toBe("Clear the Endless 3 boss to prestige.");
+    expect(later.pick("status").textContent).toBe("Clear the Endless 14 boss to prestige.");
   });
 
   it("leaves the profile button alone on a repeated refresh", () => {

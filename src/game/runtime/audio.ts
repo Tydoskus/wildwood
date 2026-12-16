@@ -1,4 +1,5 @@
 import { createGameSounds, type PlayGameSound } from "./game-sounds";
+import { createPlayerSoundBus } from "./player-sound";
 import {
   ADVANCED_LAVA_WASTES_MAP_ID, BEGINNER_DESERT_MAP_ID, CLOCKWORK_RUINS_MAP_ID, CLOUDSPIRE_MAP_ID, CRYSTAL_HOLLOWS_MAP_ID,
   DUSKFALL_ORCHARD_MAP_ID, INFERNAL_DEPTHS_MAP_ID, INTERMEDIATE_SNOWLANDS_MAP_ID, ION_CITADEL_MAP_ID, MOONFEN_MAP_ID,
@@ -58,16 +59,11 @@ const BOW_ATTACK_SOUND_MIN_GAP_SECONDS = .055;
 const BOW_ATTACK_SOUND_MAX_VOICES = 3;
 /** A shot fired while the clip is still decoding plays once it arrives, if that is soon enough to still feel like the shot. */
 export const BOW_ATTACK_SOUND_LATE_PLAY_MS = 300;
-/**
- * A sword swing is a swoosh made here from smoothed noise: there is no clip to download. A low band rises
- * then falls through the swing, under a rounded swell, with the highs cut, so it whooshes rather than hisses.
- * Its gain matches the first swish's loudness, about 7 dB RMS under the bow release, so swings stay below arrows.
- */
-export const SWORD_SWING_SOUND_GAIN = .48;
-export const SWORD_SWING_SOUND_SECONDS = .28;
-/** Fast swings get shorter swooshes, so six a second stay six swooshes rather than one smear. */
-export const SWORD_SWING_SOUND_MIN_SECONDS = .16;
-const SWORD_SWING_SOUND_INTERVAL_SHARE = 1.3;
+/** Short, quiet rush of air. Fast attacks leave a small gap between passes. */
+export const SWORD_SWING_SOUND_GAIN = .13;
+export const SWORD_SWING_SOUND_SECONDS = .18;
+export const SWORD_SWING_SOUND_MIN_SECONDS = .095;
+const SWORD_SWING_SOUND_INTERVAL_SHARE = .8;
 /** Each swing pitches down by up to this much, as the bow's release does, so repeats never sound copied. */
 export const SWORD_SWING_PITCH_MIN = .85;
 const SWORD_SWING_SOUND_MIN_GAP_SECONDS = .07;
@@ -118,14 +114,14 @@ export function scheduleSwordSwing(context: BaseAudioContext, noise: AudioBuffer
   const end = at + seconds;
   source.buffer = noise;
   filter.type = "bandpass";
-  filter.Q.value = 1;
+  filter.Q.value = .65;
   const pitch = SWORD_SWING_PITCH_MIN + Math.min(1, Math.max(0, randomValue)) * (1 - SWORD_SWING_PITCH_MIN);
-  const from = 380 * pitch;
+  const from = 650 * pitch;
   filter.frequency.setValueAtTime(from, at);
-  filter.frequency.exponentialRampToValueAtTime(from * 2.2, at + seconds * .4);
-  filter.frequency.exponentialRampToValueAtTime(from * .7, end);
+  filter.frequency.exponentialRampToValueAtTime(from * 2, at + seconds * .4);
+  filter.frequency.exponentialRampToValueAtTime(from * .8, end);
   lowpass.type = "lowpass";
-  lowpass.frequency.value = 2000;
+  lowpass.frequency.value = 3200;
   lowpass.Q.value = .4;
   gain.gain.setValueAtTime(.0001, at);
   gain.gain.setValueCurveAtTime(Float32Array.from(SWING_SWELL, swell => swell * SWORD_SWING_SOUND_GAIN * level), at, seconds);
@@ -199,6 +195,7 @@ export type MapMusicController = {
   readonly sfxVolume: number;
   setVolume(volume: number): void;
   setSfxVolume(volume: number): void;
+  setPlayerZoom(zoom: number): void;
   pause(): void;
   syncMap(mapId: MapId): void;
   ensurePlaying(allowed: boolean): void;
@@ -482,12 +479,13 @@ export function createMapMusicController(
     }
   }
 
-  const playGameSound = createGameSounds(() => {
+  const playerSound = createPlayerSoundBus();
+  const playGameSound = createGameSounds(player => {
     if (sfxVolume <= 0) return null;
     const context = ensureAudioGraph();
     if (!context || !sfxGainNode) return null;
     resumeAudioContext(context);
-    return { context, destination: sfxGainNode };
+    return { context, destination: player ? playerSound.input(context, sfxGainNode) : sfxGainNode };
   }, (context, path) => decodeClip(context, fetchEncoded(path)));
 
   function playDeathSound() {
@@ -551,7 +549,7 @@ export function createMapMusicController(
     voiceGain.gain.setValueAtTime(BOW_ATTACK_SOUND_GAIN, fadeAt);
     voiceGain.gain.exponentialRampToValueAtTime(.0001, endAt);
     source.connect(voiceGain);
-    voiceGain.connect(sfxGainNode);
+    voiceGain.connect(playerSound.input(context, sfxGainNode));
     source.onended = () => {
       const index = activeBowAttackVoices.indexOf(voice);
       if (index >= 0) activeBowAttackVoices.splice(index, 1);
@@ -578,7 +576,8 @@ export function createMapMusicController(
     const now = context.currentTime;
     if (now - lastSwordSwingAt < SWORD_SWING_SOUND_MIN_GAP_SECONDS || activeSwordSwings >= SWORD_SWING_SOUND_MAX_VOICES) return;
     swingNoise ??= swingNoiseBuffer(context);
-    const swing = scheduleSwordSwing(context, swingNoise, sfxGainNode, now, Math.random(), swordSwingSeconds(attackInterval), swordSwingLevel(attackInterval));
+    const swing = scheduleSwordSwing(context, swingNoise, playerSound.input(context, sfxGainNode), now,
+      Math.random(), swordSwingSeconds(attackInterval), swordSwingLevel(attackInterval));
     if (!swing) return;
     lastSwordSwingAt = now;
     activeSwordSwings += 1;
@@ -616,6 +615,7 @@ export function createMapMusicController(
     get sfxVolume() { return sfxVolume; },
     setVolume,
     setSfxVolume,
+    setPlayerZoom: playerSound.setZoom,
     pause,
     syncMap,
     ensurePlaying,

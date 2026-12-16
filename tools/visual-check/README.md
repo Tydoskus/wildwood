@@ -94,11 +94,23 @@ left over; a forgotten headless Chrome once ran for days at full CPU:
 
 ## Perf
 
-    npm run perf -- [--maps tutorial_forest,town] [--frames 150] [--phone] [--json <file>] [--shot <png>] [--no-build]
+    npm run perf -- --phone --active --renderer webgpu --maps tutorial_forest,town,ion_citadel --frames 240 --json /tmp/webgpu.json
+    npm run perf -- --phone --active --renderer canvas --maps tutorial_forest,town,ion_citadel --frames 240 --json /tmp/canvas.json --no-build
 
-Times the game's world drawing on real maps: the `perf` scene draws each map as the game does (its canvas runtime
-and WebGL world layer, real clocks) while the player walks a circle, at 100% and the farthest zoom-out, and again
-without tall props and without enemies to show what each costs. Chrome runs headless on the real GPU with vsync and
-the frame cap off. `work ms` is the game's own drawing a frame; `frame ms` the whole frame through to the GPU
-(median and slowest 5%). `--phone` frames a 390×844 screen. A Mac's GPU is far faster than a budget phone's, so
-compare rows with each other and runs before and after a change, not with a phone's frame rate.
+The scene walks a circle at normal and minimum zoom, then repeats the wide view without
+tall props and without enemies. Each row drops 20 warm-up frames. The default is 150
+measured frames. Use `--no-build` only for repeat runs of the same code. An optional
+`--shot <png>` saves the final view.
+
+- `--phone` sets 390×844 at 2× with touch input so the renderer uses its mobile texture
+  limits. The default is 1280×800 at 2×.
+- `--active` advances animation time by 1/60 second per frame and uses the HUD minimap
+  dimensions. The scene isolates drawing from the rest of the game loop.
+- Check the reported renderer and fallback count before comparing runs. The JSON includes
+  texture uploads, evictions and, for WebGPU, allocations, bind group creations, sprite
+  draws and quads. Draws and quads are per frame. Other counters cover the measured walk.
+
+`work ms` measures synchronous drawing and command encoding. `frame ms` measures time
+between animation callbacks in uncapped headless Chrome. Both include the median and
+95th percentile. Neither measures GPU completion or phone display timing. Compare runs
+on the same hardware, then check frame pacing on a physical phone.

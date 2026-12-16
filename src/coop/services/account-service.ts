@@ -190,19 +190,30 @@ function exchangeAuthorizationCode(body: URLSearchParams, dpopProof?: string) {
 
 export function createAccountService(dependencies: AccountServiceDependencies) {
   const { keys } = dependencies;
+  // Back from a session conflict must leave the other tab's sign-in and refresh grant alone.
+  const choiceKey = `${keys.authTabKey}:session-choice`;
+  const savedChoice = readTabValue(choiceKey);
+  let tabChoice = savedChoice === "choose" || savedChoice === "guest" ? savedChoice : null;
+  function setTabChoice(choice: "choose" | "guest" | null) {
+    if (choice === tabChoice) return;
+    if (choice) writeTabValue(choiceKey, choice);
+    else clearTabValue(choiceKey);
+    tabChoice = choice;
+  }
+  const resumeMode = tabChoice ? null : dependencies.updateResumeMode;
   let notice = "";
-  let guestSessionExplicit = dependencies.updateResumeMode === "guest";
   let callbackPending = new URL(window.location.href).searchParams.has("code") ||
     new URL(window.location.href).searchParams.has("error");
+  let guestSessionExplicit = !callbackPending && (tabChoice === "guest" || resumeMode === "guest");
   let returnPending = callbackPending && (() => {
     try { return sessionStorage.getItem(keys.authReturnUiKey) === "true"; } catch { return false; }
   })();
   let outboundAuthNavigationPending = false;
   let signInPreparing = false;
   let signingOut = false;
-  let sessionApproved = returnPending || dependencies.updateResumeMode === "account";
-  let updateResumePending = dependencies.updateResumeMode !== null;
-  let lastPlayableSessionMode: UpdateResumeMode | null = dependencies.updateResumeMode;
+  let sessionApproved = returnPending || resumeMode === "account";
+  let updateResumePending = resumeMode !== null;
+  let lastPlayableSessionMode: UpdateResumeMode | null = resumeMode;
   let takeoverRequested = false;
   let takeoverRevision = 0;
   const dpop = dependencies.dpop ?? deviceDpop;
@@ -237,9 +248,13 @@ export function createAccountService(dependencies: AccountServiceDependencies) {
   /** This page started a guest with no saved one before: Sign In from the Terms leaves it behind unlinked. */
   let freshGuest = false;
 
+  function connectionCredential() {
+    return tabChoice === "guest" ? null : renewal.stored();
+  }
+
   function accountToken() {
     try {
-      const token = renewal.stored();
+      const token = connectionCredential();
       if (!token) return null;
       inspectSpacetimeIdToken(token);
       return token;
@@ -611,6 +626,8 @@ export function createAccountService(dependencies: AccountServiceDependencies) {
       // A late OAuth response must not restore credentials after Sign Out.
       if (signingOut) { callbackFailure = "signed-out"; return "failed"; }
       renewal.save(result.id_token, result.refresh_token, { jkt: exchange.jkt, dpopStore: exchange.store });
+      setTabChoice(null);
+      guestSessionExplicit = false;
       callbackDpop = exchange.label;
       callbackWithoutGrant = typeof result.refresh_token !== "string" || !result.refresh_token;
       callbackWithoutOffline = typeof result.scope === "string" && !result.scope.split(" ").includes("offline_access");
@@ -667,6 +684,7 @@ export function createAccountService(dependencies: AccountServiceDependencies) {
     if (signingOut) return;
     createAutoFarmResumeStore().clear();
     signingOut = true;
+    setTabChoice(null);
     takeoverRequested = false; takeoverRevision++;
     const idToken = renewal.stored();
     recordConnectionDiagnostic("user-sign-out", { intentional: true });
@@ -831,9 +849,14 @@ export function createAccountService(dependencies: AccountServiceDependencies) {
         }
       }
     }
-    const token = renewal.stored();
+    const token = connectionCredential();
+    if (tabChoice === "choose") {
+      // A saved guest needs a connection for registration, but must wait for Play as Guest to enter.
+      if (!token && !hasKnownAccount() && guestToken()) dependencies.connect();
+      return;
+    }
     if (!token && hasKnownAccount() && !guestSessionExplicit) {
-      if (dependencies.updateResumeMode === "account") {
+      if (resumeMode === "account") {
         notice = "REOPENING SIGN-IN";
         dependencies.notify();
         try {
@@ -995,7 +1018,7 @@ export function createAccountService(dependencies: AccountServiceDependencies) {
         knownAccount: hasKnownAccount(),
         signInRequired: hasKnownAccount() && !signedIn && !guestSessionExplicit,
         guestSessionApproved: guestSessionExplicit,
-        gameSessionApproved: guestSessionExplicit || Boolean(sessionApproved && (renewal.stored() || returnPending)),
+        gameSessionApproved: guestSessionExplicit || Boolean(sessionApproved && (connectionCredential() || returnPending)),
         authInProgress: callbackPending,
         returningFromSignIn: returnPending || updateResumePending,
         signInReady: hasKnownAccount() || !guestToken() || Boolean(dependencies.connection()?.isActive),
@@ -1009,7 +1032,7 @@ export function createAccountService(dependencies: AccountServiceDependencies) {
         /** A guest this page started from nothing, before the Terms: the Terms window offers Sign In. */
         newVisitor: freshGuest && guestSessionExplicit && !legalConsent.accepted(),
         /** Settings signs out, never in, while an account token is stored. */
-        hasAccountToken: !signingOut && Boolean(renewal.stored()),
+        hasAccountToken: !signingOut && Boolean(connectionCredential()),
         /** The character that loaded when it was not the one the player tapped, or "". */
         signedInAs,
         notice,
@@ -1090,7 +1113,8 @@ export function createAccountService(dependencies: AccountServiceDependencies) {
         const connection = dependencies.connection();
         if (connection?.isActive && dependencies.connectedSignedIn()) return { ok: true, redirecting: false };
         clearTabValue(keys.authRetryKey);
-        if (renewal.stored() && hasKnownAccount()) {
+        if (connectionCredential() && hasKnownAccount()) {
+          setTabChoice(null);
           sessionApproved = true;
           automaticApproval = false;
           approvedAt = Date.now();
@@ -1160,6 +1184,13 @@ export function createAccountService(dependencies: AccountServiceDependencies) {
         signInPreparing = false;
       }
     },
+    returnToSignIn() {
+      if (!dependencies.worldEntryBlocked() || signingOut) return;
+      // A conflict can replace a running game. Start the chooser without that character's world.
+      try { setTabChoice("choose"); }
+      catch { notice = "Could not open sign-in. Try again."; dependencies.notify(); return; }
+      window.location.reload();
+    },
     async takeOverSession() {
       if (signingOut) return { ok: false, error: "SIGNING OUT" };
       if (dependencies.protocolBlocked()) return { ok: false, error: "UPDATE REQUIRED" };
@@ -1169,7 +1200,7 @@ export function createAccountService(dependencies: AccountServiceDependencies) {
       // handshake renews credentials and registers the protocol before takeover.
       takeoverRequested = true;
       takeoverRevision++;
-      if (renewal.stored()) sessionApproved = true;
+      if (connectionCredential()) sessionApproved = true;
       else guestSessionExplicit = true;
       dependencies.setWorldEntryBlocked(false);
       notice = "RECONNECTING TO SIGN OUT OTHER TAB…";
@@ -1207,8 +1238,12 @@ export function createAccountService(dependencies: AccountServiceDependencies) {
       ) || Boolean(accountToken());
       freshGuest ||= !guestToken() && !hasKnownAccount() && !renewal.stored();
       dependencies.disconnectVirtualPlayers();
-      renewal.clear();
-      clearStoredToken(keys.accountTokenKey);
+      if (tabChoice) {
+        setTabChoice("guest");
+      } else {
+        renewal.clear();
+        clearStoredToken(keys.accountTokenKey);
+      }
       clearTabValue(keys.accountLinkKey); clearTabValue(keys.loginMoveKey); clearTabValue(signInNextKey);
       clearAuthTransaction();
       clearAccountMigrationPending();
@@ -1232,7 +1267,7 @@ export function createAccountService(dependencies: AccountServiceDependencies) {
     handleDefeatRestriction,
     accountToken,
     connectionToken,
-    connectionCredential: renewal.stored,
+    connectionCredential,
     guestToken,
     hasKnownAccount,
     isGuestSessionExplicit: () => guestSessionExplicit,
@@ -1366,7 +1401,8 @@ export function createAccountService(dependencies: AccountServiceDependencies) {
       }
     },
     canConnect() {
-      if (!renewal.stored()) {
+      const token = connectionCredential();
+      if (!token) {
         let until = 0;
         try { until = Number(localStorage.getItem(defeatCooldownKey)) || 0; } catch {}
         if (until > Date.now()) { if (defeatCooldownTimer === null) waitForDefeatCooldown(until); return false; }
@@ -1375,13 +1411,13 @@ export function createAccountService(dependencies: AccountServiceDependencies) {
       if (outboundAuthNavigationPending || callbackPending) return false;
       // No retries in the background; the reconnect on showing the tab resolves it.
       if (renewalDeferred && typeof document !== "undefined" && document.hidden) return false;
-      if (!renewal.stored() && !guestToken() && !guestSessionExplicit) return false;
-      if (renewal.stored() && hasKnownAccount() && !sessionApproved) {
+      if (!token && !guestToken() && !guestSessionExplicit) return false;
+      if (token && (tabChoice === "choose" || hasKnownAccount() && !sessionApproved)) {
         notice = "SIGN-IN REQUIRED";
         dependencies.notify();
         return false;
       }
-      if (!renewal.stored() && hasKnownAccount() && !guestSessionExplicit) {
+      if (!token && hasKnownAccount() && !guestSessionExplicit) {
         notice = "SIGN-IN REQUIRED";
         dependencies.notify();
         return false;
@@ -1424,7 +1460,7 @@ export function createAccountService(dependencies: AccountServiceDependencies) {
     },
     accountMigrationPending,
     handleStorageEvent(event: StorageEvent) {
-      if (event.oldValue === event.newValue) return;
+      if (tabChoice === "guest" || event.oldValue === event.newValue) return;
       if (event.key === keys.accountTokenKey) {
         try {
           if (event.oldValue && event.newValue &&

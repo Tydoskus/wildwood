@@ -34,11 +34,14 @@ export function canvasViewportMetrics(
 export function createCanvasRuntime({
   canvas,
   bottomInset,
+  keepHeight,
   transparent = false,
   getActorShadowSprite,
 }: {
   canvas: HTMLCanvasElement;
   bottomInset?: () => number;
+  /** Some mobile keyboards shrink the layout viewport even for a floating composer. */
+  keepHeight?: () => boolean;
   transparent?: boolean;
   getActorShadowSprite: () => HTMLImageElement | null;
 }) {
@@ -55,7 +58,10 @@ export function createCanvasRuntime({
   let resizeFrame = 0;
 
   function resize() {
-    const metrics = canvasViewportMetrics(innerWidth, innerHeight, bottomInset?.() ?? 0, devicePixelRatio || 1);
+    const bottom = bottomInset?.() ?? 0;
+    // Keep both world layers and the camera steady while typing. Rotation still reframes the scene.
+    const held = initialized && innerWidth === width && innerHeight < height && keepHeight?.();
+    const metrics = canvasViewportMetrics(innerWidth, held ? height + bottom : innerHeight, bottom, devicePixelRatio || 1);
     const backingChanged = canvas.width !== metrics.backingWidth || canvas.height !== metrics.backingHeight;
     const transformChanged = !initialized || dpr !== metrics.dpr;
     width = metrics.width;

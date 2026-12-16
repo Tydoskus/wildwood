@@ -114,6 +114,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
   const canvasRuntime = createCanvasRuntime({
     canvas,
     transparent: Boolean(staticWorldLayer),
+    keepHeight: () => gameElements.chatPanel.classList.contains("is-quick"),
     bottomInset: () => gameplayBottomInset(toolbar.getBoundingClientRect().height,
       document.body.matches(".is-cutscene, .is-replaying, .is-onboarding")),
     getActorShadowSprite: () => bootstrapAssets.actorShadowSprite,

@@ -31,10 +31,10 @@ describe("the Map Guide's Next Goal", () => {
   });
 
   it("names the next Endless stage, and what the next Prestige needs", () => {
-    const goal = mapGuideNextGoal(opened(MAP_IDS.length, 4), mapName, progress(12, true, 1), true);
+    const goal = mapGuideNextGoal(opened(MAP_IDS.length, 4), mapName, progress(12, true, 3), true);
     expect(goal.goal).toBe("Defeat the Endless 4 boss to unlock Endless 5");
-    expect(goal.prestige).toBe("Clear the Endless 2 boss to prestige");
-    expect(mapGuideNextGoal(opened(MAP_IDS.length, 4), mapName, progress(11, true, 3), true).prestige).toBe("Prestige is ready in your Profile");
+    expect(goal.prestige).toBe("Clear the Endless 13 boss to prestige");
+    expect(mapGuideNextGoal(opened(MAP_IDS.length, 14), mapName, progress(12, true, 13), true).prestige).toBe("Prestige is ready in your Profile");
   });
 });
 

@@ -33,7 +33,7 @@ it("plays without everything switched off, and brings it all back when switched 
   const ranks = prestigePerkRanks(f.ctx, f.ctx.sender), multiplier = statRewardMultiplier(f.ctx, f.ctx.sender);
   const range = savedAttackRange(f.ctx, f.ctx.sender);
   expect(ranks.longShot).toBe(4);
-  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 3 });
+  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: expect.closeTo(.21, 10) });
   expect(reflectRewardsInPlay(f.ctx, f.ctx.sender)).toMatchObject({ completed: 2 });
 
   f.run(server.setBonusToggleState, EVERYTHING_OFF);
@@ -53,7 +53,7 @@ it("plays without everything switched off, and brings it all back when switched 
   expect(prestigePerkRanks(f.ctx, f.ctx.sender)).toEqual(ranks);
   expect(statRewardMultiplier(f.ctx, f.ctx.sender)).toBeCloseTo(multiplier);
   expect(progressOf(f, f.ctx.sender).attackRange).toBe(range);
-  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 3 });
+  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: expect.closeTo(.21, 10) });
 });
 
 it("keeps the run's attack speed rating when the cap moves under it, and gives the attack speed back", () => {
@@ -82,7 +82,7 @@ it("switches single bonuses: only Keen Edge, only Warcraft, only soul Damage", (
   expect(f.db.playerBonusToggle.identity.find(f.ctx.sender)).toMatchObject({ off: "prestige.keenEdge,research.warcraft,soul.damage" });
   expect(prestigePerkRanks(f.ctx, f.ctx.sender)).toEqual({ ...ranks, keenEdge: 0 });
   expect(researchInPlay(f.ctx, f.ctx.sender)).toMatchObject({ warcraft: 0, utilityAttackRange: 3 });
-  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 0, maxHp: 3 });
+  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 0, maxHp: expect.closeTo(.21, 10) });
   // Stat gain and Reflect Only's cap stay on.
   expect(reflectRewardsInPlay(f.ctx, f.ctx.sender)).toMatchObject({ completed: 2 });
 });

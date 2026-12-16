@@ -15,7 +15,7 @@ export type RewardLabelContext = {
   /** The soul's attack speed rating in play (soulAttackSpeedBonus reads it). */
   soulAttackSpeed: number;
   critParts: CriticalDamageParts;
-  /** What each soul kill pays now, the Soul Level's doubling. */
+  /** Multiplier for Soul rating rewards at the confirmed level. */
   soulRewardMultiplier?: number;
 };
 

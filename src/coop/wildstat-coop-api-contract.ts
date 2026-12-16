@@ -336,6 +336,7 @@ type ExpectedApiKey =
   | "syncMovementState"
   | "syncSpeed"
   | "takeOverSession"
+  | "returnToSignIn"
   | "unlockInventorySlot"
   | "destroyEquipment"
   | "convertItemToCosmetic"

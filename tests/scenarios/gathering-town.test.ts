@@ -191,7 +191,7 @@ describe("Fishing", () => {
   /** A mouse click on the world at a world point, the phone framing the player as the game's camera does. */
   function clickWorld(tab: GameTab, player: { x: number; y: number }, at: { x: number; y: number }) {
     const viewport = { width: 390, height: 844 }, zoom = targetCameraZoom(BASE_ATTACK_RANGE, viewport);
-    const clientX = viewport.width / 2 + (at.x - player.x) * zoom, clientY = viewport.height * .6 + (at.y - player.y) * zoom;
+    const clientX = viewport.width / 2 + (at.x - player.x) * zoom, clientY = viewport.height / 2 + (at.y - player.y) * zoom;
     const click = Object.assign(new (tab.window as any).Event("pointerdown", { bubbles: true, cancelable: true }),
       { pointerType: "mouse", button: 0, isPrimary: true, clientX, clientY });
     tab.element("game").dispatchEvent(click);

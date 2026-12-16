@@ -30,6 +30,59 @@ function answerAge(tab: GameTab, age: number) {
 }
 
 describe("startup and accounts", () => {
+  it.each(["new", "saved"])("offers a %s guest after a conflict without signing the other tab out", async kind => {
+    const world = gameWorld(), auth = await fakeSpacetimeAuth(), storage = memoryStorage();
+    const other = world.join("already-playing", { kind: "account" });
+    const guest = kind === "saved" ? world.join("other-guest") : null;
+    if (guest) {
+      guest.disconnect();
+      storage.setItem(storageKeys.guestTokenKey, "scenario:other-guest");
+    }
+    const token = await auth.rememberSignIn(storage, other.name);
+    const grant = storage.getItem(`${storageKeys.accountTokenKey}:refresh`);
+    const otherPlaying = () => world.db.playerSession.connectionId.find(other.connectionId!)?.enteredWorld;
+    let tab = await bootGame(world, { localStorage: storage, route: auth.route });
+    expect(await tab.until(() => tab.shown("sessionTakeoverBtn") && tab.shown("sessionBackBtn"), 20_000)).toBe(true);
+    tab.tap("sessionBackBtn");
+    expect(otherPlaying()).toBe(true);
+    tab = await tab.follow();
+    expect(await tab.until(() => tab.shown("signInFromStartBtn") && tab.shown("continueGuestBtn"))).toBe(true);
+    await tab.play(5_500);
+    expect(tab.shown("accountChoicePanel")).toBe(true);
+    expect(tab.connection()).toBeFalsy();
+    tab.tap("continueGuestBtn");
+    expect(await tab.until(tab.playing, 20_000)).toBe(true);
+    const guestId = tab.connection()!.identity.toHexString();
+    expect(enteredWorld(tab)).toBe(true);
+    expect(guestId).not.toBe(other.hex);
+    if (guest) expect(guestId).toBe(guest.hex);
+    expect(storage.getItem(storageKeys.accountTokenKey)).toBe(token);
+    expect(storage.getItem(`${storageKeys.accountTokenKey}:refresh`)).toBe(grant);
+    expect(otherPlaying()).toBe(true);
+    tab = await tab.reload();
+    expect(await tab.until(tab.playing, 20_000)).toBe(true);
+    expect(tab.connection()!.identity.toHexString()).toBe(guestId);
+    expect(otherPlaying()).toBe(true);
+  }, 60_000);
+
+  it("only takes the active session when the player taps Sign In Anyway", async () => {
+    const world = gameWorld(), auth = await fakeSpacetimeAuth(), storage = memoryStorage();
+    const other = world.join("already-playing", { kind: "account" });
+    await auth.rememberSignIn(storage, other.name);
+    let tab = await bootGame(world, { localStorage: storage, route: auth.route });
+    expect(await tab.until(() => tab.shown("sessionBackBtn"), 20_000)).toBe(true);
+    tab.tap("sessionBackBtn");
+    tab = await tab.follow();
+    expect(await tab.until(() => tab.shown("signInFromStartBtn"))).toBe(true);
+    tab.tap("signInFromStartBtn");
+    expect(await tab.until(() => tab.shown("sessionTakeoverBtn"), 20_000)).toBe(true);
+    expect(world.db.playerSession.connectionId.find(other.connectionId!)?.enteredWorld).toBe(true);
+    tab.tap("sessionTakeoverBtn");
+    expect(await tab.until(tab.playing, 20_000)).toBe(true);
+    expect(tab.connection()!.identity.toHexString()).toBe(other.hex);
+    expect(world.db.playerSession.connectionId.find(other.connectionId!)?.enteredWorld).toBe(false);
+  }, 60_000);
+
   it("BOOT-01 a first visit starts a guest with no taps, asks the Terms once loading is done, and enters only after Play", async () => {
     const world = gameWorld();
     const tab = await bootGame(world);

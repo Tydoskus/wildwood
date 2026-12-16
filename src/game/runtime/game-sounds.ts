@@ -13,8 +13,14 @@ type Cue = keyof typeof clips;
 export type PlayGameSound = (cue: Cue) => void;
 type Output = { context: AudioContext; destination: GainNode };
 
+/** Local actions follow the camera. Map ambience, travel and UI feedback stay at their own levels. */
+function playerAction(cue: Cue) {
+  return cue.startsWith("step-") || cue === "hit" || cue === "impact" || cue === "cast" || cue === "rock"
+    || cue === "mine" || cue === "chop" || cue === "fish" || cue === "cook";
+}
+
 export function createGameSounds(
-  output: () => Output | null,
+  output: (player: boolean) => Output | null,
   load: (context: AudioContext, path: string) => Promise<AudioBuffer | null>,
 ) {
   let generation = 0, foot = 0, hit = 0;
@@ -70,7 +76,8 @@ export function createGameSounds(
   const play: PlayGameSound = cue => {
     const now = performance.now();
     if (now < (next.get(cue) ?? 0) || loading.has(cue) || globalThis.document?.hidden) return;
-    const bus = output();
+    const player = playerAction(cue);
+    const bus = output(player);
     if (!bus) return;
     next.set(cue, now + clips[cue][1]);
     if (cue === "portal") leaveMap();
@@ -97,7 +104,7 @@ export function createGameSounds(
       if (cue.startsWith("step-") && (map !== generation || performance.now() - now > 110)) return;
       const deadline = cue.startsWith("air-") ? 2000 : cue === "portal" ? 650 : 350;
       if (performance.now() - now > deadline || globalThis.document?.hidden) return;
-      const current = output();
+      const current = output(player);
       if (current) start(cue, buffer, current);
     }).finally(() => loading.delete(cue));
   };

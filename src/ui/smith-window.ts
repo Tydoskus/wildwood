@@ -11,7 +11,7 @@ import { formatEquipmentStat } from "./equipment-stat-format";
 import { refineStars } from "./refine-badge";
 import { REFINE_ORE_ORDER } from "../../shared/ore-bag";
 import { itemGradeRank } from "../../shared/item-tier";
-import { craftDepsFor, createCraftSection, materialList, type CraftCoop, type CraftSectionDeps } from "./craft-section";
+import { craftDepsFor, createCraftSection, renderMaterialList, type CraftCoop, type CraftSectionDeps } from "./craft-section";
 import { mountToolSection, toolDepsFor, type ToolSectionDeps } from "./tool-section";
 import { asDetail, renderStationGrid, stationViewMarkup, type StationTile } from "./station-grid";
 import { createAutoRefine } from "./auto-refine";
@@ -112,6 +112,9 @@ export function createSmithController(deps: {
   const viewPart = (view: SmithView, selector: string) => dialog.querySelector<HTMLElement>(`[data-view="${view}"] ${selector}`)!;
   const focus = viewPart("refine", ".station-detail");
   focus.classList.add("smith-focus");
+  const costDetails = document.createElement("details");
+  const skillDetails = document.createElement("details");
+  skillDetails.className = "smith-rolls";
   const equipped = viewPart("refine", ".smith-equipped");
   const bagHead = viewPart("refine", ".smith-bag-head");
   const pages = viewPart("refine", ".smith-pages");
@@ -313,7 +316,7 @@ export function createSmithController(deps: {
     change.classList.add("smith-change");
     focus.append(change, head, facts);
     // What the try costs, each ore held against needed.
-    if (cost) focus.append(materialList(cost as Record<string, number>, deps.ores()));
+    if (cost) focus.append(renderMaterialList(costDetails, cost, deps.ores()));
     auto.setManualButton(button);
     auto.update(item);
     focus.append(auto.element);
@@ -322,12 +325,10 @@ export function createSmithController(deps: {
       more.className = "smith-more";
       const skills = weaponRollLines(item.itemId, weapon.roll);
       if (skills.length) {
-        const details = document.createElement("details");
-        details.className = "smith-rolls";
         const summary = document.createElement("summary");
         summary.textContent = "Weapon skills";
-        details.append(summary, skills.join(" · "));
-        more.append(details);
+        skillDetails.replaceChildren(summary, skills.join(" · "));
+        more.append(skillDetails);
       }
       if (crafts?.reforgeTiles().some(tile => tile.key === key(item))) {
         const reforge = pillButton("Reforge skills", () => {

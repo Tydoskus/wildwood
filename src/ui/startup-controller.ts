@@ -49,6 +49,7 @@ type StartupDependencies = {
   /** Use Another Account: ends the provider session, then asks which account. */
   switchAccount?: () => Promise<{ ok?: boolean; redirecting?: boolean } | undefined> | undefined;
   takeOverSession: () => Promise<{ ok?: boolean } | undefined> | undefined;
+  returnToSignIn: () => void;
   onAccountActionStarted: (action: "sign-in" | "guest" | "takeover", detail: string) => void;
   onAccountActionCompleted: () => void;
   onAccountActionFailed: (detail: string) => void;
@@ -61,7 +62,8 @@ export function createStartupController(dependencies: StartupDependencies) {
   const start = requiredElement("start");
   const connectionPanel = requiredElement("connectionPanel");
   const sessionTakeoverButton = requiredElement<HTMLButtonElement>("sessionTakeoverBtn");
-  const sessionTakeoverNote = requiredElement("sessionTakeoverNote");
+  const sessionConflictActions = requiredElement("sessionConflictActions");
+  const sessionBackButton = requiredElement<HTMLButtonElement>("sessionBackBtn");
   const loadingDetail = requiredElement("loadingDetail");
   const loadingFill = requiredElement("loadingFill");
   const connectionRetryButton = requiredElement<HTMLButtonElement>("connectionRetryBtn");
@@ -116,9 +118,7 @@ export function createStartupController(dependencies: StartupDependencies) {
     accountChoicePanel.hidden = true;
     hideTerms();
     newPlayerPanel.hidden = true;
-    sessionTakeoverButton.hidden = true;
-    sessionTakeoverButton.disabled = false;
-    sessionTakeoverNote.hidden = true;
+    sessionConflictActions.hidden = true;
     connectionRetryButton.hidden = true;
     connectionRetryButton.disabled = false;
     refreshLoading();
@@ -134,8 +134,7 @@ export function createStartupController(dependencies: StartupDependencies) {
     newPlayerPanel.hidden = true;
     loadingDetail.textContent = loadingDescriptionCase(dependencies.accountState()?.notice || "Logged In on Another Tab");
     progress.set(100);
-    sessionTakeoverButton.hidden = false;
-    sessionTakeoverNote.hidden = false;
+    sessionConflictActions.hidden = false;
     connectionRetryButton.hidden = true;
   }
 
@@ -205,8 +204,7 @@ export function createStartupController(dependencies: StartupDependencies) {
     // Accepted and starting, or a failed start to retry: the window stays until the game replaces it.
     if (!termsOpen) hideTerms();
     newPlayerPanel.hidden = true;
-    sessionTakeoverButton.hidden = true;
-    sessionTakeoverNote.hidden = true;
+    sessionConflictActions.hidden = true;
     connectionRetryButton.hidden = true;
     refreshLoading();
   }
@@ -248,8 +246,7 @@ export function createStartupController(dependencies: StartupDependencies) {
     accountChoicePanel.hidden = true;
     hideTerms();
     newPlayerPanel.hidden = true;
-    sessionTakeoverButton.hidden = true;
-    sessionTakeoverNote.hidden = true;
+    sessionConflictActions.hidden = true;
     loadingDetail.textContent = loadingDescriptionCase(message);
     connectionRetryButton.hidden = false;
     connectionRetryButton.disabled = false;
@@ -285,8 +282,7 @@ export function createStartupController(dependencies: StartupDependencies) {
     }
     loadingDetail.textContent = "Ready to Play";
     newPlayerPanel.hidden = true;
-    sessionTakeoverButton.hidden = true;
-    sessionTakeoverNote.hidden = true;
+    sessionConflictActions.hidden = true;
     connectionRetryButton.hidden = true;
   }
 
@@ -346,6 +342,7 @@ export function createStartupController(dependencies: StartupDependencies) {
       }
     })();
   });
+  sessionBackButton.addEventListener("click", dependencies.returnToSignIn);
   sessionTakeoverButton.addEventListener("click", () => {
     dependencies.onAccountActionStarted("takeover", "SIGNING OUT OTHER TAB…");
     void (async () => {

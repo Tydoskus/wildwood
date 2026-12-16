@@ -1,4 +1,13 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.924": [
+    "Each Soul level gained now adds 10% to your current damage, HP, armor and regen. Level 1 starts at ×1, Level 2 gives ×1.10 and Level 3 gives ×1.21. Your existing levels use the new bonuses. You keep your Soul level and XP.",
+    "From Prestige 12 onward, defeat the Endless boss with the same number. Prestige 108 requires beating Endless 108. You keep every Prestige you've already earned.",
+    "On phones, the camera keeps your character centered as you move and zoom. WebGPU now reuses Town signs and minimap textures to reduce drawing work.",
+    "Compact chat lines are on by default. They sit next to the chat icon and hide Prestige badges to make more room for names. Tap a line to reply without shifting the map, or tap the icon for full chat.",
+    "Sword swings have a softer swish. Footsteps and weapon sounds fade as you zoom out.",
+    "At the Smith, the cost breakdown stays open after you craft or refine.",
+    "If your account is open in another tab, choose Back to Sign In to play as a guest or use a different account.",
+  ],
   "0.923": [
     "Each Soul level you gain doubles your damage, HP, armor and regen. Level 1 starts at ×1, Level 2 gives ×2 and Level 3 gives ×4. This replaces the old flat bonuses and removes the level 50 cap.",
     "Every Soul enemy gives XP. Your level and XP stay after prestige. Tap Soul Level under the minimap to see your next multiplier, kills left and estimated time.",
@@ -4330,6 +4339,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.924": "2026-12-15",
   "0.923": "2026-12-15",
   "0.922.29": "2026-12-15",
   "0.922.28": "2026-12-12",

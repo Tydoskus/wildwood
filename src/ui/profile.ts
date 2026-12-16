@@ -159,7 +159,7 @@ export function profileStatDisplayRows(
     Math.round((factor - 1) * 10000) ? [{ label: "Cards", value: formatMultiplierChange(factor) }] : [];
   const multiplierValue = (value: number) => value >= 1_000_000 ? formatCompactNumber(value) : value.toFixed(2);
   const soulFactor = (extra: number): ProfileStatDisplaySource[] => extra > 0
-    ? [{ label: "Soul", value: "×" + formatCompactNumber(extra + 1) }] : [];
+    ? [{ label: "Soul", value: formatMultiplier(extra + 1) }] : [];
   const multiplierSources = (researchPercent?: number, gear?: { equipment: number; slotUpgrade: number; refine: number }): ProfileStatDisplaySource[] => {
     const sources: ProfileStatDisplaySource[] = [];
     if (researchPercent) sources.push({ label: "Tech", value: formatPercentMultiplier(researchPercent) });

@@ -31,7 +31,7 @@ export function soulRewardText(stat: SoulStatId, multiplier = 1) {
   if (!SOUL_STAT_DETAILS[stat].reward) return SOUL_XP_REWARD_TEXT;
   const value = SOUL_STAT_DETAILS[stat].reward * Math.max(1, multiplier);
   // Small rewards keep their decimals (+0.1); big ones shorten (+5.63qd).
-  const reward = value < 1_000 ? value : formatCompactNumber(value);
+  const reward = value < 1_000 ? Number(value.toPrecision(4)) : formatCompactNumber(value);
   // Soul crit damage is paid as the multiplier it adds (soulCritRatingAfterKills), attack speed as attacks a second.
   return stat === "critDamage" ? `+${reward}×` : stat === "attackSpeed" ? `+${reward}/s` : `+${reward}`;
 }

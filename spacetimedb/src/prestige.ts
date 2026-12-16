@@ -220,7 +220,6 @@ export function createPrestige(deps: PrestigeDeps) {
     if (prestigeCapped(nextLevel, expanded)) throw new SenderError(PRESTIGE_CAP_HINT);
     const completedEndless = ctx.db.proceduralProgress.identity.find(ctx.sender)?.completed ?? 0;
     if (!progress || !prestigeUnlocked(progress.bossRewardClaims, completedEndless, nextLevel, undefined, expanded)) {
-      // The campaign first, then one Endless stage more than the last prestige asked for.
       throw new SenderError(progress && prestigeCampaignComplete(progress.bossRewardClaims, nextLevel) && prestigeEndlessRequirement(nextLevel) > 0
         ? `Clear Endless ${prestigeEndlessRequirement(nextLevel)} before prestiging.`
         : `Defeat ${prestigeCampaignTarget(nextLevel).bossName} before prestiging.`);

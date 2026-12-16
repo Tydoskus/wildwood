@@ -29,7 +29,7 @@ export function installCompactHud(doc: Document) {
   const players = doc.getElementById("minimapPlayers");
   const version = doc.getElementById("minimapVersion");
   function read(id: Preference) {
-    const fallback = id === "compactHud";
+    const fallback = id === "compactHud" || id === "pinChat";
     try {
       const saved = win!.localStorage?.getItem(storageKey(id));
       return saved == null ? fallback : saved === "true";

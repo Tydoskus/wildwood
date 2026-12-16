@@ -4,7 +4,7 @@ import { createSmithRecipes } from "./smith-recipes";
 import { createSmithController } from "./smith-window";
 import { GEAR_GRADES } from "../../shared/gear-grades";
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 function mount() {
   const { document, window } = parseHTML('<html><body><div id="hud"></div></body></html>');
@@ -65,5 +65,44 @@ it("keeps the equipped copy separate on every bag page and only refines the sele
   expect(get(worn).getAttribute("aria-selected")).toBe("false");
   get(".smith-refine-actions .smith-refine").click();
   expect(refine).toHaveBeenCalledExactlyOnceWith("crude_bow", 6n, 0);
+  smith.destroy();
+});
+
+it("keeps expanded details through Auto Refine and updates the next cost after a miss and a success", async () => {
+  vi.useFakeTimers();
+  const doc = mount();
+  const bow = { itemId: "crude_bow", copyId: 0n, equipped: true };
+  let level = 9, copper = 3;
+  const ores = () => ({ copper_ore: copper, starshard: 1 });
+  const refineLevel = () => level;
+  const refine = vi.fn(async () => ({ ok: true }));
+  const smith = createSmithController({
+    inTown: () => true, items: () => [bow], ores, refineLevel, slotTier: () => 0, refine, showMessage() {},
+    craft: {
+      ores, refineLevel, weapons: () => [{ ...bow, roll: { arrowStorm: 2 } }],
+      craftSkills: () => ({}), masteryLevels: () => ({}), bagFull: () => false,
+      craft: async () => undefined, reforge: async () => undefined, showMessage() {},
+    },
+  });
+  smith.openCopy(bow);
+  const get = (selector: string) => doc.querySelector<HTMLElement>(".smith-focus " + selector)!;
+  get(".smith-cost").setAttribute("open", "");
+  get(".smith-rolls").setAttribute("open", "");
+  get(".smith-auto-toggle").click();
+  (get(".smith-auto-amount input") as HTMLInputElement).value = "2";
+  get(".smith-auto-start").click();
+  expect(refine).toHaveBeenCalledTimes(1);
+  copper--;
+  smith.showResult({ ...bow, fromLevel: 9, toLevel: 9, succeeded: false });
+  expect(get(".smith-cost[open] .craft-materials").textContent).toContain("2 / 1");
+  await vi.advanceTimersByTimeAsync(500);
+  expect(refine).toHaveBeenCalledTimes(2);
+  level++;
+  copper--;
+  smith.showResult({ ...bow, fromLevel: 9, toLevel: 10, succeeded: true });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(get(".smith-auto-status").textContent).toContain("Finished");
+  expect(get(".smith-cost[open] .craft-materials").textContent).toContain("1 / 1 Starshard");
+  expect(get(".smith-rolls").hasAttribute("open")).toBe(true);
   smith.destroy();
 });

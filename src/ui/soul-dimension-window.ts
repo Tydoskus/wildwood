@@ -1,5 +1,5 @@
 import {
-  SOUL_STAT_DETAILS, SOUL_STAT_ORDER, SOUL_TIER_COUNT, SOUL_TIER_KILL_TYPES,
+  SOUL_BONUS_PERCENT, SOUL_STAT_DETAILS, SOUL_STAT_ORDER, SOUL_TIER_COUNT, SOUL_TIER_KILL_TYPES,
   soulAttackSpeedBonus, soulTierKillsNeeded, type RewardKillCounts, type SoulStats,
 } from "../../shared/soul-dimension";
 import { formatCompactNumber } from "../../shared/compact-number";
@@ -10,8 +10,6 @@ import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonMod
 
 export type SoulWindowState = {
   access: "open" | "locked" | "closed";
-  developer: boolean;
-  open: boolean;
   inside: boolean;
   tier: number;
   kills: RewardKillCounts;
@@ -29,7 +27,6 @@ const coreStats = ["damage", "health", "armor", "regen"] as const;
 export function createSoulDimensionWindow(deps: {
   state: () => SoulWindowState;
   enter: () => Promise<boolean>;
-  setOpen: (open: boolean) => Promise<boolean>;
   clearInput?: () => void;
 }) {
   const dialog = document.createElement("dialog");
@@ -47,7 +44,7 @@ export function createSoulDimensionWindow(deps: {
         <div class="soul-step"><div>Now<strong data-current></strong></div>
           <span aria-hidden="true">→</span><div data-upcoming><span></span><strong data-next></strong></div>
         </div>
-        <p>Damage, HP, armor and regen double every level. Your level stays after prestige.</p>
+        <p>Each level-up adds ${SOUL_BONUS_PERCENT}% to your current damage, HP, armor and regen. Your level stays after prestige.</p>
         <p data-off hidden></p>
       </section>
       <section class="soul-ratings">
@@ -58,7 +55,6 @@ export function createSoulDimensionWindow(deps: {
         <div class="soul-pair"><h3 data-tier></h3><strong data-unlock></strong></div>
         <p data-goal></p><div class="soul-goals"></div>
       </section>
-      <button type="button" class="soul-toggle guild-button" hidden>Open to everyone</button>
     </div>
     <footer class="farm-footer"><p class="farm-selection" aria-live="polite" hidden></p>
       <div class="farm-actions"><button type="button" class="window-back-button">Back</button>
@@ -70,7 +66,6 @@ export function createSoulDimensionWindow(deps: {
   const body = find(".soul-body"), status = find(".farm-selection");
   const enter = find(".soul-enter") as HTMLButtonElement;
   const back = find(".window-back-button") as HTMLButtonElement;
-  const toggle = find(".soul-toggle") as HTMLButtonElement;
   const bar = find(".soul-level-bar"), fill = find(".soul-level-bar span");
   const goals = find(".soul-goals");
   const counts = SOUL_TIER_KILL_TYPES.map(stat => {
@@ -129,9 +124,6 @@ export function createSoulDimensionWindow(deps: {
         if (value.textContent !== count) value.textContent = count;
       }
     }
-    toggle.hidden = !state.developer;
-    toggle.setAttribute("aria-pressed", String(state.open));
-    put(".soul-toggle", "Open to everyone · " + (state.open ? "On" : "Off"));
     enter.hidden = state.inside;
     enter.disabled = pending || state.inside || state.access !== "open";
     const message = error || (state.access === "locked" ? "Prestige once to enter." : state.access === "closed" ? "Soul Dimension closed." : "");
@@ -162,14 +154,6 @@ export function createSoulDimensionWindow(deps: {
     try { arrived = await deps.enter(); } catch { arrived = false; }
     pending = false;
     if (!arrived) open("Could not enter. Try again.");
-  });
-  toggle.addEventListener("click", async () => {
-    toggle.disabled = true;
-    error = "";
-    try { if (!await deps.setOpen(!deps.state().open)) error = "Could not change it. Try again."; }
-    catch { error = "Could not change it. Try again."; }
-    toggle.disabled = false;
-    if (dialog.open) render();
   });
   back.addEventListener("click", close);
   bindNonModalEscape(dialog, close);

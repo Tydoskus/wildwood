@@ -953,8 +953,6 @@ html.text-outline-shadow .inventory-stack-count { text-shadow: 1px 0 0 #080b08, 
 .soul-boost p { text-align: center; text-wrap: balance; }
 .soul-ratings, .soul-goals { display: grid; gap: 5px; }
 .soul-goals { margin-top: 7px; font-size: 13px; }
-.soul-sheet .soul-toggle { width: 100%; min-height: 44px; background: #3a3d40; border: 2px solid var(--ui-outline); border-radius: 7px; }
-.soul-sheet .soul-toggle[aria-pressed="true"] { border-color: #fff; }
 .soul-section { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 2px solid rgba(196,140,255,.28); border-radius: 12px; background: #ffffff06; }
 .soul-section h3 { margin: 0 0 2px; color: #d9b8ff; font-size: 15px; }
 .soul-row { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 14px; }

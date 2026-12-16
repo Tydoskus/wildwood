@@ -2,6 +2,9 @@
 export const realNow = performance.now.bind(performance);
 /** The one moment every scene is drawn at. */
 export const FIXED_NOW_MS = 100_000;
+let elapsedMs = 0;
+/** Advance simulated time in the active benchmark. Captures stay at zero. */
+export function advanceScene(ms: number) { elapsedMs += ms; }
 const FIXED_EPOCH_MS = Date.UTC(2026, 9, 20, 12, 0, 0);
 
 const trackedImages = new Set<HTMLImageElement>();
@@ -15,8 +18,8 @@ export function resetRandom() {
 
 /** Pins the clocks and Math.random, and records every image the game asks for. */
 export function installDeterminism() {
-  performance.now = () => FIXED_NOW_MS;
-  Date.now = () => FIXED_EPOCH_MS;
+  performance.now = () => FIXED_NOW_MS + elapsedMs;
+  Date.now = () => FIXED_EPOCH_MS + Math.floor(elapsedMs);
   Math.random = () => {
     // mulberry32
     seed = (seed + 0x6d2b79f5) | 0;

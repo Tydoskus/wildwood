@@ -65,6 +65,7 @@ export function createStartupScreen(deps: StartupScreenDeps) {
     },
     signIn: () => client?.signIn?.(), switchAccount: () => client?.switchAccount?.(),
     takeOverSession: () => client?.takeOverSession?.(),
+    returnToSignIn: () => client?.returnToSignIn?.(),
     onAccountActionStarted: (action, detail) => deps.coordinator()?.beginAccountAction(action, detail),
     onAccountActionCompleted: () => deps.coordinator()?.completeAccountAction(),
     onAccountActionFailed: detail => deps.coordinator()?.failAccountAction(detail),

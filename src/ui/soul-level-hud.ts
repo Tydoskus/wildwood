@@ -27,7 +27,7 @@ export function createSoulPace() {
 }
 
 export function soulMultiplierText(value: number) {
-  return "×" + (value < 10_000 ? value.toLocaleString("en-US") : compactNumber(value));
+  return "×" + (value < 10_000 ? value.toLocaleString("en-US", { maximumFractionDigits: 2 }) : compactNumber(value));
 }
 
 export function soulLevelText(progress: SoulLevelProgress, pace: SoulPace | null) {

@@ -304,17 +304,17 @@ describe("player stat golden fixtures", () => {
     const fixture = STAT_FIXTURES[2];
     expect(worldStats(fixture)).toMatchInlineSnapshot(`
       {
-        "armor": 20524.8,
+        "armor": 6208.752,
         "attackInterval": 0.2941176471,
         "critChance": 0.47,
         "critMultiplier": 8,
-        "damage": 1182080304,
+        "damage": 357579292,
         "doubleStrikeChance": 0.08,
-        "maxHp": 7778155753,
+        "maxHp": 2352892115,
         "moveSpeed": 441.91,
         "range": 138,
         "reflectChance": 0.24,
-        "regen": 2093593.219,
+        "regen": 633311.9488,
         "skillChanceFactor": 1,
         "splitShotChance": 0.08,
         "statGain": 2.576,
@@ -323,12 +323,12 @@ describe("player stat golden fixtures", () => {
     `);
     expect(profileRows(fixture)).toMatchInlineSnapshot(`
       [
-        "health | 2.50m 3111.26 = 7.78b | Soul ×4, Tech ×2.1, Equipment ×51.19, Slot Upgrade ×3.27, Refine ×2.29, Cards ×0.96",
-        "damage | 180,000 6567.11 = 1.18b | Soul ×4, Tech ×2.2, Equipment ×76.28, Slot Upgrade ×3.37, Refine ×2.49, Class Set ×1.05, Cards ×1.11",
-        "armor | 2,400 8.55 = 20,525 (63.1% Block) | Soul ×4, Tech ×2, Cards ×1.07",
+        "health | 2.50m 941.16 = 2.35b | Soul ×1.21, Tech ×2.1, Equipment ×51.19, Slot Upgrade ×3.27, Refine ×2.29, Cards ×0.96",
+        "damage | 180,000 1986.55 = 358m | Soul ×1.21, Tech ×2.2, Equipment ×76.28, Slot Upgrade ×3.37, Refine ×2.49, Class Set ×1.05, Cards ×1.11",
+        "armor | 2,400 2.59 = 6,209 (58.4% Block) | Soul ×1.21, Tech ×2, Cards ×1.07",
         "attack | 3.40/s (Max) 1.00 = 3.40/s (Max) (3.40/s) 3.40/s Cap | Soul +0.000/s, Equipment +1.18/s",
         "range | 75 1.84 = 138 | Tech +50 range, Prestige +10 range, Cards +3 range",
-        "regen | 900/s 2326.21 = 2.09m/s | Soul ×4, Tech ×1.9, Equipment ×51.19, Slot Upgrade ×3.16, Refine ×1.99, Cards ×0.95",
+        "regen | 900/s 703.68 = 633k/s | Soul ×1.21, Tech ×1.9, Equipment ×51.19, Slot Upgrade ×3.16, Refine ×1.99, Cards ×0.95",
         "speed | 250 1.77 = 442 | Tech +50%, Tech +15 speed, Prestige +6%, Cards +0.9%, Boots +25 speed",
         "stat-gain | 1.40 1.84 = ×2.58 | Tech ×1.4, Prestige ×1.6, Guild ×1.15",
         "critical | 0% 47% = 47% | Tech +20%, Prestige +25%, Cards +2%",
@@ -338,32 +338,32 @@ describe("player stat golden fixtures", () => {
         "riposte | 0% 24% = 24% (Reflects 100% of each hit before armor, up to half your max health; no cap in Reflect Only; half in duels) | Prestige +24%",
       ]
     `);
-    expect(profilePower(profileOf(fixture), fixture.soul)).toMatchInlineSnapshot(`34696397630`);
+    expect(profilePower(profileOf(fixture), fixture.soul)).toMatchInlineSnapshot(`10495660283`);
     expect(autoFarmStats(fixture)).toMatchInlineSnapshot(`
       {
-        "armor": 20524.8,
+        "armor": 6208.752,
         "attackRate": 0.2941176471,
-        "damage": 1182080304,
-        "dps": 17241823310,
-        "maxHp": 7778155753,
-        "power": 34696397630,
-        "regen": 2093593.219,
+        "damage": 357579292,
+        "dps": 5215651552,
+        "maxHp": 2352892115,
+        "power": 10495660280,
+        "regen": 633311.9488,
       }
     `);
     expect(trackerStats(fixture)).toMatchInlineSnapshot(`
       {
-        "armor": 20524.8,
-        "damage": 1182080304,
-        "maxHp": 7778155753,
-        "regen": 2093593.219,
+        "armor": 6208.752,
+        "damage": 357579292,
+        "maxHp": 2352892115,
+        "regen": 633311.9488,
       }
     `);
     expect(rewardPopups(fixture)).toMatchInlineSnapshot(`
       {
-        "armor": 22.029952,
-        "damage": 16916.88257,
-        "health": 8014.611688,
-        "regen": 5992.329036,
+        "armor": 6.66406048,
+        "damage": 5117.356978,
+        "health": 2424.420036,
+        "regen": 1812.679533,
         "speed": 2.576,
       }
     `);

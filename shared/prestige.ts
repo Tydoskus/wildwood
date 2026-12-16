@@ -25,13 +25,17 @@ export function campaignComplete(bossRewardClaims: number) {
   return Boolean(bossRewardClaims & BOSS_REWARD_CLAIM_BITS[CAMPAIGN_MAPS[CAMPAIGN_MAPS.length - 1].bossKind]);
 }
 
-/** Prestige follows absolute map numbers, even when the campaign grows. */
+/** Campaign prestiges start with the boss on Map 15. */
 export const PRESTIGE_FIRST_MAP = 15;
+function prestigeLevelNumber(nextLevel: number) {
+  return Math.max(1, Math.floor(Number.isFinite(nextLevel) ? nextLevel : 1));
+}
 export function prestigeRequiredMap(nextLevel: number) {
-  return PRESTIGE_FIRST_MAP + Math.max(1, Math.floor(Number.isFinite(nextLevel) ? nextLevel : 1)) - 1;
+  return PRESTIGE_FIRST_MAP + prestigeLevelNumber(nextLevel) - 1;
 }
 export function prestigeEndlessRequirement(nextLevel: number, campaignLength = CAMPAIGN_MAPS.length) {
-  return Math.max(0, prestigeRequiredMap(nextLevel) - campaignLength);
+  // Once the target is beyond the campaign, match the numbered Endless boss cleared.
+  return prestigeRequiredMap(nextLevel) > campaignLength ? prestigeLevelNumber(nextLevel) : 0;
 }
 export function prestigeCampaignTarget(nextLevel: number, maps: readonly CampaignMapDefinition[] = CAMPAIGN_MAPS) {
   return maps[Math.min(prestigeRequiredMap(nextLevel), maps.length) - 1];

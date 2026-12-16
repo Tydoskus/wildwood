@@ -197,7 +197,7 @@ export function createPlayerCombatController(options: {
   soulStatOf?: (enemy: EnemyState) => SoulStatId | null;
   onSoulKill?: (stat: SoulStatId) => void;
   soulInPlay?: () => SoulStats;
-  /** What each soul kill pays now, the Soul Level's doubling: 1 at level 1. */
+  /** Multiplier for Soul rating rewards at the confirmed level. */
   soulRewardMultiplier?: () => number;
   onCombat?: () => void;
   /**
@@ -807,7 +807,8 @@ export function createPlayerCombatController(options: {
     if ((target.isBoss || target.generatedBoss) && weaponHit) damage *= 1 + bossSlayer();
     options.onDamageDealt?.(damage * (1 - iaidoShare), source, target);
     if (iaidoShare > 0) options.onDamageDealt?.(damage * iaidoShare, "card-koi", target);
-    if (weaponHit && damage > 0) options.playGameSound?.(critical ? "impact" : "hit");
+    // A sword swing already swishes once, even when it hits several targets.
+    if (weaponHit && damage > 0 && !source.startsWith("sword-")) options.playGameSound?.(critical ? "impact" : "hit");
     // A reflected hit shows blue, so the player can see Reflect fire.
     if (!target.isBoss && !target.generatedBoss) spawnDamageNumber(target.x, target.y, damage, critical, false, reflected, target);
     target.hurt = .12;

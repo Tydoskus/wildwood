@@ -174,6 +174,10 @@ export function createCraftSection(deps: CraftSectionDeps, options: {
   /** The piece being crafted, or the copy being reforged. */
   let crafting: string | null = null, rendered = "";
   const recipes = createSmithRecipes(options.identity ?? (() => ""), () => changed());
+  const craftCost = document.createElement("details");
+  const reforgeCost = document.createElement("details");
+  const locationDetails = document.createElement("details");
+  locationDetails.className = "smith-location";
   /** Batches picked on each arrow; one until the player steps. */
   const batches = new Map<ArrowId, number>();
 
@@ -226,20 +230,18 @@ export function createCraftSection(deps: CraftSectionDeps, options: {
     const button = offerButton(text, ready && crafting === null, () => { void craft(itemId); });
     button.classList.add("craft-action");
     const slots = deps.freeSlots?.();
-    const cost = materialList(materials, ores);
+    const cost = renderMaterialList(craftCost, materials, ores);
     if (slots !== undefined) cost.querySelector("summary")!.append(hint(`Bag · ${Math.max(0, slots)} free`, "craft-next"));
     const element = offerLine([cost], button);
     if (missing) {
-      const where = document.createElement("details");
-      where.className = "smith-location";
       const show = document.createElement("summary");
       show.textContent = `Find ${MATERIAL_NAMES[missing] ?? missing}`;
       const location = missing.endsWith("_log") ? "Timberwood · West of Town"
         : missing === "starshard" ? "Mysterious rocks · Copper Hills, east of Town"
         : missing === "arcane_crystal" ? "Crystal rocks · Copper Hills, east of Town"
         : "Copper Hills · East of Town";
-      where.append(show, location);
-      cost.append(where);
+      locationDetails.replaceChildren(show, location);
+      cost.append(locationDetails);
     }
     element.classList.add("craft-offer", "craft-line");
     return { itemId, open, line: element };
@@ -289,7 +291,7 @@ export function createCraftSection(deps: CraftSectionDeps, options: {
       label: "Batches to craft", busy: crafting !== null, name: `×${crafts}`, lower: "Fewer", higher: "More",
       onPick: to => { batches.set(arrowId, to); changed(); },
     }));
-    const line = offerLine([head, materialList(materials, deps.ores())], button);
+    const line = offerLine([head, renderMaterialList(craftCost, materials, deps.ores())], button);
     line.classList.add("craft-offer", "craft-line");
     row.querySelector(".smith-shop-deal")!.append(line);
     return row;
@@ -332,7 +334,7 @@ export function createCraftSection(deps: CraftSectionDeps, options: {
     const text = crafting === key ? "Reforging…" : !levelMet ? "Locked" : lacking ? "Need More" : "Reforge";
     const button = offerButton(text, levelMet && !lacking && crafting === null, () => { void reforge(weapon); });
     button.classList.add("craft-action");
-    const line = offerLine([materialList(materials, ores)], button);
+    const line = offerLine([renderMaterialList(reforgeCost, materials, ores)], button);
     line.classList.add("craft-offer", "craft-line");
     made.deal.append(line);
     return made.row;
@@ -419,9 +421,8 @@ export function createCraftSection(deps: CraftSectionDeps, options: {
   };
 }
 
-/** What a piece takes, each material held against needed, with its icon. */
-export function materialList(materials: Readonly<Record<string, number>>, ores: Ores) {
-  const details = document.createElement("details");
+/** Each tab owns its disclosure. Refresh the numbers without changing the player's open/closed choice. */
+export function renderMaterialList(details: HTMLDetailsElement, materials: Readonly<Record<string, number>>, ores: Ores) {
   details.className = "smith-cost";
   const summary = document.createElement("summary");
   summary.textContent = "Cost";
@@ -451,7 +452,7 @@ export function materialList(materials: Readonly<Record<string, number>>, ores: 
     item.append(icon, label);
     return item;
   }));
-  details.append(summary, list);
+  details.replaceChildren(summary, list);
   return details;
 }
 

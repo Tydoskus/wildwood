@@ -33,9 +33,8 @@ export const AUTO_CLOSE_MS = 60_000;
 /**
  * The level to announce, or 0 for none.
  *
- * Due when the next level's requirement is met — the campaign done, and one
- * Endless stage more than the last prestige asked for (the same rule the
- * prestige panel and the server apply) — and that level has never been
+ * Due when the same boss requirement as the panel and server is met
+ * and that level has never been
  * announced to this identity. It does not look for a transition: whichever
  * reading first meets the requirement is the moment, and the stored level
  * keeps reloads, reconnects and re-renders from saying it twice.

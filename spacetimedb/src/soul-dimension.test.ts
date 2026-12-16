@@ -146,7 +146,7 @@ it("shows every player's soul stats to profiles, through an anonymous view that 
   const rows = server.profileSoulStats({ db: f.db } as never) as any[];
   expect(rows).toHaveLength(2);
   expect(rows.find(row => row.identity.isEqual(f.ctx.sender))).toMatchObject({ damage: 0, kills: 5n });
-  expect(rows.find(row => row.identity.isEqual(other))).toMatchObject({ maxHp: 3, armor: 3, critDamage: .2, kills: 13n });
+  expect(rows.find(row => row.identity.isEqual(other))).toMatchObject({ maxHp: expect.closeTo(.21, 10), armor: expect.closeTo(.21, 10), critDamage: .2, kills: 13n });
   // The owner's own view is unchanged: one row, theirs.
   expect(server.mySoulStats(f.ctx)).toEqual([f.db.playerSoulStats.identity.find(f.ctx.sender)]);
 });
@@ -180,8 +180,8 @@ describe("the Soul Level", () => {
     };
     for (const level of [1, 2, 3, 5]) {
       const multiplier = soulRewardMultiplier(level);
-      expect(multiplier).toBe(2 ** (level - 1));
-      const expected = SOUL_STAT_ORDER.reduce((soul, stat) => addSoulKills(soul, stat, 2 * multiplier), cleanSoulStats(null));
+      expect(multiplier).toBeCloseTo(1.1 ** (level - 1), 10);
+      const expected = SOUL_STAT_ORDER.reduce((soul, stat) => addSoulKills(soul, stat, 2, multiplier), cleanSoulStats(null));
       const row = run(level);
       for (const key of ["damage", "maxHp", "armor", "regen", "attackSpeed", "critDamage"] as const) expect(row[key], `${key} at ${level}`).toBeCloseTo(expected[key], 9);
       expect(row.damage).toBe(0);
@@ -194,10 +194,11 @@ describe("the Soul Level", () => {
     const f = soulReady({ kills: 25 });
     seedLevel(f, 1, SOUL_LEVEL_BASE_XP - 10);
     soulKills(f, [{ enemy: "soul:damage", count: 30 }]);
-    expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 1, maxHp: 1, armor: 1, regen: 1 });
+    const stats = soulStatsFor(f.ctx, f.ctx.sender);
+    for (const field of ["damage", "maxHp", "armor", "regen"] as const) expect(stats?.[field]).toBeCloseTo(.1, 12);
     expect(levelOf(f)).toMatchObject({ level: 2, xp: 20n });
     soulKills(f, [{ enemy: "soul:damage", count: 10 }], 2n);
-    expect(soulStatsFor(f.ctx, f.ctx.sender)?.damage).toBe(1);
+    expect(soulStatsFor(f.ctx, f.ctx.sender)?.damage).toBeCloseTo(.1, 12);
     expect(levelOf(f)).toMatchObject({ level: 2, xp: 30n });
   });
 
@@ -208,7 +209,7 @@ describe("the Soul Level", () => {
     soulKills(f, [{ enemy: "soul:damage", count: 3 }]);
     expect(levelOf(f)).toMatchObject({ level: 51, xp: 1n });
     expect(f.db.playerSoulStats.identity.find(f.ctx.sender).damage).toBe(987);
-    expect(soulStatsFor(f.ctx, f.ctx.sender)?.damage).toBe(2 ** 50 - 1);
+    expect(soulStatsFor(f.ctx, f.ctx.sender)?.damage).toBeCloseTo(1.1 ** 50 - 1, 9);
   });
 
   it("reads and writes its row at most once a soul report, and never on a campaign report", () => {

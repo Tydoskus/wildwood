@@ -15,7 +15,8 @@ export function createQuickChat({ panel, form, input, backButton }: Composer, sy
 
   function position() {
     const view = window.visualViewport;
-    const inset = view ? Math.max(0, window.innerHeight - view.height - view.offsetTop) : 0;
+    // Only lift the field by the keyboard space the browser hasn't already removed.
+    const inset = view ? Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop)) : 0;
     panel.style.setProperty("--chat-keyboard", `${inset}px`);
   }
   function outside(event: Event) {
@@ -57,7 +58,7 @@ export function createQuickChat({ panel, form, input, backButton }: Composer, sy
       position();
       sync();
     }
-    if (!input.disabled) input.focus();
+    if (!input.disabled) input.focus({ preventScroll: true });
   }
   return { open, close, active: () => Boolean(session), session: () => session };
 }

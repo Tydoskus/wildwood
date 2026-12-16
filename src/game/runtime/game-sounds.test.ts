@@ -25,6 +25,18 @@ function harness() {
 
 afterEach(() => { vi.restoreAllMocks(); });
 
+it("routes player actions through zoom while ambient, travel and UI sounds bypass it", () => {
+  const h = harness();
+  for (const cue of ["step-stone", "rock", "hit", "impact", "cast", "mine", "chop", "fish", "cook"] as const) {
+    h.play(cue);
+    expect(h.output).toHaveBeenLastCalledWith(true);
+  }
+  for (const cue of ["air-leaves", "gem", "card", "equip", "portal"] as const) {
+    h.play(cue);
+    expect(h.output).toHaveBeenLastCalledWith(false);
+  }
+});
+
 it("shares a decode across a burst and reuses the buffer through the effects bus", async () => {
   const h = harness();
   for (let i = 0; i < 100; i++) h.play("hit");

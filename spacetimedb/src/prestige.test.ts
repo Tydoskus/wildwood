@@ -40,16 +40,17 @@ function linkGuest(f: ReturnType<typeof crystalFixture>, guest: ReturnType<typeo
 const farmSpitters = (f: ReturnType<typeof crystalFixture>, count = 10) =>
   reportKills(f, { streamId: "prestige-stream-01", sequence: 1n, mapId: "tutorial_forest", enemies: [{ enemy: "Spitter", count }] });
 
-it("opens only once the required boss is down, and one Endless stage further after the campaign", () => {
+it("requires the campaign boss and then the matching Endless boss", () => {
   expect(prestigeUnlocked(0)).toBe(false);
   expect(prestigeUnlocked(CAMPAIGN_COMPLETE - 1)).toBe(false);
   expect(prestigeUnlocked(CAMPAIGN_COMPLETE)).toBe(true);
   expect(prestigeUnlocked(CAMPAIGN_COMPLETE, 0, 2)).toBe(false);   // second prestige wants Map 16 (Cinderjaw)
   expect(prestigeUnlocked(ALL_CAMPAIGN_CLAIMS, 0, 2)).toBe(true);
-  expect(prestigeUnlocked(ALL_CAMPAIGN_CLAIMS, 0, 12)).toBe(false); // twelfth wants Endless 1
-  expect(prestigeUnlocked(ALL_CAMPAIGN_CLAIMS, 1, 12)).toBe(true);
+  expect(prestigeUnlocked(ALL_CAMPAIGN_CLAIMS, 0, 11)).toBe(true);
+  expect(prestigeUnlocked(ALL_CAMPAIGN_CLAIMS, 11, 12)).toBe(false);
   expect(prestigeUnlocked(0, 9, 2)).toBe(false);                   // Endless alone never opens it
-  expect(prestigeUnlocked(ALL_CAMPAIGN_CLAIMS, 1, 12)).toBe(true);  // every campaign boss claimed
+  expect(prestigeUnlocked(ALL_CAMPAIGN_CLAIMS, 12, 12)).toBe(true);
+  expect(prestigeUnlocked(CAMPAIGN_COMPLETE, 12, 12)).toBe(false);
   expect(prestigeStatMultiplier(0)).toBe(1);
   expect(prestigeStatMultiplier(3)).toBeCloseTo(1 + 3 * PRESTIGE_STAT_GAIN_PER_LEVEL);
 });
@@ -133,16 +134,16 @@ it("merges guest perk ranks and refunds any ranks above the cap", () => {
   expect(f.db.playerPrestigePerk.identity.find(guest)).toBeNull();
 });
 
-it("asks each prestige past the campaign for one Endless stage more than the last", () => {
+it.each([12, 13, 108])("requires the same numbered Endless boss for Prestige %i", next => {
   const f = crystalFixture();
-  f.seed("playerPrestige", { identity: f.ctx.sender, level: 12, perkPoints: 12, peakPower: 1, prestigedAt: f.ctx.timestamp });
+  f.seed("playerPrestige", { identity: f.ctx.sender, level: next - 1, perkPoints: 12, peakPower: 1, prestigedAt: f.ctx.timestamp });
   f.patch("playerProgress", { bossRewardClaims: ALL_CAMPAIGN_CLAIMS });
-  f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 1 });
-  expect(() => f.run(server.prestigeAccount, {})).toThrow("Clear Endless 2 before prestiging.");
-  expect(prestigeRow(f)!.level).toBe(12);
-  f.patch("proceduralProgress", { completed: 2 });
+  f.seed("proceduralProgress", { identity: f.ctx.sender, completed: next - 1 });
+  expect(() => f.run(server.prestigeAccount, {})).toThrow(`Clear Endless ${next} before prestiging.`);
+  expect(prestigeRow(f)!.level).toBe(next - 1);
+  f.patch("proceduralProgress", { completed: next });
   f.run(server.prestigeAccount, {});
-  expect(prestigeRow(f)!.level).toBe(13);
+  expect(prestigeRow(f)!.level).toBe(next);
   // The stage is gone with the rest of the run: the next prestige starts from the forest again.
   expect(f.db.proceduralProgress.identity.find(f.ctx.sender)).toBeFalsy();
 });

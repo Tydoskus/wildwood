@@ -242,6 +242,15 @@ describe("map music", () => {
     expect(fetch).toHaveBeenCalledWith(BOW_ATTACK_SOUND_SOURCE);
     expect(context.gains[1]?.gain.value).toBe(.4);
     expect(context.gains[3]?.gain.linearRampToValueAtTime).toHaveBeenCalledWith(BOW_ATTACK_SOUND_GAIN, context.currentTime + .008);
+    const distance = context.gains[4];
+    expect(context.gains[3].connect).toHaveBeenCalledWith(distance);
+    expect(distance.gain.value).toBe(1);
+    controller.setPlayerZoom(.5);
+    expect(distance.gain.setTargetAtTime).toHaveBeenCalledWith(.5 ** 1.25, context.currentTime, .06);
+    expect(context.filter.frequency.setTargetAtTime).toHaveBeenCalledWith(2750, context.currentTime, .06);
+    controller.setPlayerZoom(1.5);
+    expect(distance.gain.setTargetAtTime).toHaveBeenLastCalledWith(1.18, context.currentTime, .06);
+    expect(context.gains[1].gain.value).toBe(.4);
   });
   it("plays a shot that was fired while the clip was still decoding, if it arrives in time", async () => {
     const context = new FakeAudioContext();
@@ -320,6 +329,7 @@ class FakeAudio {
 
 class FakeAudioParam {
   value = 1;
+  setTargetAtTime = vi.fn();
   cancelScheduledValues = vi.fn();
   exponentialRampToValueAtTime = vi.fn();
   linearRampToValueAtTime = vi.fn();
@@ -344,6 +354,9 @@ class FakeBufferSource {
 
 class FakeAudioContext {
   currentTime = 12;
+  sampleRate = 48_000;
+  filter = { frequency: new FakeAudioParam(), Q: new FakeAudioParam(), connect: vi.fn() };
+  createBiquadFilter = () => this.filter;
   decodeAudioData = vi.fn(async () => ({ duration: 1.872 }));
   destination = {};
   gains: FakeGainNode[] = [];
@@ -379,7 +392,7 @@ describe("compact music downloads", () => {
 });
 
 describe("sword swing", () => {
-  it("sweeps a low band up and back down under a rounded swell, pitched down only, and ending on time", () => {
+  it("sweeps a soft band up and back down under a rounded swell, pitched down only, and ending on time", () => {
     const calls: string[] = [];
     const param = (name: string) => ({ value: 0,
       setValueAtTime: (value: number, at: number) => calls.push(`${name} set ${value} @${at}`),
@@ -397,22 +410,22 @@ describe("sword swing", () => {
     expect(noise.length).toBe(Math.ceil(1_000 * (SWORD_SWING_SOUND_SECONDS + .05)));
     expect(scheduleSwordSwing(context, noise, {} as AudioNode, 2, 1, .2)).not.toBeNull();
     expect([filter.type, lowpass.type]).toEqual(["bandpass", "lowpass"]);
-    expect(calls).toContain("frequency set 380 @2");
-    expect(calls).toContain(`frequency ramp ${380 * 2.2} @${2 + .2 * .4}`);
-    expect(calls).toContain(`frequency ramp ${380 * .7} @${2.2}`);
+    expect(calls).toContain("frequency set 650 @2");
+    expect(calls).toContain(`frequency ramp ${650 * 2} @${2 + .2 * .4}`);
+    expect(calls).toContain(`frequency ramp ${650 * .8} @${2.2}`);
     expect(calls).toContain(`gain curve max ${SWORD_SWING_SOUND_GAIN.toFixed(3)} @2 for 0.2`);
     expect(source.start).toHaveBeenCalledWith(2);
     expect(source.stop).toHaveBeenCalledWith(2.2 + .02);
     // The lowest roll only pitches down.
     next = 0; calls.length = 0;
     scheduleSwordSwing(context, noise, {} as AudioNode, 3, 0);
-    expect(calls).toContain(`frequency set ${380 * SWORD_SWING_PITCH_MIN} @3`);
+    expect(calls).toContain(`frequency set ${650 * SWORD_SWING_PITCH_MIN} @3`);
   });
 
   it("shortens the swoosh for fast swings, within its bounds", () => {
     expect(swordSwingSeconds()).toBe(SWORD_SWING_SOUND_SECONDS);
     expect(swordSwingSeconds(1)).toBe(SWORD_SWING_SOUND_SECONDS);
-    expect(swordSwingSeconds(1 / 6)).toBeCloseTo(1.3 / 6);
+    expect(swordSwingSeconds(1 / 6)).toBeCloseTo(.8 / 6);
     expect(swordSwingSeconds(.05)).toBe(SWORD_SWING_SOUND_MIN_SECONDS);
     // Full volume up to three swings a second, then quieter so the stream stays as loud.
     expect([swordSwingLevel(), swordSwingLevel(1), swordSwingLevel(1 / 3)]).toEqual([1, 1, 1]);

@@ -293,6 +293,10 @@ export async function createWebGPUSpritePass(
   let textureBytes = 0;
   let frame = 0;
   const stats = {
+    allocations: 0,
+    bindGroups: 0,
+    draws: 0,
+    quads: 0,
     uploads: 0,
     uploadedBytes: 0,
     evictions: 0,
@@ -311,32 +315,37 @@ export async function createWebGPUSpritePass(
   function textureFor(source: SpriteSource): SpriteTextureEntry {
     let entry = textures.get(source);
     const version = canvasVersion(source);
-    if (entry && entry.version !== version) {
-      forget(source, entry);
-      entry = undefined;
-    }
-    if (!entry) {
+    if (!entry || entry.version !== version) {
       const resolved = bridge.resolve(source);
       if (!resolved) throw new Error("Sprite texture source is not ready for WebGPU upload");
       const { external, width, height } = resolved;
-      const texture = device.createTexture({
-        label: "world-sprite-tex",
-        size: { width, height },
-        format: "rgba8unorm",
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
-      });
-      // Hardware/driver premultiplication avoids WebGL's async readPixels probe completely.
+      // The minimap and atlas pages repaint in place. Keep their views and bind groups
+      // valid across uploads. Only a resize needs a different texture.
+      if (entry && (entry.texture.width !== width || entry.texture.height !== height)) {
+        forget(source, entry);
+        entry = undefined;
+      }
+      if (!entry) {
+        const texture = device.createTexture({
+          label: "world-sprite-tex",
+          size: { width, height },
+          format: "rgba8unorm",
+          usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+        });
+        // Leave the version invalid until the copy succeeds, so a failed upload can retry.
+        entry = { id: nextTextureId++, texture, view: texture.createView(), usedAt: frame, version: -1, bytes: width * height * 4 };
+        textures.set(source, entry);
+        textureBytes += entry.bytes;
+        stats.allocations += 1;
+      }
       device.queue.copyExternalImageToTexture(
         { source: external },
-        { texture, premultipliedAlpha: true },
+        { texture: entry.texture, premultipliedAlpha: true },
         { width, height },
       );
-      const bytes = width * height * 4;
-      entry = { id: nextTextureId++, texture, view: texture.createView(), usedAt: frame, version, bytes };
-      textures.set(source, entry);
-      textureBytes += bytes;
+      entry.version = version;
       stats.uploads += 1;
-      stats.uploadedBytes += bytes;
+      stats.uploadedBytes += entry.bytes;
     }
     entry.usedAt = frame;
     return entry;
@@ -366,9 +375,9 @@ export async function createWebGPUSpritePass(
     if (evicted) bindGroupCache.clear();
   }
 
+  const views = new Array<GPUTextureView>(WEBGPU_SPRITE_TEXTURE_SLOTS);
   function bindGroupFor(sources: readonly (SpriteSource | null)[]) {
     let key = "";
-    const views: GPUTextureView[] = new Array(WEBGPU_SPRITE_TEXTURE_SLOTS);
     for (let slot = 0; slot < WEBGPU_SPRITE_TEXTURE_SLOTS; slot += 1) {
       const source = slot < sources.length ? sources[slot] : null;
       if (source) {
@@ -389,6 +398,7 @@ export async function createWebGPUSpritePass(
         entries: views.map((resource, binding) => ({ binding, resource })),
       });
       bindGroupCache.set(key, group);
+      stats.bindGroups += 1;
     }
     return group;
   }
@@ -492,6 +502,8 @@ export async function createWebGPUSpritePass(
 
       pass.setBindGroup(1, bindGroupFor(run.sources));
       pass.draw(run.quadCount * 6, 1, run.firstQuad * 6, 0);
+      stats.draws += 1;
+      stats.quads += run.quadCount;
     }
 
     if (scissorClipped) pass.setScissorRect(0, 0, backingWidth, backingHeight);

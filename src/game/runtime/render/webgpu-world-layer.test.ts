@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { clampWebGPUScissor, planSpriteRuns } from "./webgpu-sprite-pass";
+import { clampWebGPUScissor, createWebGPUSpritePass, planSpriteRuns } from "./webgpu-sprite-pass";
+import { markCanvasChanged } from "./frozen-canvas";
+import { createTownSignpostSprites } from "../town/town-signpost";
 import { createWorldGpuLayer, resolveWorldRendererPlan } from "./world-gpu-layer";
 import { nextWorldRendererSetting, worldRendererSettingLabel } from "./gpu-power-preference";
 import { worldSpritesWanted } from "./world-sprites-wanted";
@@ -24,6 +26,76 @@ function makeBatch(overrides: Partial<SpriteBatch> & { first: number; count: num
 }
 
 describe("WebGPU multi-texture sprite batch merging", () => {
+  it("reuses the minimap texture and bindings on repaint and replaces them on resize", async () => {
+    vi.stubGlobal("GPUShaderStage", { VERTEX: 1, FRAGMENT: 2 });
+    vi.stubGlobal("GPUColorWrite", { ALL: 15 });
+    vi.stubGlobal("GPUTextureUsage", { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+    vi.stubGlobal("GPUBufferUsage", { UNIFORM: 1, STORAGE: 2, COPY_DST: 4 });
+    try {
+      const copy = vi.fn();
+      const device = {
+        createShaderModule: vi.fn(), createBindGroupLayout: vi.fn(), createPipelineLayout: vi.fn(),
+        createRenderPipelineAsync: async () => ({}), createSampler: vi.fn(),
+        createTexture: ({ size }: { size: { width: number; height: number } }) =>
+          ({ ...size, createView: () => ({}), destroy: vi.fn() }),
+        createBuffer: ({ size }: { size: number }) => ({ size, destroy: vi.fn() }),
+        createBindGroup: () => ({}), queue: { writeBuffer: vi.fn(), writeTexture: vi.fn(), copyExternalImageToTexture: copy },
+      } as unknown as GPUDevice;
+      const pass = await createWebGPUSpritePass(device, "rgba8unorm", null);
+      const encoder = { setBindGroup: vi.fn(), setPipeline: vi.fn(), draw: vi.fn() } as unknown as GPURenderPassEncoder;
+      const source = { width: 252, height: 252 } as HTMLCanvasElement;
+      const recording = { vertices: new Float32Array(4 * SPRITE_VERTEX_FLOATS), quads: 1,
+        batches: [makeBatch({ first: 0, count: 1, source })] };
+      const render = () => pass.draw(encoder, recording, 780, 1688);
+      render();
+      render();
+      expect(copy).toHaveBeenCalledTimes(1);
+      const original = copy.mock.calls[0][1].texture;
+      markCanvasChanged(source);
+      render();
+      expect(copy.mock.calls[1][1].texture).toBe(original);
+      expect(pass.stats).toMatchObject({ allocations: 1, bindGroups: 1, uploads: 2 });
+      source.width = source.height = 240;
+      markCanvasChanged(source);
+      copy.mockImplementationOnce(() => { throw new Error("source unavailable"); });
+      expect(render).toThrow("source unavailable");
+      render();
+      expect(original.destroy).toHaveBeenCalledOnce();
+      expect(copy.mock.calls[2][1].texture).not.toBe(original);
+      expect(copy.mock.calls[3][1].texture).toBe(copy.mock.calls[2][1].texture);
+      expect(pass.stats).toMatchObject({ allocations: 2, bindGroups: 2, uploads: 3 });
+      expect(pass.stats.bytes()).toBe(240 * 240 * 4);
+      pass.destroy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps a sign at its fractional foot position with one cached sprite per direction", () => {
+    const paint = new Proxy({} as Record<string, unknown>, { get: (obj, key: string) => obj[key] ?? (() => {}) });
+    const createElement = vi.fn(() => ({ getContext: () => paint }));
+    vi.stubGlobal("document", { createElement });
+    const drawImage = vi.fn();
+    const target = { getTransform: () => ({ a: 1.36, b: 0, c: 0, d: 1.36, e: 0, f: 0 }),
+      save: vi.fn(), restore: vi.fn(), drawImage } as unknown as CanvasRenderingContext2D;
+    const drawSign = createTownSignpostSprites();
+    setSpriteRecordingBackend("webgpu");
+    try {
+      drawSign(target, 200.25, 400.75, "Town");
+      drawSign(target, 200.5, 400.5, "Town");
+      drawSign(target, 200.5, 400.5, "Town", true);
+      expect(createElement).toHaveBeenCalledTimes(2);
+      expect(drawImage).toHaveBeenCalledTimes(3);
+      expect(drawImage.mock.calls[0][0]).toBe(drawImage.mock.calls[1][0]);
+      expect(drawImage.mock.calls[0][0]).not.toBe(drawImage.mock.calls[2][0]);
+      expect(drawImage.mock.calls[1][1] - drawImage.mock.calls[0][1]).toBe(.25);
+      expect(drawImage.mock.calls[1][2] - drawImage.mock.calls[0][2]).toBe(-.25);
+    } finally {
+      setSpriteRecordingBackend(null);
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("merges interleaved textures and filter/mode switches into one run up to maxSlots", () => {
     const texA = { id: "a" } as unknown as SpriteSource;
     const texB = { id: "b" } as unknown as SpriteSource;

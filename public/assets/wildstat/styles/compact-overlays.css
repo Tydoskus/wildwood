@@ -12,33 +12,41 @@
 }
 .compact-hud #chatPanel:not(.is-large) .chat-header > :not(#chatSizeToggle),
 .compact-hud #chatPanel:not(.is-large) .chat-size-icon,
-.compact-hud #chatPanel:not(.is-large) :is(.chat-power,.prestige-badge,.player-identity-power,.chat-gender) { display: none; }
+.compact-hud #chatPanel:not(.is-large) .player-identity-power { display: none; }
 .compact-hud #chatPanel:not(.is-large) #chatSizeToggle::after {
   content: ""; width: 31px; height: 31px; background: center / contain no-repeat url("../icons/Icon_Misc_ETC_Chat01.webp");
 }
-.compact-hud #chatPanel:not(.is-large) #chatUnreadBadge { top: -4px; right: -4px; }
+.compact-hud #chatPanel:not(.is-large) #chatUnreadBadge { top: -4px; right: 0; }
+.compact-hud.hud-pin-chat #chatPanel:not(.is-large):has(#chatMessages:not(:empty)) #chatSizeToggle,
+.compact-hud #chatPanel.show-recent:not(.is-large):has(#chatMessages:not(:empty)) #chatSizeToggle { border-radius: 8px 0 0 8px; }
 .compact-hud #chatPanel:not(.is-large) #chatMessages {
-  position: absolute; bottom: 0; left: var(--chat-start, 52px);
-  width: min(390px, max(0px, calc(100vw - var(--hud-safe-left) - var(--hud-safe-right) - var(--chat-start, 52px) - var(--compact-menu-width) - var(--compact-gap))));
-  height: auto; max-height: 46px; min-height: 0; margin: 0; padding: 3px 6px; overflow: hidden;
-  border-radius: 6px; background: rgba(18,18,18,.81);
+  position: absolute; bottom: 0; left: 100%;
+  width: min(396px, max(0px, calc(100vw - var(--hud-safe-left) - var(--hud-safe-right) - var(--compact-step) - var(--compact-menu-width) - var(--guild-space, 0px))));
+  height: 100%; max-height: 46px; min-height: 0; align-content: center; margin: 0; padding: 3px 6px 3px 4px; overflow: hidden;
+  border-radius: 0 8px 8px 0; background: rgba(18,18,18,.81);
 }
-.compact-hud.hud-pin-guild #chatPanel:not(.is-large) #chatMessages { --chat-start: 104px; }
-.compact-hud #chatPanel:not(.is-large) .chat-name { max-width: 40%; overflow: hidden; white-space: nowrap; }
+.compact-hud.hud-pin-guild #chatPanel:not(.is-large) #chatMessages { --guild-space: var(--compact-step); }
+.compact-hud #chatPanel:not(.is-large) .chat-name { max-width: 50%; gap: 1px; overflow: hidden; white-space: nowrap; }
 .compact-hud:not(.hud-pin-chat) #chatPanel:not(.is-large,.show-recent) #chatMessages,
 .compact-hud:not(.hud-pin-chat) #chatPanel:not(.is-large) #chatMessages .chat-line:not(:last-child),
 .compact-hud #chatPanel:not(.is-large) #chatMessages:empty { display: none; }
-.compact-hud #chatPanel.is-quick { z-index: 8; }
-.compact-hud #chatPanel.is-quick:not(.is-large) #chatForm {
-  position: absolute; left: 0; bottom: max(52px, var(--chat-keyboard, 0px));
-  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px;
-  width: min(440px, calc(100vw - var(--hud-safe-left) - var(--hud-safe-right)));
-  padding: 6px; background: var(--window-surface-green); border: var(--compact-edge);
-  border-radius: 8px; cursor: auto;
+.compact-hud #chatPanel.is-quick { z-index: 9; }
+.compact-hud #chatPanel.is-quick:not(.is-large) :is(.chat-header, #chatMessages) { display: none; }
+@media (max-width: 640px) {
+  .compact-hud #hud:has(#chatPanel.is-quick) :is(#compactMenuButton, #toolbar > #guildBtn) { visibility: hidden; }
 }
-.compact-hud .chat-quick-recipient { grid-column: 1 / -1; padding: 0 3px; color: #fff; font: 900 13px/1.2 var(--font-rounded); overflow-wrap: anywhere; }
-.compact-hud #chatPanel.is-quick #chatInput { width: 100%; font-size: 16px; padding-block: 7px; }
-.compact-hud #chatPanel.is-quick #chatForm button { width: 56px; min-height: 44px; padding-inline: 2px; margin: 0; font-size: 12px; }
+.compact-hud #chatPanel.is-quick:not(.is-large) #chatForm {
+  position: fixed; left: var(--hud-safe-left); bottom: max(var(--compact-bottom), calc(var(--chat-keyboard, 0px) + 4px));
+  display: grid; grid-template-columns: fit-content(24%) minmax(0, 1fr) auto auto; gap: 4px;
+  width: min(440px, calc(100vw - var(--hud-safe-left) - var(--hud-safe-right)));
+  padding: 0; background: transparent; border: 0; cursor: auto;
+}
+.compact-hud .chat-quick-recipient {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: #fff; font: 900 13px/1.2 var(--font-rounded); -webkit-text-stroke: 3px #000; paint-order: stroke fill;
+}
+.compact-hud #chatPanel.is-quick #chatInput { width: 100%; font-size: 16px; padding-block: 10px; background: var(--window-surface-green); }
+.compact-hud #chatPanel.is-quick #chatForm button { width: 52px; min-height: 44px; padding-inline: 2px; margin: 0; font-size: 12px; }
 .compact-hud .fps-status { top: var(--track-top); }
 
 /* Quests and DPS share a row. The Stat Tracker keeps its original floating layout. */

@@ -53,7 +53,7 @@ describe("soul stats", () => {
     const run = { damage: 10, maxHp: 100, armor: 5, regen: 1, attackRate: attackIntervalForRating(200) };
     const soulSpeed = soulAttackSpeedRatingAfterKills(0, 100);
     const boosted = withSoulStats(run, soulStatsAtLevel({ attackSpeed: soulSpeed }, 3));
-    expect(boosted).toMatchObject({ damage: 40, maxHp: 400, armor: 20, regen: 4 });
+    for (const field of ["damage", "maxHp", "armor", "regen"] as const) expect(boosted[field]).toBeCloseTo(run[field] * 1.21, 10);
     // A hundred soul kills: 0.1 attacks a second more, whatever the run's own rating.
     expect(1 / boosted.attackRate - 1 / run.attackRate).toBeCloseTo(.1, 9);
     expect(withSoulStats(run, { attackSpeed: RATING_MAX }).attackRate).toBeCloseTo(MIN_ATTACK_INTERVAL);
@@ -185,22 +185,22 @@ describe("the Soul Level", () => {
     expect(cleanSoulLevel({ level: 0, xp: -3 })).toEqual({ level: 1, xp: 0 });
   });
 
-  it("doubles every level, including level 51", () => {
-    expect([1, 2, 3, 4, 10, 20, 50, 51].map(soulRewardMultiplier)).toEqual([1, 2, 4, 8, 512, 524_288, 2 ** 49, 2 ** 50]);
+  it("compounds 10% per level-up, starting at ×1 and continuing past level 50", () => {
+    expect(soulRewardMultiplier(1)).toBe(1);
+    expect(soulRewardMultiplier(2)).toBe(1.1);
+    expect(soulRewardMultiplier(3)).toBeCloseTo(1.21, 12);
+    expect(soulRewardMultiplier(10)).toBeCloseTo(2.357947691, 9);
+    expect(soulRewardMultiplier(51) / soulRewardMultiplier(50)).toBeCloseTo(1.1, 12);
   });
 
-  it("keeps the rating rewards separate from the core multiplier", () => {
-    for (const multiplier of [2, 4, 512]) {
-      const doubled = (stat: Parameters<typeof addSoulKills>[1]) => addSoulKills(EMPTY_SOUL_STATS, stat, 3, multiplier);
-      const plain = (stat: Parameters<typeof addSoulKills>[1]) => addSoulKills(EMPTY_SOUL_STATS, stat, 3 * multiplier);
-      for (const stat of ["damage", "health", "armor", "regen"] as const) expect(doubled(stat)).toEqual(EMPTY_SOUL_STATS);
-      expect(doubled("attackSpeed").attackSpeed).toBe(plain("attackSpeed").attackSpeed);
-      expect(doubled("critDamage").critDamage).toBe(plain("critDamage").critDamage);
+  it("scales rating rewards without rounding fractional bonuses down to whole kills", () => {
+    const multiplier = soulRewardMultiplier(2);
+    for (const stat of ["damage", "health", "armor", "regen"] as const) {
+      expect(addSoulKills(EMPTY_SOUL_STATS, stat, 3, multiplier)).toEqual(EMPTY_SOUL_STATS);
     }
-    // Two kills at level 2 add what four kills at level 1 do.
-    expect(soulAttackSpeedBonus(addSoulKills(EMPTY_SOUL_STATS, "attackSpeed", 2, 2).attackSpeed)).toBeCloseTo(.004, 9);
+    expect(soulAttackSpeedBonus(addSoulKills(null, "attackSpeed", 2, multiplier).attackSpeed)).toBeCloseTo(.0022, 9);
     const crit = (rating: number) => critDamageForLevels(ratingLevels(rating));
-    expect(crit(addSoulKills(EMPTY_SOUL_STATS, "critDamage", 1, 4).critDamage) - crit(0)).toBeCloseTo(.008, 3);
+    expect(crit(addSoulKills(null, "critDamage", 1, multiplier).critDamage) - crit(0)).toBeCloseTo(.0022, 9);
   });
 
   it("adds a guest's level onto an account's by their Soul XP, never below the higher level", () => {
@@ -217,10 +217,11 @@ describe("Soul investment scales with run stats", () => {
       const soul = soulStatsAtLevel({ damage: 1e30, maxHp: 777 }, level);
       const result = withSoulStats(base, soul);
       for (const field of ["damage", "maxHp", "armor", "regen"] as const) {
-        expect(result[field]).toBe(base[field] * 2 ** (level - 1));
-        expect(statWithSoul(base[field] + 10, soul[field])).toBe(result[field] + statWithSoul(10, soul[field]));
+        expect(result[field]).toBeCloseTo(base[field] * 1.1 ** (level - 1), 9);
+        expect(statWithSoul(base[field] + 10, soul[field])).toBeCloseTo(result[field] + statWithSoul(10, soul[field]), 9);
       }
-      expect(withoutSoulStats(result, soul, .5)).toEqual(base);
+      const saved = withoutSoulStats(result, soul, .5);
+      for (const key of Object.keys(base) as (keyof typeof base)[]) expect(saved[key]).toBeCloseTo(base[key], 10);
     }
   });
   it("round trips without adding the bonus to saved stats, even at high levels", () => {

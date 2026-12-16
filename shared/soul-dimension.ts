@@ -1,5 +1,5 @@
 /**
- * Every Soul kill earns permanent XP. Each level doubles the run's damage,
+ * Every Soul kill earns permanent XP. Each level-up adds 10% to damage,
  * health, armor and regen together. Challenge runs disable the bonus.
  * Tiers unlock enemy types. Attack speed and crit also earn their own ratings.
  */
@@ -120,6 +120,7 @@ export function soulAttackSpeedRatingAfterKills(rating: number, kills: number) {
 
 export const SOUL_LEVEL_BASE_XP = 300;
 export const SOUL_LEVEL_GROWTH = 1.3;
+export const SOUL_BONUS_PERCENT = 10;
 export const SOUL_XP_PER_KILL = 1;
 
 export type SoulLevel = { level: number; xp: number };
@@ -139,9 +140,9 @@ export function soulLevelXpNeeded(level: number) {
   return Math.min(Number.MAX_SAFE_INTEGER, Math.round(SOUL_LEVEL_BASE_XP * SOUL_LEVEL_GROWTH ** Math.max(0, whole(level) - 1)));
 }
 
-/** Level one is the starting value. Every level-up doubles it. */
+/** Level one is neutral. Each earned level compounds the previous multiplier. */
 export function soulRewardMultiplier(level: number) {
-  return Math.min(MAX_PLAYER_STAT, 2 ** Math.max(0, whole(level) - 1));
+  return Math.min(MAX_PLAYER_STAT, (1 + SOUL_BONUS_PERCENT / 100) ** Math.max(0, whole(level) - 1));
 }
 
 /** Only the server-confirmed level sets the multiplier, regardless of the enemy killed. */
@@ -195,7 +196,7 @@ export function statWithSoul(base: number, extra: number) {
   return extra > 0 ? Math.min(MAX_PLAYER_STAT, base * (1 + extra)) : base;
 }
 
-/** Preview rewards in the same units as the live player. Only core stats double. */
+/** Preview rewards in the same units as the live player. Only core stats scale. */
 export function soulScaledReward(type: "damage" | "health" | "armor" | "regen" | "speed" | "crit",
   amount: number, soul?: Partial<SoulStats> | null) {
   if (!soul || type === "speed" || type === "crit") return amount;

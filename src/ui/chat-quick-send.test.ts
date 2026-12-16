@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { chatFixture, mountChat } from "../../tests/helpers/chat-controller";
+import { bindPlayerNameTags } from "../app/player-name-tags";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -13,6 +14,42 @@ function setup() {
   const submit = () => form.dispatchEvent(new view.window.Event("submit", { bubbles: true, cancelable: true }));
   return { ...view, coop, submit, quick: () => panel.classList.contains("is-quick") };
 }
+
+it("only shows prestige in full chat, including after minimizing again", () => {
+  bindPlayerNameTags({ prefix: () => "", revision: () => 1, prestigeLevel: () => 106 });
+  try {
+    const { elements, chat } = setup();
+    const badge = () => elements.messages.querySelector(".chat-name .player-prestige-badge");
+    expect(elements.messages.querySelector(".chat-name-text")?.textContent).toBeTruthy();
+    expect(badge()).toBeNull();
+    elements.sizeToggle.click();
+    expect(badge()?.textContent).toBe("106");
+    chat.minimize();
+    expect(badge()).toBeNull();
+  } finally {
+    bindPlayerNameTags({ prefix: () => "", revision: () => 0, prestigeLevel: () => 0 });
+  }
+});
+
+it("positions only the quick composer above the keyboard without scrolling the game", () => {
+  const { elements, window, chat } = setup();
+  const view = { height: 514, offsetTop: 30, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+  vi.stubGlobal("visualViewport", view);
+  vi.stubGlobal("innerHeight", 844);
+  const focus = vi.spyOn(elements.input, "focus");
+  elements.messages.click();
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  const inset = () => elements.panel.style.getPropertyValue("--chat-keyboard");
+  expect(inset()).toBe("300px");
+  const resize = view.addEventListener.mock.calls.find(([type]) => type === "resize")![1];
+  view.height = window.innerHeight;
+  view.offsetTop = 0;
+  resize();
+  expect(inset()).toBe("0px");
+  chat.minimize();
+  expect(inset()).toBeFalsy();
+  expect(view.removeEventListener).toHaveBeenCalledWith("resize", resize);
+});
 
 it("opens a quick send on the preview and full chat on the icon", async () => {
   const { elements, chat, coop, quick, submit } = setup();

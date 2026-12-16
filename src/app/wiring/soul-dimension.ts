@@ -1,5 +1,4 @@
 import { isSoulMap, SOUL_MAP_ID } from "../../../shared/soul-dimension";
-import { isDeveloperIdentity } from "../developer";
 import { createSoulDimensionWindow } from "../../ui/soul-dimension-window";
 import type { MapId } from "../../game/world";
 import type { EnemyState } from "../../game/runtime/types";
@@ -30,8 +29,6 @@ export function createSoulDimension(deps: Parameters<typeof createSoulDimensionR
       const source = deps.source();
       return {
         access: runtime.access(),
-        developer: isDeveloperIdentity(source?.localIdentity?.() ?? ""),
-        open: Boolean(source?.soulDimensionOpen?.()),
         tier: runtime.tier(),
         kills: runtime.rewardKills(),
         soul: runtime.soulStats(),
@@ -43,7 +40,6 @@ export function createSoulDimension(deps: Parameters<typeof createSoulDimensionR
       };
     },
     enter: () => deps.travel(SOUL_MAP_ID),
-    setOpen: async open => Boolean(await deps.source()?.setSoulDimensionOpen?.(open)),
     clearInput: deps.clearInput,
   });
   const levelHud = createSoulLevelHud(() => sheet.open());

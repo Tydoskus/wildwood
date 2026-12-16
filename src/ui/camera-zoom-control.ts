@@ -7,7 +7,7 @@ import {
  * A + / 100% / − column beside the minimap, paired with continuous, natural
  * mouse-wheel, trackpad, and two-finger pinch zoom over the game canvas.
  */
-export function installCameraZoomControl(doc: Document, canvas: HTMLElement | null) {
+export function installCameraZoomControl(doc: Document, canvas: HTMLElement | null, onZoom?: (zoom: number) => void) {
   const hud = doc.getElementById("hud");
   if (!hud || doc.getElementById("cameraZoomControl")) return;
   const row = doc.createElement("div");
@@ -21,7 +21,9 @@ export function installCameraZoomControl(doc: Document, canvas: HTMLElement | nu
   const inward = row.querySelector<HTMLButtonElement>('[data-zoom="1"]')!;
   let shownPct = -1;
   const render = () => {
-    const pct = Math.round(cameraZoomPreference() * 100);
+    const zoom = cameraZoomPreference();
+    onZoom?.(zoom);
+    const pct = Math.round(zoom * 100);
     if (pct === shownPct) return;
     shownPct = pct;
     level.textContent = `${pct}%`;

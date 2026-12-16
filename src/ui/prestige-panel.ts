@@ -62,7 +62,7 @@ export function createPrestigeController(options: {
   spendPerk: (perk: PrestigePerkId) => Promise<PrestigeResult>;
   /** Whether the first Endless map is open: the campaign is complete. */
   unlocked: () => boolean;
-  /** Endless stages cleared this run; the second prestige needs one, the third two, and so on. */
+  /** Highest Endless boss cleared on this run. */
   completed?: () => number;
   expanded?: () => boolean;
   challenge?: () => boolean;
@@ -87,7 +87,6 @@ export function createPrestigeController(options: {
   const completed = () => options.completed?.() ?? 0;
   const expanded = () => options.expanded?.() ?? false;
   let previousExpanded = expanded();
-  // The campaign, then one Endless stage more than the last prestige asked for.
   const unlocked = () => options.unlocked() && !prestigeCapped(nextLevel(), expanded()) && completed() >= prestigeEndlessRequirement(nextLevel());
   const hint = () => prestigeCapped(nextLevel(), expanded()) && options.expansionCountdown?.()
     || prestigeRequirementHint(options.unlocked(), completed(), nextLevel(), undefined, expanded());

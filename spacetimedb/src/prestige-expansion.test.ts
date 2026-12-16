@@ -17,7 +17,7 @@ function expansion() {
 it("opens prestige past 20 and the newer perks with no countdown", () => {
   const f = expansion();
   f.patch("playerProgress", { bossRewardClaims: (2 ** CAMPAIGN_MAPS.length) - 1 });
-  f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 20 });
+  f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 21 });
   f.run(server.spendPrestigePerkPoint, { perk: "bossSlayer" });
   f.run(server.prestigeAccount);
   expect(f.db.playerPrestige.identity.find(f.ctx.sender)).toMatchObject({ level: 21, perkPoints: 10 });
@@ -28,7 +28,7 @@ it("continues past all maxed perks and banks points instead of stopping", () => 
   writePrestigePerkRanks(f.ctx, f.ctx.sender, Object.fromEntries(PRESTIGE_PERK_IDS.map(id => [id, 5])) as any);
   f.patch("playerPrestige", { level: 100, perkPoints: 60 });
   f.patch("playerProgress", { bossRewardClaims: (2 ** CAMPAIGN_MAPS.length) - 1 });
-  f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 100 });
+  f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 101 });
   f.run(server.prestigeAccount);
   expect(f.db.playerPrestige.identity.find(f.ctx.sender)).toMatchObject({ level: 101, perkPoints: 61 });
   expect(prestigePerkRanks(f.ctx, f.ctx.sender)).toEqual(Object.fromEntries(PRESTIGE_PERK_IDS.map(id => [id, 5])));

@@ -1028,16 +1028,19 @@ describe("native sword combat", () => {
       expect(state.player.swordSpinClock).toBe(0);
     }
   });
-  it("swishes on every sword swing, never with the bow's release sound", () => {
+  it.each([0, 1])("plays just one swish on a sword hit with crit chance %i", crit => {
     let now = 0;
-    const swish = vi.fn(), twang = vi.fn();
+    const swish = vi.fn(), twang = vi.fn(), effect = vi.fn();
     const state = createCombatHarness({ nowSeconds: () => now, equippedWeapon: () => "wooden_sword", random: () => 0,
-      playSwordAttackSound: swish, playBowAttackSound: twang });
-    spawn(state);
+      researchCriticalChance: () => crit, playSwordAttackSound: swish, playBowAttackSound: twang, playGameSound: effect });
+    const enemy = spawn(state);
     state.controller.attackNearest();
     now = .2; state.controller.updateProjectiles(.2);
+    expect(enemy.hp).toBeLessThan(enemy.maxHp);
     expect(swish).toHaveBeenCalledTimes(1);
     expect(twang).not.toHaveBeenCalled();
+    expect(effect).not.toHaveBeenCalledWith("hit");
+    expect(effect).not.toHaveBeenCalledWith("impact");
   });
   it("intercepts a projectile before damage and Reflect, then returns it through the reward path", () => {
     let now = 0;

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Times the game's world drawing on real maps (the harness's perf scene) in headless Chrome on the real GPU, and prints
-// one row per map, zoom and variant: the game's own work a frame and the whole frame, median and slowest 5%.
+// one row per map, zoom and variant: synchronous drawing and animation callback intervals, median and p95.
 //
-//   node tools/visual-check/perf.mjs [--maps tutorial_forest,town] [--frames 150] [--phone] [--json <file>] [--shot <png>] [--no-build]
+//   node tools/visual-check/perf.mjs [--maps tutorial_forest,town] [--frames 150] [--phone] [--active] [--renderer webgpu] [--json <file>] [--shot <png>] [--no-build]
 // --phone frames a 390×844 screen at the game's 2× canvas; the default is a 1280×800 desktop at 2×.
 import { existsSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -16,6 +16,7 @@ function parseArgs(argv) {
     if (flag === "--maps") args.maps = value();
     else if (flag === "--frames") args.frames = Number(value());
     else if (flag === "--phone") args.phone = true;
+    else if (flag === "--active") args.active = true;
     else if (flag === "--renderer") args.renderer = value();
     else if (flag === "--json") args.json = resolve(value());
     else if (flag === "--no-build") args.build = false;
@@ -40,8 +41,11 @@ async function main() {
   await cdp.send("Runtime.enable");
   const screen = args.phone ? { width: 390, height: 844, mobile: true } : { width: 1280, height: 800, mobile: false };
   await cdp.send("Emulation.setDeviceMetricsOverride", { ...screen, deviceScaleFactor: 2 });
+  // Mobile dimensions alone leave pointer:coarse false and select the desktop texture budgets.
+  if (args.phone) await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   const query = new URLSearchParams({
     frames: String(args.frames),
+    ...(args.active ? { active: "1" } : {}),
     ...(args.maps ? { maps: args.maps } : {}),
     ...(args.renderer ? { renderer: args.renderer } : {}),
     ...(args.shot ? { keep: "1" } : {}),
@@ -58,6 +62,7 @@ async function main() {
   console.table(results.map(row => ({
     map: row.map, zoom: `${Math.round(row.cameraZoom * 100)}%`, variant: row.variant, renderer: row.renderer,
     "work ms": row.workMs, "work p95": row.workP95, "frame ms": row.frameMs, "frame p95": row.frameP95,
+    ...(args.active ? { fallback: row.fallbackFrames, uploads: row.uploads, "upload MiB": row.uploadMiB, evictions: row.evictions } : {}),
   })));
   if (args.shot) writeFileSync(args.shot, Buffer.from((await cdp.send("Page.captureScreenshot", { format: "png" })).data, "base64"));
   if (args.json) writeFileSync(args.json, JSON.stringify({ chrome: version?.Browser, gpu, screen, results }, null, 2));

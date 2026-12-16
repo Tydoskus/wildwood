@@ -15,9 +15,6 @@ type Viewport = { width: number; height: number };
 
 const BASE_CAMERA_ZOOM = .85;
 export const MOBILE_CAMERA_ZOOM_MULTIPLIER = .93;
-// Keep the player slightly below center on phones so more of the gameplay
-// space above them remains visible around the mobile controls.
-export const MOBILE_CAMERA_VERTICAL_FOCUS_OFFSET = .1;
 // Representative phone gameplay canvas after the fixed bottom toolbar is
 // removed from a 390×844 home-screen viewport.
 export const MOBILE_CAMERA_REFERENCE_VIEWPORT = { width: 390, height: 780 } as const;
@@ -75,11 +72,6 @@ function targetPosition(
 ) {
   const visibleW = viewport.width / camera.zoom;
   const visibleH = viewport.height / camera.zoom;
-  const verticalFocus = .5 + (
-    !duelCenter && isPhoneViewport(viewport)
-      ? MOBILE_CAMERA_VERTICAL_FOCUS_OFFSET
-      : 0
-  );
   const region = camera.keepTo?.(player.x, player.y) ?? { left: 0, top: 0, right: WORLD.w, bottom: WORLD.h };
   const regionW = region.right - region.left, regionH = region.bottom - region.top;
   return {
@@ -90,7 +82,7 @@ function targetPosition(
     y: duelCenter
       ? duelCenter.y - visibleH / 2
       : visibleH >= regionH ? region.top + (regionH - visibleH) / 2
-        : clamp(player.y - visibleH * verticalFocus, region.top, region.bottom - visibleH),
+        : clamp(player.y - visibleH / 2, region.top, region.bottom - visibleH),
   };
 }
 
@@ -122,11 +114,9 @@ export function updateCamera(
   // Keep the current focus anchor pinned on the same screen pixel as zoom changes
   // (camera.x/y stores the top-left corner, so unadjusted zoom drifts toward top-left/bottom-right).
   if (prevZoom > 0 && camera.zoom > 0 && camera.zoom !== prevZoom) {
-    const focusY = !duelCenter && isPhoneViewport(viewport)
-      ? .5 + MOBILE_CAMERA_VERTICAL_FOCUS_OFFSET
-      : .5;
-    camera.x += viewport.width * .5 * (1 / prevZoom - 1 / camera.zoom);
-    camera.y += viewport.height * focusY * (1 / prevZoom - 1 / camera.zoom);
+    const halfZoomDelta = (1 / prevZoom - 1 / camera.zoom) / 2;
+    camera.x += viewport.width * halfZoomDelta;
+    camera.y += viewport.height * halfZoomDelta;
   }
   const target = targetPosition(camera, player, viewport, duelCenter);
   const follow = 1 - Math.exp(-10 * safeDt);

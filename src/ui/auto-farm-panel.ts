@@ -60,7 +60,7 @@ export function createAutoFarmPanel(options: {
   setPaused: (paused: boolean) => void;
   clearInput: () => void;
   rewardMultiplier: () => number;
-  /** What each soul kill pays now, the Soul Level's doubling. */
+  /** Multiplier for Soul rating rewards at the confirmed level. */
   soulRewardMultiplier?: () => number;
   showBaseStatRewards: () => boolean;
   rewardAmount?: (type: EnemyDefinition["reward"]["type"], amount: number) => number;

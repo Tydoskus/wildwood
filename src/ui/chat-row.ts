@@ -189,7 +189,10 @@ export function createChatRowElement(params: {
   const displayedPower = announcement === "server-boost" ? undefined : message.powerLevel;
   const name = document.createElement("span");
   name.className = "chat-name";
-  appendPlayerIdentity(name, { identity: displayIdentity, name: displayName, power: displayedPower, gender: displayedGender, guest, nameColor }, { chat: true });
+  appendPlayerIdentity(name, {
+    identity: displayIdentity, name: displayName, power: displayedPower, gender: displayedGender, guest, nameColor,
+    prestige: large ? undefined : 0,
+  }, { chat: true });
   if (announcement) markChatAnnouncement(line, name, announcement);
 
   const actionTarget: ChatMessageActionTarget = {
