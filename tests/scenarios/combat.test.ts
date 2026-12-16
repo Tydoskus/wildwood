@@ -162,6 +162,25 @@ describe("combat in the booted game", { timeout: 60_000 }, () => {
     expect(reports.map(report => report.mapId)).toEqual(["tutorial_forest"]);
     expect(reportedKills(tab).Spitter).toBeGreaterThanOrEqual(1);
     expect(ann.progress()!.damage).toBeGreaterThan(before.damage);
+    tab.tap("playerHudProfileIcon");
+    await tab.play(500);
+    expect(tab.element("profileStatViews").hidden).toBe(true);
+    expect(tab.element("playerProfilePower").querySelector(".power-label")?.textContent).toBe("True Power");
+    expect(tab.element("profileStatGrid").querySelector(".profile-stat-damage .profile-stat-total")?.textContent)
+      .toBe(String(truePowerScore(effectivePlayerPowerStats(ann.progress()!).damage)));
+  });
+
+  it("a previous Map 15 clear keeps access but waits for the new boss win before offering Prestige", async () => {
+    const world = gameWorld();
+    const ann = characterAt(world, "Ann", PLAYER_SPAWN);
+    readyToPrestige(world, ann);
+    world.setup(ctx => { ctx.db.playerPrestigeGate.insert({ identity: ann.identity }); });
+    const tab = await playAs(world, "Ann");
+    expect(tab.coop.prestigeCampaignComplete(1)).toBe(false);
+    world.setup(ctx => { ctx.db.playerPrestigeGate.identity.delete(ann.identity); });
+    tab.connection()!.fake.deliver();
+    await tab.play(200);
+    expect(tab.coop.prestigeCampaignComplete(1)).toBe(true);
   });
 
   it("kills still queued when she prestiges are paid to the run that made them, and none is sent after to be refused", async () => {

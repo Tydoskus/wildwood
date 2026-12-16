@@ -97,7 +97,7 @@ export function createProceduralMapService(port: ReducerPort, progressReady: () 
     },
     prestigeCampaignComplete(nextLevel: number) {
       const conn = port.connection();
-      if (nextLevel === 1 && conn?.identity && conn.db.playerPrestigeGate?.identity.find(conn.identity)
+      if (nextLevel === 1 && conn?.identity && conn.db.myPrestigeGate?.count()
         && !conn.db.playerAggroChallenge.identity.find(conn.identity)?.active
         && !conn.db.playerPrestigeChallenge.identity.find(conn.identity)?.active) return false;
       const claims = conn?.identity ? conn.db.playerProgress.identity.find(conn.identity)?.bossRewardClaims ?? 0 : 0;

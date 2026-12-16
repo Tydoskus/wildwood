@@ -29,7 +29,7 @@ export const powerResetBackup = table({ name: "power_reset_backup", public: fals
   identity: t.identity().primaryKey(), pending: t.u8().index("btree"), beforeJson: t.string(), savedAt: t.timestamp(),
 });
 /** Only accounts whose main run already claimed the first Prestige boss need a new clear. */
-export const playerPrestigeGate = table({ name: "player_prestige_gate", public: true }, {
+export const playerPrestigeGate = table({ name: "player_prestige_gate", public: false }, {
   identity: t.identity().primaryKey(),
 });
 

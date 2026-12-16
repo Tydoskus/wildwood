@@ -370,6 +370,7 @@ import MyOfflineProgressRow from "./my_offline_progress_table";
 import MyOnboardingRow from "./my_onboarding_table";
 import MyOresRow from "./my_ores_table";
 import MyPlayerBlocksRow from "./my_player_blocks_table";
+import MyPrestigeGateRow from "./my_prestige_gate_table";
 import MyProceduralBossRow from "./my_procedural_boss_table";
 import MyRefinePityRow from "./my_refine_pity_table";
 import MyRefineResultRow from "./my_refine_result_table";
@@ -433,7 +434,6 @@ import PlayerPrestigeCardPerkRow from "./player_prestige_card_perk_table";
 import PlayerPrestigeChallengeRow from "./player_prestige_challenge_table";
 import PlayerPrestigeChallengeParkedRow from "./player_prestige_challenge_parked_table";
 import PlayerPrestigeExpansionPerkRow from "./player_prestige_expansion_perk_table";
-import PlayerPrestigeGateRow from "./player_prestige_gate_table";
 import PlayerPrestigePerkRow from "./player_prestige_perk_table";
 import PlayerPrestigeQuestPerkRow from "./player_prestige_quest_perk_table";
 import PlayerPrestigeUtilityPerkRow from "./player_prestige_utility_perk_table";
@@ -1169,17 +1169,6 @@ const tablesSchema = __schema({
       { name: 'player_prestige_expansion_perk_identity_key', constraint: 'unique', columns: ['identity'] },
     ],
   }, PlayerPrestigeExpansionPerkRow),
-  playerPrestigeGate: __table({
-    name: 'player_prestige_gate',
-    indexes: [
-      { accessor: 'identity', name: 'player_prestige_gate_identity_idx_btree', algorithm: 'btree', columns: [
-        'identity',
-      ] },
-    ],
-    constraints: [
-      { name: 'player_prestige_gate_identity_key', constraint: 'unique', columns: ['identity'] },
-    ],
-  }, PlayerPrestigeGateRow),
   playerPrestigePerk: __table({
     name: 'player_prestige_perk',
     indexes: [
@@ -1833,6 +1822,13 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyPlayerBlocksRow),
+  myPrestigeGate: __table({
+    name: 'my_prestige_gate',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyPrestigeGateRow),
   myProceduralBoss: __table({
     name: 'my_procedural_boss',
     indexes: [

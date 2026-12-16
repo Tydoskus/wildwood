@@ -1472,7 +1472,6 @@ export const ownMotionIdentityRow = spacetimedb.clientVisibilityFilter.sql("SELE
 export const visibleMapMarkerRows = spacetimedb.clientVisibilityFilter.sql("SELECT * FROM player_map_marker WHERE is_visible = true");
 export const ownMapMarkerRow = spacetimedb.clientVisibilityFilter.sql("SELECT * FROM player_map_marker WHERE identity = :sender");
 export const ownDailyQuestRow = spacetimedb.clientVisibilityFilter.sql("SELECT * FROM player_daily_quest WHERE identity = :sender");
-export const ownPrestigeGate = spacetimedb.clientVisibilityFilter.sql("SELECT * FROM player_prestige_gate WHERE identity = :sender");
 export const ownItemDropRows = spacetimedb.clientVisibilityFilter.sql("SELECT * FROM player_item_drop WHERE identity = :sender");
 // A shared duel message is between its two players: no one else may read who sent what to whom.
 export const sentDuelMessages = spacetimedb.clientVisibilityFilter.sql("SELECT * FROM social_duel_message WHERE sender = :sender");
@@ -3286,6 +3285,10 @@ const prestige = createPrestige({
   refreshPerkEffects: (ctx, player) => refreshPrestigeMovement(ctx, player, updated => syncPlayerMotionIdentity(ctx, playerWithMotion(ctx, updated))),
   recordPrestige: (ctx: any) => { freezeGuildWarSnapshotBeforePrestige(ctx, ctx.sender); recordAnalyticsMilestone(ctx, "prestige"); },
 });
+export const myPrestigeGate = spacetimedb.view(
+  { public: true }, t.option(playerPrestigeGate.rowType),
+  ctx => ctx.db.playerPrestigeGate.identity.find(ctx.sender) ?? undefined,
+);
 export const applyPowerReset = spacetimedb.reducer({ start: t.bool(), limit: t.u32() }, runPowerReset);
 export const resetPlayerProgress = spacetimedb.reducer({}, resetWholeSave);
 // Bodies live in prestige.ts; this is the schema-facing declaration.

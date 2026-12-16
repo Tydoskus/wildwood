@@ -670,6 +670,9 @@
       "target:identity",
       "targetName:string"
     ],
+    "my_prestige_gate": [
+      "identity:identity"
+    ],
     "my_procedural_boss": [
       "key:string",
       "mapId:string",
@@ -1096,9 +1099,6 @@
       "longShot:u32",
       "fleetFoot:u32",
       "quickDraw:u32"
-    ],
-    "player_prestige_gate": [
-      "identity:identity"
     ],
     "player_prestige_perk": [
       "identity:identity",

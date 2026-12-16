@@ -556,7 +556,7 @@ export function startBaseSubscription(dependencies: BaseSubscriptionDependencies
       // Whole table, not only our row: the level badge beside every name needs
       // everyone's. One small row per prestiged player.
       tables.playerPrestige,
-      tables.playerPrestigeGate.where(row => row.identity.eq(dependencies.identity)),
+      tables.myPrestigeGate,
       tables.playerPrestigeChallenge.where(row => row.identity.eq(dependencies.identity)),
       tables.playerPrestigeChallengeParked.where(row => row.identity.eq(dependencies.identity)),
       tables.playerAggroChallenge.where(row => row.identity.eq(dependencies.identity)),

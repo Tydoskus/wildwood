@@ -1302,6 +1302,9 @@ export type MyOres = __Infer<typeof MyOres>;
 export const MyPlayerBlocks = __t.object("MyPlayerBlocks", {});
 export type MyPlayerBlocks = __Infer<typeof MyPlayerBlocks>;
 
+export const MyPrestigeGate = __t.object("MyPrestigeGate", {});
+export type MyPrestigeGate = __Infer<typeof MyPrestigeGate>;
+
 export const MyProceduralBoss = __t.object("MyProceduralBoss", {});
 export type MyProceduralBoss = __Infer<typeof MyProceduralBoss>;
 
