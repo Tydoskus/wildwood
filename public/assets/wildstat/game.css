@@ -54,6 +54,7 @@
 /* Town and guild activities */
 @import url("styles/exchange.css");
 @import url("styles/cooking.css");
+@import url("styles/smith.css");
 @import url("styles/guild-crossing.css");
 @import url("styles/exchange-order.css");
 @import url("styles/gear-grades.css");

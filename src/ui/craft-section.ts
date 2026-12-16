@@ -166,11 +166,11 @@ export function createCraftSection(deps: CraftSectionDeps, options: {
   const section = document.createElement("section");
   section.className = "smith-shop craft-section";
   section.setAttribute("aria-label", "Crafting");
-  section.innerHTML = `<div class="craft-card"><ul class="craft-skills" aria-label="Crafts">`
+  section.innerHTML = `<details class="smith-skills"><summary></summary><div class="craft-card"><ul class="craft-skills" aria-label="Crafts">`
     + CRAFT_SKILLS.map(skill => `<li class="craft-skill" data-skill="${skill}"><strong class="craft-name">${CRAFT_SKILL_NAMES[skill]}</strong>`
       + `<span class="craft-level"></span><span class="craft-bar" role="progressbar" aria-valuemin="0" aria-label="${CRAFT_SKILL_NAMES[skill]} progress"><span></span></span>`
       + `<span class="craft-points"></span></li>`).join("")
-    + `</ul><p class="craft-note">Crafted gear starts at ${refineStars(CRAFTED_REFINE)} with luckier skills. Higher grades need a higher craft level.</p></div>`;
+    + `</ul><p class="craft-note">Crafted gear starts at ${refineStars(CRAFTED_REFINE)} with luckier skills. Higher grades need a higher craft level.</p></div></details>`;
   /** The piece being crafted, or the copy being reforged. */
   let crafting: string | null = null, rendered = "";
   const recipes = createSmithRecipes(options.identity ?? (() => ""), () => changed());
@@ -226,7 +226,9 @@ export function createCraftSection(deps: CraftSectionDeps, options: {
     const button = offerButton(text, ready && crafting === null, () => { void craft(itemId); });
     button.classList.add("craft-action");
     const slots = deps.freeSlots?.();
-    const element = offerLine([materialList(materials, ores)], button);
+    const cost = materialList(materials, ores);
+    if (slots !== undefined) cost.querySelector("summary")!.append(hint(`Bag · ${Math.max(0, slots)} free`, "craft-next"));
+    const element = offerLine([cost], button);
     if (missing) {
       const where = document.createElement("details");
       where.className = "smith-location";
@@ -237,9 +239,8 @@ export function createCraftSection(deps: CraftSectionDeps, options: {
         : missing === "arcane_crystal" ? "Crystal rocks · Copper Hills, east of Town"
         : "Copper Hills · East of Town";
       where.append(show, location);
-      button.before(where);
+      cost.append(where);
     }
-    if (slots !== undefined) button.before(hint(`Bag · ${Math.max(0, slots)} free`, "craft-next"));
     element.classList.add("craft-offer", "craft-line");
     return { itemId, open, line: element };
   }
@@ -339,6 +340,8 @@ export function createCraftSection(deps: CraftSectionDeps, options: {
 
   function renderRecipe(host: HTMLElement, firstArrow?: string) {
     const line = recipes.current(), offer = craftOffer(line);
+    const skill = recipes.arrows() ? "fletching" : offer.skill;
+    section.querySelector("summary")!.textContent = `${CRAFT_SKILL_NAMES[skill]} Lv ${skillLevel(skill)}`;
     recipes.render(host, firstArrow, offer.grade, skillLevel(offer.skill), crafting !== null);
     if (recipes.arrows()) {
       const id = recipes.key().slice(6);
@@ -418,6 +421,10 @@ export function createCraftSection(deps: CraftSectionDeps, options: {
 
 /** What a piece takes, each material held against needed, with its icon. */
 export function materialList(materials: Readonly<Record<string, number>>, ores: Ores) {
+  const details = document.createElement("details");
+  details.className = "smith-cost";
+  const summary = document.createElement("summary");
+  summary.textContent = "Cost";
   const list = document.createElement("ul");
   list.className = "craft-materials";
   list.setAttribute("aria-label", "Materials");
@@ -430,12 +437,22 @@ export function materialList(materials: Readonly<Record<string, number>>, ores: 
     icon.setAttribute("aria-hidden", "true");
     const source = oreIconSource(id as OreId);
     if (source) icon.style.backgroundImage = `url(${source})`;
+    const name = MATERIAL_NAMES[id] ?? id;
+    const amount = document.createElement("span");
+    amount.className = "smith-cost-amount";
+    const text = `${count(needCount)} ${name} · ${count(have)} held`;
+    amount.title = text;
+    amount.setAttribute("aria-label", text);
+    amount.classList.toggle("is-short", have < needCount);
+    amount.append(icon.cloneNode(), short(needCount));
+    summary.append(amount);
     const label = document.createElement("span");
     label.textContent = `${count(have)} / ${count(needCount)} ${MATERIAL_NAMES[id] ?? id}`;
     item.append(icon, label);
     return item;
   }));
-  return list;
+  details.append(summary, list);
+  return details;
 }
 
 /** A short muted line of its own under an offer's terms. */

@@ -80,15 +80,42 @@ export function createSmithRecipes(identity: () => string, change: () => void) {
         button.prepend(art);
         types.append(button);
       }
-      const heading = document.createElement("div");
-      heading.className = "smith-tier-title";
       const skill = CRAFT_SKILL_NAMES[lineCraftSkill(line)];
-      heading.textContent = `Tier · ${skill} Lv ${level}`;
+      const selected = gradeFor(line) ?? defaultGrade;
+      const picker = document.createElement("details");
+      picker.className = "smith-tier";
+      const trigger = document.createElement("summary");
+      trigger.innerHTML = "<span>Tier</span><strong></strong>";
+      trigger.querySelector("strong")!.textContent = `${GEAR_GRADES.indexOf(selected) + 1} · ${GEAR_GRADE_NAMES[selected]}`;
+      if (busy) {
+        trigger.setAttribute("aria-disabled", "true");
+        trigger.addEventListener("click", event => event.preventDefault());
+      }
       const tiers = document.createElement("div");
       tiers.className = "smith-tiers";
+      tiers.setAttribute("role", "group");
+      tiers.setAttribute("aria-label", `Tier · ${skill} Lv ${level}`);
+      picker.append(trigger, tiers);
+      picker.addEventListener("keydown", event => {
+        if (event.key === "Escape" && picker.hasAttribute("open")) {
+          event.preventDefault();
+          event.stopPropagation();
+          picker.removeAttribute("open");
+          trigger.focus();
+        }
+      });
+      picker.addEventListener("focusout", () => queueMicrotask(() => {
+        if (!picker.contains(document.activeElement)) picker.removeAttribute("open");
+      }));
       GEAR_GRADES.forEach((grade, i) => {
         const need = CRAFT_LEVEL[grade];
-        const button = option(GEAR_GRADE_NAMES[grade], grade === (gradeFor(line) ?? defaultGrade), () => retain(grade));
+        const button = option(GEAR_GRADE_NAMES[grade], grade === selected, () => {
+          picker.removeAttribute("open");
+          retain(grade);
+          host.querySelector<HTMLElement>(".smith-tier summary")?.focus({ preventScroll: true });
+        });
+        // Keep focus inside the disclosure until a touch or mouse click has committed.
+        button.addEventListener("pointerdown", event => { if (event.button === 0) button.focus({ preventScroll: true }); });
         button.dataset.grade = grade;
         const number = document.createElement("small");
         number.textContent = String(i + 1);
@@ -102,7 +129,7 @@ export function createSmithRecipes(identity: () => string, change: () => void) {
         }
         tiers.append(button);
       });
-      host.append(types, heading, tiers);
+      host.append(picker, types);
     }
     for (const button of host.querySelectorAll("button")) button.disabled = busy;
   }

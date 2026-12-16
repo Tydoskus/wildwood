@@ -1,3 +1,4 @@
+/// <reference path="./webgpu.d.ts" />
 import type { SpriteRecording } from "./sprite-recorder";
 import type { WorldRendererSetting } from "./gpu-power-preference";
 

@@ -13,9 +13,19 @@ export function createAutoRefine(deps: {
 }) {
   const element = document.createElement("div");
   element.className = "smith-auto-refine";
-  element.innerHTML = `<div class="smith-auto-mode-field"><span>Auto Refine</span><details class="smith-auto-mode"><summary aria-label="Auto Refine mode"><span>Attempts</span></summary><div class="smith-auto-mode-list" role="group" aria-label="Auto Refine mode"><button type="button" data-mode="attempts" aria-pressed="true">Attempts</button><button type="button" data-mode="target" aria-pressed="false">Target Level</button><button type="button" data-mode="continuous" aria-pressed="false">Continuous</button></div></details></div>`
+  element.innerHTML = `<div class="smith-auto-mode-field"><span>Mode</span><details class="smith-auto-mode"><summary aria-label="Auto Refine mode"><span>Attempts</span></summary><div class="smith-auto-mode-list" role="group" aria-label="Auto Refine mode"><button type="button" data-mode="attempts" aria-pressed="true">Attempts</button><button type="button" data-mode="target" aria-pressed="false">Target Level</button><button type="button" data-mode="continuous" aria-pressed="false">Continuous</button></div></details></div>`
     + `<label class="smith-auto-amount"><span>Attempts</span><input type="number" min="1" max="10000" step="1" value="10" inputmode="numeric"></label>`
-    + `<div class="smith-refine-actions"><button type="button" class="farm-start smith-refine smith-auto-start">Auto Refine</button></div><span class="smith-auto-status" role="status" aria-live="polite"></span>`;
+    + `<div class="smith-refine-actions"><button type="button" class="smith-auto-toggle" aria-expanded="false">Auto Refine</button><button type="button" class="farm-start smith-refine smith-auto-start">Start</button></div><span class="smith-auto-status" role="status" aria-live="polite"></span>`;
+  const toggle = element.querySelector<HTMLButtonElement>(".smith-auto-toggle")!;
+  const modeField = element.querySelector<HTMLElement>(".smith-auto-mode-field")!;
+  let manual: HTMLButtonElement | undefined;
+  let configure = false;
+  toggle.addEventListener("click", () => {
+    if (running || busy) return;
+    configure = !configure;
+    mode.removeAttribute("open");
+    paint();
+  });
   const mode = element.querySelector<HTMLDetailsElement>(".smith-auto-mode")!;
   const modeSummary = mode.querySelector("summary")!;
   const modeButtons = [...mode.querySelectorAll<HTMLButtonElement>("button[data-mode]")];
@@ -40,7 +50,13 @@ export function createAutoRefine(deps: {
     modeSummary.setAttribute("aria-disabled", String(running || busy));
     for (const option of modeButtons) option.disabled = running || busy;
     if (running || busy) mode.removeAttribute("open");
-    button.textContent = running ? "Stop" : "Auto Refine";
+    toggle.disabled = running || busy;
+    toggle.textContent = configure ? "Manual" : "Auto Refine";
+    toggle.setAttribute("aria-expanded", String(configure));
+    if (manual) manual.hidden = configure;
+    modeField.hidden = button.hidden = !configure;
+    amountLabel.hidden = !configure || modeValue === "continuous";
+    button.textContent = running ? "Stop" : "Start";
     button.classList.toggle("is-running", running);
     button.disabled = !running && (busy || Boolean(manualPending) || !selected || !deps.valid(selected) || !deps.next(selected).ready);
   }
@@ -162,13 +178,18 @@ export function createAutoRefine(deps: {
       status.textContent = count ? `${message} · ${totals()}` : message;
       paint();
     },
-    setManualButton(manual: HTMLButtonElement) {
-      button.parentElement!.replaceChildren(manual, button);
+    setManualButton(next: HTMLButtonElement) {
+      manual = next;
+      button.parentElement!.replaceChildren(manual, toggle, button);
     },
     update(item: Item | undefined) {
       if (running && (!item || !selected || !same(item, selected) || !deps.valid(item))) stop();
       if (item && selected && !same(item, selected)) {
         count = 0; successes = 0; manualSession = false; status.textContent = "";
+      }
+      if (!item || !selected || !same(item, selected)) {
+        configure = false;
+        mode.removeAttribute("open");
       }
       selected = item ?? null; paint();
     },

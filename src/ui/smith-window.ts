@@ -24,7 +24,7 @@ export type SmithItem = { itemId: string; copyId: bigint; equipped: boolean };
 
 const key = (item: { itemId: string; copyId: bigint }) => `${item.itemId}:${item.copyId}`;
 /** The bag's filters for the gear the Smith works on. */
-const SMITH_FILTERS = [["ALL", "All"], ["HAND", "Weapons"], ["CHEST", "Armor"], ["HEAD", "Helmets"], ["FEET", "Boots"]] as const;
+const SMITH_FILTERS = [["ALL", "All"], ["HAND", "Weapon"], ["HEAD", "Helmet"], ["CHEST", "Armor"], ["FEET", "Boots"]] as const;
 const nameOf = (itemId: string) => itemInspectionButtonLabel(itemDisplayName(itemId));
 // Refine Luck moves the odds by fractions of a percent, so they keep their decimals (2.2%, 0.031%).
 const percent = (chance: number) => {
@@ -39,6 +39,7 @@ type UpgradeView = {
   setShown: (shown: boolean) => void;
   chooseTarget: (slot: UpgradeSlot) => void;
 };
+const BAG_PAGE_SIZE = 5;
 const VIEW_STORE = "wildstat.smithView";
 const VIEW_NAMES: Readonly<Record<SmithView, string>> = { upgrade: "Upgrade", craft: "Craft", reforge: "Reforge", refine: "Refine", tools: "Tools" };
 // Tabs a device kept before these.
@@ -91,10 +92,13 @@ export function createSmithController(deps: {
     + stationViewMarkup("reforge", "Weapons to reforge", {
       after: `<p class="farm-map smith-intro">Roll a weapon's skills again for the same materials as crafting it. Each skill keeps the better roll.</p>`,
     })
-    + stationViewMarkup("refine", "Your gear", {
-      before: `<div class="inventory-filters smith-filters" role="group" aria-label="Show gear"></div>`,
-      after: `<p class="smith-ores" aria-label="Your ores"></p>`
-        + `<p class="farm-map smith-intro">Refine gear with ore. Safe up to its limit; past it a try can fail, and a fail costs only the ore.</p>`,
+    + stationViewMarkup("refine", "Bag", {
+      className: "smith-refine-view",
+      before: `<div class="inventory-filters smith-filters" role="group" aria-label="Show gear"></div>`
+        + `<section class="smith-equipped"><h3>Equipped</h3><div class="inventory-items station-grid" role="listbox" aria-label="Equipped"></div></section>`
+        + `<div class="smith-bag-head"><h3>Bag</h3><div class="smith-pages"><button type="button" aria-label="Previous gear">‹</button><span></span><button type="button" aria-label="Next gear">›</button></div></div>`,
+      after: `<details class="smith-ore-info"><summary>Ores &amp; refining</summary><p class="smith-ores" aria-label="Your ores"></p>`
+        + `<p class="smith-intro">Above the safe level, a failed refine costs ore. Your gear keeps its stars.</p></details>`,
     })
     // Tools: the five tools, and where their ore and wood come from.
     + `<section class="smith-view smith-tools-view" data-view="tools">`
@@ -108,6 +112,20 @@ export function createSmithController(deps: {
   const viewPart = (view: SmithView, selector: string) => dialog.querySelector<HTMLElement>(`[data-view="${view}"] ${selector}`)!;
   const focus = viewPart("refine", ".station-detail");
   focus.classList.add("smith-focus");
+  const equipped = viewPart("refine", ".smith-equipped");
+  const bagHead = viewPart("refine", ".smith-bag-head");
+  const pages = viewPart("refine", ".smith-pages");
+  const [previousPage, nextPage] = pages.querySelectorAll<HTMLButtonElement>("button");
+  const bag = viewPart("refine", '[aria-label="Bag"]');
+  let page = 0;
+  function turnPage(delta: number) {
+    auto.stop();
+    if (selected && !deps.items().some(item => item.equipped && key(item) === selected)) selected = null;
+    page += delta;
+    render();
+  }
+  previousPage.addEventListener("click", () => turnPage(-1));
+  nextPage.addEventListener("click", () => turnPage(1));
   const oreLine = dialog.querySelector<HTMLElement>(".smith-ores")!;
   const back = dialog.querySelector<HTMLButtonElement>(".farm-footer .window-back-button")!;
   const actions = back.parentElement!;
@@ -130,7 +148,7 @@ export function createSmithController(deps: {
   const woodcuttingText = dialog.querySelector<HTMLElement>(".smith-woodcutting-text")!;
   const filterBar = dialog.querySelector<HTMLElement>(".smith-filters")!;
   const viewBar = dialog.querySelector<HTMLElement>(".smith-views")!;
-  // The three crafts' levels sit under the Craft grid.
+  // Only expose the shortcut when the new copy can be identified uniquely.
   let crafted: { itemId: string; before: Set<string>; resolved?: string } | undefined;
   function craftedCopy(): SmithItem | undefined {
     if (!crafted || crafted.itemId !== crafts?.selectedItem()) return;
@@ -169,6 +187,7 @@ export function createSmithController(deps: {
     if (benchOnly && next !== "upgrade") return;
     auto.stop();
     view = next;
+    for (const section of dialog.querySelectorAll<HTMLElement>(".smith-view")) section.scrollTop = 0;
     if (!benchOnly) store(VIEW_STORE, primary(view));
     render();
   }
@@ -188,6 +207,7 @@ export function createSmithController(deps: {
   for (const type of GRADE_WEAPON_KINDS) {
     const button = pillButton(type[0].toUpperCase() + type.slice(1), () => {
       auto.stop();
+      page = 0;
       weaponFilter = weaponFilter === type ? null : type;
       render();
     });
@@ -200,7 +220,7 @@ export function createSmithController(deps: {
     button.className = "inventory-filter";
     button.dataset.filter = kind;
     button.textContent = label;
-    button.addEventListener("click", () => { if (shown !== kind) { auto.stop(); shown = kind; weaponFilter = null; render(); } });
+    button.addEventListener("click", () => { if (shown !== kind) { auto.stop(); page = 0; shown = kind; weaponFilter = null; render(); } });
     filterBar.append(button);
   }
   /** The piece picked on each tab, kept while the window is closed. */
@@ -241,9 +261,8 @@ export function createSmithController(deps: {
 
   function renderFocus(item: SmithItem | undefined) {
     if (!item) {
-      const filter = SMITH_FILTERS.find(([kind]) => kind === shown)?.[1].toLowerCase();
       focus.innerHTML = `<p class="smith-empty"></p>`;
-      focus.firstElementChild!.textContent = choices().length ? "Choose a copy to refine." : shown === "ALL" ? "Bring the Smith a weapon, helmet, armor or boots to refine." : `No ${filter ?? "gear"} to bring`;
+      focus.firstElementChild!.textContent = choices().length ? "Choose gear to refine" : shown === "ALL" ? "No gear to refine" : "No matching gear";
       return;
     }
     const { level, atTop, cost, short } = nextTry(item), next = level + 1, tier = deps.slotTier(item.itemId);
@@ -283,23 +302,43 @@ export function createSmithController(deps: {
     const weapon = deps.craft?.weapons().find(row => key(row) === key(item));
     const copy = document.createElement("span");
     copy.className = "smith-copy-info";
-    copy.textContent = [item.equipped ? "Worn" : "Bag", item.copyId ? `Copy #${item.copyId}` : "First copy",
-      ...(weapon ? weaponRollLines(item.itemId, weapon.roll) : [])].join(" · ");
-    head.querySelector(".smith-copy")!.append(copy);
-    focus.append(head, facts);
+    copy.textContent = item.equipped ? "Equipped" : item.copyId ? `Bag · Copy #${item.copyId}` : "Bag · First copy";
+    head.querySelector(".smith-copy")!.prepend(copy);
+    const change = pillButton("Change gear", () => {
+      auto.stop();
+      selected = null;
+      render();
+      filterBar.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    });
+    change.classList.add("smith-change");
+    focus.append(change, head, facts);
     // What the try costs, each ore held against needed.
     if (cost) focus.append(materialList(cost as Record<string, number>, deps.ores()));
     auto.setManualButton(button);
     auto.update(item);
     focus.append(auto.element);
-    if (weapon && crafts?.reforgeTiles().some(tile => tile.key === key(item))) {
-      const reforge = pillButton("Reforge skills", () => {
-        reforgeKey = key(item);
-        switchView("reforge");
-      });
-      reforge.id = "smithReforge";
-      reforge.disabled = refining || auto.running();
-      focus.append(reforge);
+    if (weapon) {
+      const more = document.createElement("div");
+      more.className = "smith-more";
+      const skills = weaponRollLines(item.itemId, weapon.roll);
+      if (skills.length) {
+        const details = document.createElement("details");
+        details.className = "smith-rolls";
+        const summary = document.createElement("summary");
+        summary.textContent = "Weapon skills";
+        details.append(summary, skills.join(" · "));
+        more.append(details);
+      }
+      if (crafts?.reforgeTiles().some(tile => tile.key === key(item))) {
+        const reforge = pillButton("Reforge skills", () => {
+          reforgeKey = key(item);
+          switchView("reforge");
+        });
+        reforge.id = "smithReforge";
+        reforge.disabled = refining || auto.running();
+        more.append(reforge);
+      }
+      if (more.childElementCount) focus.append(more);
     }
   }
 
@@ -326,12 +365,17 @@ export function createSmithController(deps: {
     const items = choices();
     const refineTiles: StationTile[] = items.map(item => ({
       key: key(item), itemId: item.itemId, copyId: item.copyId, refine: deps.refineLevel(item.itemId, item.copyId),
-      tier: deps.slotTier(item.itemId), badge: item.equipped ? "Worn" : item.copyId ? `Bag #${item.copyId}` : "Bag", waits: !nextTry(item).ready,
+      tier: deps.slotTier(item.itemId), badge: item.equipped ? "Equipped" : item.copyId ? `Bag #${item.copyId}` : "Bag", waits: !nextTry(item).ready,
     }));
     if (selected && !refineTiles.some(tile => tile.key === selected)) {
       auto.stop();
       selected = null;
     }
+    const wornTiles = refineTiles.filter((_, i) => items[i].equipped);
+    const bagTiles = refineTiles.filter((_, i) => !items[i].equipped);
+    const pageCount = Math.ceil(bagTiles.length / BAG_PAGE_SIZE);
+    const target = bagTiles.findIndex(tile => tile.key === selected);
+    page = target >= 0 ? Math.floor(target / BAG_PAGE_SIZE) : Math.max(0, Math.min(page, pageCount - 1));
     const chosen = items.find(item => key(item) === selected);
     auto.update(chosen);
     // Only the tab on screen lists its tiles; picking another tab renders it.
@@ -339,7 +383,7 @@ export function createSmithController(deps: {
     if (view === "reforge" && reforgeKey && !reforgeTiles.some(tile => tile.key === reforgeKey)) reforgeKey = null;
     // Presence updates also refresh open windows. Keep focus and buttons in place until this window changes.
     const state = JSON.stringify([
-      view, shown, weaponFilter, selected, reforgeKey, refining, auto.running(), deps.refineLuck?.(),
+      view, shown, weaponFilter, page, selected, reforgeKey, refining, auto.running(), deps.refineLuck?.(),
       chosen && deps.refineFails?.(chosen.itemId, chosen.copyId, deps.refineLevel(chosen.itemId, chosen.copyId)),
       deps.ores(), deps.mining?.(), deps.woodcutting?.(), crafts?.state(), refineTiles,
     ], (_key, value) => typeof value === "bigint" ? String(value) : value);
@@ -358,8 +402,22 @@ export function createSmithController(deps: {
     miningText.textContent = `Mining ${deps.mining?.() ?? 0} · Ore is in the Copper Hills, east of Town`;
     woodcuttingText.textContent = `Woodcutting ${deps.woodcutting?.() ?? 0} · Wood is in Timberwood, west of Town`;
     if (view === "refine") {
+      focus.parentElement!.classList.toggle("has-copy", Boolean(chosen));
       renderFocus(chosen);
-      renderStationGrid(viewPart("refine", ".station-grid"), refineTiles, selected, pick => { if (selected !== pick) auto.stop(); selected = pick; render(); });
+      const pick = (id: string) => {
+        if (selected !== id) auto.stop();
+        selected = id;
+        render();
+        focus.parentElement!.scrollTop = 0;
+      };
+      equipped.hidden = wornTiles.length === 0;
+      renderStationGrid(equipped.querySelector<HTMLElement>(".station-grid")!, wornTiles, selected, pick);
+      bagHead.hidden = bag.hidden = !pageCount;
+      pages.hidden = pageCount <= 1;
+      pages.querySelector("span")!.textContent = `${page + 1} / ${pageCount}`;
+      previousPage.disabled = page === 0;
+      nextPage.disabled = page >= pageCount - 1;
+      renderStationGrid(bag, bagTiles.slice(page * BAG_PAGE_SIZE, (page + 1) * BAG_PAGE_SIZE), selected, pick);
     } else if (view === "craft" && crafts) {
       const arrows = crafts.arrowTiles();
       const recipe = crafts.renderRecipe(viewPart("craft", ".smith-recipe-picker"), arrows[0]?.key);
@@ -447,6 +505,8 @@ export function createSmithController(deps: {
   }
 
   back.addEventListener("click", () => {
+    const tier = viewPart("craft", ".smith-recipe-picker").querySelector("details[open]");
+    if (view === "craft" && tier) { tier.removeAttribute("open"); return; }
     if (primary(view) !== view) switchView(primary(view));
     else close();
   });

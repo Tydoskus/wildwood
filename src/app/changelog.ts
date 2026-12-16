@@ -2,6 +2,7 @@ export const RELEASE_NOTES: Record<string, string[]> = {
   "0.923": [
     "Each Soul level you gain doubles your damage, HP, armor and regen. Level 1 starts at ×1, Level 2 gives ×2 and Level 3 gives ×4. This replaces the old flat bonuses and removes the level 50 cap.",
     "Every Soul enemy gives XP. Your level and XP stay after prestige. Tap Soul Level under the minimap to see your next multiplier, kills left and estimated time.",
+    "At the Smith, pick a tier from the dropdown and tap Cost to see your supplies. Refine shows equipped gear separately from bag copies. Open Auto Refine to set a target or number of tries.",
     "Compact HUD is now the default on every device. If you already chose Classic, your choice stays. Switch layouts in Settings under Display & HUD.",
     "In Compact HUD, tap either chat line to send a quick message or tap the chat icon to open full chat. Power now sits below your portrait frame.",
     "The Town portal in Souls and portals in cutscenes now share the same swirl. The vignette stays centered during camera pans.",
