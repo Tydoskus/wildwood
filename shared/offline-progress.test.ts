@@ -9,6 +9,8 @@ import {
 } from "./offline-progress";
 import { defaultBalanceSettings, resolveMapBalance } from "./map-balance";
 import { referenceBuildForMap } from "./progression";
+import { CAMPAIGN_MAPS, campaignClaimsThrough } from "./campaign-registry";
+import { CAMPAIGN_UNLOCK_FIELDS } from "./equipment-access";
 import { MAP_IDS } from "./rules";
 
 function referenceStats(tier: number) {
@@ -132,12 +134,7 @@ describe("choosing the offline map", () => {
   });
 
   it("puts generated maps above the campaign once they are open", () => {
-    const access = Object.fromEntries(MAP_IDS.slice(1).map((_, index) => [
-      ["desertUnlocked", "snowlandsUnlocked", "lavaUnlocked", "infernalUnlocked", "waterUnlocked", "samuraiUnlocked",
-        "cloudspireUnlocked", "moonfenUnlocked", "crystalHollowsUnlocked", "clockworkRuinsUnlocked",
-        "duskfallOrchardUnlocked", "neonBastionUnlocked", "verdantCatacombsUnlocked", "ionCitadelUnlocked"][index],
-      true,
-    ]));
+    const access = Object.fromEntries(CAMPAIGN_UNLOCK_FIELDS.map(field => [field, true]));
     const maps = offlineFarmableMaps(access, { completed: 2, unlocked: true });
     expect(maps.highestEndless).toBe(3);
     expect(maps.campaign.at(-1)).toBe("tutorial_forest");
@@ -145,12 +142,8 @@ describe("choosing the offline map", () => {
 
   it("keeps all unlocked campaign fallbacks under a bounded Endless range", () => {
     const access = {
-      ...Object.fromEntries([
-        "desertUnlocked", "snowlandsUnlocked", "lavaUnlocked", "infernalUnlocked", "waterUnlocked", "samuraiUnlocked",
-        "cloudspireUnlocked", "moonfenUnlocked", "crystalHollowsUnlocked", "clockworkRuinsUnlocked",
-        "duskfallOrchardUnlocked", "neonBastionUnlocked", "verdantCatacombsUnlocked", "ionCitadelUnlocked",
-      ].map(flag => [flag, true])),
-      bossRewardClaims: (2 ** MAP_IDS.length) - 1,
+      ...Object.fromEntries(CAMPAIGN_UNLOCK_FIELDS.map(field => [field, true])),
+      bossRewardClaims: campaignClaimsThrough(CAMPAIGN_MAPS.length),
     };
     const maps = offlineFarmableMaps(access, { completed: 400, unlocked: true });
     expect(maps.highestEndless).toBe(401);

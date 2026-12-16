@@ -83,20 +83,15 @@ function below(name, actual, limit, unit) {
   atMost(`${at}: never grows past its byte budget`, coop.bytes, MAX_BYTES, "bytes");
 }
 
-// spacetimedb/src/index.ts is the module entry: every reducer, procedure, view
-// and table declaration has to live here, because they are the published
-// schema and the test fixtures address them by name. Nothing else has to.
-//
-// What must remain is the schema surface: 173 reducers, 25 procedures, 27
-// views and 89 tables, the schema registration and the imports. Written as
-// thin declarations that is roughly 3,500 lines, which is the target below.
-// Everything between here and there is a body that belongs in a module.
+// spacetimedb/src/index.ts registers the schema and exports the operations
+// clients and fixtures address by name. Features can own their tables and
+// handlers. Keep registration order stable when extracting them.
 //
 // Raising MAX_LINES means a declaration genuinely had to be added to the schema
 // surface, and the raise is that declaration alone. Growth without an
 // extraction first is the drift this guard stops.
 {
-  const MAX_LINES = 4_625;
+  const MAX_LINES = 4_039;
   const TARGET_LINES = 3_500;
   const index = measureSource("spacetimedb/src/index.ts");
   const at = "server module boundary (spacetimedb/src/index.ts)";

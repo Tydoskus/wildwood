@@ -1,0 +1,102 @@
+
+  /* The Trade Chrysanthemum: the game's own dark window, a gold banner, sand for selling, green for buying, monospace figures. */
+  .exchange-sheet {
+    --sand: #e9cf95; --sand-dim: #b49a66; --sand-line: rgba(233, 207, 149, .24); --buy: #8fd27c; --buy-line: rgba(143, 210, 124, .3);
+    --cell: #1c1d1b; --cell-line: #3a3b37; --muted: #b3b4ae;
+    --sheet-height: 620px;
+  }
+  .exchange-head { padding: 12px 12px 0; }
+  .exchange-body { flex: 1; overflow: auto; padding: 10px 14px 14px; }
+  .exchange-coin { width: 16px; height: 16px; flex: 0 0 auto; }
+  .exchange-gold, .exchange-hit-price, .exchange-total-gold { display: inline-flex; align-items: center; gap: 5px; color: var(--sand);
+    font-family: var(--font-mono); font-variant-numeric: tabular-nums; -webkit-text-stroke: 0; }
+  .exchange-chip, .exchange-count, .exchange-price, .exchange-hit-amount, .exchange-market, .exchange-stepper input, .exchange-aside {
+    font-family: var(--font-mono); font-variant-numeric: tabular-nums; -webkit-text-stroke: 0; }
+
+  /* Each screen's heading: its name on the left, what matters on the right. */
+  .exchange-screen-head { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 8px; }
+  .exchange-screen-head:first-child { margin-top: 2px; }
+  .exchange-screen-head h3 { margin: 0; font-size: 15px; color: #e8e8e2; }
+  .exchange-aside { color: var(--muted); font-size: 13px; }
+  .exchange-section { margin: 14px 0 6px; color: var(--muted); font-size: 12px; letter-spacing: .04em; }
+
+  /* Your Offers: Buy and Sell on top, then the slots as cards. */
+  .exchange-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  /* The game's own buttons: green to buy (the Auto Farm Start), gold to sell (the Smith's), grey for small steps. */
+  .exchange-side, .exchange-confirm, .exchange-step {
+    display: flex; align-items: center; justify-content: center; padding: 0 10px 2px; border: 2px solid #103512; border-radius: 8px;
+    background: linear-gradient(#5cbd5f, #2f7d38); box-shadow: 0 3px 0 #15351a; color: #fff; font: 900 15px/1 var(--font-rounded);
+    -webkit-text-stroke: var(--text-outline-width) #000; paint-order: stroke fill; text-shadow: var(--text-shadow); cursor: pointer;
+  }
+  .exchange-side.is-sell, .exchange-confirm.is-sell, .exchange-collect .exchange-confirm {
+    border-color: #5a3c00; background: linear-gradient(#d4b052, #a27a22); box-shadow: 0 3px 0 #5a3c00;
+  }
+  .exchange-step { border-color: #232524; background: linear-gradient(170deg, #676969 0%, #505d5e 52%, #425052 100%); box-shadow: 0 3px 0 var(--ui-outline); font-size: 14px; }
+  :is(.exchange-side, .exchange-confirm, .exchange-step):active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #15351a; }
+  :is(.exchange-side, .exchange-confirm, .exchange-step):disabled { opacity: .45; cursor: default; }
+  .exchange-side { height: 54px; font-size: 18px; }
+  /* Square cards, three across; a narrow phone lets a filled card grow taller instead of cropping it, and the rows stay even. */
+  .exchange-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 8px; container-type: inline-size; }
+  .exchange-slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: calc((100cqw - 16px) / 3);
+    padding: 6px; border: 2px dashed var(--cell-line); border-radius: 0; background: var(--cell); color: #a3a49e; font-size: 13px; }
+  .exchange-slot.is-locked { color: #8d8e88; background: #171816; }
+  .exchange-slot.is-filled { border-style: solid; color: var(--text); cursor: pointer; }
+  .exchange-slot.is-buy { border-color: var(--buy-line); }
+  .exchange-slot.is-sell { border-color: var(--sand-line); }
+  .exchange-tag { font-size: 12px; }
+  .exchange-slot.is-buy .exchange-tag { color: var(--buy); }
+  .exchange-slot.is-sell .exchange-tag { color: var(--sand); }
+  .exchange-price { color: var(--sand); font-size: 14px; }
+  .exchange-count { color: var(--muted); font-size: 11px; }
+  .exchange-progress { width: 100%; height: 4px; margin-top: 2px; border-radius: 3px; background: #2a2b28; overflow: hidden; }
+  .exchange-progress::after { content: ""; display: block; width: calc(var(--done, 0) * 100%); height: 100%; background: currentColor; }
+  .exchange-slot.is-buy .exchange-progress { color: var(--buy); }
+  .exchange-slot.is-sell .exchange-progress { color: var(--sand); }
+  .exchange-collect { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 10px; border: 1.5px solid var(--sand-line); border-radius: 3px; background: #26241d; }
+  .exchange-collect-items { flex: 1; display: flex; align-items: center; gap: 6px; overflow: hidden; }
+
+  /* Items: the bag's own tiles, a figure in the corner. */
+  /* The bag's own tile, corners and all, so items look the same everywhere. */
+  .exchange-tile { width: 56px; height: 56px; min-height: 0; padding: 0; position: relative; flex: 0 0 auto; }
+  /* No tier label over a trade tile, so its refine star sits right in the corner. */
+  .inventory-item.exchange-tile > .refine-badge { top: 3px; right: 4px; }
+  .exchange-chip { position: absolute; right: 2px; bottom: 2px; padding: 0 3px; border-radius: 4px; background: #000b; color: var(--sand); font-size: 10px; line-height: 14px; }
+  .exchange-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; justify-items: center; }
+
+  /* Buy: a search over the market; results a row per seller. */
+  .exchange-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1.5px solid var(--cell-line); border-radius: 3px; background: var(--cell); color: var(--muted); }
+  .exchange-search-icon { width: 18px; height: 18px; flex: 0 0 auto; }
+  .exchange-search input { flex: 1; min-width: 0; padding: 11px 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; outline: none; }
+  .exchange-results { margin-top: 4px; }
+  .exchange-hit { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; width: 100%; margin-top: 8px;
+    padding: 8px 10px 8px 8px; border: 1.5px solid var(--cell-line); border-radius: 0; background: var(--cell); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .exchange-hit-text { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+  .exchange-hit-name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .exchange-hit-seller { color: var(--sand-dim); font-size: 12px; }
+  .exchange-hit-skills { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .exchange-hit-figures { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+  .exchange-hit-price { font-size: 15px; }
+  .exchange-hit-amount { color: var(--muted); font-size: 12px; }
+  .exchange-none, .exchange-empty { margin: 18px 0; color: #b3b4ae; text-align: center; font-size: 13px; }
+
+  /* An offer: the item in the middle, its market under it, then amount, price, total. */
+  .exchange-hero { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 4px 0 16px; text-align: center; }
+  .exchange-hero .exchange-tile { width: 72px; height: 72px; }
+  .exchange-pill { padding: 2px 12px; border-radius: 3px; font-size: 12px; }
+  .exchange-hero.is-buy .exchange-pill { background: #1f2a1c; color: var(--buy); border: 1px solid var(--buy-line); }
+  .exchange-hero.is-sell .exchange-pill { background: #2a261c; color: var(--sand); border: 1px solid var(--sand-line); }
+  .exchange-hero-name { font-size: 17px; }
+  .exchange-market { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; color: var(--muted); font-size: 12px; }
+  .exchange-market-stat { padding: 3px 7px; border-radius: 4px; background: rgba(255,255,255,.04); }
+  .exchange-market-btn {
+    padding: 3px 8px; border: 1px solid var(--cell-line); border-radius: 4px; background: var(--cell);
+    color: var(--sand); font: inherit; cursor: pointer;
+  }
+  .exchange-market-btn:hover { border-color: var(--sand-line); background: #2c2a22; }
+  .exchange-filters { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 8px; }
+  .exchange-filter {
+    padding: 4px 10px; border: 1px solid var(--cell-line); border-radius: 999px; background: var(--cell); box-shadow: none;
+    color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .exchange-filter.is-active { border-color: var(--sand-line); background: #2c281c; color: var(--sand); }
+  .exchange-filter-held { margin-left: auto; }

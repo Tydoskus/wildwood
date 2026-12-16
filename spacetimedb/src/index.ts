@@ -1,7 +1,7 @@
 import { playerPrestigeChallenge, playerPrestigeChallengeParked, prestigeChallengeBackup, prestigeChallengeRun, restorePrestigeChallenge } from "./prestige-challenge";
 import { standsAtResearch } from "./research-station";
 import { playerDailyQuest, guildQuestWeek, guildMemberQuestWeek, soloQuestWeek, playerQuestWeekTotal, ensureDailyQuests, pruneOldGuildQuestWeeks, recordDailyQuestKills, memberQuestStanding, questCollectStanding, collectMemberQuests, moveSoloQuestsToGuild, refreshQuestBonus, guildQuestBonusFor, creditGuildCrossingPoints } from "./daily-quests";
-import { guildCrossingMember, guildCrossingMemberLeft, guildCrossingSpawnFor, guildCrossingSummaryFor, guildCrossingTables, isGuildCrossingMap, pruneOldGuildCrossingWeeks, registerGuildCrossing } from "./guild-crossing";
+import { guildCrossingMemberLeft, guildCrossingSummaryFor, guildCrossingTables, isGuildCrossingMap, pruneOldGuildCrossingWeeks, registerGuildCrossing } from "./guild-crossing";
 import { duelCombatSnapshot } from "./duel-combat-snapshot";
 import { playerEquipmentLock, setEquipmentLock } from "./equipment-locks";
 import { compactNumberChanged } from "../../shared/compact-number";
@@ -20,9 +20,9 @@ import { recordBossGateClear } from "./boss-gates";
 import { playerMultiplayerPreference, writeMultiplayerPreference } from "./multiplayer-preference";
 import { enemyDefeatBank, enemyDefeatBudget, playerDefeatClock, playerMapDeparture, acceptEnemyDefeats, permittedDefeatMaps, pruneIdleDefeatBudgets, throttleKillReports, type EnemyDefeatBatch, type ThrottledClocks } from "./enemy-defeats";
 import { grantVirtualPlayerConsent, revokeVirtualPlayerConsent } from "./virtual-player-consent";
-import { offlineProgressTables, beginOfflineWindow, grantOfflineProgress, collectOfflineProgress, setSimulatedTimeAway } from "./offline-progress";
+import { offlineProgressTables, beginOfflineWindow, collectOfflineProgress, setSimulatedTimeAway } from "./offline-progress";
 import { offlineFishingChoice, offlineGatherChoice, playerGatherPicks, registerGatherPicks } from "./offline-gathering";
-import { ensureRunTiming, playerRunTiming, playerRunHistory } from "./run-timing";
+import { playerRunTiming, playerRunHistory } from "./run-timing";
 import { playerNockedArrow, registerArrows } from "./arrows";
 import { offlineActivity } from "../../shared/offline-gathering";
 import { playerOfflinePreference, writeOfflinePreference } from "./offline-preference";
@@ -64,15 +64,15 @@ import { exchangeTables, registerExchange } from "./exchange";
 import { playerStarterWeapon, registerStarterChest } from "./starter-chest";
 import { cookingAttempt, playerFoodBuff, playerCraftSkill, playerCraftLevel, registerCrafting } from "./crafting";
 import { playerTool, registerTools } from "./tools";
-import { mergeOldGearPayout, oldGearPayout, payOutOldGear } from "./old-gear-payout";
-import { playerCard, playerGearSlots, playerCopySlots, playerCardDrop, registerGearCards } from "./gear-cards"; import { playerActiveCard, registerActiveCards } from "./active-cards"; import { playerCardAttackCap, syncCardAttackCap } from "./card-attack-cap"; import { combatStampEpoch, keepsCombatProfile, playerCombatStamp, touchAllCombatProfiles, touchCombatProfile, touchCombatProfileAfterReducers } from "./combat-profile"; import { playerBuild, playerBuildName, registerBuilds } from "./builds"; import { playerWornSkill, syncWornSkill } from "./worn-skill";
+import { oldGearPayout } from "./old-gear-payout";
+import { playerCard, playerGearSlots, playerCopySlots, playerCardDrop, registerGearCards } from "./gear-cards"; import { playerActiveCard, registerActiveCards } from "./active-cards"; import { playerCardAttackCap, syncCardAttackCap } from "./card-attack-cap"; import { combatStampEpoch, keepsCombatProfile, playerCombatStamp, touchAllCombatProfiles, touchCombatProfile, touchCombatProfileAfterReducers } from "./combat-profile"; import { playerBuild, playerBuildName, registerBuilds } from "./builds"; import { playerWornSkill } from "./worn-skill";
 import { awardCardDrops, playerBossCardRoll, playerCardMeter } from "./card-drops"; import { playerCardShopPurchase, registerCardShop } from "./card-shop";
 import { awardRegularEnemyLoot } from "./enemy-loot-award";
 import { moderateReportedMessage } from "./chat-report-moderation";
 import { PLAYER_SKIN_TONES } from "../../shared/player-skin-tones";
 import { leaderboardPageTables, readLeaderboardWindow, readLeaderboardRanks, findLeaderboardSpot } from "./leaderboard-pages";
 import { skillLeaderboardTables, readSkillLeaderboardRanks } from "./skill-leaderboard";
-import { effectiveMovementSpeedForProgress, refreshPrestigeMovement, attackIntervalForProgress, savedAttackRange } from "./player-speed";
+import { effectiveMovementSpeedForProgress, refreshPrestigeMovement, attackIntervalForProgress } from "./player-speed";
 import { playerBonusToggle } from "./bonus-toggles";
 import { playerLuckResearch } from "./luck-research";
 import { playerResearchRank, registerResearchRanks } from "./research-rank";
@@ -86,11 +86,11 @@ import { publicChatCursor, readPublicChatPage } from "./public-chat-history";
 import { createKillGems, gemKillDaily, gemLedgerTrim } from "./kill-gems";
 import { createPrestige, questReductionInPlay, scholarSpeedBonusInPlay, statRewardMultiplierFor } from "./prestige";
 import { generateMap, proceduralMapId, PROCEDURAL_ENTRY_BOSS } from "../../shared/procedural-maps";
-import { proceduralMapTables, proceduralBossKey, endlessReturnFallback, hasEndlessTravelAccess } from "./procedural-maps";
+import { proceduralMapTables, proceduralBossKey, hasEndlessTravelAccess } from "./procedural-maps";
 import { ingestStoreEvent } from "./gem-store-events";
 import { gemPurchaseTables } from "./gem-purchase-tables";
 import { patreonTables } from "./patreon-tables";
-import { beginPatreonLink as beginSupporterLink, refreshPatreon, sweepPatreonLinks, ensurePatreonSweep, PATREON_SWEEP_INTERVAL_MICROS, patreonStatus, lentLooksFor, unlinkPatreon, patreonCallback } from "./patreon";
+import { beginPatreonLink as beginSupporterLink, refreshPatreon, sweepPatreonLinks, ensurePatreonSweep, PATREON_SWEEP_INTERVAL_MICROS, patreonStatus, unlinkPatreon, patreonCallback } from "./patreon";
 import { requestPatreonSupport } from "./patreon-support";
 import { triggerServerBoost, registerServerBoost } from "./server-boost";
 import { serverBoostTables } from "./server-boost-tables";
@@ -99,8 +99,8 @@ import { allowedAvatarFrame, isAvatarFrame } from "../../shared/avatar-frames";
 import { createGemPurchaseService } from "./gem-purchase-service";
 import { HOME_EXTERIOR_MAP_ID } from "../../shared/home";
 import { registerTown, TOWN_ARRIVAL, TOWN_MAP_ID } from "./town";
-import { guildHallExists, guildHallReturnPointFor, memberEnteredWorld, guildHallMemberLeft, guildHallTables, isGuildHallMap, registerGuildHall } from "./guild-hall";
-import { isSoulMap, noteEnemyDefeats, registerSoulDimension, soulDimensionOpenFor, soulDimensionTables, wideMotionMap, worldBoundsFor } from "./soul-dimension";
+import { guildHallMemberLeft, guildHallTables, isGuildHallMap, registerGuildHall } from "./guild-hall";
+import { noteEnemyDefeats, registerSoulDimension, soulDimensionTables, wideMotionMap, worldBoundsFor } from "./soul-dimension";
 import { insertSnapshotRow, updateSnapshotRow } from "./snapshot-row-writes";
 import { createPlayerMotionFrameSampler } from "../../shared/player-motion-sample";
 import { schema, SenderError, Router, table, t, type InferSchema, type ReducerCtx, type ViewCtx } from "spacetimedb/server";
@@ -123,16 +123,10 @@ import { isPublicDisplayNameAllowed } from "./chat-moderation";
 import { isChatReportReason } from "../../shared/chat-report";
 import { AGE_BAND_UNVERIFIED, TERMS_VERSION, isEligiblePlayerAgeBand, isPlayableAgeBand } from "../../shared/legal";
 import { nextChatReportRateState } from "./chat-report-rate-limit";
-import {
-  STARTUP_TELEMETRY_MAX_BATCH,
-  normalizeStartupTelemetrySample,
-} from "../../shared/startup-telemetry";
-import {
-  nextStartupTelemetryRateState,
-} from "./startup-telemetry-policy";
+import { startupTelemetryTables, StartupTelemetrySample, recordStartupSamples, pruneStartupTelemetry } from "./startup-telemetry";
 import { createCombatReport } from "./boss-combat";
 import { createModuleMigrations } from "./module-migrations";
-import { UPGRADE_BENCH_SLOT_ONE, UPGRADE_BENCH_SLOT_TWO, UPGRADE_BENCH_SLOT_THREE, normalizeUpgradeBenchSlot, requireUpgradeBenchSlot, activeItemUpgradeForSlot, activeItemUpgradeEntriesFor, insertActiveItemUpgrade } from "./upgrade-bench-slots";
+import { UPGRADE_BENCH_SLOT_ONE, UPGRADE_BENCH_SLOT_TWO, UPGRADE_BENCH_SLOT_THREE, normalizeUpgradeBenchSlot, requireUpgradeBenchSlot, activeItemUpgradeForSlot, activeItemUpgradeEntriesFor } from "./upgrade-bench-slots";
 import {
   createPresenceRuntime, MOTION_DETAIL_FRAME_INTERVAL_MICROS, MAP_FRAME_INTERVAL_MICROS, mapFrameDue, playerZone,
   playerWithMotion, stoppedMotionFields, syncPlayerMotion, syncPlayerMotionIdentity,
@@ -140,8 +134,9 @@ import {
   syncPlayerMapMarker, ensureWorldStatus, reconcileOnlinePlayers, requireScheduler, ensureRepeatingSchedule,
 } from "./presence-runtime";
 import { createDuelRuntime, activeDuelFor, clearExpiredDuelRequests } from "./duel-runtime";
-import { createAccountLifecycle, clearExpiredAccountLinks, dailyGemBonusClaimReference } from "./account-lifecycle";
-import { analyticsTables, finishAnalyticsSession, readAnalyticsDashboard, recordAnalyticsConversion, recordAnalyticsMilestone, recordAnalyticsSessionStart } from "./analytics";
+import { createWorldEntry, sessionAnalytics, writeSessionAnalytics } from "./world-entry";
+import { createAccountLifecycle, ensureCutsceneHistory, clearExpiredAccountLinks, dailyGemBonusClaimReference } from "./account-lifecycle";
+import { analyticsTables, finishAnalyticsSession, readAnalyticsDashboard, recordAnalyticsMilestone } from "./analytics";
 import {
   DAILY_LOGIN_GEM_BONUS,
   MAX_INVENTORY_SLOT_CAPACITY,
@@ -178,29 +173,27 @@ import { PLAYER_MOTION_INTEREST_LIMIT } from "../../shared/player-motion-interes
 import {
   BOSS_REWARD_CLAIM_BITS,
   MAP_IDS,
-  PLAYER_BASE_HP,
   PLAYER_RADIUS,
   PLAYER_SPAWN,
-  playerBaseMovementSpeed,
   TUTORIAL_FOREST_MAP_ID,
 } from "../../shared/rules";
 import { readPlayerProgress, withDuelWide } from "./wide-stats";
 import { playerInventory, playerWideStats, duelWideStats, duelReplayWideStats, playerCombatRating } from "./wide-stats-table";
-import { LEGACY_CLIENT_ERRORS, sameConnection, sessionForContext, requireSession, blockedSession, isSupportedProtocol, requireCurrentLegalConsent, requireChatAge, requireSupportedSessionProtocol, requireControllingPlayer, requireControllingPlayerRow, isDeveloperIdentity, isDatabaseOwnerIdentity, isVirtualPlayer, requireDeveloperSession, requireDeveloper, touchPlayerAccessAudit, backfillKnownAccessAudit, sameIdentity, hasSpacetimeAuthAccount } from "./session-guards";
-import { defaultPlayerProgress, samePlayerProgressValues, hasFreshProgress, resultIncludesContributor, contributedToLatestPrismshell, forestItemCountForProgress, inventoryForProgress, slotUpgradeKey, itemUpgradeLevelFor, itemLevelFor, playerOwnsItem, restoreItemToProgress, equippedHeadForProgress, equippedChestForProgress, equippedFeetForProgress, equippedRightHandForProgress, equippedLeftHandForProgress, cosmeticEquipmentForProgress, equipmentPresentationForProgress, leaderboardAppearanceForProgress, maxHealthForProgress } from "./progress-helpers";
+import { LEGACY_CLIENT_ERRORS, sameConnection, sessionForContext, requireSession, blockedSession, isSupportedProtocol, requireChatAge, requireSupportedSessionProtocol, requireControllingPlayer, requireControllingPlayerRow, isDeveloperIdentity, isDatabaseOwnerIdentity, isVirtualPlayer, requireDeveloperSession, requireDeveloper, touchPlayerAccessAudit, sameIdentity, hasSpacetimeAuthAccount } from "./session-guards";
+import { defaultPlayerProgress, samePlayerProgressValues, resultIncludesContributor, contributedToLatestPrismshell, forestItemCountForProgress, inventoryForProgress, itemUpgradeLevelFor, itemLevelFor, playerOwnsItem, restoreItemToProgress, equippedHeadForProgress, equippedChestForProgress, equippedFeetForProgress, equippedRightHandForProgress, equippedLeftHandForProgress, equipmentPresentationForProgress, leaderboardAppearanceForProgress, maxHealthForProgress } from "./progress-helpers";
 import { researchForPlayer, assertResearchAvailable, activeResearchIsAvailable, removeResearchCompletionSchedules, completeActiveResearch, ensureResearchCompletionSchedule, reconcileActiveResearch } from "./research-runtime";
 import { ensurePlayerLifetime, finishLifetimeSession, markPlayerBalanceCurrent, playerBalanceProgress, effectivePowerStatsForProgress, effectivePowerForProgress, powerFieldsForProgress, researchedDamage, researchedArmor, researchedRegen } from "./player-power";
-import { removeItemUpgradeCompletionSchedules, removePlayerItemUpgradeData, ensureItemUpgradeCompletionSchedule, completeActiveItemUpgrade, cancelActiveItemUpgrade, reconcileActiveItemUpgrade } from "./item-upgrade-runtime";
+import { completeActiveItemUpgrade, cancelActiveItemUpgrade, reconcileActiveItemUpgrade } from "./item-upgrade-runtime";
 import { ensureGemWallet, applyGemBalanceChange, creditGemsWithoutLedger, currentUtcDayKey, ensureDailyGemBonusState } from "./gem-wallet";
 import { writeProgressAndPresentation } from "./player-power";
 import { refreshLeaderboard, requestLeaderboardRefresh, refreshLeaderboardIfDue } from "./leaderboard-refresh";
-import { generatedDisplayName, isGeneratedDisplayName, syncDisplayNamePresentation, repairModeratedDisplayName, changePlayerDisplayName } from "./display-names";
-import { insertChatMessage, clearExpiredHistory, trimStartupTelemetry, clearExpiredStartupTelemetryRateLimits, sendPlayerChatMessage } from "./chat-runtime";
-import { MAINTENANCE_INTERVAL_MICROS, VIRTUAL_PLAYER_RUN_LIFETIME_MICROS, adjustVirtualPlayerCount, virtualPlayerCountForOwner, clearExpiredVirtualPlayerRuns, clearOrphanRealtimeState, ensureMaintenanceSchedule, ensureMaintenanceSweepSchedule, removePlayerRealtimeState } from "./maintenance-runtime";
+import { syncDisplayNamePresentation, repairModeratedDisplayName, changePlayerDisplayName } from "./display-names";
+import { insertChatMessage, clearExpiredHistory, sendPlayerChatMessage } from "./chat-runtime";
+import { MAINTENANCE_INTERVAL_MICROS, VIRTUAL_PLAYER_RUN_LIFETIME_MICROS, adjustVirtualPlayerCount, virtualPlayerCountForOwner, clearExpiredVirtualPlayerRuns, clearOrphanRealtimeState, ensureMaintenanceSchedule, ensureMaintenanceSweepSchedule } from "./maintenance-runtime";
 import { autoEquip } from "./player-power";
 import { publishPlayerDeathFrame, resetProgressToDefaults, resetWholeSave, startFreshRun, respawnWithProgress, transitionPlayerMap } from "./character-reset";
 import { saveSubmittedProgress } from "./progress-save";
-import { WORLD, VALID_MAP_IDS, canonicalMapId, MAP_ARRIVALS, changePlayerMap, teleportToResearchRoom, teleportToTownSquare as teleportToSquare, travelOnward, travelToMap as travelStraightToMap } from "./map-travel";
+import { WORLD, VALID_MAP_IDS, MAP_ARRIVALS, changePlayerMap, teleportToResearchRoom, teleportToTownSquare as teleportToSquare, travelOnward, travelToMap as travelStraightToMap } from "./map-travel";
 import { startItemUpgradeFor } from "./item-upgrade-runtime";
 import { devResetDailyBonus, devCopyCombatStats, devUpdateSave } from "./dev-save-tools";
 import { setMotionInterest, setPlayerSpeed } from "./movement-requests";
@@ -589,8 +582,7 @@ const playerProgress = table(
     moonfenUnlocked: t.bool().default(false),
     // Append-only migration; only Miremaw's server-owned reward opens this map.
     crystalHollowsUnlocked: t.bool().default(false),
-    // Append-only clear ledger. The bit records that a boss has been cleared
-    // while preserving old save rows; every clear pays the full authored reward.
+    // A boss clear opens a gate. Its bit is permanent save metadata.
     bossRewardClaims: t.u32().default(0),
     // New region gates must stay after every previously published column.
     clockworkRuinsUnlocked: t.bool().default(false),
@@ -943,16 +935,6 @@ const playerSessionAnalytics = table({ name: "player_session_analytics", public:
   clientVersion: t.string().default(""),
   analyticsStartedAtMicros: t.u64().default(0n),
 });
-function sessionAnalytics(ctx: any, connectionId: any) {
-  return ctx.db.playerSessionAnalytics.connectionId.find(connectionId);
-}
-function writeSessionAnalytics(ctx: any, connectionId: any, changes: { clientVersion?: string; analyticsStartedAtMicros?: bigint }) {
-  const current = sessionAnalytics(ctx, connectionId);
-  const next = { connectionId, clientVersion: current?.clientVersion ?? "",
-    analyticsStartedAtMicros: current?.analyticsStartedAtMicros ?? 0n, ...changes };
-  if (current) ctx.db.playerSessionAnalytics.connectionId.update(next);
-  else ctx.db.playerSessionAnalytics.insert(next);
-}
 
 const playerController = table(
   { public: false },
@@ -1144,43 +1126,6 @@ const bugReport = table(
     reportedAt: t.timestamp(),
   },
 );
-
-// Operational startup samples are intentionally anonymous at rest. The
-// private rate row temporarily retains sender identity only to bound abuse.
-const startupTelemetryEvent = table(
-  { name: "startup_telemetry_event", public: false },
-  {
-    id: t.u64().primaryKey().autoInc(),
-    stage: t.string(),
-    outcome: t.string(),
-    issueCode: t.string(),
-    durationMs: t.u32(),
-    attempt: t.u16(),
-    clientVersion: t.string(),
-    protocolVersion: t.u32(),
-    connectivity: t.string(),
-    recordedAt: t.timestamp(),
-  },
-);
-
-const startupTelemetryRateLimit = table(
-  { name: "startup_telemetry_rate_limit", public: false },
-  {
-    sender: t.identity().primaryKey(),
-    windowStartedAt: t.timestamp(),
-    sampleCount: t.u8(),
-  },
-);
-
-const StartupTelemetrySample = t.object("StartupTelemetrySample", {
-  stage: t.string(),
-  outcome: t.string(),
-  issueCode: t.string(),
-  durationMs: t.u32(),
-  attempt: t.u16(),
-  clientVersion: t.string(),
-  connectivity: t.string(),
-});
 
 const duel = table(
   {
@@ -1491,8 +1436,7 @@ const spacetimedb = schema({
   playerReport,
   bugReport,
   ...connectionDiagnosticTables,
-  startupTelemetryEvent,
-  startupTelemetryRateLimit,
+  ...startupTelemetryTables,
   ...analyticsTables,
   duel,
   duelReplay,
@@ -1706,16 +1650,6 @@ export const myCutsceneHistory = spacetimedb.view(
   },
 );
 
-function ensureCutsceneHistory(ctx: ModuleReducerCtx, identity: Identity) {
-  const existing = ctx.db.playerCutsceneHistory.identity.find(identity);
-  if (existing) return existing;
-  return ctx.db.playerCutsceneHistory.insert({
-    identity,
-    seenMask: unlockedPortalCutsceneMask(readPlayerProgress(ctx, identity)),
-    generation: 0,
-  });
-}
-
 export const markPortalCutsceneSeen = spacetimedb.reducer({ cutscene: t.string(), generation: t.u32() }, (ctx, { cutscene, generation }) => {
   requireControllingPlayer(ctx);
   const bit = portalCutsceneBit(cutscene);
@@ -1818,229 +1752,6 @@ function clearOrphanVirtualPlayers(ctx: any) {
   }
   if (!orphaned.length) return;
   for (const identity of orphaned) removeVirtualPlayerData(ctx, identity);
-}
-
-function enterWorldPresence(ctx: any, tabId: string, forceTakeover = false, supportsTutorial = false) {
-  const session = requireSupportedSessionProtocol(ctx);
-  requireCurrentLegalConsent(ctx); syncWornSkill(ctx, ctx.sender); // The weapon in hand shows on the profile from login on.
-  if (!ctx.connectionId) return;
-  const normalizedTabId = tabId.trim();
-  if (!/^[A-Za-z0-9_-]{8,64}$/.test(normalizedTabId)) throw new SenderError("Invalid Wildstat tab session.");
-  const virtualRegistration = ctx.db.virtualPlayer.identity.find(ctx.sender);
-  const controller = ctx.db.playerController.identity.find(ctx.sender);
-  if (controller && !sameConnection(controller.connectionId, ctx.connectionId)) {
-    const controllerSession = ctx.db.playerSession.connectionId.find(controller.connectionId);
-    const sameTab = controllerSession?.tabId && controllerSession.tabId === normalizedTabId;
-    if (controllerSession?.enteredWorld && !sameTab) {
-      if (!forceTakeover) throw new SenderError("Wildstat is active in another tab.");
-      if (sessionAnalytics(ctx, controllerSession.connectionId)?.analyticsStartedAtMicros) {
-        finishAnalyticsSession(ctx, { ...controllerSession, ...sessionAnalytics(ctx, controllerSession.connectionId) }, ctx.db.player.identity.find(ctx.sender)?.mapId ?? TUTORIAL_FOREST_MAP_ID);
-      }
-      ctx.db.playerSession.connectionId.update({ ...controllerSession, enteredWorld: false });
-    }
-    ctx.db.playerController.identity.update({ identity: ctx.sender, connectionId: ctx.connectionId });
-  } else if (!controller) {
-    ctx.db.playerController.insert({ identity: ctx.sender, connectionId: ctx.connectionId });
-  }
-
-  if (!session.enteredWorld || session.tabId !== normalizedTabId) {
-    if (session.enteredWorld && sessionAnalytics(ctx, session.connectionId)?.analyticsStartedAtMicros) {
-      finishAnalyticsSession(ctx, { ...session, ...sessionAnalytics(ctx, session.connectionId) }, ctx.db.player.identity.find(ctx.sender)?.mapId ?? TUTORIAL_FOREST_MAP_ID);
-    }
-    ctx.db.playerSession.connectionId.update({ ...session, enteredWorld: true, tabId: normalizedTabId });
-  }
-
-  let existingProfile = ctx.db.playerProfile.identity.find(ctx.sender);
-  if (!existingProfile) {
-    insertSnapshotRow(ctx, "playerProfile", {
-      identity: ctx.sender,
-      displayName: generatedDisplayName(ctx.sender),
-      profileIcon: 0,
-      playerSprite: 0,
-      skinTone: ctx.random.integerInRange(0, PLAYER_SKIN_TONES.length - 1),
-      gender: PLAYER_GENDER_UNSET,
-    });
-  } else {
-    existingProfile = repairModeratedDisplayName(ctx, existingProfile);
-  }
-  ensureGemWallet(ctx, ctx.sender);
-  ensureDailyGemBonusState(ctx, ctx.sender);
-
-  const lifetime = ensurePlayerLifetime(ctx);
-
-  let existingProgress: any = readPlayerProgress(ctx, ctx.sender);
-  if (!existingProgress) {
-    existingProgress = defaultPlayerProgress(ctx.sender);
-    if (supportsTutorial && !existingProfile && !virtualRegistration) ctx.db.playerOnboarding.insert({ identity: ctx.sender, step: 1 });
-    insertSnapshotRow(ctx, "playerProgress", existingProgress);
-  } else {
-    // Balance v9 unlocks are authoritative. Historical shared-boss results and
-    // a stale presence row must not re-open maps deliberately locked by rebalancing.
-    const equippedFeet = equippedFeetForProgress(existingProgress);
-    const equippedHead = equippedHeadForProgress(existingProgress);
-    const equippedChest = equippedChestForProgress(existingProgress);
-    // Hands the player emptied stay empty (unarmed Reflect runs); only gear locked away or lost is replaced.
-    const handsEmpty = !existingProgress.equippedRightHand && !existingProgress.equippedLeftHand;
-    const equippedRightHand = handsEmpty ? "" : equippedRightHandForProgress(existingProgress);
-    const equippedLeftHand = handsEmpty || equippedRightHand ? "" : equippedLeftHandForProgress(existingProgress);
-    const inventoryJson = JSON.stringify(inventoryForProgress(existingProgress));
-    const cosmeticEquipment = cosmeticEquipmentForProgress({ ...existingProgress, inventoryJson }, lentLooksFor(ctx, ctx.sender));
-    const speed = playerBaseMovementSpeed(false);
-    const maxHp = Math.max(PLAYER_BASE_HP, existingProgress.maxHp);
-    const attackRange = savedAttackRange(ctx, ctx.sender);
-    if (existingProgress.maxHp !== maxHp || existingProgress.attackRange !== attackRange || existingProgress.speed !== speed || existingProgress.inventoryJson !== inventoryJson || existingProgress.equippedHead !== equippedHead || existingProgress.equippedChest !== equippedChest || existingProgress.equippedFeet !== equippedFeet || existingProgress.equippedRightHand !== equippedRightHand || existingProgress.equippedLeftHand !== equippedLeftHand || existingProgress.cosmeticHead !== cosmeticEquipment.cosmeticHead || existingProgress.cosmeticChest !== cosmeticEquipment.cosmeticChest || existingProgress.cosmeticFeet !== cosmeticEquipment.cosmeticFeet || existingProgress.cosmeticRightHand !== cosmeticEquipment.cosmeticRightHand || existingProgress.cosmeticLeftHand !== cosmeticEquipment.cosmeticLeftHand) {
-      const migratedProgress = {
-        ...existingProgress,
-        maxHp,
-        attackRange,
-        speed,
-        inventoryJson,
-        equippedHead,
-        equippedChest,
-        equippedFeet,
-        equippedRightHand,
-        equippedLeftHand,
-        ...cosmeticEquipment,
-      };
-      updateSnapshotRow(ctx, "playerProgress", migratedProgress);
-      existingProgress = migratedProgress;
-    }
-  }
-
-  ensureCutsceneHistory(ctx, ctx.sender);
-  researchForPlayer(ctx, ctx.sender);
-  syncSenderAccountStatus(ctx);
-  // After research exists, so effective stats are the real ones, and before the
-  // player row is written, so the entry snapshot carries the payout. A player
-  // still in the tutorial has no map to have been farming.
-  if (!virtualRegistration && !needsOnboarding(ctx, ctx.sender)) existingProgress = grantOfflineProgress(ctx, existingProgress, OFFLINE_GRANT_PORTS);
-  if (!virtualRegistration) ensureRunTiming(ctx, ctx.sender);
-  if (!virtualRegistration && (!session.enteredWorld || session.tabId !== normalizedTabId)) {
-    const updatedSession = ctx.db.playerSession.connectionId.find(ctx.connectionId);
-    if (updatedSession) {
-      writeSessionAnalytics(ctx, updatedSession.connectionId, { analyticsStartedAtMicros: ctx.timestamp.microsSinceUnixEpoch });
-      recordAnalyticsSessionStart(ctx, ctx.db.player.identity.find(ctx.sender)?.mapId ?? TUTORIAL_FOREST_MAP_ID);
-    }
-  }
-  touchPlayerAccessAudit(ctx, session.protocolVersion);
-  backfillKnownAccessAudit(ctx); if (!virtualRegistration) memberEnteredWorld(ctx);
-
-  const existing = playerWithMotion(ctx, ctx.db.player.identity.find(ctx.sender));
-  const presencePreference = ctx.db.developerPresencePreference.identity.find(ctx.sender);
-  // Cached mobile builds cannot complete the tutorial. Entering from one
-  // skips it without rewards rather than hiding the player.
-  if (!supportsTutorial && needsOnboarding(ctx, ctx.sender)) {
-    const onboarding = ctx.db.playerOnboarding.identity.find(ctx.sender)!;
-    ctx.db.playerOnboarding.identity.update({ ...onboarding, step: 6 });
-    existingProgress = { ...existingProgress, introComplete: true };
-    updateSnapshotRow(ctx, "playerProgress", existingProgress);
-  }
-  const visibleOnEntry = (ctx.db.playerMultiplayerPreference.identity.find(ctx.sender)?.enabled ?? false)
-    && !needsOnboarding(ctx, ctx.sender) && (isDeveloperIdentity(ctx.sender)
-    ? presencePreference?.visible ?? existing?.isVisible ?? false
-    : true);
-  if (isDeveloperIdentity(ctx.sender) && !presencePreference) {
-    ctx.db.developerPresencePreference.insert({ identity: ctx.sender, visible: visibleOnEntry });
-  }
-  if (!existing) {
-    ctx.db.playerLifetime.identity.update({ ...lifetime, sessionStartedAt: ctx.timestamp });
-  }
-  const equipmentPresentation = equipmentPresentationForProgress(ctx, existingProgress);
-  if (existing) {
-    if (["countdown", "active", "finishing"].includes(activeDuelFor(ctx, ctx.sender)?.status)) {
-      updateSnapshotRow(ctx, "player", {
-        ...existing,
-        mapId: canonicalMapId(existing.mapId),
-        ...playerZone(existing.x, existing.y),
-        ...powerFieldsForProgress(ctx, existingProgress),
-        speed: effectiveMovementSpeedForProgress(ctx, existingProgress),
-        ...stoppedMotionFields(existing, true),
-        ...equipmentPresentation,
-        isVisible: visibleOnEntry,
-        protocolVersion: session.protocolVersion,
-        controllerTabId: normalizedTabId,
-        lastInputAt: ctx.timestamp,
-      });
-      const currentPlayer = ctx.db.player.identity.find(ctx.sender);
-      syncPlayerMotion(ctx, currentPlayer);
-      syncPlayerMotionIdentity(ctx, currentPlayer);
-      syncPlayerMapMarker(ctx, currentPlayer, true);
-      ensureRealtimeFrameSchedules(ctx);
-      return;
-    }
-    const normalizedMapId = canonicalMapId(existing.mapId);
-    const redirect = virtualRegistration ? null : endlessReturnFallback(ctx, ctx.sender, normalizedMapId, existingProgress);
-    const entryMapId = redirect?.mapId ?? (VALID_MAP_IDS.has(normalizedMapId) && normalizedMapId !== HOME_EXTERIOR_MAP_ID && (!isSoulMap(normalizedMapId) || soulDimensionOpenFor(ctx, ctx.sender))
-      && (!isGuildHallMap(normalizedMapId) || guildHallExists(ctx, normalizedMapId))
-      && (!isGuildCrossingMap(normalizedMapId) || guildCrossingMember(ctx, ctx.sender, normalizedMapId)) ? normalizedMapId // Home is retired: its players arrive in the Town.
-      : isSoulMap(normalizedMapId) || isGuildHallMap(normalizedMapId) || isGuildCrossingMap(normalizedMapId) || normalizedMapId === HOME_EXTERIOR_MAP_ID ? TOWN_MAP_ID : TUTORIAL_FOREST_MAP_ID);
-    const fallbackPosition = redirect ?? (entryMapId === TOWN_MAP_ID ? TOWN_ARRIVAL : MAP_ARRIVALS[entryMapId as keyof typeof MAP_ARRIVALS] ?? PLAYER_SPAWN);
-    const entryPosition = entryMapId === normalizedMapId && isGuildHallMap(entryMapId) ? guildHallReturnPointFor(ctx, entryMapId, existing.x, existing.y)
-      : entryMapId === normalizedMapId && isGuildCrossingMap(entryMapId) ? guildCrossingSpawnFor(ctx, entryMapId)
-      : entryMapId === normalizedMapId ? {
-        x: Math.max(PLAYER_RADIUS, Math.min(worldBoundsFor(entryMapId).width - PLAYER_RADIUS, existing.x)),
-        y: Math.max(PLAYER_RADIUS, Math.min(worldBoundsFor(entryMapId).height - PLAYER_RADIUS, existing.y)),
-      }
-      : fallbackPosition;
-    updateSnapshotRow(ctx, "player", {
-      ...existing,
-      mapId: entryMapId,
-      x: entryPosition.x,
-      y: entryPosition.y,
-      ...playerZone(entryPosition.x, entryPosition.y),
-      facing: !redirect && Number.isFinite(existing.facing) ? existing.facing : 0,
-      ...stoppedMotionFields(existing, true),
-      ...powerFieldsForProgress(ctx, existingProgress),
-      speed: effectiveMovementSpeedForProgress(ctx, existingProgress),
-      protocolVersion: session.protocolVersion,
-      controllerTabId: normalizedTabId,
-      lastInputAt: ctx.timestamp,
-      lastInputSequence: 0,
-      ...equipmentPresentation,
-      isVisible: visibleOnEntry,
-    });
-    const currentPlayer = ctx.db.player.identity.find(ctx.sender);
-    syncPlayerMotion(ctx, currentPlayer);
-    syncPlayerMotionIdentity(ctx, currentPlayer);
-    syncPlayerMapMarker(ctx, currentPlayer, true);
-    ensureRealtimeFrameSchedules(ctx);
-    return;
-  }
-
-  const savedLocation = virtualRegistration
-    ? {
-      mapId: VALID_MAP_IDS.has(virtualRegistration.mapId) ? virtualRegistration.mapId : TUTORIAL_FOREST_MAP_ID,
-      x: Math.max(PLAYER_RADIUS, Math.min(WORLD.width - PLAYER_RADIUS, virtualRegistration.spawnX)),
-      y: Math.max(PLAYER_RADIUS, Math.min(WORLD.height - PLAYER_RADIUS, virtualRegistration.spawnY)),
-      facing: 0,
-    }
-    : savedWorldLocation(ctx, ctx.sender, existingProgress);
-  const insertedPlayer = {
-    identity: ctx.sender,
-    x: savedLocation.x,
-    y: savedLocation.y,
-    ...playerZone(savedLocation.x, savedLocation.y),
-    mapId: savedLocation.mapId,
-    facing: savedLocation.facing,
-    // Required by the player table's schema. These are never synchronized.
-    hp: existingProgress.maxHp,
-    maxHp: existingProgress.maxHp,
-    ...powerFieldsForProgress(ctx, existingProgress),
-    // Cosmetic boots never affect movement stats.
-    speed: effectiveMovementSpeedForProgress(ctx, existingProgress),
-    ...stoppedMotionFields({ simulationTick: 0, motionEpoch: 0 }, true),
-    lastInputAt: ctx.timestamp,
-    lastInputSequence: 0,
-    protocolVersion: session.protocolVersion,
-    controllerTabId: normalizedTabId,
-    ...equipmentPresentation,
-    isVisible: visibleOnEntry,
-  };
-  insertSnapshotRow(ctx, "player", insertedPlayer);
-  syncPlayerMotion(ctx, insertedPlayer);
-  syncPlayerMotionIdentity(ctx, insertedPlayer);
-  syncPlayerMapMarker(ctx, insertedPlayer, true);
-  ensureRealtimeFrameSchedules(ctx);
 }
 
 export const onConnect = spacetimedb.clientConnected((ctx) => {
@@ -2180,9 +1891,9 @@ export const runMaintenanceSweep = spacetimedb.reducer(
 export const cleanupStartupTelemetry = spacetimedb.reducer(
   { schedule: startupTelemetryCleanupSchedule.rowType },
   (ctx, _args) => {
-    requireScheduler(ctx); cleanupConnectionDiagnostics(ctx);
-    trimStartupTelemetry(ctx);
-    clearExpiredStartupTelemetryRateLimits(ctx);
+    requireScheduler(ctx);
+    cleanupConnectionDiagnostics(ctx);
+    pruneStartupTelemetry(ctx);
   },
 );
 
@@ -2368,46 +2079,7 @@ export const recordConnectionDiagnostic = spacetimedb.reducer(
 
 export const recordStartupTelemetry = spacetimedb.reducer(
   { samples: t.array(StartupTelemetrySample) },
-  (ctx, { samples }) => {
-    const session = requireSupportedSessionProtocol(ctx);
-    const normalized = samples
-      .slice(0, STARTUP_TELEMETRY_MAX_BATCH)
-      .map(normalizeStartupTelemetrySample)
-      .filter((sample) => sample !== null);
-    if (!normalized.length) return;
-
-    const currentRate = ctx.db.startupTelemetryRateLimit.sender.find(ctx.sender);
-    const nextRate = nextStartupTelemetryRateState(
-      ctx.timestamp.microsSinceUnixEpoch,
-      normalized.length,
-      currentRate
-        ? {
-          windowStartedAtMicros: currentRate.windowStartedAt.microsSinceUnixEpoch,
-          sampleCount: currentRate.sampleCount,
-        }
-        : undefined,
-    );
-    if (nextRate.acceptedCount <= 0) return;
-
-    const rateRow = {
-      sender: ctx.sender,
-      windowStartedAt: new Timestamp(nextRate.windowStartedAtMicros),
-      sampleCount: nextRate.sampleCount,
-    };
-    if (currentRate) ctx.db.startupTelemetryRateLimit.sender.update(rateRow);
-    else ctx.db.startupTelemetryRateLimit.insert(rateRow);
-
-    // Retention and the row cap are enforced by the 15-minute cleanup.
-    // Recording a startup batch must never scan the telemetry history.
-    for (const sample of normalized.slice(0, nextRate.acceptedCount)) {
-      ctx.db.startupTelemetryEvent.insert({
-        id: 0n,
-        ...sample,
-        protocolVersion: session.protocolVersion,
-        recordedAt: ctx.timestamp,
-      });
-    }
-  },
+  (ctx, { samples }) => recordStartupSamples(ctx, samples),
 );
 
 export const acceptTerms = spacetimedb.reducer(
@@ -3325,7 +2997,7 @@ function recordEnemyDefeatsFor(ctx: any, batch: EnemyDefeatBatch, clocks?: Throt
       // Only an account's first kills can be its first kill day.
       if (lifetime.enemyKills === 0n) recordAnalyticsMilestone(ctx, "kill");
       killGems.grantKillGems(ctx, ctx.sender, accepted.count, enemyKills);
-      recordDailyQuestKills(ctx, ctx.sender, batch.mapId, accepted.kills, combat.bonuses().quest, questReductionInPlay(ctx, ctx.sender, combat.bonuses())); noteEnemyDefeats(ctx, batch.mapId, accepted.rewards);
+      recordDailyQuestKills(ctx, ctx.sender, batch.mapId, accepted.kills, combat.bonuses().quest, questReductionInPlay(ctx, ctx.sender, combat.bonuses())); noteEnemyDefeats(ctx, batch.mapId, accepted.rewards, combat.soulLevelRow);
     }
     awardKillGold(ctx, ctx.sender, accepted.count, Boolean(gate), worn, combat, batch.mapId);
     enforce();
@@ -3819,20 +3491,7 @@ const guildService = createGuildService({
 const {
   syncSenderAccountStatus, claimGuestAccountFor, removeIdentityPresence, removeVirtualPlayerData,
   removePlayerIdentityData,
-} = createAccountLifecycle({
-  LEGACY_CLIENT_ERRORS, UPGRADE_BENCH_SLOT_ONE, UPGRADE_BENCH_SLOT_TWO, UPGRADE_BENCH_SLOT_THREE, guildService, activeDuelFor,
-  activeItemUpgradeForSlot, mergeOldGearPayout, payOutOldGear, adjustVirtualPlayerCount, applyGemBalanceChange, earlierTimestamp,
-  effectiveMovementSpeedForProgress, ensureCutsceneHistory, ensureGemWallet,
-  ensureItemUpgradeCompletionSchedule, ensureResearchCompletionSchedule,
-  equipmentPresentationForProgress, finishDuel, generatedDisplayName, hasFreshProgress,
-  insertActiveItemUpgrade, isGeneratedDisplayName, slotUpgradeKey, leaderboardAppearanceForProgress,
-  persistWorldLocation, playerWithMotion, powerFieldsForProgress,
-  refreshLeaderboard, removeItemUpgradeCompletionSchedules, removePlayerItemUpgradeData,
-  removePlayerRealtimeState, removePlayerSafetyData, removeResearchCompletionSchedules,
-  repairModeratedDisplayName, requireSupportedSessionProtocol, sameIdentity,
-  syncDisplayNamePresentation, syncPlayerMotionIdentity, transferPlayerBlocks,
-  recordAnalyticsConversion,
-});
+} = createAccountLifecycle({ guildService, finishDuel, removePlayerSafetyData, transferPlayerBlocks });
 
 // Presence and motion bodies live in presence-runtime.ts. Only these three still
 // borrow from index.ts; removeIdentityPresence comes from the lifecycle factory
@@ -3842,6 +3501,8 @@ const { savedWorldLocation, clearOrphanPresence, applyMovementState } = createPr
   removeIdentityPresence, LEGACY_CLIENT_ERRORS, sessionForContext, isSupportedProtocol, sameConnection,
   activeDuelFor, effectiveMovementSpeedForProgress, equippedFeetForProgress,
 });
+
+const enterWorldPresence = createWorldEntry({ offlineGrants: OFFLINE_GRANT_PORTS, syncSenderAccountStatus, savedWorldLocation });
 
 export const { createGuild, joinGuild, leaveGuild, transferGuildLeadership, setGuildVicePresident, setGuildOfficer, donateGuildSupply, skirmishGuild, setGuildWeeklyBonus, setGuildFormation,
   setGuildEmblem, setGuildWarSetup, buyGuildShopItem, claimGuildWeeklyReward, kickGuildMember, challengeGuild, guildAdmission, shareGuildBattle, devResetGuildDailyBattles, getGuildBattleBadges } = registerGuildReducers(spacetimedb,

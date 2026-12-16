@@ -8,7 +8,7 @@ import { createSoulDimensionRuntime } from "./soul-dimension-runtime";
 import type { EnemyState, PlayerState } from "../types";
 import { critDamageForLevels, ratingLevels } from "../../../../shared/stat-rating";
 import { SOUL_STAT_DETAILS, soulAttackSpeedBonus, soulAttackSpeedRatingAfterKills } from "../../../../shared/soul-dimension";
-import { addSoulKills, addSoulXp, cleanSoulStats, soulRewardMultiplier, SOUL_LEVEL_CAP, type SoulLevel, type SoulStatId, type SoulStats } from "../../../../shared/soul-dimension";
+import { addSoulKills, addSoulXp, soulRewardMultiplier, soulStatsAtLevel, soulLevelXpNeeded, type SoulLevel, type SoulStatId, type SoulStats } from "../../../../shared/soul-dimension";
 import { soulRewardText } from "../../soul-world";
 
 function dimension(options: { kills?: number; prestige?: number; map?: MapId } = {}) {
@@ -63,7 +63,7 @@ it("adds the soul stats once, however many saves and loads go round, and none du
   let aggro = false;
   const soul = { damage: 100, maxHp: 1_000, armor: 50, regen: 5, attackSpeed: .5, critDamage: .1 };
   const runtime = createSoulDimensionRuntime({
-    source: () => ({ soulStats: () => soul, aggroChallenge: () => ({ active: aggro }) }),
+    source: () => ({ soulStats: () => soul, soulLevel: () => ({ level: 3, xp: 0 }), aggroChallenge: () => ({ active: aggro }) }),
     player: { x: 0, y: 0 } as never, enemies: [], spawnSites: [], currentMapId: () => "tutorial_forest", spawnFromSite: () => {}, townMap: {},
     strength: () => ({ dps: 10, maxHp: 100, armor: 0, regen: 0 }),
   });
@@ -76,10 +76,10 @@ it("adds the soul stats once, however many saves and loads go round, and none du
     pending = runtime.withoutSoul({ ...playing, maxHp: playing.maxHp + 1 }, saved.attackRate) as never;
     playing = runtime.withSoul(mergeProgress(saved, pending!))!;
   }
-  expect(playing.damage).toBe(150);
-  expect(playing.armor).toBe(60);
-  expect(playing.regen).toBe(6);
-  expect(playing.maxHp).toBe(1_505);
+  expect(playing.damage).toBe(200);
+  expect(playing.armor).toBe(40);
+  expect(playing.regen).toBe(4);
+  expect(playing.maxHp).toBe(2_005);
   // Soul attack speed adds its attacks a second flat on top of the run's (soulAttackSpeedBonus), once.
   expect(1 / playing.attackRate).toBeCloseTo(1 + soulAttackSpeedBonus(.5), 9);
   // A challenge plays from its own start: no soul stats at all.
@@ -144,31 +144,43 @@ describe("soul kills the server has not counted yet", () => {
 
 describe("the Soul Level on the client", () => {
   function leveled(start: SoulLevel | null) {
-    let soul: SoulStats | null = null, level = start;
+    let soul: SoulStats | null = null, level = start, identity = "first";
     const logged: string[] = [], levelUps: [number, number][] = [];
     const runtime = createSoulDimensionRuntime({
-      source: () => ({ soulDimensionOpen: () => true, prestige: () => ({ level: 1 }), soulStats: () => soul, soulLevel: () => level,
+      source: () => ({ localIdentity: () => identity, soulDimensionOpen: () => true, prestige: () => ({ level: 1 }), soulStats: () => soul, soulLevel: () => level,
         rewardKills: () => ({ damage: 0, health: 0, armor: 0, regen: 0, speed: 0 }) }),
       player: { x: 0, y: 0 } as never, enemies: [], spawnSites: [], currentMapId: () => SOUL_MAP_ID, spawnFromSite: () => {}, townMap: {} as never,
       strength: () => ({ dps: 10, maxHp: 100, armor: 0, regen: 0 }), logPickup: text => logged.push(text),
       levelUp: (next, multiplier) => levelUps.push([next, multiplier]),
     });
-    return { runtime, logged, levelUps, server: (nextSoul: SoulStats | null, nextLevel: SoulLevel | null) => { soul = nextSoul; level = nextLevel; } };
+    return { runtime, logged, levelUps, switchAccount: () => { identity = "second"; },
+      server: (nextSoul: SoulStats | null, nextLevel: SoulLevel | null) => { soul = nextSoul; level = nextLevel; } };
   }
 
-  it("pays and shows each kill at the server's multiplier", () => {
+  it("discards unconfirmed kills and level notices on a change of account", () => {
+    const c = leveled({ level: 2, xp: 2 });
+    c.runtime.soulKill("attackSpeed");
+    c.runtime.soulKill("critDamage");
+    c.switchAccount();
+    c.server(null, { level: 4, xp: 9 });
+    expect(c.runtime.soulLevel()).toMatchObject({ level: 4, xp: 9, multiplier: 8 });
+    expect(c.runtime.inPlay()).toMatchObject({ attackSpeed: 0, critDamage: 0 });
+    expect(c.levelUps).toEqual([]);
+  });
+
+  it("shows XP and keeps rating payouts at the confirmed multiplier", () => {
     const c = leveled({ level: 3, xp: 10 });
     expect(c.runtime.rewardMultiplier()).toBe(4);
     c.runtime.soulKill("damage"); c.runtime.soulKill("regen"); c.runtime.soulKill("attackSpeed");
-    expect(c.runtime.inPlay()).toMatchObject({ damage: 4, regen: .4 });
+    expect(c.runtime.inPlay()).toMatchObject({ damage: 3, regen: 3 });
     expect(soulAttackSpeedBonus(c.runtime.inPlay().attackSpeed)).toBeCloseTo(.004, 9);
-    expect(c.logged).toEqual(["+4 Soul Damage", "+0.4 Soul Regen", "+0.004/s Soul Attack Speed"]);
+    expect(c.logged).toEqual(["+1 Soul XP", "+1 Soul XP", "+0.004/s Soul Attack Speed"]);
     expect(soulRewardText("critDamage", 4)).toBe("+0.008×");
-    expect(c.runtime.soulLevel()).toEqual({ level: 3, xp: 13, needed: 507, multiplier: 4, max: false });
+    expect(c.runtime.soulLevel()).toEqual({ level: 3, xp: 13, needed: 507, multiplier: 4 });
   });
 
   it("predicts what the server pays for the report, and counts it once when the row comes back", () => {
-    const start = cleanSoulStats({ damage: 10, critDamage: 50, attackSpeed: 2 });
+    const start = soulStatsAtLevel({ critDamage: 50, attackSpeed: 2 }, 2);
     const c = leveled({ level: 2, xp: 290 });
     c.server(start, { level: 2, xp: 290 });
     const kills: SoulStatId[] = ["damage", "damage", "health", "armor", "regen", "attackSpeed", "critDamage", "critDamage"];
@@ -189,19 +201,19 @@ describe("the Soul Level on the client", () => {
     c.server(null, { level: 1, xp: 295 });
     c.runtime.soulLevel();
     for (let kill = 0; kill < 10; kill++) c.runtime.soulKill("damage");
-    expect(c.runtime.soulLevel()).toEqual({ level: 1, xp: 300, needed: 300, multiplier: 1, max: false });
+    expect(c.runtime.soulLevel()).toEqual({ level: 1, xp: 300, needed: 300, multiplier: 1 });
     expect(c.levelUps).toEqual([]);
     c.server(addSoulKills(null, "damage", 10), { level: 2, xp: 5 });
-    expect(c.runtime.soulLevel()).toEqual({ level: 2, xp: 5, needed: 390, multiplier: 2, max: false });
+    expect(c.runtime.soulLevel()).toEqual({ level: 2, xp: 5, needed: 390, multiplier: 2 });
     expect(c.levelUps).toEqual([[2, 2]]);
     expect(c.runtime.rewardMultiplier()).toBe(2);
   });
 
-  it("announces nothing when the account's row loads in, and shows the cap as Max", () => {
+  it("announces nothing when the account's row loads in, and keeps a goal at level 50", () => {
     const c = leveled(null);
     expect(c.runtime.soulLevel()).toMatchObject({ level: 1, xp: 0, multiplier: 1 });
-    c.server(null, { level: SOUL_LEVEL_CAP, xp: 0 });
-    expect(c.runtime.soulLevel()).toEqual({ level: SOUL_LEVEL_CAP, xp: 0, needed: 0, multiplier: 2 ** 49, max: true });
+    c.server(null, { level: 50, xp: 0 });
+    expect(c.runtime.soulLevel()).toEqual({ level: 50, xp: 0, needed: soulLevelXpNeeded(50), multiplier: 2 ** 49 });
     expect(c.levelUps).toEqual([]);
   });
 });

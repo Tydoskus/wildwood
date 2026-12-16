@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, createServer } from 'vite';
-import { createLocalDevWork, localChangeKind } from './local-dev-work.mjs';
+import { createLocalDevWork, localChangeKind, stylesheetUrl } from './local-dev-work.mjs';
 import { createLocalWorkspace, localColumnsFile, localLegacyColumns } from './local-dev-workspace.mjs';
 import { seedLocalGuilds } from './local-seed-guilds.mjs';
 import { openBrowser } from './open-browser.mjs';
@@ -143,7 +143,7 @@ try {
     if (path.startsWith('src/module_bindings/')) return;
     const kind = localChangeKind(path);
     if (kind === 'style') {
-      const url = '/' + path.slice('public/'.length);
+      const url = stylesheetUrl(path);
       server.ws.send({ type: 'update', updates: [{ type: 'css-update', path: url, acceptedPath: url, timestamp: Date.now() }] });
       console.log(`Style updated: ${path}`);
     } else work.add(kind);

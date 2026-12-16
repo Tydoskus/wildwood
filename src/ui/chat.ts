@@ -37,7 +37,8 @@ import { createChatHistory, type ChatHistoryPage } from "./chat-history";
 import { conversationsWithInvites, createChatInviteCards, unreadWithInvites, type ChatGuildInvite } from "./chat-guild-invites";
 import { createChatChannelPicker, type ChatChannel, type ChatConversation } from "./chat-channels";
 import type { PlayerDirectoryEntry } from "../../shared/player-search";
-import { createChatInputSizer } from "./chat-input-size";
+import { bindChatInput } from "./chat-input-size";
+import { createQuickChat } from "./chat-quick-send";
 import { createChatMuteDisplay } from "./chat-mute";
 import { createChatGuildCrests } from "./chat-guild-crests";
 import type { ChatMuteRecord } from "../../shared/chat-mute";
@@ -135,6 +136,7 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
   ageLine.textContent = "Verify your age to use chat. Tap here.";
   let enabled = true;
   let large = false;
+  const quick = createQuickChat(elements, () => updateChatCooldown());
   let interactionUntil = 0;
   let pendingRevision = 0;
   let nextPendingId = -1_000n;
@@ -337,7 +339,7 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     input: elements.input,
     sendButton: elements.sendButton,
     record: () => getCoop()?.chatMute?.() ?? null,
-    visible: () => large && enabled && document.visibilityState !== "hidden",
+    visible: () => (large || quick.active()) && enabled && document.visibilityState !== "hidden",
     onTick: () => updateChatCooldown(),
     showMessage,
   });
@@ -409,6 +411,7 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     elements.toggle.classList.toggle("is-off", !enabled);
     elements.panel.hidden = !enabled;
     if (!enabled) {
+      quick.close();
       messageActions.close(false);
       setPendingReply(null);
     }
@@ -436,6 +439,7 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
 
   function setLarge(nextLarge: boolean) {
     if (nextLarge && !large && !ageOk()) { onAgeCheck?.(); return; }
+    quick.close();
     const closingComposer = large && !nextLarge;
     if (closingComposer) elements.input.blur();
     large = nextLarge;
@@ -487,6 +491,7 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     const coop = getCoop();
     const identity = coop?.localIdentity?.() ?? "";
     if (identity !== sessionIdentity) {
+      quick.close();
       sessionIdentity = identity;
       reactions.clear();
       pendingMessages.length = 0;
@@ -511,6 +516,7 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
       drafts.delete(`guild:${guildContext}`);
       guildContext = nextGuildContext;
       if (channel === "guild") {
+        quick.close();
         elements.input.value = "";
         setPendingReply(null);
         messageActions.close(false);
@@ -749,7 +755,7 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     // Scrolling and typing both keep the game behind chat at 60fps instead of
     // its idle 30fps, so typing feels as smooth as scrolling.
     const noteInteraction = () => {
-      if (large && enabled) interactionUntil = performance.now() + 2_000;
+      if ((large || quick.active()) && enabled) interactionUntil = performance.now() + 2_000;
     };
     for (const event of ["scroll", "wheel", "touchmove", "pointerdown", "keydown", "input"]) {
       elements.panel.addEventListener(event, noteInteraction, { capture: true, passive: true });
@@ -828,20 +834,24 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
       toggleLarge();
     });
     elements.panel.addEventListener("click", (event) => {
-      if (large) return;
+      if (large || elements.form.contains(event.target as Node)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      setLarge(true);
+      if (enabled && ageOk() && elements.messages.contains(event.target as Node)
+          && (channel !== "private" || privatePeer) && document.documentElement.classList.contains("compact-hud")) {
+        quick.open(channel === "private" ? privatePeer : channel === "guild" ? "Guild" : "World");
+      } else setLarge(true);
     }, { capture: true });
     elements.sizeToggle.addEventListener("click", toggleLarge);
     elements.backButton.addEventListener("click", (event) => {
       event.stopPropagation();
-      if (channel === "private" && privatePeer) channelPicker.select("private", "");
+      if (quick.active()) quick.close();
+      else if (channel === "private" && privatePeer) channelPicker.select("private", "");
       else setLarge(false);
     });
     elements.form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      if (submitting || muteDisplay.isMuted()) return;
+      if (!enabled || !ageOk() || submitting || muteDisplay.isMuted()) return;
       if (Date.now() < chatCooldownUntil) {
         showMessage(`CHAT READY IN ${Math.ceil((chatCooldownUntil - Date.now()) / 1000)}S`, "#ffdb84");
         return;
@@ -862,6 +872,7 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
         showMessage("JOIN A GUILD TO CHAT WITH MEMBERS", "#ff9b91");
         return;
       }
+      const quickSession = quick.session();
       const sentConversation = conversationKey();
       const sentIdentity = sessionIdentity;
       const generation = ++submissionGeneration;
@@ -933,38 +944,12 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
         showMessage(result?.error || "MESSAGE FAILED", "#ff9b91");
         return;
       }
+      if (quickSession && quickSession === quick.session() && !elements.input.value) quick.close();
       refresh();
       if (bugCommand) showMessage("BUG REPORT SENT", "#c9f5c2");
     });
-    let composing = false;
-    elements.input.addEventListener("compositionstart", () => { composing = true; });
-    elements.input.addEventListener("compositionend", () => { composing = false; });
-    elements.input.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" || event.shiftKey || event.isComposing || composing || event.keyCode === 229) return;
-      event.preventDefault();
-      elements.form.requestSubmit();
-    });
     elements.replyCancelButton.addEventListener("click", () => setPendingReply(null, true));
-    elements.input.addEventListener("beforeinput", (event) => {
-      if (event.isComposing || composing) return;
-      if (event.inputType !== "insertLineBreak" && event.inputType !== "insertParagraph") return;
-      event.preventDefault();
-      elements.form.requestSubmit();
-    });
-    let sizingInput = false;
-    const sizeInput = createChatInputSizer(elements.input);
-    elements.input.addEventListener("input", (event) => {
-      if (event instanceof InputEvent && !event.isComposing && !composing && (event.inputType === "insertLineBreak" || event.inputType === "insertParagraph")) {
-        elements.input.value = elements.input.value.replace(/\n$/, "");
-        elements.form.requestSubmit();
-      }
-      if (sizingInput) return;
-      sizingInput = true;
-      requestAnimationFrame(() => {
-        sizingInput = false;
-        sizeInput();
-      });
-    });
+    bindChatInput(elements.input, elements.form);
     updateVisibility();
     updateHeight();
     updateChatCooldown();
@@ -983,9 +968,9 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     init,
     refresh,
     openPrivate,
-    minimize: () => { if (large) setLarge(false); },
+    minimize: () => { if (large) setLarge(false); else quick.close(); },
     open: () => setLarge(true),
     isMaximized: () => large,
-    isInteracting: () => large && enabled && performance.now() < interactionUntil,
+    isInteracting: () => (large || quick.active()) && enabled && performance.now() < interactionUntil,
   };
 }

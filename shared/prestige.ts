@@ -1,5 +1,5 @@
 import { BOSS_REWARD_CLAIM_BITS } from "./rules";
-import { CAMPAIGN_MAPS, type CampaignMapDefinition } from "./campaign-registry";
+import { CAMPAIGN_MAPS, campaignClaimBit, type CampaignMapDefinition } from "./campaign-registry";
 import { PRESTIGE_LEGACY_CAP } from "./prestige-expansion";
 
 /**
@@ -38,7 +38,7 @@ export function prestigeCampaignTarget(nextLevel: number, maps: readonly Campaig
 }
 export function prestigeCampaignComplete(bossRewardClaims: number, nextLevel: number, maps: readonly CampaignMapDefinition[] = CAMPAIGN_MAPS) {
   const target = prestigeCampaignTarget(nextLevel, maps);
-  return Boolean(target && (bossRewardClaims & 2 ** target.claimIndex));
+  return Boolean(target && (bossRewardClaims & campaignClaimBit(target)));
 }
 export function prestigeUnlocked(bossRewardClaims: number, completedEndless = 0, nextLevel = 1, maps: readonly CampaignMapDefinition[] = CAMPAIGN_MAPS, expanded = false) {
   return !prestigeCapped(nextLevel, expanded) && prestigeCampaignComplete(bossRewardClaims, nextLevel, maps)

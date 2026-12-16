@@ -6,9 +6,9 @@ import { fillDefeatBudget, reportKills, seedDefeatClock } from "../../tests/help
 import { STARTER_BOW } from "../../shared/items";
 import {
   addSoulKills, cleanSoulStats, soulAttackSpeedBonus, soulRewardMultiplier, soulTierKillsNeeded,
-  SOUL_ARRIVAL, SOUL_LEVEL_BASE_XP, SOUL_LEVEL_CAP, SOUL_MAP_ID, SOUL_STAT_DETAILS, SOUL_STAT_ORDER, SOUL_TOWN_PORTAL,
+  SOUL_ARRIVAL, SOUL_LEVEL_BASE_XP, soulLevelXpNeeded, SOUL_MAP_ID, SOUL_STAT_DETAILS, SOUL_STAT_ORDER, SOUL_TOWN_PORTAL,
 } from "../../shared/soul-dimension";
-import { mergeSoulDimensionRows, removeSoulDimensionRows } from "./soul-dimension";
+import { soulStatsFor, mergeSoulDimensionRows, removeSoulDimensionRows } from "./soul-dimension";
 import { ERASURE_TARGETS } from "./account-erasure";
 import { TOWN_ARRIVAL, TOWN_SOUL_PORTAL } from "../../shared/town";
 import { HOME_TRAVEL_PORTAL } from "../../shared/home";
@@ -43,11 +43,12 @@ it("counts campaign kills by reward type, for everyone, Soul Dimension open or n
   expect(row.armor).toBe(0n);
 });
 
-it("pays soul stats for the soul enemies a tier has woken, and nothing for the rest", () => {
+it("pays XP for the soul enemies a tier has woken, and nothing for the rest", () => {
   const f = soulReady({ kills: 25 });
   soulKills(f, [{ enemy: "soul:damage", count: 5 }, { enemy: "soul:health", count: 3 }]);
   const soul = f.db.playerSoulStats.identity.find(f.ctx.sender);
-  expect(soul.damage).toBe(5);
+  expect(soul.damage).toBe(0);
+  expect(f.db.playerSoulLevel.identity.find(f.ctx.sender).xp).toBe(5n);
   expect(soul.maxHp).toBe(0);
   expect(soul.kills).toBe(5n);
 });
@@ -64,20 +65,19 @@ it("pays a Reflect build's soul kills, whose enemies are built from its weapon d
     fillDefeatBudget(f, SOUL_MAP_ID, "soul:damage");
     seedDefeatClock(f, "combat", 0);
     reportKills(f, { streamId: "soul-stream-000001", sequence: 1n, mapId: SOUL_MAP_ID, simulatedMillis: 10_000, enemies: [{ enemy: "soul:damage", count: 100 }] });
-    return f.db.playerSoulStats.identity.find(f.ctx.sender)?.damage ?? 0;
+    return Number(f.db.playerSoulStats.identity.find(f.ctx.sender)?.kills ?? 0n);
   };
   expect(run(5)).toBe(100);
   // Without Reflect the same weak weapon is still held to what it could kill.
   expect(run(0)).toBeLessThan(20);
 });
 
-it("adds up across reports: the reward is flat and never grows", () => {
+it("combines reports into one XP total", () => {
   const f = soulReady({ kills: 125 });
-  // Ten health a kill.
   soulKills(f, [{ enemy: "soul:health", count: 10 }]);
-  expect(f.db.playerSoulStats.identity.find(f.ctx.sender).maxHp).toBe(100);
+  expect(f.db.playerSoulLevel.identity.find(f.ctx.sender).xp).toBe(10n);
   soulKills(f, [{ enemy: "soul:health", count: 10 }], 2n);
-  expect(f.db.playerSoulStats.identity.find(f.ctx.sender).maxHp).toBe(200);
+  expect(f.db.playerSoulLevel.identity.find(f.ctx.sender).xp).toBe(20n);
 });
 
 it("pays nothing in a Soul Dimension that is closed to the player", () => {
@@ -142,10 +142,11 @@ it("shows every player's soul stats to profiles, through an anonymous view that 
   soulKills(f, [{ enemy: "soul:damage", count: 5 }]);
   const other = new Identity(2n);
   f.seed("playerSoulStats", { identity: other, damage: 0, maxHp: 12, armor: 3, regen: 0, attackSpeed: 0, critDamage: .2, kills: 13n });
+  f.seed("playerSoulLevel", { identity: other, level: 3, xp: 2n });
   const rows = server.profileSoulStats({ db: f.db } as never) as any[];
   expect(rows).toHaveLength(2);
-  expect(rows.find(row => row.identity.isEqual(f.ctx.sender))).toMatchObject({ damage: 5, kills: 5n });
-  expect(rows.find(row => row.identity.isEqual(other))).toMatchObject({ maxHp: 12, armor: 3, critDamage: .2, kills: 13n });
+  expect(rows.find(row => row.identity.isEqual(f.ctx.sender))).toMatchObject({ damage: 0, kills: 5n });
+  expect(rows.find(row => row.identity.isEqual(other))).toMatchObject({ maxHp: 3, armor: 3, critDamage: .2, kills: 13n });
   // The owner's own view is unchanged: one row, theirs.
   expect(server.mySoulStats(f.ctx)).toEqual([f.db.playerSoulStats.identity.find(f.ctx.sender)]);
 });
@@ -170,7 +171,7 @@ describe("the Soul Level", () => {
     expect(levelOf(f)).toBeFalsy();
   });
 
-  it("doubles every soul reward each level, the rating ones too", () => {
+  it("keeps rating rewards on the starting multiplier", () => {
     const run = (level: number) => {
       const f = soulReady({ kills: soulTierKillsNeeded(6) });
       if (level > 1) seedLevel(f, level);
@@ -183,31 +184,31 @@ describe("the Soul Level", () => {
       const expected = SOUL_STAT_ORDER.reduce((soul, stat) => addSoulKills(soul, stat, 2 * multiplier), cleanSoulStats(null));
       const row = run(level);
       for (const key of ["damage", "maxHp", "armor", "regen", "attackSpeed", "critDamage"] as const) expect(row[key], `${key} at ${level}`).toBeCloseTo(expected[key], 9);
-      expect(row.damage).toBe(2 * multiplier);
+      expect(row.damage).toBe(0);
       expect(soulAttackSpeedBonus(row.attackSpeed)).toBeCloseTo(2 * multiplier * SOUL_STAT_DETAILS.attackSpeed.reward, 9);
       expect(row.kills).toBe(12n);
     }
   });
 
-  it("pays a whole report at the level it started at, and levels up after it", () => {
+  it("applies all four bonuses together once per confirmed level", () => {
     const f = soulReady({ kills: 25 });
     seedLevel(f, 1, SOUL_LEVEL_BASE_XP - 10);
     soulKills(f, [{ enemy: "soul:damage", count: 30 }]);
-    expect(f.db.playerSoulStats.identity.find(f.ctx.sender).damage).toBe(30);
+    expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 1, maxHp: 1, armor: 1, regen: 1 });
     expect(levelOf(f)).toMatchObject({ level: 2, xp: 20n });
     soulKills(f, [{ enemy: "soul:damage", count: 10 }], 2n);
-    expect(f.db.playerSoulStats.identity.find(f.ctx.sender).damage).toBe(30 + 20);
+    expect(soulStatsFor(f.ctx, f.ctx.sender)?.damage).toBe(1);
     expect(levelOf(f)).toMatchObject({ level: 2, xp: 30n });
   });
 
-  it("stops at the cap: rewards stay at its multiplier and the row is no longer written", () => {
+  it("moves a level 50 save forward without treating old flat totals as multipliers", () => {
     const f = soulReady({ kills: 25 });
-    seedLevel(f, SOUL_LEVEL_CAP);
-    const update = vi.spyOn(f.db.playerSoulLevel.identity, "update");
+    seedLevel(f, 50, soulLevelXpNeeded(50) - 2);
+    f.seed("playerSoulStats", { identity: f.ctx.sender, damage: 987, kills: 54n });
     soulKills(f, [{ enemy: "soul:damage", count: 3 }]);
-    expect(f.db.playerSoulStats.identity.find(f.ctx.sender).damage).toBe(3 * 2 ** (SOUL_LEVEL_CAP - 1));
-    expect(levelOf(f)).toMatchObject({ level: SOUL_LEVEL_CAP, xp: 0n });
-    expect(update).not.toHaveBeenCalled();
+    expect(levelOf(f)).toMatchObject({ level: 51, xp: 1n });
+    expect(f.db.playerSoulStats.identity.find(f.ctx.sender).damage).toBe(987);
+    expect(soulStatsFor(f.ctx, f.ctx.sender)?.damage).toBe(2 ** 50 - 1);
   });
 
   it("reads and writes its row at most once a soul report, and never on a campaign report", () => {

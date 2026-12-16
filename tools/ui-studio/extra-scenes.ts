@@ -24,7 +24,7 @@ import {
   type CrossingArtAssets,
 } from "../../src/game/runtime/guild-crossing/guild-crossing-render";
 import {
-  guildCrossingScene as liveCrossingScene, pickCrossingFallCry, resetGuildCrossingScene,
+  CROSSING_VICTORY_COLORS, guildCrossingScene as liveCrossingScene, pickCrossingFallCry, resetGuildCrossingScene,
   spawnCrossingPop, spawnCrossingShards, spawnCrossingShockwave, stepCrossingEffects, triggerCrossingShake,
 } from "../../src/game/runtime/guild-crossing/guild-crossing-scene";
 import { cookingScene } from "../../src/game/runtime/town/cooking-scene";
@@ -182,17 +182,16 @@ function loadStudioCrossingArt(): Promise<CrossingArtAssets> {
     const playerReady = new Promise<void>(resolve => {
       playerAssets = loadPlayerAppearanceAssets(resolve, { lazyEquipment: false });
     });
-    const [duelSpaceBackground, duelPlatformArt, portalArch, portalSwirl, guildHallProps, ...emblemImages] = await Promise.all([
+    const [duelSpaceBackground, duelPlatformArt, portalArch, guildHallProps, ...emblemImages] = await Promise.all([
       loadImg("assets/wildstat/duel-space-background-v1.webp"),
       loadImg("assets/wildstat/duel-floating-platform-v1.webp"),
       loadImg("assets/wildstat/stone-portal-arch.webp"),
-      loadImg("assets/wildstat/portal-swirl-spritesheet.webp"),
       loadImg("assets/wildstat/guild-hall/hall-props.webp"),
       ...GUILD_EMBLEM_SHEET_SOURCES.map(src => loadImg(src)),
     ]);
     await playerReady;
     return {
-      duelSpaceBackground, duelPlatformArt, portalArch, portalSwirl, guildHallProps,
+      duelSpaceBackground, duelPlatformArt, portalArch, guildHallProps,
       guildEmblemSheets: emblemImages,
       playerAppearanceAssets: playerAssets,
     };
@@ -242,7 +241,7 @@ async function guildCrossingScene(mode: "start" | "mid" | "finish" | "cleared") 
       const next = await api.stepCrossing(snap.revealed, "finish").catch(() => null);
       if (next) {
         liveCrossingScene.snapshot = next;
-        spawnCrossingShards(GUILD_CROSSING_FINISH_PORTAL.x, GUILD_CROSSING_FINISH_PORTAL.y, 44, ["#ffd34d", "#fff2a6", "#7ef7eb", "#7df7a3"]);
+        spawnCrossingShards(GUILD_CROSSING_FINISH_PORTAL.x, GUILD_CROSSING_FINISH_PORTAL.y, 44, CROSSING_VICTORY_COLORS);
         spawnCrossingShockwave(GUILD_CROSSING_FINISH_PORTAL.x, GUILD_CROSSING_FINISH_PORTAL.y, "#ffe27a", 160);
         spawnCrossingPop(GUILD_CROSSING_FINISH_PORTAL.x, GUILD_CROSSING_FINISH_PORTAL.y - 54, "VICTORY! +20 PTS", "#ffe27a", 1.25);
         triggerCrossingShake(9, 0.35);

@@ -1,0 +1,67 @@
+.window-back-footer {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  min-height: 60px;
+  padding: 7px max(10px, env(safe-area-inset-right)) var(--window-back-bottom-gap) max(10px, env(safe-area-inset-left));
+}
+
+/* Keep the chat form selector specific enough to override its input row. */
+#chatForm button.window-back-button,
+.window-back-button,
+.profile-duel-button,
+.slot-upgrades-action,
+.farm-sheet .farm-start,
+.equipment-offer .equipment-offer-keep {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 8px 3px;
+  border: var(--ui-seam);
+  border-radius: 9px;
+  box-shadow: var(--button-shadow);
+  color: #fff;
+}
+
+#chatForm button.window-back-button,
+.window-back-button,
+.profile-duel-button,
+.farm-sheet .farm-start,
+.equipment-offer .equipment-offer-keep {
+  font: 900 11px/1 var(--font-rounded);
+}
+
+#chatForm button.window-back-button,
+.window-back-button,
+.profile-duel-button,
+.equipment-offer .equipment-offer-keep {
+  -webkit-text-stroke: var(--text-outline-width) #000;
+  paint-order: stroke fill;
+  text-shadow: var(--text-shadow);
+}
+
+#chatForm button.window-back-button,
+.window-back-button {
+  width: min(150px, 44vw);
+  min-width: 0;
+  margin: 0 auto;
+  background: #a84246;
+}
+
+.profile-duel-button,
+.slot-upgrades-action,
+.farm-sheet .farm-start,
+.equipment-offer .equipment-offer-keep {
+  background: #468c48;
+}
+
+#chatForm button.window-back-button:active:not(:disabled),
+.window-back-button:active:not(:disabled),
+.slot-upgrades-action:active:not(:disabled),
+.farm-sheet .farm-start:active:not(:disabled),
+.equipment-offer .equipment-offer-keep:active:not(:disabled) {
+  padding: 3px 8px 0;
+  box-shadow: var(--button-pressed-shadow);
+}

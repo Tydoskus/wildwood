@@ -49,7 +49,7 @@ import { resolveMapBalance } from '../../../../../shared/map-balance';
 import { runtimeMapBalance } from '../../../../../shared/map-balance-runtime';
 import { GAME_BALANCE } from '../../../../balance/game-balance';
 import { worldBoundsFor } from '../../../../../shared/world-bounds';
-import { CAMPAIGN_MAPS } from '../../../../../shared/campaign-registry';
+import { CAMPAIGN_MAPS, campaignClaimBit, recordCampaignClaim } from '../../../../../shared/campaign-registry';
 import { MAP_IDS as CAMPAIGN_MAP_IDS } from '../../../../../shared/rules';
 import { campaignMapUnlocked, type CampaignAccess } from '../../../../../shared/equipment-access';
 import { isProceduralMap, proceduralMapNumber } from '../../../../../shared/procedural-maps';
@@ -285,10 +285,10 @@ export function createVirtualPlayer(profile: VirtualPlayerProfile, options: {
   let campaignComplete = false;
   function unlockAfterBoss(mapIndex: number) {
     const map = CAMPAIGN_MAPS[mapIndex];
-    access.bossRewardClaims = (access.bossRewardClaims ?? 0) | 2 ** map.claimIndex;
+    access.bossRewardClaims = recordCampaignClaim(access.bossRewardClaims ?? 0, map);
     const next = CAMPAIGN_MAPS[mapIndex + 1];
-    if (next) (access as Record<string, unknown>)[next.unlockField] = true;
-    else campaignComplete = true;
+    if (next?.unlockField) (access as Record<string, unknown>)[next.unlockField] = true;
+    if (!next) campaignComplete = true;
   }
   for (let index = 0; index < profile.highestUnlocked; index++) unlockAfterBoss(index);
   const startIndex = CAMPAIGN_MAP_IDS.indexOf(profile.startMap);
@@ -400,7 +400,7 @@ export function createVirtualPlayer(profile: VirtualPlayerProfile, options: {
     defeated: mapId => {
       // The server's unlock, at once: no reducer round trip. A boss pays gold and Mastery on its first clear in the run.
       const index = CAMPAIGN_MAP_IDS.indexOf(mapId);
-      const first = index >= 0 ? !((access.bossRewardClaims ?? 0) & 2 ** CAMPAIGN_MAPS[index].claimIndex)
+      const first = index >= 0 ? !((access.bossRewardClaims ?? 0) & campaignClaimBit(CAMPAIGN_MAPS[index]))
         : isProceduralMap(mapId) && (proceduralMapNumber(mapId) ?? 0) > endlessCompleted;
       if (first) earn(0, true);
       if (index >= 0) unlockAfterBoss(index);

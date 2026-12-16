@@ -12,7 +12,7 @@ import { soulGainBonusWithResearch } from "../../shared/utility-research";
 import { withBonusShare } from "./guild-hall-bonus";
 import { researchRankFor } from "./research-rank";
 import {
-  addSoulKills, addSoulXp, cleanSoulLevel, cleanSoulStats, isSoulMap, mergeSoulLevels, soulDimensionAccess, soulRewardMultiplier, soulStatsUnlocked, soulTier,
+  addSoulKills, addSoulXp, cleanSoulLevel, cleanSoulStats, isSoulMap, mergeSoulLevels, soulDimensionAccess, soulRewardMultiplier, soulStatsAtLevel, soulStatsUnlocked, soulTier,
   SOUL_STAT_ORDER, SOUL_REWARD_KILL_TYPES, SOUL_XP_PER_KILL, type RewardKillCounts, type SoulStatId, type SoulStats,
 } from "../../shared/soul-dimension";
 
@@ -88,11 +88,12 @@ export function soulReturnOpenFor(ctx: any, identity: any) {
  * The soul stats combat adds to a run: on top of its base stats in a normal run, and nothing during a
  * challenge (Reflect Only or Aggro), which plays from its own start. Nothing for a player with none.
  */
-export function soulStatsFor(ctx: any, identity: any, read?: BonusRows): SoulStats | null {
+export function soulStatsFor(ctx: any, identity: any, read?: BonusRows, levelFor = () => ctx.db.playerSoulLevel.identity.find(identity)): SoulStats | null {
   if (!identity || (read ? Boolean(read.challenge?.active) || read.aggro : challengeActive(ctx, identity))) return null;
   const row = ctx.db.playerSoulStats.identity.find(identity);
-  // Each soul stat switched off reads zero (bonus-toggles.ts).
-  return row ? soulInPlayFor(cleanSoulStats(row), read?.off ?? bonusOffFor(ctx, identity)) : null;
+  if (!row) return null;
+  const level = levelFor()?.level ?? 1;
+  return soulInPlayFor(soulStatsAtLevel(row, level), read?.off ?? bonusOffFor(ctx, identity));
 }
 
 /** The attack speed cap the soul's rating adds under: Reflect Only wins and Quick Draw raise it. Soul is in play only outside a challenge. */
@@ -132,13 +133,9 @@ export function countRewardKills(ctx: any, identity: any, rewards: readonly { ty
   if (row) ctx.db.playerRewardKills.identity.update(next); else ctx.db.playerRewardKills.insert(next);
 }
 
-/**
- * After a kill report is paid: soul kills add soul stats (only for soul
- * enemies this player's tier spawns) and Soul XP, and campaign or Endless
- * kills count towards the tiers. The whole report pays at the Soul Level it
- * started at; a level it reaches pays from the next report.
- */
-export function noteEnemyDefeats(ctx: any, mapId: string, rewards: readonly { type: string; amount: number; count: number }[]) {
+/** Each accepted Soul kill gives XP. Speed and crit use the level at the start of the report. */
+export function noteEnemyDefeats(ctx: any, mapId: string, rewards: readonly { type: string; amount: number; count: number }[],
+  levelFor = () => ctx.db.playerSoulLevel.identity.find(ctx.sender)) {
   if (!isSoulMap(mapId)) {
     if (isTierMap(mapId)) countRewardKills(ctx, ctx.sender, rewards);
     return;
@@ -146,14 +143,14 @@ export function noteEnemyDefeats(ctx: any, mapId: string, rewards: readonly { ty
   if (!soulDimensionOpenFor(ctx, ctx.sender)) return;
   const unlocked = soulStatsUnlocked(soulTier(rewardKillsFor(ctx, ctx.sender)));
   const row = ctx.db.playerSoulStats.identity.find(ctx.sender);
-  const levelRow = ctx.db.playerSoulLevel.identity.find(ctx.sender);
+  const levelRow = levelFor();
   const level = cleanSoulLevel(levelRow), multiplier = soulRewardMultiplier(level.level);
   let soul = cleanSoulStats(row);
   let kills = row?.kills ?? 0n;
   for (const reward of rewards) {
     const stat = reward.type.startsWith("soul:") ? reward.type.slice(5) as SoulStatId : null;
     if (!stat || !SOUL_STAT_ORDER.includes(stat) || !unlocked.includes(stat) || !(reward.count > 0)) continue;
-    soul = addSoulKills(soul, stat, reward.count, multiplier);
+    if (stat === "attackSpeed" || stat === "critDamage") soul = addSoulKills(soul, stat, reward.count, multiplier);
     kills += BigInt(Math.floor(reward.count));
   }
   const counted = kills - (row?.kills ?? 0n);
@@ -163,7 +160,6 @@ export function noteEnemyDefeats(ctx: any, mapId: string, rewards: readonly { ty
   const soulXpBonus = soulGainBonusWithResearch(researchRankFor(ctx, ctx.sender, "soulGain"));
   const soulXp = withBonusShare(Number(counted) * SOUL_XP_PER_KILL, soulXpBonus, () => ctx.random());
   const after = addSoulXp(level, soulXp);
-  if (levelRow && after.level === level.level && after.xp === level.xp) return;
   const nextLevel = { identity: ctx.sender, level: after.level, xp: BigInt(after.xp) };
   if (levelRow) ctx.db.playerSoulLevel.identity.update(nextLevel); else ctx.db.playerSoulLevel.insert(nextLevel);
 }
@@ -209,7 +205,9 @@ type SoulDeps = {
 export function registerSoulDimension(spacetimedb: typeof spacetimedbType, deps: SoulDeps) {
   const mySoulStats = spacetimedb.view({ name: "my_soul_stats", public: true }, t.array(playerSoulStats.rowType), (ctx: any) => {
     const row = ctx.db.playerSoulStats.identity.find(ctx.sender);
-    return row ? [row] : [];
+    if (!row) return [];
+    const level = ctx.db.playerSoulLevel.identity.find(ctx.sender)?.level ?? 1;
+    return [{ ...row, ...soulStatsAtLevel(row, level) }];
   });
   const mySoulLevel = spacetimedb.view({ name: "my_soul_level", public: true }, t.array(playerSoulLevel.rowType), (ctx: any) => {
     const row = ctx.db.playerSoulLevel.identity.find(ctx.sender);
@@ -225,7 +223,14 @@ export function registerSoulDimension(spacetimedb: typeof spacetimedbType, deps:
    * gives the stats as they are; the profile drops them while that player's challenge is active, as combat does.
    */
   const profileSoulStats = spacetimedb.anonymousView({ name: "profile_soul_stats", public: true }, t.array(playerSoulStats.rowType),
-    (ctx: any) => [...ctx.db.playerSoulStats.iter()]);
+    (ctx: any) => {
+      // Join once for all viewers. Historical point counters stay private.
+      const levels = new Map<string, number>();
+      for (const row of ctx.db.playerSoulLevel.iter()) levels.set(identityHex(row.identity), row.level);
+      return [...ctx.db.playerSoulStats.iter()].map(row => ({
+        ...row, ...soulStatsAtLevel(row, levels.get(identityHex(row.identity)) ?? 1),
+      }));
+    });
   /** The developer's switch: open the Soul Dimension to everyone who has prestiged, or close it again. */
   const setSoulDimensionOpen = spacetimedb.reducer({ open: t.bool() }, (ctx, { open }) => {
     deps.requireDeveloper(ctx, "set_soul_dimension_open");

@@ -19,6 +19,7 @@ function fixture() {
   f.seed("playerPrestige", { identity: f.ctx.sender, level: 3, perkPoints: 0, peakPower: 0, prestigedAt: f.ctx.timestamp });
   writePrestigePerkRanks(f.ctx, f.ctx.sender, { keenEdge: 2, doubleStrike: 1, splitShot: 0, riposte: 1, bossSlayer: 0, secondWind: 0, longShot: 4, fleetFoot: 3, quickDraw: 5, weaponCards: 0, helmetCards: 0, armorCards: 0, keepProgress: 0, questReduction: 0, fortune: 0, tireless: 0, scholar: 0 });
   f.seed("playerPrestigeChallenge", { identity: f.ctx.sender, active: false, completed: 2 });
+  f.seed("playerSoulLevel", { identity: f.ctx.sender, level: 3, xp: 12n });
   f.seed("playerSoulStats", { identity: f.ctx.sender, damage: 50, maxHp: 80, armor: 10, regen: 1, attackSpeed: 0, critDamage: 0 });
   const research = f.db.playerResearch.identity.find(f.ctx.sender);
   if (research) f.db.playerResearch.identity.update({ ...research, warcraft: 10, utilityAttackRange: 3 });
@@ -32,7 +33,7 @@ it("plays without everything switched off, and brings it all back when switched 
   const ranks = prestigePerkRanks(f.ctx, f.ctx.sender), multiplier = statRewardMultiplier(f.ctx, f.ctx.sender);
   const range = savedAttackRange(f.ctx, f.ctx.sender);
   expect(ranks.longShot).toBe(4);
-  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 50 });
+  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 3 });
   expect(reflectRewardsInPlay(f.ctx, f.ctx.sender)).toMatchObject({ completed: 2 });
 
   f.run(server.setBonusToggleState, EVERYTHING_OFF);
@@ -52,7 +53,7 @@ it("plays without everything switched off, and brings it all back when switched 
   expect(prestigePerkRanks(f.ctx, f.ctx.sender)).toEqual(ranks);
   expect(statRewardMultiplier(f.ctx, f.ctx.sender)).toBeCloseTo(multiplier);
   expect(progressOf(f, f.ctx.sender).attackRange).toBe(range);
-  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 50 });
+  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 3 });
 });
 
 it("keeps the run's attack speed rating when the cap moves under it, and gives the attack speed back", () => {
@@ -81,7 +82,7 @@ it("switches single bonuses: only Keen Edge, only Warcraft, only soul Damage", (
   expect(f.db.playerBonusToggle.identity.find(f.ctx.sender)).toMatchObject({ off: "prestige.keenEdge,research.warcraft,soul.damage" });
   expect(prestigePerkRanks(f.ctx, f.ctx.sender)).toEqual({ ...ranks, keenEdge: 0 });
   expect(researchInPlay(f.ctx, f.ctx.sender)).toMatchObject({ warcraft: 0, utilityAttackRange: 3 });
-  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 0, maxHp: 80 });
+  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 0, maxHp: 3 });
   // Stat gain and Reflect Only's cap stay on.
   expect(reflectRewardsInPlay(f.ctx, f.ctx.sender)).toMatchObject({ completed: 2 });
 });

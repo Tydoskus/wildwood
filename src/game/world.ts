@@ -26,7 +26,16 @@ import { savedMapDesign } from "./map-design";
 import { MAP_EDITOR_GAMEPLAY_OVERRIDES } from "../../shared/map-editor-overrides";
 import { evenCampSpacing, isNearRegionSpawns, regionSpawnPoints } from "./region-scatter";
 import { gatewayClearings, gatewayLandings, PORTAL_EXIT_SPREAD } from "../../shared/map-gateways";
-import { PLAYER_SPAWN } from "../../shared/rules";
+import {
+  PLAYER_SPAWN,
+  TUTORIAL_FOREST_MAP_ID, BEGINNER_DESERT_MAP_ID, INTERMEDIATE_SNOWLANDS_MAP_ID, ADVANCED_LAVA_WASTES_MAP_ID,
+  INFERNAL_DEPTHS_MAP_ID, WATER_REACH_MAP_ID, SAMURAI_GARDEN_MAP_ID, CLOUDSPIRE_MAP_ID,
+  MOONFEN_MAP_ID, CRYSTAL_HOLLOWS_MAP_ID, CLOCKWORK_RUINS_MAP_ID, DUSKFALL_ORCHARD_MAP_ID,
+  NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID, EMBER_FOUNDRY_MAP_ID,
+  CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID,
+  PYRAMID_VALLEY_MAP_ID, COPPER_CANYON_MAP_ID, MIRROR_GLACIER_MAP_ID, LANTERN_GROVE_MAP_ID,
+  ECLIPSE_VAULT_MAP_ID,
+} from "../../shared/rules";
 
 export type WorldPath = { x: number; y: number; w: number; h: number };
 type WorldDecorPlacement = { x: number; y: number; color?: string };
@@ -88,31 +97,16 @@ export type SpawnSite = {
 };
 
 type Point = { x: number; y: number };
-export const TUTORIAL_FOREST_MAP_ID = "tutorial_forest";
-export const BEGINNER_DESERT_MAP_ID = "beginner_desert";
-export const INTERMEDIATE_SNOWLANDS_MAP_ID = "intermediate_snowlands";
-export const ADVANCED_LAVA_WASTES_MAP_ID = "advanced_lava_wastes";
-export const INFERNAL_DEPTHS_MAP_ID = "infernal_depths";
-export const WATER_REACH_MAP_ID = "water_reach";
-export const SAMURAI_GARDEN_MAP_ID = "samurai_garden";
-export const CLOUDSPIRE_MAP_ID = "cloudspire";
-export const MOONFEN_MAP_ID = "moonfen";
-export const CRYSTAL_HOLLOWS_MAP_ID = "crystal_hollows";
-export const CLOCKWORK_RUINS_MAP_ID = "clockwork_ruins";
-export const DUSKFALL_ORCHARD_MAP_ID = "duskfall_orchard";
-export const NEON_BASTION_MAP_ID = "neon_bastion";
-export const VERDANT_CATACOMBS_MAP_ID = "verdant_catacombs";
-export const ION_CITADEL_MAP_ID = "ion_citadel";
-export const EMBER_FOUNDRY_MAP_ID = "ember_foundry";
-export const CRIMSON_KEEP_MAP_ID = "crimson_keep";
-export const SUNKEN_REEF_MAP_ID = "sunken_reef";
-export const STORM_PEAK_MAP_ID = "storm_peak";
-export const STARFALL_SANCTUM_MAP_ID = "starfall_sanctum";
-export const PYRAMID_VALLEY_MAP_ID = "pyramid_valley";
-export const COPPER_CANYON_MAP_ID = "copper_canyon";
-export const MIRROR_GLACIER_MAP_ID = "mirror_glacier";
-export const LANTERN_GROVE_MAP_ID = "lantern_grove";
-export const ECLIPSE_VAULT_MAP_ID = "eclipse_vault";
+export {
+  TUTORIAL_FOREST_MAP_ID, BEGINNER_DESERT_MAP_ID, INTERMEDIATE_SNOWLANDS_MAP_ID, ADVANCED_LAVA_WASTES_MAP_ID,
+  INFERNAL_DEPTHS_MAP_ID, WATER_REACH_MAP_ID, SAMURAI_GARDEN_MAP_ID, CLOUDSPIRE_MAP_ID,
+  MOONFEN_MAP_ID, CRYSTAL_HOLLOWS_MAP_ID, CLOCKWORK_RUINS_MAP_ID, DUSKFALL_ORCHARD_MAP_ID,
+  NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID, EMBER_FOUNDRY_MAP_ID,
+  CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID,
+  PYRAMID_VALLEY_MAP_ID, COPPER_CANYON_MAP_ID, MIRROR_GLACIER_MAP_ID, LANTERN_GROVE_MAP_ID,
+  ECLIPSE_VAULT_MAP_ID,
+};
+export type CampaignMapId = typeof TUTORIAL_FOREST_MAP_ID | AuthoredMapId;
 /** The Slot Upgrades station, in the Town's smithy (Home, which held it before the Town, is retired). */
 export const SLOT_UPGRADES_POSITION = TOWN_BENCH_POSITION;
 export type MapId =
@@ -123,18 +117,7 @@ export type MapId =
   | GuildCrossingMapId
   | TownMapId
   | typeof HOME_EXTERIOR_MAP_ID
-  | typeof TUTORIAL_FOREST_MAP_ID
-  | typeof BEGINNER_DESERT_MAP_ID
-  | typeof INTERMEDIATE_SNOWLANDS_MAP_ID
-  | typeof ADVANCED_LAVA_WASTES_MAP_ID
-  | typeof INFERNAL_DEPTHS_MAP_ID
-  | typeof WATER_REACH_MAP_ID
-  | typeof SAMURAI_GARDEN_MAP_ID
-  | typeof CLOUDSPIRE_MAP_ID
-  | typeof MOONFEN_MAP_ID
-  | typeof CRYSTAL_HOLLOWS_MAP_ID | typeof CLOCKWORK_RUINS_MAP_ID | typeof DUSKFALL_ORCHARD_MAP_ID | typeof NEON_BASTION_MAP_ID | typeof VERDANT_CATACOMBS_MAP_ID | typeof ION_CITADEL_MAP_ID
-  | typeof EMBER_FOUNDRY_MAP_ID | typeof CRIMSON_KEEP_MAP_ID | typeof SUNKEN_REEF_MAP_ID | typeof STORM_PEAK_MAP_ID | typeof STARFALL_SANCTUM_MAP_ID
-  | typeof PYRAMID_VALLEY_MAP_ID | typeof COPPER_CANYON_MAP_ID | typeof MIRROR_GLACIER_MAP_ID | typeof LANTERN_GROVE_MAP_ID | typeof ECLIPSE_VAULT_MAP_ID;
+  | CampaignMapId;
 
 import {
   DESERT_CAMPS, SNOW_CAMPS, LAVA_CAMPS, INFERNAL_CAMPS, WATER_CAMPS, SAMURAI_CAMPS, CLOUDSPIRE_CAMPS, MOONFEN_CAMPS,

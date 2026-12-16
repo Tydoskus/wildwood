@@ -1,4 +1,4 @@
-import { CAMPAIGN_MAPS } from "./campaign-registry";
+import { CAMPAIGN_MAPS, campaignClaimBit } from "./campaign-registry";
 // Browser- and server-safe values. Keep this module free of DOM, Node, and
 // SpacetimeDB imports so both runtime targets use one gameplay contract.
 import { utilityMovementSpeedBonus } from "./research";
@@ -117,7 +117,7 @@ export const BALANCE_LATE_BOSS_TARGET_MAX_SECONDS = BOSS_TARGET_SECONDS;
 
 // The claim mask is append-only save metadata in a published player_progress
 // column: it marks which bosses were cleared and does not change the reward.
-export const BOSS_REWARD_CLAIM_BITS: Record<string, number> = Object.fromEntries(CAMPAIGN_MAPS.map(map => [map.bossKind, 2 ** map.claimIndex]));
+export const BOSS_REWARD_CLAIM_BITS: Record<string, number> = Object.fromEntries(CAMPAIGN_MAPS.map(map => [map.bossKind, campaignClaimBit(map)]));
 
 // Campaign boss values, reward boosts already included.
 // Keyed `${bossArt}_MAX_HP` and `${bossArt}_REWARD_<STAT>` (bossArt from the

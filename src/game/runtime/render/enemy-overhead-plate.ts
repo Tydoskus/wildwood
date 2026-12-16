@@ -1,6 +1,6 @@
 import { SOUL_STAT_DETAILS, type SoulStatId } from "../../../../shared/soul-dimension";
 import { formatCompactNumber } from "../../../../shared/compact-number";
-import { soulRewardText, soulStatOfCampName } from "../../soul-world";
+import { SOUL_XP_REWARD_TEXT, soulRewardText, soulStatOfCampName } from "../../soul-world";
 import { REWARD_DATA, rewardAmountLabel, rewardStatLabel, type EnemyDefinition } from "../../enemies";
 import { clamp } from "../../math";
 import type { TextSegment } from "../../canvas";
@@ -107,17 +107,17 @@ export function createEnemyOverheadPlates(options: {
     return rewardBaselineDrop = Number.isFinite(drop) && drop >= 0 ? drop : 0;
   }
 
-  /** A Soul Dimension enemy is named for the soul stat it pays, and shows that flat reward in its colour. */
+  /** All Soul enemies pay XP. Speed and crit can also grant a rating. */
   function soulEnemyLabels(stat: SoulStatId): Labels {
-    const context = options.rewardContext?.();
+    const detail = SOUL_STAT_DETAILS[stat];
+    const context = detail.reward ? options.rewardContext?.() : undefined;
     const capped = soulRewardCapped(stat, context);
     const multiplier = Math.max(1, context?.soulRewardMultiplier ?? 1);
-    const detail = SOUL_STAT_DETAILS[stat];
     return {
       name: `Soul ${detail.label}`,
       reward: cachedLabel(`soul:${stat}:${capped ? "capped" : ""}:${multiplier}`, () => {
-        const amount = capped ? "Capped" : stat === "critDamage" ? `+${+(detail.reward * multiplier * 100).toFixed(1)}%` : soulRewardText(stat, multiplier);
-        return [{ text: `${amount} `, color: "#ffffff" }, { text: detail.label, color: detail.color }];
+        if (!detail.reward || capped) return [{ text: SOUL_XP_REWARD_TEXT, color: "#ffffff" }];
+        return [{ text: soulRewardText(stat, multiplier) + " ", color: "#ffffff" }, { text: detail.label, color: detail.color }];
       }),
     };
   }
@@ -134,7 +134,8 @@ export function createEnemyOverheadPlates(options: {
   }
 
   function enemyLabels(type: string, reward: EnemyDefinition["reward"]): Labels {
-    const amountText = liveRewardText(reward, options.rewardContext?.()) ?? rewardAmountLabel(reward);
+    const context = reward.type === "speed" || reward.type === "crit" ? options.rewardContext?.() : undefined;
+    const amountText = liveRewardText(reward, context) ?? rewardAmountLabel(reward);
     return {
       name: type,
       reward: cachedLabel(`reward:${reward.type}:${amountText}`, () => [

@@ -1,4 +1,12 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.923": [
+    "Each Soul level you gain doubles your damage, HP, armor and regen. Level 1 starts at ×1, Level 2 gives ×2 and Level 3 gives ×4. This replaces the old flat bonuses and removes the level 50 cap.",
+    "Every Soul enemy gives XP. Your level and XP stay after prestige. Tap Soul Level under the minimap to see your next multiplier, kills left and estimated time.",
+    "Compact HUD is now the default on every device. If you already chose Classic, your choice stays. Switch layouts in Settings under Display & HUD.",
+    "In Compact HUD, tap either chat line to send a quick message or tap the chat icon to open full chat. Power now sits below your portrait frame.",
+    "The Town portal in Souls and portals in cutscenes now share the same swirl. The vignette stays centered during camera pans.",
+    "Reduced the work needed to draw Glass Crossing, especially when a tile shatters.",
+  ],
   "0.922.29": [
     "Offline fights now find the highest Endless stage your build can farm, even after a campaign expansion. If the fight changes after you choose Later, you can review it before collecting.",
     "Compact HUD is on by default on phones. Open Menu for Inventory, Shop and Town. Gold and Gems are at the top of Inventory. Switch back in Settings under Display & HUD.",
@@ -4321,6 +4329,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.923": "2026-12-15",
   "0.922.29": "2026-12-15",
   "0.922.28": "2026-12-12",
   "0.922.27": "2026-12-12",

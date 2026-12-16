@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAMPAIGN_MAPS, campaignEndpoint } from './campaign-registry';
+import { CAMPAIGN_MAPS, campaignEndpoint, campaignClaimsThrough, recordCampaignClaim } from './campaign-registry';
 import { prestigeUnlocked, prestigeEndlessRequirement, prestigeRequirementHint } from './prestige';
 import { campaignMapUnlocked } from './equipment-access';
 import art from '../src/game/boss-art.json';
@@ -14,6 +14,26 @@ describe('campaign growth', () => {
     for (const map of CAMPAIGN_MAPS) expect(art).toHaveProperty(map.bossArt);
     expect(Math.max(...CAMPAIGN_MAPS.map(map => map.claimIndex))).toBeLessThan(32);
   });
+  it('preserves old claims, access and prestige when appending another boss', () => {
+    const last = CAMPAIGN_MAPS.at(-1)!;
+    const before = campaignClaimsThrough(CAMPAIGN_MAPS.length);
+    const next = { ...last, id: 'next', bossKind: 'nextBoss', unlockField: '', claimIndex: 31 };
+    const maps = [...CAMPAIGN_MAPS, next];
+    expect(campaignEndpoint(maps).mapNumber).toBe(CAMPAIGN_MAPS.length + 1);
+    expect(campaignMapUnlocked(maps.length - 1, { bossRewardClaims: before }, maps)).toBe(true);
+    expect(prestigeUnlocked(before, 0, 1, maps)).toBe(true);
+    const after = recordCampaignClaim(before, next);
+    expect(after).toBeGreaterThan(0x7fffffff);
+    expect(after >>> 0).toBe(after);
+    expect(recordCampaignClaim(after, next)).toBe(after);
+    expect(campaignClaimsThrough(maps.length, maps)).toBe(after);
+    expect(campaignClaimsThrough(2, [next, maps[0]])).toBe(0x80000001);
+  });
+
+  it.each([-1, .5, 32])('rejects an invalid save bit %s instead of losing a clear', claimIndex => {
+    expect(() => recordCampaignClaim(1, { ...base[0], claimIndex })).toThrow(/u32/);
+  });
+
   it('moves the Endless entry and baseline when campaign maps are added', () => {
     expect(campaignEndpoint(expanded)).toMatchObject({ mapId: 'new_17', bossKind: 'new17', mapNumber: 17, endlessTier: 16 });
   });

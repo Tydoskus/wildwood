@@ -1,0 +1,44 @@
+
+/* The Enemy Index in the map window: phone-readable, one row per kind of enemy. */
+.enemy-index-table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.3; }
+.enemy-index-table th, .enemy-index-table td { padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,.08); text-align: right; white-space: nowrap; }
+.enemy-index-table thead th { color: #8c94a1; font-size: 13px; }
+.enemy-index-table th:first-child { text-align: left; white-space: normal; }
+.enemy-index-table tbody th { color: #fff7e6; font-weight: 900; }
+.enemy-index-table tbody th.is-elite { color: #ffe08a; }
+.enemy-index-table tbody td { font-weight: 900; }
+.enemy-index-table tbody td:nth-child(2) { color: #55d568; }
+.enemy-index-table tbody td:nth-child(3) { color: #ff5a5a; }
+.enemy-index-note { margin: 0; color: #8c94a1; font-size: 13px; line-height: 1.4; text-align: center; }
+.enemy-index-table tr.is-boss th { color: #ffb347; }
+.enemy-index-boss-tag { display: block; color: #ffb347; font-size: 13px; font-weight: 700; }
+.enemy-index-reward { display: block; }
+.enemy-index-table tr.enemy-index-attacks td { padding: 0 4px 8px; text-align: left; white-space: normal; }
+.enemy-index-attack { display: inline-flex; gap: 6px; margin: 2px 14px 2px 0; color: #c2c7ce; font-size: 14px; }
+.enemy-index-attack strong { color: #ff5a5a; }
+
+/* Aggro: the stat groups the player picks to chase them. */
+.aggro-picks { display: grid; gap: 8px; }
+.aggro-picks-label { margin: 0; color: #e8eaed; font-size: 14px; font-weight: 700; }
+.aggro-picks-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.aggro-pick { min-height: 40px; margin: 0; padding: 0 14px; border: 2px solid var(--pick-color); border-radius: 8px; background: rgba(255,255,255,.05); box-shadow: none; color: var(--pick-color); font: 900 14px/1 var(--font-rounded); text-shadow: none; }
+.aggro-pick[aria-pressed="true"] { background: var(--pick-color); color: #10140f; }
+.aggro-pick:disabled { cursor: default; }
+.aggro-pick:disabled:not([aria-pressed="true"]) { opacity: .45; }
+.aggro-picks-label.is-needed { color: #ffb347; }
+.aggro-pick-overlay { position: fixed; inset: 0; z-index: 14; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-left)); background: rgba(0,0,0,.72); }
+.aggro-pick-window { display: grid; gap: 12px; width: min(420px, 100%); padding: 14px; background: var(--window-surface-neutral, #161b18); border: 2px solid #3a4636; border-radius: 10px; color: #fff; }
+.aggro-pick-note { margin: 0; color: #c2c7ce; font-size: 13px; }
+.aggro-pick-done { min-height: 44px; margin: 0; font-size: 16px; }
+.aggro-pick-done:disabled { filter: grayscale(.8); opacity: .5; }
+.enemy-index-table td.enemy-index-loading { padding: 14px 4px; color: #8c94a1; text-align: center; font-weight: 700; }
+
+/* The pickaxe's Tool slot: small, in the character stage's free bottom-left corner. */
+.inventory-loadout .equipment-slot.slot-tool { z-index: 2; grid-column: 2; grid-row: 2; align-self: end; justify-self: start; width: 44px; height: 44px; min-height: 0; margin: 0 0 4px 4px; padding: 2px; grid-template-rows: minmax(0, 1fr); }
+.inventory-panel .slot-tool .slot-tool-art { grid-area: 1 / 1; width: 100%; height: 100%; margin: 0; background: center / contain no-repeat; transform: rotate(-35deg); }
+.inventory-panel .slot-tool .slot-tool-art.slot-tool-crossed { transform: rotate(35deg) scaleX(-1); }
+
+/* Server announcements in chat (chat-announcement-line.ts): a player's line with a label and an outlined bubble. */
+.chat-announcement-label { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid rgba(255,255,255,.3); border-radius: 999px; color: #fff; font-size: 13px; font-weight: 900; line-height: 1.3; vertical-align: middle; -webkit-text-stroke: 0; }
+#chatPanel.is-large .chat-announcement .chat-text { box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
+#chatPanel:not(.is-large) .chat-announcement-label { display: none; }

@@ -1,4 +1,4 @@
-import { soulBonus } from "../../shared/soul-dimension";
+import { statWithSoul } from "../../shared/soul-dimension";
 import type { Identity } from "spacetimedb";
 import { SenderError } from "spacetimedb/server";
 import { activeCardsInPlay, normalizeActiveCards, withinOwned } from "../../shared/active-cards";
@@ -191,12 +191,12 @@ export function computeGuildWarSnapshot(ctx: Ctx, identity: Identity, buildSlot 
   });
 
   const baseMaxHp = equipmentMaxHealth(
-    progress.maxHp + soulBonus("maxHp", progress.maxHp, soul?.maxHp ?? 0), head, chest, 1 + (research?.vitality ?? 0) * .02,
+    statWithSoul(progress.maxHp, soul?.maxHp ?? 0), head, chest, 1 + (research?.vitality ?? 0) * .02,
     levelOf(head), levelOf(chest),
   ) * factors.maxHp;
 
   const baseDamage = equipmentDamage(
-    progress.damage + soulBonus("damage", progress.damage, soul?.damage ?? 0), weapon, head, chest, 1 + (research?.warcraft ?? 0) * .02,
+    statWithSoul(progress.damage, soul?.damage ?? 0), weapon, head, chest, 1 + (research?.warcraft ?? 0) * .02,
     weaponLevel, levelOf(head), levelOf(chest),
   ) * factors.damage;
   // Double Strike folds into expected damage; Steady & Ranged Slayer evaluate live per target/tick in v5.
@@ -204,9 +204,9 @@ export function computeGuildWarSnapshot(ctx: Ctx, identity: Identity, buildSlot 
   const expectedHit = baseDamage * (1 + critChance * (critMultiplier - 1)) * prestigeSwingMultiplier(ranks) * doubleStrike * weaponHitFactor(weapon);
 
   const bootArmor = hasBootStat(feet) ? bootArmorFactor(feet, levelOf(feet)) : 1;
-  const armor = (progress.armor + soulBonus("armor", progress.armor, soul?.armor ?? 0)) * bootArmor * (1 + (research?.precision ?? 0) * .02) * factors.armor;
+  const armor = (statWithSoul(progress.armor, soul?.armor ?? 0)) * bootArmor * (1 + (research?.precision ?? 0) * .02) * factors.armor;
   const regen = equipmentRegeneration(
-    progress.regen + soulBonus("regen", progress.regen, soul?.regen ?? 0), head, chest, 1 + (research?.regeneration ?? 0) * .02,
+    statWithSoul(progress.regen, soul?.regen ?? 0), head, chest, 1 + (research?.regeneration ?? 0) * .02,
     levelOf(head), levelOf(chest),
   ) * factors.regen;
 

@@ -6,7 +6,7 @@ import {
 
 /**
  * Stands in for the game's 2D context while the world is drawn, and turns what it draws into textured quads for
- * the WebGL world layer, in the order they were drawn. Images become quads of their own texture. Shapes, live text
+ * the GPU world layer, in the order they were drawn. Simple shapes use shader coverage. Complex effects, live text
  * and clipped groups are drawn once by a real 2D context into cached canvases (vector-raster-cache.ts) and become
  * quads of those. What it cannot reproduce (reading pixels back, clearing, other blend modes) throws
  * SpriteRecorderUnsupported, and the frame is drawn on the 2D canvas instead.
@@ -21,7 +21,10 @@ export type SpriteBlend = "normal" | "add";
  * pixel in the same units. `linear` batches sample their colour ramp at u. `scissor` is a clip rectangle in device
  * pixels (left, top, right, bottom), or null. `stencil` is the step of a path it draws (STENCIL), or 0.
  */
+/** Half extents and local coordinates are in device pixels, even at fractional zoom. */
+type SolidShape = { kind: "ellipse" | "rect"; rx: number; ry: number };
 export type SpriteBatch = {
+  shape?: SolidShape;
   source: SpriteSource | null; smooth: boolean; blend: SpriteBlend; radial: number | null; ring: readonly [number, number] | null;
   linear: boolean; scissor: readonly number[] | null; stencil: number; first: number; count: number;
   fx?: GpuFxState | null;
@@ -266,16 +269,18 @@ export function createSpriteRecorder(measure: () => CanvasRenderingContext2D | n
   function pushCorners(source: SpriteSource | null, smooth: boolean, blend: SpriteBlend,
     x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, x3: number, y3: number,
     u0: number, v0: number, u1: number, v1: number, r: number, g: number, b: number, alpha: number,
-    radial: number | null = null, uv?: readonly number[], ring: readonly [number, number] | null = null, fades?: readonly number[]) {
+    radial: number | null = null, uv?: readonly number[], ring: readonly [number, number] | null = null, fades?: readonly number[], shape?: SolidShape) {
     if (quads >= MAX_RECORDED_QUADS) unsupported("more sprites than one frame holds");
     const scissor = state.scissor, stencil = pathStep, linear = pathLinear, fx = activeGpuFx();
     let batch = batchCount > 0 ? batches[batchCount - 1] : undefined;
     if (!batch || batch.source !== source || batch.blend !== blend || batch.radial !== radial || (source !== null && batch.smooth !== smooth)
       || batch.scissor !== scissor || batch.ring?.[0] !== ring?.[0] || batch.ring?.[1] !== ring?.[1] || batch.stencil !== stencil
+      || batch.shape?.kind !== shape?.kind || batch.shape?.rx !== shape?.rx || batch.shape?.ry !== shape?.ry
       || batch.linear !== linear || batch.fx !== fx || batch.count >= MAX_BATCH_QUADS) {
       batch = batches[batchCount] ?? (batches[batchCount] = { source, smooth, blend, radial, ring, linear, scissor, stencil, first: quads, count: 0, fx });
       batch.source = source; batch.smooth = smooth; batch.blend = blend; batch.radial = radial; batch.ring = ring; batch.linear = linear;
       batch.scissor = scissor; batch.stencil = stencil; batch.first = quads; batch.count = 0; batch.fx = fx;
+      batch.shape = shape;
       batchCount += 1;
     }
     if ((quads + 1) * QUAD_FLOATS > vertices.length) {
@@ -299,6 +304,38 @@ export function createSpriteRecorder(measure: () => CanvasRenderingContext2D | n
     }
     quads += 1;
     batch.count += 1;
+  }
+
+  // One quad, with room for a half pixel of coverage past the edge. The axes
+  // must be orthogonal so a device pixel has the same length in local space.
+  function solidShape(kind: SolidShape["kind"], x: number, y: number, rx: number, ry: number,
+    cos: number, sin: number, color: readonly number[]) {
+    const alpha = color[3] * state.globalAlpha;
+    if (!(alpha > 0)) return;
+    const w = rx + .5, h = ry + .5;
+    const ux = cos * w, uy = sin * w, vx = -sin * h, vy = cos * h;
+    const dx = Math.abs(ux) + Math.abs(vx), dy = Math.abs(uy) + Math.abs(vy);
+    if (canvas && (x + dx <= 0 || y + dy <= 0 || x - dx >= canvas.width || y - dy >= canvas.height)) return;
+    pushCorners(null, false, blendNow(), x - ux - vx, y - uy - vy, x + ux - vx, y + uy - vy,
+      x - ux + vx, y - uy + vy, x + ux + vx, y + uy + vy,
+      -w, -h, w, h, color[0], color[1], color[2], alpha, null, undefined, null, undefined, { kind, rx, ry });
+  }
+
+  // Keep open arcs, skewed paths, tiny shapes, effects and strokes on the general path.
+  function fillEllipse() {
+    if (path.length !== 1 || path[0].name !== "ellipse" || group || hasEffects() || activeGpuFx()?.mode ||
+      activeGpuFx()?.windAmp || typeof state.fillStyle !== "string") return false;
+    const { args: [x, y, rx, ry, angle, start, end, ccw], m: [a, b, c, d, e, f] } = path[0];
+    if ((ccw ? start - end : end - start) < Math.PI * 2 || rx <= 0 || ry <= 0) return false;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const ux = a * cos + c * sin, uy = b * cos + d * sin;
+    const vx = c * cos - a * sin, vy = d * cos - b * sin;
+    const sx = Math.hypot(ux, uy), sy = Math.hypot(vx, vy);
+    if (!(rx * sx >= 1 && ry * sy >= 1) || Math.abs(ux * vx + uy * vy) > 1e-6 * sx * sy) return false;
+    const color = parseSolidColor(state.fillStyle);
+    if (!color) return false;
+    solidShape("ellipse", a * x + c * y + e, b * x + d * y + f, rx * sx, ry * sy, ux / sx, uy / sx, color);
+    return true;
   }
 
   /** A quad for a rectangle in the current user space. */
@@ -608,13 +645,18 @@ export function createSpriteRecorder(measure: () => CanvasRenderingContext2D | n
     const style = state.fillStyle;
     const color = typeof style === "string" ? parseSolidColor(style) : null;
     const { a, b, c, d, e, f } = state;
-    // A solid rectangle on whole device pixels (or a procedural WebGPU portal vortex, which needs 0..1 UVs
+    // A solid rectangle on whole device pixels (or a procedural portal vortex, which needs 0..1 UVs
     // at any fractional zoom) is one quad; anything else is drawn as the 2D context would, with its edges.
     const isPortalVortex = activeGpuFx()?.mode === GPU_FX_MODE.portalVortex;
     if (color && !group && !hasEffects() && b === 0 && c === 0
       && (isPortalVortex || (isWhole(a * x + e) && isWhole(d * y + f) && isWhole(a * (x + w) + e) && isWhole(d * (y + h) + f)))) {
       const alpha = color[3] * state.globalAlpha;
       if (alpha > 0) pushQuad(null, false, x, y, w, h, 0, 0, 1, 1, color[0], color[1], color[2], alpha);
+      return;
+    }
+    if (color && !group && !hasEffects() && b === 0 && c === 0 && !activeGpuFx()?.mode && !activeGpuFx()?.windAmp) {
+      const rx = Math.abs(a * w) / 2, ry = Math.abs(d * h) / 2;
+      if (rx > 0 && ry > 0) solidShape("rect", a * (x + w / 2) + e, d * (y + h / 2) + f, rx, ry, 1, 0, color);
       return;
     }
     const paint = paintStyle(style);
@@ -717,6 +759,7 @@ export function createSpriteRecorder(measure: () => CanvasRenderingContext2D | n
       const circle = roundCircle();
       const color = circle && typeof state.fillStyle === "string" ? parseSolidColor(state.fillStyle) : null;
       if (circle && color) { pushRing(circle, 0, circle.radius, color); return; }
+      if (fillEllipse()) return;
       if (pathOnGpu(flattenPath(path), fillOutlines, fillRule(rule), pathPaint(state.fillStyle))) return;
       drawVector({ type: "fill", path: [...path], rule: fillRule(rule), style: paintStyle(state.fillStyle), m: matrix(), alpha: state.globalAlpha,
         composite: state.globalCompositeOperation, effects: effects() });

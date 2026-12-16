@@ -1,3 +1,4 @@
+import { soulScaledReward, type SoulStats } from "../../../../shared/soul-dimension";
 import type { ItemLevel } from "../../../../shared/items";
 import type { CardTotals } from "../../../../shared/card-effects";
 import { critPowerFactor, effectivePlayerPowerStats, unroundedPlayerPower, type PlayerPowerProgress, type PlayerPowerResearch, type PlayerPowerStats } from '../../../../shared/player-power';
@@ -32,6 +33,7 @@ export function createFarmEvaluator(deps: {
   /** The active cards in play (coop activeCardTotals), as the shown power counts them. */
   cards?: () => CardTotals | null | undefined;
   rewardMultiplier: () => number;
+  soul?: () => SoulStats | null;
   /** The attack speed cap (stat-rating.ts AttackCap). */
   minAttackInterval: () => AttackCapArg;
   criticalChance: () => number;
@@ -41,9 +43,9 @@ export function createFarmEvaluator(deps: {
   function build(reward?: FarmReward) {
     // Power counts crits (critPowerFactor), as the power the game shows does.
     const stats: PlayerPowerStats = { ...deps.base(), critChance: deps.criticalChance(), critMultiplier: deps.criticalMultiplier() };
-    if (reward) {
-      // A soul kill's reward is flat: research and prestige never grow it.
-      const amount = reward.amount * (reward.flat ? 1 : deps.rewardMultiplier());
+    // Soul XP changes power only when the level arrives.
+    if (reward && !reward.soulXp) {
+      const amount = soulScaledReward(reward.type, reward.amount * deps.rewardMultiplier(), deps.soul?.());
       // As applyReward does it (player-combat-controller.ts).
       if (reward.type === 'damage') stats.damage += amount;
       else if (reward.type === 'health') stats.maxHp += amount;

@@ -767,6 +767,8 @@ describe("slot upgrades", () => {
 
     // The weapon slot's time passes: it finishes on the server and the inventory button is flagged.
     tab.tap("smithBack");
+    tab.tap("compactMenuButton");
+    expect(tab.shown("inventoryBtn")).toBe(true);
     const flagBefore = visible(tab, tab.element("inventoryBtn").querySelector("span[aria-hidden=true]"));
     expect(flagBefore).toBe(false);
     const job = world.db.activeItemUpgrade.identity.find(ann.identity)!;

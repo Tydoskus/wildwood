@@ -8,6 +8,12 @@ import {
 } from "./release-live.mjs";
 
 describe("live release helper", () => {
+  it("continues the short 0.9xx series after a patched release", () => {
+    expect(incrementVersion("0.922.29")).toBe("0.923");
+    expect(incrementVersion("0.923")).toBe("0.924");
+    expect(compareVersions("0.923", "0.922.29")).toBe(1);
+  });
+
   it("increments the final numeric version segment", () => {
     expect(incrementVersion("0.456")).toBe("0.457");
     expect(incrementVersion("1.9.99")).toBe("1.9.100");

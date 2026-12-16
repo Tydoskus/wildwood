@@ -1,3 +1,4 @@
+import { campaignPopulation } from "../../shared/campaign-combat";
 import { campaignMapTargetSeconds } from "../../shared/campaign-pacing";
 import {BOSS_TARGET_SECONDS, desertBossHealthAt} from "../../shared/progression";
 import {describe, expect, it} from "vitest";
@@ -85,22 +86,19 @@ describe("balance simulator", () => {
     expect(new Set(finalStrategyPowers).size).toBeGreaterThan(1);
   });
 
-  it("keeps post-clear Boss-rush repeat power positive on every clear", () => {
-    // Nine hours, not eight: with deaths counted, the Boss-rush trace reaches
-    // Clockwork Ruins right at the 8 h mark and its last sample is its first
-    // deaths there, which gain nothing.
-    const result = runBalanceSimulationWithStrategyComparisons({
-      durationSeconds: 9 * 60 * 60,
-      steadyEquipmentUpgrades: false,
-      trials: 1,
-      strategy: "mixed",
-      seed: 7_331,
-    });
-    const bossRush = result.strategyTimelines?.find((entry) => entry.strategy === "boss-rush");
-    const finalPoint = bossRush?.timeline.at(-1);
-    const previousPoint = bossRush?.timeline.at(-2);
-    expect(finalPoint?.powerMedian).toBeGreaterThan(previousPoint?.powerMedian ?? 0);
-  }, 30_000);
+  it("charges Boss Rush for one unpaid repeat before moving to the next map", () => {
+    // Sample the clear itself. The end of an arbitrary wall-clock window can fall
+    // during combat, a respawn wait or a death, all of which can leave power flat.
+    const result = runBalanceSimulation({ ...quickConfig, trials: 1, steadyEquipmentUpgrades: false });
+    const [forest, desert] = result.maps;
+    expect(forest.completedPercent).toBe(100);
+    expect(forest.repeatBossKillsMedian).toBe(1);
+    expect(forest.repeatTimeBudgetMedian?.bossCombatSeconds).toBeGreaterThan(0);
+    expect(forest.repeatTimeBudgetMedian?.respawnWaitSeconds).toBeGreaterThan(0);
+    expect(forest.repeatBossPowerGainMedian).toBe(0);
+    expect(desert.reachedPercent).toBe(100);
+    expect(desert.powerGrowthMultiplier).toBeGreaterThan(1);
+  });
 
   it("keeps a DPS-first player moving through discrete boss-readiness ties", () => {
     const result = runBalanceSimulation({ durationSeconds: 24 * 60 * 60, trials: 1, strategy: "dps-first", seed: 7_331 });
@@ -115,7 +113,7 @@ describe("balance simulator", () => {
     expect(forest.repeatBossPowerGainMedian).toBe(0);
     expect(forest.bossRepeatPermanentPowerPerMinuteMedian).toBe(0);
     expect(forest.repeatTimeBudgetMedian?.respawnWaitSeconds).toBeGreaterThan(0);
-    expect(result.diagnostics.some((diagnostic) => diagnostic.includes("full configured reward"))).toBe(true);
+    expect(result.diagnostics.some((diagnostic) => diagnostic.includes("repeat clears grant no permanent power"))).toBe(true);
   });
 
   it("produces a monotonic power timeline when no gear is at the bench", () => {
@@ -187,24 +185,18 @@ describe("balance simulator", () => {
     }
     expect(result.diagnostics.some((diagnostic) => diagnostic.includes("Stat farming:"))).toBe(true);
 
-    const nightEnemies = result.enemyMetrics[INFERNAL_DEPTHS_MAP_ID];
-    expect(nightEnemies).toHaveLength(8);
-    for (const enemy of nightEnemies) {
-      expect(enemy.hitPercentOfHealth).toBeGreaterThan(0);
-      expect(enemy.incomingDamagePerSecond).toBeGreaterThan(0);
-      // Null when the entry build out-regenerates a gentler camp (see below).
-      if (enemy.survivalSeconds !== null) expect(enemy.survivalSeconds).toBeGreaterThan(0);
-      expect(enemy.hitsToDefeatPlayer).toBeGreaterThan(0);
-    }
-
-    const waterEnemies = result.enemyMetrics[WATER_REACH_MAP_ID];
-    expect(waterEnemies).toHaveLength(8);
-    for (const enemy of waterEnemies) {
-      expect(enemy.hitPercentOfHealth).toBeGreaterThan(0);
-      expect(enemy.incomingDamagePerSecond).toBeGreaterThan(0);
-      // Null when the entry build out-regenerates a gentler camp (see below).
-      if (enemy.survivalSeconds !== null) expect(enemy.survivalSeconds).toBeGreaterThan(0);
-      expect(enemy.hitsToDefeatPlayer).toBeGreaterThan(0);
+    for (const id of [INFERNAL_DEPTHS_MAP_ID, WATER_REACH_MAP_ID] as const) {
+      const enemies = result.enemyMetrics[id];
+      const population = campaignPopulation(id)!;
+      expect(enemies).toHaveLength(population.size);
+      expect(new Map(enemies.map(enemy => [enemy.enemy, enemy.spawnCount]))).toEqual(population);
+      for (const enemy of enemies) {
+        expect(enemy.hitPercentOfHealth).toBeGreaterThan(0);
+        expect(enemy.incomingDamagePerSecond).toBeGreaterThan(0);
+        // Null when the entry build out-regenerates a gentler camp.
+        if (enemy.survivalSeconds !== null) expect(enemy.survivalSeconds).toBeGreaterThan(0);
+        expect(enemy.hitsToDefeatPlayer).toBeGreaterThan(0);
+      }
     }
 
     // The hardest hitter: the representative entry build can out-regenerate the
@@ -240,7 +232,10 @@ describe("balance simulator", () => {
     expect(activeStatShares).toBeCloseTo(100, 5);
     expect(forest.statProgression.find((metric) => metric.stat === "damage")?.secondsPerOnePercentPower).toBeGreaterThan(0);
     expect(forest.statProgression.find((metric) => metric.stat === "armor")?.investmentSecondsMedian).toBeGreaterThan(0);
-    expect(forest.statProgression.find((metric) => metric.stat === "attackSpeed")?.rewardEventsMedian).toBeGreaterThan(0);
+    // Attack speed and critical damage now come from weapons, never camp kills.
+    for (const stat of ["attackSpeed", "critDamage"]) {
+      expect(forest.statProgression.find(metric => metric.stat === stat)?.rewardEventsMedian).toBe(0);
+    }
     expect(forest.momentum?.meaningfulGainPercent).toBeCloseTo(10);
     expect(forest.momentum?.longestGainGapSharePercent).toBeGreaterThanOrEqual(0);
     expect(forest.momentum?.longestGainGapSharePercent).toBeLessThanOrEqual(100);

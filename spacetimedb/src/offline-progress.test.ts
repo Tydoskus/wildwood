@@ -10,6 +10,7 @@ import { DEVELOPER_IDENTITY } from "../../shared/developer-identity";
 import { SPACETIME_AUTH_CLIENT_ID, SPACETIME_AUTH_ISSUER } from "../../shared/rules";
 import { Identity } from "../../tests/helpers/spacetime-memory-db";
 import { progressOf } from "../../tests/helpers/progress";
+import { CAMPAIGN_MAPS, campaignClaimsThrough } from "../../shared/campaign-registry";
 import { CAMPAIGN_UNLOCK_FIELDS } from "../../shared/equipment-access";
 import { MAP_IDS, BOSS_REWARD_CLAIM_BITS } from "../../shared/rules";
 import { PROCEDURAL_ENTRY_BOSS } from "../../shared/procedural-maps";
@@ -315,6 +316,21 @@ it("preserves the other options when a fishing offer is missing", () => {
   expect(f.db.offlineProgress.identity.find(f.ctx.sender).pending).toBe(true);
   f.run(server.collectOfflineProgressAs, { activity: "mine" });
   expect(f.db.offlineProgress.identity.find(f.ctx.sender).pending).toBe(false);
+});
+
+it("keeps the previous endpoint's clear when the next campaign map opens", () => {
+  const f = away(OFFLINE_WINDOW_SECONDS, {
+    maxHp: 2e39, damage: 2e39, armor: 1e37, regen: 2e35, attackRate: .2,
+    bossRewardClaims: campaignClaimsThrough(CAMPAIGN_MAPS.length - 1),
+    ...Object.fromEntries(CAMPAIGN_UNLOCK_FIELDS.map(field => [field, true])),
+  });
+  const identity = f.ctx.sender;
+  f.seed("proceduralProgress", { identity, completed: 100 });
+  enter(f);
+  const offer = f.db.offlineProgress.identity.find(identity);
+  expect(offer.mapId).toBe(CAMPAIGN_MAPS.at(-1)!.id);
+  expect(f.db.offlineFarmHistory.identity.find(identity).highestEndless).toBe(0);
+  expect(f.db.proceduralProgress.identity.find(identity).completed).toBe(100);
 });
 
 it("reads balance once per attempted map and uses that snapshot for the respawn cap", () => {

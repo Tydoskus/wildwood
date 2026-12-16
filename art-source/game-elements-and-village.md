@@ -9,8 +9,8 @@ lossless WebP files into `public/assets/wildstat/ui/window-banners/` (about 19 K
 Run it with an authoring Python environment containing `psd-tools[composite]`.
 The original PSD is retained locally; it is not needed by the game build.
 
-The reusable `.window-banner` style in `public/assets/wildstat/game.css` supplies
-the art behind real HTML headings. Current assignments:
+The reusable [`.window-banner` style](../public/assets/wildstat/styles/window-banners.css)
+supplies the art behind HTML headings.
 
 All banner colors share a 1055:157 frame, capped at 300 px and 64% of the viewport
 width. Title text scales with that frame (7.3% of banner width), preserving the

@@ -1,5 +1,5 @@
 import { formatCompactNumber } from "../../shared/compact-number";
-import { SOUL_STAT_DETAILS, soulStatsUnlocked, type SoulCamp, type SoulStatId } from "../../shared/soul-dimension";
+import { SOUL_STAT_DETAILS, SOUL_XP_PER_KILL, soulStatsUnlocked, type SoulCamp, type SoulStatId } from "../../shared/soul-dimension";
 import type { EnemyKind } from "./enemies";
 
 /** Which forest creature wears each soul stat. */
@@ -24,8 +24,11 @@ export function soulStatOfCampName(campName: string | undefined): SoulStatId | n
   return stat in SOUL_ENEMY_SPECIES ? stat : null;
 }
 
-/** What one soul kill pays at this Soul Level multiplier, as its popup and the autofarm window show it: "+1", "+0.1". */
+export const SOUL_XP_REWARD_TEXT = "+" + SOUL_XP_PER_KILL + " Soul XP";
+
+/** All kills pay XP. The last two camps also train a rating. */
 export function soulRewardText(stat: SoulStatId, multiplier = 1) {
+  if (!SOUL_STAT_DETAILS[stat].reward) return SOUL_XP_REWARD_TEXT;
   const value = SOUL_STAT_DETAILS[stat].reward * Math.max(1, multiplier);
   // Small rewards keep their decimals (+0.1); big ones shorten (+5.63qd).
   const reward = value < 1_000 ? value : formatCompactNumber(value);

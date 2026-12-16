@@ -1,0 +1,72 @@
+/* Fullscreen windows leave room for the Classic toolbar. */
+.card.settings-panel,
+.card.inventory-panel,
+.gem-shop {
+  position: fixed;
+  inset: 0 0 var(--window-bottom-inset);
+  max-height: none;
+  overflow: hidden;
+  border: 0;
+}
+
+.card.settings-panel,
+.card.inventory-panel {
+  z-index: 10;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  box-shadow: none;
+  pointer-events: auto;
+  transform: none;
+}
+
+.card.settings-panel,
+.gem-shop {
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
+  background: var(--window-surface-neutral);
+}
+
+/* Centered dialogs and the equipment offer use the same frame. */
+.farm-sheet,
+.game-mailbox,
+.exchange-sheet,
+.equipment-offer {
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 14px;
+  background: var(--window-surface);
+  color: var(--text);
+  box-shadow: var(--window-shadow);
+  font: 900 var(--font-readable-body)/1.35 var(--font-rounded);
+}
+
+.farm-sheet,
+.game-mailbox,
+.equipment-offer {
+  -webkit-text-stroke: var(--text-outline-width) #000;
+  paint-order: stroke fill;
+  text-shadow: var(--text-shadow);
+}
+
+.farm-sheet,
+.game-mailbox,
+.exchange-sheet {
+  width: var(--game-window-width);
+  max-width: calc(100vw - 24px);
+  height: min(var(--sheet-height), calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+}
+
+:is(.farm-sheet, .game-mailbox, .exchange-sheet)[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+:is(.farm-sheet, .game-mailbox, .exchange-sheet)::backdrop { background: #0008; }
+:is(.farm-sheet, .game-mailbox, .equipment-offer):focus { outline: none; }
+:is(.farm-sheet, .game-mailbox, .equipment-offer) button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}

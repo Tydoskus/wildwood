@@ -135,8 +135,7 @@ export function profileStatDisplayRows(
   guildBonus = 1,
   soulStats: Partial<SoulStats> | null = null,
 ) {
-  // Soul stats add to the run's base before any multiplier, as combat adds them,
-  // so each row's base includes them and its sources say how much was soul.
+  // Use the boosted values in combat and show the multiplier separately in each equation.
   const soul = cleanSoulStats(soulStats);
   const progress = withSoulStats(profile.progress, soul, attackCap);
   const ranks = research ?? profile.research ?? createEmptyResearchRanks();
@@ -158,7 +157,9 @@ export function profileStatDisplayRows(
   // A card source: what the active cards multiply a stat by, a cost included (×0.96).
   const cardSource = (factor: number): ProfileStatDisplaySource[] =>
     Math.round((factor - 1) * 10000) ? [{ label: "Cards", value: formatMultiplierChange(factor) }] : [];
-  const multiplierValue = (value: number) => value.toFixed(2);
+  const multiplierValue = (value: number) => value >= 1_000_000 ? formatCompactNumber(value) : value.toFixed(2);
+  const soulFactor = (extra: number): ProfileStatDisplaySource[] => extra > 0
+    ? [{ label: "Soul", value: "×" + formatCompactNumber(extra + 1) }] : [];
   const multiplierSources = (researchPercent?: number, gear?: { equipment: number; slotUpgrade: number; refine: number }): ProfileStatDisplaySource[] => {
     const sources: ProfileStatDisplaySource[] = [];
     if (researchPercent) sources.push({ label: "Tech", value: formatPercentMultiplier(researchPercent) });
@@ -192,26 +193,26 @@ export function profileStatDisplayRows(
     {
       kind: "health", label: "Max Hp:",
       // Saved health is the base: Vitality multiplies it live, it is not baked in.
-      base: statValue(progress.maxHp),
+      base: statValue(profile.progress.maxHp),
       equationOperator: "×",
-      multiplier: multiplierValue(stats.multipliers.maxHp),
+      multiplier: multiplierValue(stats.multipliers.maxHp * (1 + soul.maxHp)),
       total: statValue(stats.maxHp),
-      sources: [...soulSource(from.maxHp.soul, statValue), ...multiplierSources(from.maxHp.techPercent, from.maxHp), ...cardSource(from.maxHp.cards)],
+      sources: [...soulFactor(soul.maxHp), ...multiplierSources(from.maxHp.techPercent, from.maxHp), ...cardSource(from.maxHp.cards)],
     },
     {
-      kind: "damage", label: "Damage:", base: statValue(progress.damage),
+      kind: "damage", label: "Damage:", base: statValue(profile.progress.damage),
       equationOperator: "×",
-      multiplier: multiplierValue(stats.multipliers.damage), total: statValue(stats.damage),
-      sources: [...soulSource(from.damage.soul, statValue), ...multiplierSources(from.damage.techPercent, from.damage),
+      multiplier: multiplierValue(stats.multipliers.damage * (1 + soul.damage)), total: statValue(stats.damage),
+      sources: [...soulFactor(soul.damage), ...multiplierSources(from.damage.techPercent, from.damage),
         ...(from.damage.classSet > 1 ? [{ label: "Class Set" as const, value: formatMultiplier(from.damage.classSet) }] : []), ...cardSource(from.damage.cards)],
     },
     {
-      kind: "armor", label: "Armor:", base: statValue(progress.armor),
+      kind: "armor", label: "Armor:", base: statValue(profile.progress.armor),
       equationOperator: "×",
-      multiplier: multiplierValue(stats.multipliers.armor),
+      multiplier: multiplierValue(stats.multipliers.armor * (1 + soul.armor)),
       expandedDetail: `(${armorReduction(stats.armor)} Block)`,
       total: statValue(stats.armor),
-      sources: [...soulSource(from.armor.soul, statValue), ...multiplierSources(from.armor.techPercent), ...armorBootsSource(from.armor.boots), ...cardSource(from.armor.cards)],
+      sources: [...soulFactor(soul.armor), ...multiplierSources(from.armor.techPercent), ...armorBootsSource(from.armor.boots), ...cardSource(from.armor.cards)],
     },
     {
       kind: "attack", label: "Attack Speed:", base: baseAttackSpeed,
@@ -238,10 +239,10 @@ export function profileStatDisplayRows(
     },
     {
       kind: "regen", label: "Regen:",
-      base: `${formatRate(progress.regen)}/s`,
+      base: `${formatRate(profile.progress.regen)}/s`,
       equationOperator: "×",
-      multiplier: multiplierValue(stats.multipliers.regen), total: `${formatRate(stats.regenPerSecond)}/s`,
-      sources: [...soulSource(from.regen.soul, value => `${formatRate(value)}/s`), ...multiplierSources(from.regen.techPercent, from.regen),
+      multiplier: multiplierValue(stats.multipliers.regen * (1 + soul.regen)), total: `${formatRate(stats.regenPerSecond)}/s`,
+      sources: [...soulFactor(soul.regen), ...multiplierSources(from.regen.techPercent, from.regen),
         ...cardSource(from.regen.cards)],
     },
     {

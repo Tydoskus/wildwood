@@ -25,3 +25,35 @@ export function createChatInputSizer(input: SizedInput) {
     sizedValue = value; sizedHeight = input.style.height; sizedWidth = input.clientWidth;
   };
 }
+
+/** Enter sends, except during IME composition or when adding a line with Shift. */
+export function bindChatInput(input: HTMLTextAreaElement, form: HTMLFormElement) {
+  let composing = false;
+  input.addEventListener("compositionstart", () => { composing = true; });
+  input.addEventListener("compositionend", () => { composing = false; });
+  input.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing || composing || event.keyCode === 229) return;
+    event.preventDefault();
+    form.requestSubmit();
+  });
+  input.addEventListener("beforeinput", (event) => {
+    if (event.isComposing || composing) return;
+    if (event.inputType !== "insertLineBreak" && event.inputType !== "insertParagraph") return;
+    event.preventDefault();
+    form.requestSubmit();
+  });
+  let sizingInput = false;
+  const sizeInput = createChatInputSizer(input);
+  input.addEventListener("input", (event) => {
+    if (event instanceof InputEvent && !event.isComposing && !composing && (event.inputType === "insertLineBreak" || event.inputType === "insertParagraph")) {
+      input.value = input.value.replace(/\n$/, "");
+      form.requestSubmit();
+    }
+    if (sizingInput) return;
+    sizingInput = true;
+    requestAnimationFrame(() => {
+      sizingInput = false;
+      sizeInput();
+    });
+  });
+}

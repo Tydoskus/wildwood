@@ -1,0 +1,35 @@
+
+  #duelControls {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    display: grid;
+    justify-items: start;
+    gap: 5px;
+    align-self: center;
+    pointer-events: auto;
+  }
+
+  #duelStatus {
+    padding: 5px 8px;
+    border: 1px solid rgba(255,255,255,.25);
+    border-radius: 6px;
+    background: rgba(20,24,24,.86);
+    color: #edf1ef;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: .07em;
+    white-space: nowrap;
+  }
+
+  #duelCountdown {
+    position: fixed;
+    top: 42%;
+    left: 50%;
+    z-index: 7;
+    transform: translate(-50%, -50%);
+    color: #ff4e4e;
+    font: 900 clamp(90px, 22vw, 190px)/1 var(--font-rounded);
+    text-shadow: var(--text-shadow-large);
+    pointer-events: none;
+  }

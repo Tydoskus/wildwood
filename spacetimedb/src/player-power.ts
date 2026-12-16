@@ -1,4 +1,4 @@
-import { soulBonus } from "../../shared/soul-dimension";
+import { statWithSoul } from "../../shared/soul-dimension";
 // Lifetime session rows and the power numbers derived from progress: balance
 // version stamping, effective power, and researched damage/armor/regen. Moved
 // out of index.ts unchanged.
@@ -109,7 +109,7 @@ export function researchedDamage(ctx: any, identity: any, damage: number, knownP
   const chestItem = progress ? equippedChestForProgress(progress) : "";
   const levels = [itemLevelFor(ctx, identity, weaponItem), itemLevelFor(ctx, identity, headItem), itemLevelFor(ctx, identity, chestItem)] as const;
   // Active attack cards multiply it as they multiply power (player-power.ts).
-  return equipmentDamage(damage + soulBonus("damage", damage, soulStatsFor(ctx, identity)?.damage ?? 0),
+  return equipmentDamage(statWithSoul(damage, soulStatsFor(ctx, identity)?.damage ?? 0),
     weaponItem,
     headItem,
     chestItem,
@@ -123,7 +123,7 @@ export function researchedArmor(ctx: any, identity: any, armor: number) {
   // Warrior Boots multiply armor before research, as player-power.ts orders it.
   const progress = readPlayerProgress(ctx, identity), feet = progress ? equippedFeetForProgress(progress) : "";
   const boots = hasBootStat(feet) ? bootArmorFactor(feet, itemLevelFor(ctx, identity, feet)) : 1;
-  return (armor + soulBonus("armor", armor, soulStatsFor(ctx, identity)?.armor ?? 0)) * boots * (1 + rank * .02) * cardStatFactors(activeCardTotalsFor(ctx, identity)).armor;
+  return (statWithSoul(armor, soulStatsFor(ctx, identity)?.armor ?? 0)) * boots * (1 + rank * .02) * cardStatFactors(activeCardTotalsFor(ctx, identity)).armor;
 }
 
 export function researchedRegen(ctx: any, identity: any, regen: number) {
@@ -131,7 +131,7 @@ export function researchedRegen(ctx: any, identity: any, regen: number) {
   const progress = readPlayerProgress(ctx, identity);
   const headItem = progress ? equippedHeadForProgress(progress) : "";
   const chestItem = progress ? equippedChestForProgress(progress) : "";
-  return equipmentRegeneration(regen + soulBonus("regen", regen, soulStatsFor(ctx, identity)?.regen ?? 0),
+  return equipmentRegeneration(statWithSoul(regen, soulStatsFor(ctx, identity)?.regen ?? 0),
     headItem,
     chestItem,
     1 + rank * .02,

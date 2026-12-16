@@ -1,7 +1,4 @@
-// Chat messages and history retention: inserting a message, sending one with
-// its cooldown and mute checks, and the expiry sweeps for chat, duel replays
-// and startup telemetry. Moved out of index.ts unchanged; the chat reducers
-// stay there.
+// Chat delivery, cooldown and mute checks, and history retention for chat and duel replays.
 import type { ModuleReducerCtx } from "./index";
 import { readPlayerProgress, deleteReplayWide } from "./wide-stats";
 import { narrowPower } from "../../shared/wide-stats";
@@ -11,8 +8,6 @@ import { updatePublicChatCursor } from "./public-chat-history";
 import { removeMessageReactions } from "./chat-reactions";
 import { unmarkChatAnnouncement } from "./chat-announcement";
 import { pruneExpiredSocialMessages } from "./social-service";
-import { startupTelemetryIdsToDelete, STARTUP_TELEMETRY_MAX_ROWS, STARTUP_TELEMETRY_RATE_WINDOW_MICROS } from "./startup-telemetry-policy";
-import { Identity } from "spacetimedb";
 import { requireChatAge, requireControllingPlayer } from "./session-guards";
 import { SenderError } from "spacetimedb/server";
 import { assertChatNotMuted, recordChatStrike } from "./chat-mute";
@@ -92,30 +87,6 @@ export function clearExpiredHistory(ctx: any) {
   pruneExpiredSocialMessages(ctx, ctx.timestamp.microsSinceUnixEpoch);
   if (cursor?.firstId) ctx.db.publicChatCursor.id.update({ ...cursor, firstId: firstLiveId });
   else updatePublicChatCursor(ctx);
-}
-
-export function trimStartupTelemetry(ctx: ModuleReducerCtx) {
-  const rows = [...ctx.db.startupTelemetryEvent.iter()]
-    .map((row) => ({ id: row.id, recordedAtMicros: row.recordedAt.microsSinceUnixEpoch }));
-  for (const id of startupTelemetryIdsToDelete(
-    rows,
-    ctx.timestamp.microsSinceUnixEpoch,
-    STARTUP_TELEMETRY_MAX_ROWS,
-  )) {
-    ctx.db.startupTelemetryEvent.id.delete(id);
-  }
-}
-
-export function clearExpiredStartupTelemetryRateLimits(ctx: ModuleReducerCtx) {
-  const now = ctx.timestamp.microsSinceUnixEpoch;
-  const expiredSenders: Identity[] = [];
-  for (const rate of ctx.db.startupTelemetryRateLimit.iter()) {
-    const startedAt = rate.windowStartedAt.microsSinceUnixEpoch;
-    if (now < startedAt || now - startedAt >= STARTUP_TELEMETRY_RATE_WINDOW_MICROS) {
-      expiredSenders.push(rate.sender);
-    }
-  }
-  for (const sender of expiredSenders) ctx.db.startupTelemetryRateLimit.sender.delete(sender);
 }
 
 export function sendPlayerChatMessage(ctx: ModuleReducerCtx, message: string, replyToMessageId = 0n) {

@@ -1,23 +1,10 @@
 /**
- * The Soul Dimension: a dark mirror of Tutorial Forest, reached from the
- * Town's bottom road after a first prestige, whose enemies pay permanent soul
- * stats instead of run stats.
- *
- * - Soul stats never reset: prestige rebuilds player_progress and leaves them.
- *   They add to the run's own stats wherever combat reads them, challenges too.
- * - Tiers decide which soul enemies spawn. Tier N needs 5^(N+1) kills of every
- *   reward type (damage, health, armor, regen and speed enemies) from the
- *   campaign and Endless; each tier adds the next soul stat to the mix.
- * - The forest's own camps hold them, each camp one soul stat: which one
- *   depends on the player's tier and a roll fixed per camp, the same on every
- *   client.
- * - Soul enemies are each player's own, built at that player's strength when
- *   they spawn, and pay a flat reward that only the Soul Level doubles.
- * - The Soul Level comes from Soul XP, one a soul kill, and never resets; each
- *   level doubles every soul reward and needs SOUL_LEVEL_GROWTH times the XP.
+ * Every Soul kill earns permanent XP. Each level doubles the run's damage,
+ * health, armor and regen together. Challenge runs disable the bonus.
+ * Tiers unlock enemy types. Attack speed and crit also earn their own ratings.
  */
 import { armorDamageReduction } from "./combat";
-import { MIN_ATTACK_INTERVAL, TUTORIAL_FOREST_MAP_ID } from "./rules";
+import { MAX_PLAYER_STAT, MIN_ATTACK_INTERVAL, TUTORIAL_FOREST_MAP_ID } from "./rules";
 import { CAMPAIGN_GATEWAYS } from "./map-gateways";
 import { TOWN_MAP_ID } from "./town";
 import { attackCapInterval, attackSpeedRatingFor, attacksPerSecondForRating, ATTACK_SPEED_START, cleanRating, critDamageForLevels, critDamageLevelsFor, CRIT_DAMAGE_TARGET, RATING_MAX, ratingForLevels, ratingLevels, type AttackCapArg } from "./stat-rating";
@@ -38,11 +25,10 @@ export type SoulStatId = "damage" | "health" | "armor" | "regen" | "attackSpeed"
 /** Tier order: each tier adds the next of these to the soul enemies that spawn. */
 export const SOUL_STAT_ORDER: readonly SoulStatId[] = ["damage", "health", "armor", "regen", "attackSpeed", "critDamage"];
 export const SOUL_STAT_DETAILS: Readonly<Record<SoulStatId, { label: string; short: string; reward: number; color: string }>> = {
-  damage: { label: "Damage", short: "Dmg", reward: 1, color: "#ff8a7a" },
-  // Ten times Damage's: one point of health is worth far less than one of damage.
-  health: { label: "Health", short: "HP", reward: 10, color: "#7ee08a" },
-  armor: { label: "Armor", short: "Armor", reward: 1, color: "#9cc3ff" },
-  regen: { label: "Regen", short: "Regen", reward: .1, color: "#7fe8d8" },
+  damage: { label: "Damage", short: "Dmg", reward: 0, color: "#ff8a7a" },
+  health: { label: "Health", short: "HP", reward: 0, color: "#7ee08a" },
+  armor: { label: "Armor", short: "Armor", reward: 0, color: "#9cc3ff" },
+  regen: { label: "Regen", short: "Regen", reward: 0, color: "#7fe8d8" },
   // Attacks a second a kill, flat, turned into rating (soulAttackSpeedRatingAfterKills).
   attackSpeed: { label: "Attack Speed", short: "Atk Spd", reward: .001, color: "#ffd36e" },
   // Crit multiplier a kill, turned into rating (soulCritRatingAfterKills).
@@ -78,6 +64,8 @@ export function soulStatsUnlocked(tier: number): readonly SoulStatId[] {
   return SOUL_STAT_ORDER.slice(0, Math.max(0, Math.min(SOUL_TIER_COUNT, Math.floor(tier))));
 }
 
+/** Core fields in combat are extra shares. A share of 1 doubles the stat.
+ * Zero also represents a disabled bonus. */
 export type SoulStats = { damage: number; maxHp: number; armor: number; regen: number; attackSpeed: number; critDamage: number };
 export const EMPTY_SOUL_STATS: Readonly<SoulStats> = Object.freeze({ damage: 0, maxHp: 0, armor: 0, regen: 0, attackSpeed: 0, critDamage: 0 });
 const SOUL_STAT_FIELD: Readonly<Record<SoulStatId, keyof SoulStats>> = {
@@ -87,19 +75,19 @@ export function soulStatValue(soul: Partial<SoulStats> | null | undefined, stat:
   const value = Number(soul?.[SOUL_STAT_FIELD[stat]] ?? 0);
   return Number.isFinite(value) ? Math.max(0, value) : 0;
 }
-/** Soul stats after `count` kills of one soul enemy, each paying `multiplier` times its reward (the Soul Level's). */
+/** Only speed and crit have per-kill rewards. Existing saves keep their
+ * historical counters, but those numbers never become multipliers. */
 export function addSoulKills(soul: Partial<SoulStats> | null | undefined, stat: SoulStatId, count: number, multiplier = 1): SoulStats {
-  const next = { ...EMPTY_SOUL_STATS, ...cleanSoulStats(soul) };
-  const field = SOUL_STAT_FIELD[stat], kills = Math.max(0, Math.floor(count)) * Math.max(1, Number(multiplier) || 1);
-  next[field] = stat === "critDamage" ? soulCritRatingAfterKills(next[field], kills)
-    : stat === "attackSpeed" ? soulAttackSpeedRatingAfterKills(next[field], kills)
-    : Math.min(RATING_MAX, next[field] + SOUL_STAT_DETAILS[stat].reward * kills);
+  const next = cleanSoulStats(soul);
+  const kills = Math.max(0, Math.floor(count)) * Math.max(1, Number(multiplier) || 1);
+  if (stat === "critDamage") next.critDamage = soulCritRatingAfterKills(next.critDamage, kills);
+  if (stat === "attackSpeed") next.attackSpeed = soulAttackSpeedRatingAfterKills(next.attackSpeed, kills);
   return next;
 }
 
 /**
  * A soul's crit damage rating after `kills` more: each adds 0.002x
- * (SOUL_STAT_DETAILS) to what the soul's own rating gives from a fresh start, up to 100x, stored as the
+ * (SOUL_STAT_DETAILS) to what the soul's own rating gives from a fresh start, up to the crit cap, stored as the
  * rating that gives that, so farming toward 100x keeps paying.
  */
 export function soulCritRatingAfterKills(rating: number, kills: number) {
@@ -130,50 +118,65 @@ export function soulAttackSpeedRatingAfterKills(rating: number, kills: number) {
 
 // ---- Soul Level ----
 
-/** The Soul Level's tuning: Soul XP for level 2, how much more each later level needs, and the top level. */
 export const SOUL_LEVEL_BASE_XP = 300;
 export const SOUL_LEVEL_GROWTH = 1.3;
-export const SOUL_LEVEL_CAP = 50;
-/** Soul XP one soul kill gives; nothing else gives any. */
 export const SOUL_XP_PER_KILL = 1;
 
 export type SoulLevel = { level: number; xp: number };
 export const FIRST_SOUL_LEVEL: Readonly<SoulLevel> = Object.freeze({ level: 1, xp: 0 });
 
+function whole(value: unknown) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(n))) : 0;
+}
+
 export function cleanSoulLevel(row: { level?: unknown; xp?: unknown } | null | undefined): SoulLevel {
-  const level = Math.min(SOUL_LEVEL_CAP, Math.max(1, Math.floor(Number(row?.level ?? 1)) || 1));
-  const xp = Math.max(0, Math.floor(Number(row?.xp ?? 0)) || 0);
-  return { level, xp: level >= SOUL_LEVEL_CAP ? 0 : xp };
+  return { level: Math.max(1, whole(row?.level)), xp: whole(row?.xp) };
 }
-/** Soul XP from `level` to the next one; 0 at the cap. */
+
+/** No final level. Keep XP requirements within exact JS integers and the u64 save column. */
 export function soulLevelXpNeeded(level: number) {
-  const clean = Math.max(1, Math.floor(level));
-  return clean >= SOUL_LEVEL_CAP ? 0 : Math.round(SOUL_LEVEL_BASE_XP * Math.pow(SOUL_LEVEL_GROWTH, clean - 1));
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.round(SOUL_LEVEL_BASE_XP * SOUL_LEVEL_GROWTH ** Math.max(0, whole(level) - 1)));
 }
-/** What each soul kill pays at this level: level 1 the reward, each level after twice the one before. */
+
+/** Level one is the starting value. Every level-up doubles it. */
 export function soulRewardMultiplier(level: number) {
-  return Math.pow(2, cleanSoulLevel({ level }).level - 1);
+  return Math.min(MAX_PLAYER_STAT, 2 ** Math.max(0, whole(level) - 1));
 }
-/** Every Soul XP a level and its progress stand for, from level 1. */
+
+/** Only the server-confirmed level sets the multiplier, regardless of the enemy killed. */
+export function soulStatsAtLevel(soul: Partial<SoulStats> | null | undefined, level: number): SoulStats {
+  const bonus = soulRewardMultiplier(level) - 1;
+  return { damage: bonus, maxHp: bonus, armor: bonus, regen: bonus,
+    attackSpeed: cleanRating(soul?.attackSpeed), critDamage: cleanRating(soul?.critDamage) };
+}
+
 export function soulLevelTotalXp(soulLevel: SoulLevel) {
   const clean = cleanSoulLevel(soulLevel);
   let total = clean.xp;
-  for (let level = 1; level < clean.level; level++) total += soulLevelXpNeeded(level);
+  for (let level = 1; level < clean.level; level++) {
+    const needed = soulLevelXpNeeded(level);
+    if (needed === Number.MAX_SAFE_INTEGER) return total + (clean.level - level) * needed;
+    total += needed;
+  }
   return total;
 }
-/** The level and progress after `xp` more Soul XP. At the cap, nothing more is kept. */
+
+/** Carry surplus XP forward, including on old level 50 saves. */
 export function addSoulXp(soulLevel: SoulLevel | null | undefined, xp: number): SoulLevel {
   let { level, xp: progress } = cleanSoulLevel(soulLevel);
-  if (level >= SOUL_LEVEL_CAP) return { level, xp: 0 };
-  progress += Math.max(0, Math.floor(xp) || 0);
-  while (level < SOUL_LEVEL_CAP && progress >= soulLevelXpNeeded(level)) { progress -= soulLevelXpNeeded(level); level++; }
-  return { level, xp: level >= SOUL_LEVEL_CAP ? 0 : progress };
+  progress += whole(xp);
+  while (progress >= soulLevelXpNeeded(level)) {
+    progress -= soulLevelXpNeeded(level);
+    level++;
+  }
+  return { level, xp: progress };
 }
-/** Two Soul Levels as one (a guest's onto their account): their XP added, never below the higher of the two. */
+
+/** Combine XP first. Combining multipliers would double-count levels. */
 export function mergeSoulLevels(a: SoulLevel | null | undefined, b: SoulLevel | null | undefined): SoulLevel {
-  const summed = addSoulXp(FIRST_SOUL_LEVEL, soulLevelTotalXp(cleanSoulLevel(a)) + soulLevelTotalXp(cleanSoulLevel(b)));
-  const higher = Math.max(cleanSoulLevel(a).level, cleanSoulLevel(b).level);
-  return summed.level >= higher ? summed : { level: higher, xp: 0 };
+  const left = cleanSoulLevel(a), right = cleanSoulLevel(b);
+  return left.level >= right.level ? addSoulXp(left, soulLevelTotalXp(right)) : addSoulXp(right, soulLevelTotalXp(left));
 }
 
 export function cleanSoulStats(soul: Partial<SoulStats> | null | undefined): SoulStats {
@@ -187,43 +190,22 @@ export function cleanSoulStats(soul: Partial<SoulStats> | null | undefined): Sou
   return clean;
 }
 
-/** Permanent points stay in their original units. Compare their flat value with a capped
- * share of the matching run stat before equipment. A million level-one kills gives 5%.
- * The logarithm keeps later Soul levels useful as each one doubles the points per kill. */
-export type SoulBaseStat = "damage" | "maxHp" | "armor" | "regen";
-export const SOUL_RATE_LIMIT = .10;
-const SOUL_RATE_HALF = Math.log1p(1000);
-export function soulGrowthRate(stat: SoulBaseStat, points: number) {
-  if (!(points > 0) || !Number.isFinite(points)) return 0;
-  const value = SOUL_STAT_DETAILS[stat === "maxHp" ? "health" : stat].reward;
-  const growth = Math.log1p(points / (1000 * value));
-  return SOUL_RATE_LIMIT * growth / (growth + SOUL_RATE_HALF);
+/** Apply the level once, before gear and research. Never persist this share as run progress. */
+export function statWithSoul(base: number, extra: number) {
+  return extra > 0 ? Math.min(MAX_PLAYER_STAT, base * (1 + extra)) : base;
 }
 
-export function soulBonus(stat: SoulBaseStat, base: number, points: number) {
-  return points > 0 ? Math.max(points, base * soulGrowthRate(stat, points)) : 0;
+/** Preview rewards in the same units as the live player. Only core stats double. */
+export function soulScaledReward(type: "damage" | "health" | "armor" | "regen" | "speed" | "crit",
+  amount: number, soul?: Partial<SoulStats> | null) {
+  if (!soul || type === "speed" || type === "crit") return amount;
+  return statWithSoul(amount, soul[type === "health" ? "maxHp" : type] ?? 0);
 }
 
-/** The larger of two increasing functions has the smaller of their two inverses. */
-export function earnedBeforeSoul(stat: SoulBaseStat, total: number, points: number) {
-  if (!(points > 0)) return total;
-  return Math.max(0, Math.min(total - points, total / (1 + soulGrowthRate(stat, points))));
+export function earnedBeforeSoul(total: number, extra: number) {
+  return extra > 0 ? total / (1 + extra) : total;
 }
 
-/** On a live kill the player's total already contains the old bonus. Only apply the difference. */
-export function soulAdjustedGain(stat: SoulBaseStat, total: number, points: number, earned: number, nextPoints = points) {
-  if (!points && !nextPoints) return earned;
-  const base = earnedBeforeSoul(stat, total, points);
-  return earned + (soulBonus(stat, base + earned, nextPoints) - soulBonus(stat, base, points));
-}
-
-/**
- * A run's base stats with the soul's added: what every combat read starts
- * from. The soul's attack speed adds its attacks a second flat (soulAttackSpeedBonus) on top of the run's,
- * stopped at the player's cap, `minInterval` (an AttackCap with Quick Draw in): the usual one, or the higher
- * one Reflect Only wins earn (challengeMinimumInterval). Crit damage adds where the multiplier is worked out
- * (critical-damage.ts).
- */
 export function withSoulStats<T extends { damage: number; maxHp: number; armor: number; regen: number; attackRate: number }>(
   progress: T, soul: Partial<SoulStats> | null | undefined, minInterval: AttackCapArg = MIN_ATTACK_INTERVAL,
 ): T {
@@ -235,10 +217,10 @@ export function withSoulStats<T extends { damage: number; maxHp: number; armor: 
   const faster = bonus > 0 ? Math.max(attackCapInterval(minInterval), 1 / (1 / interval + bonus)) : interval;
   return {
     ...progress,
-    damage: progress.damage + soulBonus("damage", progress.damage, clean.damage),
-    maxHp: progress.maxHp + soulBonus("maxHp", progress.maxHp, clean.maxHp),
-    armor: progress.armor + soulBonus("armor", progress.armor, clean.armor),
-    regen: progress.regen + soulBonus("regen", progress.regen, clean.regen),
+    damage: statWithSoul(progress.damage, clean.damage),
+    maxHp: statWithSoul(progress.maxHp, clean.maxHp),
+    armor: statWithSoul(progress.armor, clean.armor),
+    regen: statWithSoul(progress.regen, clean.regen),
     attackRate: Math.min(interval, faster),
   };
 }
@@ -264,10 +246,10 @@ export function withoutSoulStats<T extends { damage: number; maxHp: number; armo
   }
   return {
     ...progress,
-    damage: Math.max(0, earnedBeforeSoul("damage", progress.damage, clean.damage)),
-    maxHp: Math.max(1, earnedBeforeSoul("maxHp", progress.maxHp, clean.maxHp)),
-    armor: Math.max(0, earnedBeforeSoul("armor", progress.armor, clean.armor)),
-    regen: Math.max(0, earnedBeforeSoul("regen", progress.regen, clean.regen)),
+    damage: Math.max(0, earnedBeforeSoul(progress.damage, clean.damage)),
+    maxHp: Math.max(1, earnedBeforeSoul(progress.maxHp, clean.maxHp)),
+    armor: Math.max(0, earnedBeforeSoul(progress.armor, clean.armor)),
+    regen: Math.max(0, earnedBeforeSoul(progress.regen, clean.regen)),
     attackRate,
   };
 }

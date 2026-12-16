@@ -1,0 +1,51 @@
+  .slot-upgrades-panel { grid-template-rows: auto minmax(0, 1fr); position: fixed; inset: 0 0 var(--window-bottom-inset); z-index: 11; display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 14px max(14px, env(safe-area-inset-left)); overflow: hidden; background: var(--window-surface-brown); color: #f4f3e8; pointer-events: auto; }
+  .slot-upgrades-content { display: grid; place-items: center; align-content: center; gap: 13px; width: min(100%, 390px); min-height: 0; text-align: center; }
+  .slot-upgrades-prompt { margin: 0; color: #f6f3e7; font-size: var(--font-readable-body); font-weight: 900; line-height: var(--line-height-readable); letter-spacing: .03em; }
+  .slot-upgrades-queues { display: flex; align-items: center; justify-content: center; gap: 16px; }
+  .inventory-item.slot-upgrades-queue { display: grid; grid-template-rows: 1fr; place-items: center; width: clamp(60px, 18.75vw, 76px); min-width: clamp(60px, 18.75vw, 76px); height: clamp(60px, 18.75vw, 76px); min-height: clamp(60px, 18.75vw, 76px); aspect-ratio: 1; padding: 5px; }
+  .inventory-item.slot-upgrades-queue.is-selected { border-color: #b8f29d; box-shadow: 0 0 0 2px rgba(126,220,119,.42), inset 0 -3px 0 rgba(0,0,0,.32); }
+  .inventory-item.slot-upgrades-queue.is-active { background: linear-gradient(#3c321f, #211a10); }
+  .inventory-item.slot-upgrades-queue.is-locked { grid-template-rows: 1fr auto; gap: 1px; border-color: #70536a; background: linear-gradient(#332832, #1b161b); color: #f0d8e6; }
+  .slot-upgrades-lock-symbol { align-self: end; font: 900 22px/1 Arial, sans-serif; filter: grayscale(.2); }
+  .slot-upgrades-queue-cost { display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 0; color: #fff; font: 900 var(--font-readable-min)/1 var(--font-rounded); }
+  .slot-upgrades-queue-cost img { display: block; width: 15px; height: 15px; object-fit: contain; }
+  .slot-upgrades-queue .inventory-item-art-wrap { display: grid; width: 100%; height: 100%; place-items: center; }
+  .slot-upgrades-queue .inventory-item-art { width: 82%; height: 82%; }
+  .slot-upgrades-stat-gain { display: grid; gap: 5px; min-height: 20px; color: #d7dfd8; font-size: var(--font-readable-label); line-height: var(--line-height-readable); }
+  .slot-upgrades-stat-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; text-align: left; }
+  .slot-upgrades-stat-row strong { color: #f5f2e8; font-size: var(--font-readable-label); }
+  .slot-upgrades-stat-row span { color: #8deb94; font-weight: 900; white-space: nowrap; }
+  .slot-upgrades-stat-row[data-stat-kind="armor"] strong, .slot-upgrades-stat-row[data-stat-kind="armor"] span,
+  .slot-upgrades-picker-stat[data-stat-kind="armor"], .slot-upgrades-picker-stat[data-stat-kind="armor"] span { color: var(--stat-armor); }
+  .slot-upgrades-stat-row[data-stat-kind="regen"] strong, .slot-upgrades-stat-row[data-stat-kind="regen"] span,
+  .slot-upgrades-picker-stat[data-stat-kind="regen"], .slot-upgrades-picker-stat[data-stat-kind="regen"] span { color: var(--stat-regen); }
+  .slot-upgrades-timer { min-height: 20px; color: #f3cf70; font-size: var(--font-readable-body); font-weight: 900; letter-spacing: .04em; }
+  .slot-upgrades-action { width: min(220px, 80vw); margin: 0; font-size: var(--font-readable-body); line-height: 1; }
+  .slot-upgrades-action.is-cancel { border-color: var(--ui-outline); background: #a84246; box-shadow: var(--button-shadow); }
+  .slot-upgrades-speed-up { gap: 6px; background: #bd5a8a; }
+  .slot-upgrades-speed-up img { display: block; width: 20px; height: 20px; object-fit: contain; }
+  .slot-upgrades-speed-up strong { font: inherit; }
+  .slot-upgrades-action:disabled { border-color: var(--ui-outline); background: #3a3d40; box-shadow: none; color: #9ba49e; }
+  .slot-upgrades-back { position: absolute; right: 0; bottom: var(--window-back-bottom-gap); left: 0; }
+  .slot-upgrades-picker { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 16px; background: rgba(4,8,6,.76); }
+  .slot-upgrades-picker-sheet { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: 0; gap: 10px; width: min(100%, 360px); height: min(calc(100dvh - var(--window-bottom-inset) - 32px), 520px); max-height: min(calc(100dvh - var(--window-bottom-inset) - 32px), 520px); padding: 12px; overflow: hidden; border: 0; border-radius: 10px; background: var(--window-surface-brown); box-shadow: var(--window-shadow); }
+  .slot-upgrades-picker-heading { color: #f4f3e8; font-size: var(--font-readable-label); font-weight: 900; letter-spacing: .05em; text-align: center; }
+  .slot-upgrades-picker-items { display: grid; align-content: start; gap: 7px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+  .slot-upgrades-picker-items::-webkit-scrollbar { display: none; }
+  .slot-upgrades-picker-item { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 9px; height: 72px; min-height: 72px; margin: 0; padding: 5px 9px; overflow: hidden; border: 2px solid #54462f; border-radius: 8px; background: linear-gradient(#302719, #17130d); color: #f4f3e8; text-align: left; }
+  .slot-upgrades-picker-item .inventory-item-art { width: 44px; height: 44px; }
+  .slot-upgrades-picker-copy { display: grid; gap: 1px; min-width: 0; pointer-events: none; }
+  .slot-upgrades-picker-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+  .slot-upgrades-picker-title strong { overflow: hidden; font-size: var(--font-readable-label); text-overflow: ellipsis; white-space: nowrap; }
+  .slot-upgrades-picker-title small { flex: none; color: #f3cf70; font-size: var(--font-readable-min); }
+  /* The tier badge is absolutely positioned over artwork everywhere else; in
+     this row it is a word beside the name. */
+  /* The sheet's own gap spaces this; a margin here would double it. */
+  .slot-upgrades-picker-stats { display: grid; gap: 0; min-width: 0; }
+  .slot-upgrades-picker-stat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; color: #d7dfd8; font-size: var(--font-readable-min); line-height: 1.05; }
+  .slot-upgrades-picker-stat span:last-child { color: #8deb94; font-weight: 900; white-space: nowrap; }
+  .slot-upgrades-picker-stat[data-stat-kind="armor"] span:last-child { color: var(--stat-armor); }
+  .slot-upgrades-picker-stat[data-stat-kind="regen"] span:last-child { color: var(--stat-regen); }
+
+  .boot-pixel-icon { display: flex; justify-content: center; gap: 3px; align-items: end; height: 22px; }
+  .boot-pixel-icon i { position: relative; display: block; width: 8px; height: 15px; border: 2px solid #32190d; border-radius: 2px 2px 3px 3px; background: #d58b32; box-shadow: -2px 3px 0 #ffe47b; }

@@ -35,3 +35,9 @@ export function localChangeKind(path) {
   if (path.startsWith('public/')) return path.endsWith('.css') ? 'style' : 'page';
   return null;
 }
+
+// Vite swaps the <link> in the page. Screen styles are imports of that link.
+export function stylesheetUrl(path) {
+  if (path.startsWith('public/assets/wildstat/styles/')) return '/assets/wildstat/game.css';
+  return '/' + path.slice('public/'.length);
+}

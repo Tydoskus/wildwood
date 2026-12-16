@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readGameStyles } from "../../config/vite-game-styles";
 import { parseHTML } from "linkedom";
 import { createConfirmDialog } from "./confirm-dialog";
 
@@ -84,7 +84,7 @@ describe("in-game confirmation", () => {
 });
 
 describe("confirmation stacking", () => {
-  const css = readFileSync(new URL("../../public/assets/wildstat/game.css", import.meta.url), "utf8");
+  const { css } = readGameStyles();
   const layer = (selector: string) => {
     const found = [...css.matchAll(new RegExp(`${selector.replace(/[.#]/g, "\\$&")}[^{},]*\\{[^}]*z-index:\\s*(\\d+)`, "g"))]
       .map(match => Number(match[1]));

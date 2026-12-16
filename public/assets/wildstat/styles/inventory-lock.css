@@ -1,0 +1,7 @@
+
+.inventory-lock-toggle { display:flex; flex:0 0 auto; align-items:center; justify-content:center; width:34px; min-width:34px; height:30px; min-height:30px; margin:0; padding:0; border:2px solid #173f66; border-radius:6px; background:linear-gradient(#52a5e5,#286496); color:#fff; box-shadow:0 2px 0 #12314f; }
+.inventory-lock-toggle[aria-pressed="true"] { background:#73c3ff; outline:2px solid #b9e3ff; }
+.equipment-lock-badge { position:absolute; left:3px; bottom:20px; z-index:3; color:#79c9ff; pointer-events:none; filter:drop-shadow(0 1px 1px #000); }
+.equipment-lock-badge svg { width:13px; height:13px; }
+.is-lock-mode [data-item-id] { cursor:pointer; }
+.is-lock-mode .is-equipment-locked { outline:2px solid #79c9ff; }

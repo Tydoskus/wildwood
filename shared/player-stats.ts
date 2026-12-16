@@ -21,7 +21,7 @@ import { prestigePerkValue, type PrestigePerkRanks } from "./prestige-perks";
 import { createEmptyResearchRanks, researchStatRewardMultiplier, utilityMovementSpeedBonus, type ResearchRanks } from "./research";
 import { DEFAULT_ATTACK_RANGE, movementSpeedMultiplier } from "./rules";
 import { weaponSchool } from "./weapon-mastery";
-import { cleanSoulStats, earnedBeforeSoul, soulBonus, soulAttackSpeedBonus, type SoulStats } from "./soul-dimension";
+import { cleanSoulStats, earnedBeforeSoul, soulAttackSpeedBonus, type SoulStats } from "./soul-dimension";
 import { weaponAttackInterval } from "./staff-skills";
 import { attackCapInterval, type AttackCapArg } from "./stat-rating";
 
@@ -197,10 +197,10 @@ function statSources(inputs: PlayerStatInputs, ranks: ResearchRanks, soul: SoulS
   const damage = gearParts(level => equipmentDamageMultiplierBonus(weapon, head, chest, level(weapon), level(head), level(chest)));
   const regen = gearParts(level => equipmentRegenerationMultiplierBonus(head, chest, level(head), level(chest)));
   return {
-    maxHp: { soul: soulBonus("maxHp", earnedBeforeSoul("maxHp", inputs.base.maxHp, soul.maxHp), soul.maxHp), techPercent: ranks.vitality * 2, ...health, cards: cards.maxHp, food: factors.food.maxHp },
-    damage: { soul: soulBonus("damage", earnedBeforeSoul("damage", inputs.base.damage, soul.damage), soul.damage), techPercent: ranks.warcraft * 2, ...damage, classSet: classSetDamageMultiplier(weapon, head, chest), cards: cards.damage, food: factors.food.damage },
-    armor: { soul: soulBonus("armor", earnedBeforeSoul("armor", inputs.base.armor, soul.armor), soul.armor), techPercent: ranks.precision * 2, boots: factors.gear.armor, cards: cards.armor, food: factors.food.armor },
-    regen: { soul: soulBonus("regen", earnedBeforeSoul("regen", inputs.base.regen, soul.regen), soul.regen), techPercent: ranks.regeneration * 2, ...regen, cards: cards.regen, food: factors.food.regen },
+    maxHp: { soul: inputs.base.maxHp - earnedBeforeSoul(inputs.base.maxHp, soul.maxHp), techPercent: ranks.vitality * 2, ...health, cards: cards.maxHp, food: factors.food.maxHp },
+    damage: { soul: inputs.base.damage - earnedBeforeSoul(inputs.base.damage, soul.damage), techPercent: ranks.warcraft * 2, ...damage, classSet: classSetDamageMultiplier(weapon, head, chest), cards: cards.damage, food: factors.food.damage },
+    armor: { soul: inputs.base.armor - earnedBeforeSoul(inputs.base.armor, soul.armor), techPercent: ranks.precision * 2, boots: factors.gear.armor, cards: cards.armor, food: factors.food.armor },
+    regen: { soul: inputs.base.regen - earnedBeforeSoul(inputs.base.regen, soul.regen), techPercent: ranks.regeneration * 2, ...regen, cards: cards.regen, food: factors.food.regen },
     /** Inside the saved range already: Utility research and Long Shot. */
     range: { tech: Math.min(5, Math.max(0, ranks.utilityAttackRange ?? 0)) * 10, prestige: prestigePerkValue(perks, "longShot") },
     moveSpeed: {

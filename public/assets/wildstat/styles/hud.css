@@ -1,0 +1,200 @@
+
+  #hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    color: var(--text);
+    text-shadow: var(--text-shadow);
+    z-index: 2;
+  }
+
+  .topbar {
+    position: absolute;
+    left: var(--hud-safe-left);
+    top: var(--hud-safe-top);
+    right: var(--hud-safe-right);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+
+  /* Classic HUD frame. Compact mode replaces it on the controls it pins. */
+  .quest-tracker,
+  .fps-status,
+  .mysterious-ore-timer,
+  .hud-gem-wallet,
+  .hud-progress-timer,
+  .hud-reminder,
+  #autoFarmSheet.farm-card,
+  .player-hud-card {
+    border: var(--hud-border) solid var(--hud-frame);
+    border-radius: var(--hud-radius-small);
+    background: var(--hud-surface);
+    box-shadow: var(--ui-shadow);
+    outline: var(--hud-seam);
+    outline-offset: -1px;
+  }
+
+  /* Clears the minimap and the zoom column left of it (35px and its 5px gap), unless Settings hides the zoom. */
+  .player-hud-stack { display: block; width: min(420px, 68vw, calc(100vw - var(--hud-safe-left) - var(--hud-safe-right) - var(--hud-map-size) - var(--hud-edge-gap) - var(--hud-zoom-reserve, 40px))); height: var(--player-hud-height); }
+  body.camera-zoom-hidden { --hud-zoom-reserve: 0px; }
+  /* Phones: the card runs right up to the zoom buttons (6px off), not 68% of
+     the screen with a gap before them. Desktop keeps its width. */
+  @media (max-width: 760px) {
+    .player-hud-stack { width: calc(100vw - var(--hud-safe-left) - var(--hud-safe-right) - var(--hud-map-size) - var(--hud-zoom-reserve, 46px)); }
+    body:not(.camera-zoom-hidden) { --hud-zoom-reserve: 46px; }
+    body.camera-zoom-hidden { --hud-zoom-reserve: 6px; }
+  }
+
+  .player-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 7px;
+    min-width: 0;
+    padding: 0 3px 0 2px;
+  }
+
+  .player-hud-card { position: relative; z-index: 3; isolation: isolate; display: grid; grid-template-columns: var(--hud-row-height) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; column-gap: 8px; width: 100%; height: 100%; min-height: 0; padding: 6px 8px 6px 6px; overflow: hidden; border-radius: var(--hud-radius); transform: scale(var(--player-hud-scale)); transform-origin: top left; }
+  .player-hud-content { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 4px; min-width: 0; min-height: 0; }
+  .profile-icon { flex: 0 0 auto; margin: 0; padding: 0; overflow: hidden; border: var(--ui-seam); border-radius: 7px; background-color: #fff; background-repeat: no-repeat; background-size: var(--profile-portrait-sheet-size) var(--profile-portrait-sheet-size); background-clip: padding-box; -webkit-text-stroke: 0; text-shadow: none; }
+  .profile-icon-button { width: 100%; height: 100%; align-self: stretch; border-radius: 5px; cursor: pointer; }
+  #playerHudProfileIcon:active { transform: none; }
+  .profile-window-icon { width: 58px; min-width: 58px; height: 58px; cursor: default; }
+  .profile-window-icon.is-editable { position: relative; border-color: var(--ui-outline); cursor: pointer; }
+  #profileIconPicker { position: fixed; inset: 0; z-index: 13; display: grid; place-items: center; padding: 10px; background: transparent; }
+  .profile-icon-picker-modal { display: grid; grid-template-rows: minmax(0, 1fr) auto; width: var(--game-window-width); max-height: calc(100vh - 18px); padding: 12px; overflow: hidden; text-align: left; }
+  .profile-icon-choices { grid-row: 4; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: start; gap: 8px; min-height: 0; margin: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+  .profile-icon-choice { aspect-ratio: 1; width: 100%; margin: 0; padding: 0; border: var(--ui-seam); border-radius: 6px; background-color: #fff; background-repeat: no-repeat; background-size: var(--profile-portrait-sheet-size) var(--profile-portrait-sheet-size); background-clip: padding-box; }
+  .profile-icon-choice.is-selected { border-color: var(--green); box-shadow: 0 0 0 1px rgba(105,229,111,.5); }
+  .profile-icon-cropped { position: relative; }
+  .profile-icon-art { position: absolute; display: block; background-repeat: no-repeat; pointer-events: none; }
+  /* A snapshot wearing a galaxy piece, drawn live over the portrait's backdrop (profile-icons.ts). */
+  .profile-icon-live { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: inherit; background: transparent; image-rendering: auto; pointer-events: none; }
+
+  #playerPower {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    color: var(--gold);
+    font-size: 12.5px;
+    letter-spacing: .035em;
+    text-align: right;
+  }
+  .power-icon { display: inline-block; flex: 0 0 auto; object-fit: contain; }
+  .power-icon-hud { width: 18px; height: 18px; }
+  /* An upgrade's power jump (power-jump-effect.ts): the number glows and the gain rises above it. */
+  #playerPower { position: relative; }
+  #playerPower.is-power-jump .power-value { animation: power-jump-glow 1.1s ease-out; }
+  .power-jump-gain { position: fixed; z-index: 60; transform-origin: right center; color: #fff; font-size: 15px; font-weight: 900; white-space: nowrap;
+    -webkit-text-stroke: 3px #000; paint-order: stroke fill; pointer-events: none; animation: power-jump-rise 1.6s ease-out forwards; }
+  @keyframes power-jump-glow { 0%, 40% { text-shadow: 0 0 8px #fff, 0 0 2px #fff; transform: scale(1.18); } 100% { text-shadow: none; transform: none; } }
+  @keyframes power-jump-rise { 0% { opacity: 0; transform: translateY(4px) scale(.9); } 15% { opacity: 1; transform: translateY(-2px) scale(1.1); }
+    70% { opacity: 1; transform: translateY(-18px); } 100% { opacity: 0; transform: translateY(-30px); } }
+  @media (prefers-reduced-motion: reduce) { #playerPower.is-power-jump .power-value { animation: none; } .power-jump-gain { animation-duration: 2.4s; } }
+  .player-hud-card { --prestige-badge-size: 18px; }
+
+  .settings-wrap {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 7;
+    display: flex;
+    width: 100vw;
+    height: var(--toolbar-height);
+    min-height: var(--toolbar-height);
+    padding: 0 max(0px, env(safe-area-inset-right)) 0 max(0px, env(safe-area-inset-left));
+    gap: 0;
+    border: 0;
+    background: rgba(8,13,10,.96);
+    box-shadow: 0 -2px 0 var(--ui-outline), 0 -4px 14px rgba(0,0,0,.34);
+    pointer-events: auto;
+  }
+
+  .settings-button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    height: 100%;
+    margin: 0;
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    border: 0;
+    border-radius: 0;
+    background: var(--window-surface);
+    color: var(--text);
+    font: 900 24px/1 var(--font-rounded);
+    text-shadow: var(--text-shadow);
+    transition: box-shadow 160ms ease-in-out;
+  }
+
+  :root.has-fullscreen-window {
+    --window-bottom-inset: 0px;
+    --window-back-bottom-gap: max(9px, env(safe-area-inset-bottom, 0px));
+  }
+  /* Panels are children of the toolbar; hide only its navigation and chrome. */
+  .has-fullscreen-window #toolbar { background: transparent; box-shadow: none; pointer-events: none; }
+  .has-fullscreen-window #toolbar > .settings-button { display: none; }
+  /* Portal/respawn fades, power popups, and stat/pickup toasts stay behind fullscreen windows (chat, bag, settings) while Auto Farm runs. */
+  .has-fullscreen-window #sceneFade,
+  .has-fullscreen-window .power-jump-gain,
+  .has-fullscreen-window #pickupLog,
+  .has-fullscreen-window #pickupNotices,
+  #hud.chat-large :is(#pickupLog, #pickupNotices) { display: none; }
+
+
+  .toolbar-icon {
+    display: block;
+    width: 31px;
+    height: 31px;
+    object-fit: contain;
+    pointer-events: none;
+  }
+  .town-button { position: relative; }
+  .town-teleport-cooldown { position: absolute; top: calc((100% - env(safe-area-inset-bottom, 0px) - 44px) / 2); left: 50%; display: grid; place-items: center; width: 31px; height: 31px; transform: translateX(-50%); border-radius: 50%; background: #152c3e; color: #fff; font: 900 17px/1 var(--font-rounded); text-shadow: 0 1px 2px #000; pointer-events: none; }
+  .town-teleport-cooldown::before { position: absolute; inset: -2px; border-radius: 50%; background: conic-gradient(#8bd6ff var(--cooldown-progress, 100%), rgba(139,214,255,.16) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 0); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 0); content: ""; }
+  #townBtn.is-town-cooldown { opacity: 1; }
+  #townBtn.is-town-cooldown .toolbar-icon { visibility: hidden; }
+  .inventory-notice { position: absolute; top: 12%; left: calc(50% + 8px); width: 8px; height: 8px; border: 1px solid #fff; border-radius: 50%; background: #e63d3d; box-shadow: 0 1px 0 var(--ui-outline); pointer-events: none; }
+  /* A card effect's "[40%×3]": one card's share times the copies, dimmed so the total reads first. */
+  .card-effect-stack { opacity: .6; }
+  /* Join requests waiting, for the guild's President and Vice President; the Guilds button uses the Inventory's dot. */
+  .guild-request-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border: 1px solid #fff; border-radius: 50%; background: #e63d3d; box-shadow: 0 1px 0 var(--ui-outline); pointer-events: none; }
+  .has-guild-request-dot:not(#guildBtn) { position: relative; }
+
+  .toolbar-label { max-width: 100%; overflow: hidden; color: #fff; font: 900 10px/1 var(--font-rounded); letter-spacing: .01em; text-align: center; text-overflow: clip; white-space: nowrap; -webkit-text-stroke: 0; text-shadow: 1px 1px 0 #000; }
+
+  .settings-button.is-off {
+    background: var(--window-surface);
+    color: #f5c7c4;
+  }
+  .settings-button[aria-expanded="true"] {
+    background: #1b1c1b;
+    box-shadow: inset 0 3px 0 var(--green), inset 0 0 0 2px rgba(105,229,111,.18);
+  }
+  #leaderboardBtn { background: var(--window-surface); }
+  #townBtn { background: var(--window-surface); }
+  #inventoryBtn { background: var(--window-surface); }
+  #shopBtn { background: var(--window-surface); }
+  #settingsBtn { background: transparent; box-shadow: none; }
+  #leaderboardBtn[aria-expanded="true"] { background: #1b1c1b; box-shadow: inset 0 3px 0 #d5bd73, inset 0 0 0 2px rgba(213,189,115,.21); }
+  #townBtn[aria-expanded="true"] { background: #1b1c1b; box-shadow: inset 0 3px 0 #74c7ef, inset 0 0 0 2px rgba(116,199,239,.18); }
+  #inventoryBtn[aria-expanded="true"] { background: #1b1c1b; box-shadow: inset 0 3px 0 #bf875c, inset 0 0 0 2px rgba(191,135,92,.18); }
+  #settingsBtn[aria-expanded="true"] { background: transparent; box-shadow: none; }
+  .settings-button:active { filter: brightness(1.16); transform: none; }
+
+  .fps-status { position: fixed; top: calc(var(--hud-safe-top) + var(--player-hud-visual-height) + 40px + var(--hud-secondary-wrap, 0px)); bottom: auto; left: var(--hud-safe-left); z-index: 5; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; color: #fff; font: 700 13px/1.25 "Wildstat Chat", sans-serif; white-space: nowrap; pointer-events: none; }

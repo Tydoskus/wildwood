@@ -1,192 +1,177 @@
 import {
-  soulBonus, soulGrowthRate, SOUL_RATE_LIMIT, type SoulBaseStat, soulAttackSpeedBonus, SOUL_LEVEL_CAP, SOUL_STAT_DETAILS, SOUL_STAT_ORDER, SOUL_TIER_COUNT, SOUL_TIER_KILL_TYPES, soulStatsUnlocked, soulStatValue, soulTierKillsNeeded,
-  type RewardKillCounts, type SoulStats, type SoulTierKillType,
+  SOUL_STAT_DETAILS, SOUL_STAT_ORDER, SOUL_TIER_COUNT, SOUL_TIER_KILL_TYPES,
+  soulAttackSpeedBonus, soulTierKillsNeeded, type RewardKillCounts, type SoulStats,
 } from "../../shared/soul-dimension";
-import { formatCompactNumber as compactNumber } from "../../shared/compact-number";
+import { formatCompactNumber } from "../../shared/compact-number";
 import { CRIT_DAMAGE_START, CRIT_DAMAGE_TARGET, RATING_MAX } from "../../shared/stat-rating";
 import { soulCritDamageBonus } from "../../shared/critical-damage";
-import { soulLevelBar, soulLevelText, type SoulLevelProgress } from "./soul-level-hud";
+import { soulLevelText, type SoulLevelProgress, type SoulPace } from "./soul-level-hud";
 import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
-
-const KILL_LABELS: Readonly<Record<SoulTierKillType, string>> = {
-  damage: "Damage Enemies", health: "Health Enemies", armor: "Armor Enemies", regen: "Regen Enemies",
-};
 
 export type SoulWindowState = {
   access: "open" | "locked" | "closed";
   developer: boolean;
   open: boolean;
+  inside: boolean;
   tier: number;
   kills: RewardKillCounts;
   soul: SoulStats;
-  active?: SoulStats;
-  base?: Record<SoulBaseStat, number>;
+  active: SoulStats;
   soulLevel: SoulLevelProgress;
+  pace: SoulPace | null;
+  xpBonus: number;
 };
 
-// Attack speed is a rating, shown as the profile shows it; crit damage is the multiplier it adds.
-export function soulValue(soul: SoulStats, stat: (typeof SOUL_STAT_ORDER)[number]) {
-  const value = soulStatValue(soul, stat);
-  // Max once it reaches the curve's top (10x, less the 1.05x everyone starts with), as attack speed says.
-  if (stat === "critDamage") return value >= RATING_MAX || soulCritDamageBonus(value) >= CRIT_DAMAGE_TARGET - CRIT_DAMAGE_START - .005
-    ? "Max" : `+${soulCritDamageBonus(value).toFixed(2)}×`;
-  // Attacks a second the soul adds, flat (soulAttackSpeedBonus); Max once it fills anyone's cap.
-  if (stat === "attackSpeed") return value >= RATING_MAX ? "Max" : `+${soulAttackSpeedBonus(value).toFixed(3)}/s`;
-  return `+${compactNumber(value)}`;
-}
+const coreStats = ["damage", "health", "armor", "regen"] as const;
 
-/**
- * The Soul Dimension portal's window: the Soul Level, what the soul has gathered, how far
- * the tiers have come and what the next one needs, and the way in. The
- * developer also gets the switch that opens it to everyone.
- */
+/** The same sheet works at the Town portal and in the field. Update values in
+ * place so a server receipt never interrupts scrolling, taps or keyboard focus. */
 export function createSoulDimensionWindow(deps: {
   state: () => SoulWindowState;
   enter: () => Promise<boolean>;
   setOpen: (open: boolean) => Promise<boolean>;
-  pause: (paused: boolean) => void;
   clearInput?: () => void;
 }) {
   const dialog = document.createElement("dialog");
+  dialog.id = "soulDimension";
   dialog.className = "farm-sheet travel-sheet soul-sheet";
   dialog.setAttribute("aria-labelledby", "soulDimensionTitle");
-  dialog.innerHTML = `<header class="farm-header"><h2 id="soulDimensionTitle" class="window-banner"><span>Soul Dimension</span></h2></header>`
-    + `<p class="farm-map">Soul Stats Never Reset</p><div class="farm-choices soul-body"></div>`
-    + `<footer class="farm-footer"><p class="farm-selection" aria-live="polite" hidden></p>`
-    + `<div class="farm-actions"><button type="button" class="window-back-button">Back</button>`
-    + `<button type="button" class="farm-start soul-enter">Enter</button></div></footer>`;
+  dialog.innerHTML = `<header class="farm-header"><h2 id="soulDimensionTitle" class="window-banner"><span>Soul Dimension</span></h2></header>
+    <div class="farm-choices soul-body">
+      <section class="soul-progress">
+        <div class="soul-pair"><h3 data-level></h3><strong data-xp></strong></div>
+        <div class="soul-level-bar" role="progressbar" aria-label="Soul XP" aria-valuemin="0"><span></span></div>
+        <div class="soul-pair"><span data-left></span><strong data-time></strong></div>
+      </section>
+      <section class="soul-boost">
+        <div class="soul-step"><div>Now<strong data-current></strong></div>
+          <span aria-hidden="true">→</span><div data-upcoming><span></span><strong data-next></strong></div>
+        </div>
+        <p>Damage, HP, armor and regen double every level. Your level stays after prestige.</p>
+        <p data-off hidden></p>
+      </section>
+      <section class="soul-ratings">
+        <div class="soul-pair"><span>Attack Speed</span><strong data-speed></strong></div>
+        <div class="soul-pair"><span>Crit Damage</span><strong data-crit></strong></div>
+      </section>
+      <section>
+        <div class="soul-pair"><h3 data-tier></h3><strong data-unlock></strong></div>
+        <p data-goal></p><div class="soul-goals"></div>
+      </section>
+      <button type="button" class="soul-toggle guild-button" hidden>Open to everyone</button>
+    </div>
+    <footer class="farm-footer"><p class="farm-selection" aria-live="polite" hidden></p>
+      <div class="farm-actions"><button type="button" class="window-back-button">Back</button>
+        <button type="button" class="farm-start soul-enter guild-button guild-button--primary">Enter</button>
+      </div>
+    </footer>`;
   mountNonModalSheet(dialog);
-  const body = dialog.querySelector<HTMLDivElement>(".soul-body")!;
-  const status = dialog.querySelector<HTMLElement>(".farm-selection")!;
-  const enter = dialog.querySelector<HTMLButtonElement>(".soul-enter")!;
-  const back = dialog.querySelector<HTMLButtonElement>(".window-back-button")!;
-  let pending = false;
-
-  function setStatus(text: string) { status.textContent = text; status.hidden = !text; }
-
-  function section(title: string) {
-    const block = document.createElement("section");
-    block.className = "soul-section";
-    const heading = document.createElement("h3");
-    heading.textContent = title;
-    block.append(heading);
-    body.append(block);
-    return block;
-  }
-  function row(parent: HTMLElement, label: string, value: string, color?: string, done?: boolean) {
-    const line = document.createElement("p");
-    line.className = "soul-row";
-    if (done) line.classList.add("is-done");
-    const name = document.createElement("span");
-    name.textContent = label;
-    if (color) name.style.color = color;
-    const amount = document.createElement("strong");
-    amount.textContent = value;
-    line.append(name, amount);
-    parent.append(line);
-  }
+  const find = (selector: string) => dialog.querySelector<HTMLElement>(selector)!;
+  const body = find(".soul-body"), status = find(".farm-selection");
+  const enter = find(".soul-enter") as HTMLButtonElement;
+  const back = find(".window-back-button") as HTMLButtonElement;
+  const toggle = find(".soul-toggle") as HTMLButtonElement;
+  const bar = find(".soul-level-bar"), fill = find(".soul-level-bar span");
+  const goals = find(".soul-goals");
+  const counts = SOUL_TIER_KILL_TYPES.map(stat => {
+    const row = document.createElement("div");
+    row.className = "soul-pair";
+    const label = document.createElement("span"), value = document.createElement("strong");
+    label.textContent = SOUL_STAT_DETAILS[stat].label;
+    row.append(label, value);
+    goals.append(row);
+    return { stat, value };
+  });
+  let pending = false, error = "";
+  const put = (selector: string, value: string) => {
+    const node = find(selector);
+    if (node.textContent !== value) node.textContent = value;
+  };
 
   function render() {
-    const state = deps.state();
-    body.replaceChildren();
-    const progress = state.soulLevel, text = soulLevelText(progress);
-    const level = section(progress.max ? `Soul Level ${progress.level}: Max` : `Soul Level ${progress.level} of ${SOUL_LEVEL_CAP}`);
-    row(level, "Rewards", text.rewards);
-    const xp = document.createElement("p");
-    xp.className = "soul-level-xp";
-    xp.textContent = text.xp;
-    level.append(soulLevelBar(text.fill), xp);
-    const levelNote = document.createElement("p");
-    levelNote.className = "soul-note";
-    levelNote.textContent = progress.max ? "Every soul reward is at its highest." : `Each soul kill gives 1 Soul XP. Level ${progress.level + 1} doubles every soul reward.`;
-    level.append(levelNote);
-    const stats = section("Soul Stats");
-    const rule = document.createElement("p");
-    rule.className = "soul-note";
-    rule.textContent = `Damage, health, armor and regen use the higher of your Soul points or a share of your base stat (up to ${SOUL_RATE_LIMIT * 100}%).`;
-    stats.append(rule);
-    for (const stat of SOUL_STAT_ORDER) {
-      const detail = SOUL_STAT_DETAILS[stat];
-      let value = soulValue(state.soul, stat);
-      if (state.base && stat !== "attackSpeed" && stat !== "critDamage") {
-        const field = stat === "health" ? "maxHp" : stat;
-        const points = state.soul[field], base = state.base[field];
-        const now = soulBonus(field, base, points);
-        const next = soulBonus(field, base, points + detail.reward * progress.multiplier);
-        const rate = soulGrowthRate(field, points);
-        const source = now > points ? `${Number((100 * rate).toPrecision(3))}%` : "flat";
-        value = `+${compactNumber(now)} (${source})`;
-        if (points && state.active && !state.active[field]) value += " · Off";
-        else if (next > now && soulStatsUnlocked(state.tier).includes(stat)) value += ` · +${compactNumber(next - now)}/kill`;
-      }
-      row(stats, detail.label, value, detail.color);
-    }
-    const unlocked = soulStatsUnlocked(state.tier);
-    const tiers = section(state.tier >= SOUL_TIER_COUNT ? `Tier ${state.tier}: Every Soul Enemy Awake` : `Tier ${state.tier} of ${SOUL_TIER_COUNT}`);
-    const spawning = document.createElement("p");
-    spawning.className = "soul-note";
-    spawning.textContent = unlocked.length
-      ? `Soul enemies: ${unlocked.map(stat => SOUL_STAT_DETAILS[stat].label).join(", ")}`
-      : "No soul enemies yet. Reach Tier 1 to wake them.";
-    tiers.append(spawning);
-    if (state.tier < SOUL_TIER_COUNT) {
-      const next = state.tier + 1;
-      const needed = soulTierKillsNeeded(next);
-      const goal = document.createElement("p");
-      goal.className = "soul-note";
-      goal.textContent = `Tier ${next} wakes ${SOUL_STAT_DETAILS[SOUL_STAT_ORDER[state.tier]].label} enemies. Kill ${compactNumber(needed)} of each type in the campaign or Endless:`;
-      tiers.append(goal);
-      for (const type of SOUL_TIER_KILL_TYPES) {
-        const count = state.kills[type] ?? 0;
-        row(tiers, KILL_LABELS[type], `${compactNumber(Math.min(count, needed))} / ${compactNumber(needed)}`, undefined, count >= needed);
+    const state = deps.state(), level = state.soulLevel;
+    const text = soulLevelText(level, state.pace);
+    put("[data-level]", "Soul Level " + level.level);
+    put("[data-xp]", text.xp);
+    fill.style.width = text.fill;
+    bar.setAttribute("aria-valuenow", String(level.xp));
+    bar.setAttribute("aria-valuemax", String(level.needed));
+    const kills = Math.ceil(text.remaining / (1 + state.xpBonus));
+    put("[data-left]", (state.xpBonus ? "~" : "") + kills.toLocaleString("en-US") + (kills === 1 ? " kill left" : " kills left"));
+    const pace = state.pace;
+    put("[data-time]", pace && text.remaining ? Math.round(pace.xpPerMinute) + " XP/min · " + text.time
+      : text.time || (state.inside && state.tier ? "Timing kills…" : state.xpBonus ? "+" + Math.round(state.xpBonus * 100) + "% XP" : "1 XP per kill"));
+    put("[data-current]", text.current);
+    put("[data-upcoming] span", "Level " + (level.level + 1));
+    put("[data-next]", text.next);
+    const off = coreStats.filter(stat => {
+      const key = stat === "health" ? "maxHp" : stat;
+      return state.soul[key] > 0 && !state.active[key];
+    });
+    put("[data-off]", off.length ? "Off · " + off.map(stat => SOUL_STAT_DETAILS[stat].label).join(", ") : "");
+    find("[data-off]").hidden = !off.length;
+    const { attackSpeed, critDamage } = state.soul;
+    const crit = soulCritDamageBonus(critDamage);
+    const speedText = attackSpeed >= RATING_MAX ? "Max" : "+" + soulAttackSpeedBonus(attackSpeed).toFixed(3) + "/s";
+    const critText = crit >= CRIT_DAMAGE_TARGET - CRIT_DAMAGE_START - .005 ? "Max" : "+" + crit.toFixed(2) + "×";
+    put("[data-speed]", speedText + (attackSpeed && !state.active.attackSpeed ? " · Off" : ""));
+    put("[data-crit]", critText + (critDamage && !state.active.critDamage ? " · Off" : ""));
+    const next = SOUL_STAT_ORDER[state.tier];
+    put("[data-tier]", "Enemy Tier " + state.tier + " / " + SOUL_TIER_COUNT);
+    put("[data-unlock]", next ? "Next · " + SOUL_STAT_DETAILS[next].label : "All unlocked");
+    goals.hidden = !next;
+    put("[data-goal]", next ? "Defeat each type in the campaign or Endless." : "All Soul enemies give XP.");
+    if (next) {
+      const needed = soulTierKillsNeeded(state.tier + 1);
+      for (const { stat, value } of counts) {
+        const current = state.kills[stat];
+        const count = current >= needed ? "Done" : formatCompactNumber(current) + " / " + formatCompactNumber(needed);
+        if (value.textContent !== count) value.textContent = count;
       }
     }
-    if (state.developer) {
-      const developer = section("Developer");
-      const toggle = document.createElement("button");
-      toggle.type = "button";
-      toggle.className = "farm-enemy soul-toggle";
-      toggle.textContent = state.open ? "Open To Everyone: On" : "Open To Everyone: Off";
-      toggle.setAttribute("aria-pressed", String(state.open));
-      toggle.addEventListener("click", async () => {
-        toggle.disabled = true;
-        try { await deps.setOpen(!state.open); } catch { setStatus("Could not change it. Try again."); }
-        window.setTimeout(render, 400);
-      });
-      developer.append(toggle);
-    }
-    enter.disabled = pending || state.access !== "open";
-    if (state.access === "locked") setStatus("Prestige once to enter the Soul Dimension.");
-    else if (state.access === "closed") setStatus("The Soul Dimension is not open yet.");
+    toggle.hidden = !state.developer;
+    toggle.setAttribute("aria-pressed", String(state.open));
+    put(".soul-toggle", "Open to everyone · " + (state.open ? "On" : "Off"));
+    enter.hidden = state.inside;
+    enter.disabled = pending || state.inside || state.access !== "open";
+    const message = error || (state.access === "locked" ? "Prestige once to enter." : state.access === "closed" ? "Soul Dimension closed." : "");
+    status.hidden = !message;
+    if (status.textContent !== message) status.textContent = message;
   }
 
   function close() {
     if (!dialog.open) return false;
     closeNonModalDialog(dialog);
     deps.clearInput?.();
-    deps.pause(false);
     return true;
   }
   function open(message = "") {
     if (pending) return;
-    setStatus(message);
+    error = message;
     render();
     deps.clearInput?.();
-    deps.pause(true);
     openNonModalDialog(dialog);
-    (enter.disabled ? back : enter).focus();
+    body.scrollTop = 0;
+    (enter.disabled ? back : enter).focus({ preventScroll: true });
   }
-  async function go() {
-    if (pending) return;
-    pending = true; close();
+  enter.addEventListener("click", async () => {
+    if (pending || enter.disabled || deps.state().inside) return;
+    pending = true;
+    close();
     let arrived = false;
     try { arrived = await deps.enter(); } catch { arrived = false; }
     pending = false;
     if (!arrived) open("Could not enter. Try again.");
-  }
-
+  });
+  toggle.addEventListener("click", async () => {
+    toggle.disabled = true;
+    error = "";
+    try { if (!await deps.setOpen(!deps.state().open)) error = "Could not change it. Try again."; }
+    catch { error = "Could not change it. Try again."; }
+    toggle.disabled = false;
+    if (dialog.open) render();
+  });
   back.addEventListener("click", close);
-  enter.addEventListener("click", () => { void go(); });
   bindNonModalEscape(dialog, close);
   dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
   return { open, close, isOpen: () => dialog.open, refresh: () => { if (dialog.open) render(); } };

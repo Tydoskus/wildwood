@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { nextStaticTileLimit, staticTilesToPreload } from "./world-renderer";
+import { createWorldTileSources } from "./world-tile-sources";
+import { nextStaticTileLimit, staticTilesToPreload, type WorldRendererOptions } from "./world-renderer";
 
 // What the world looks like (snapping, tiles, the minimap) is checked by the world scene (tools/visual-check).
 describe("building a main-thread map's tiles ahead of the camera", () => {
@@ -28,4 +29,22 @@ describe("building a main-thread map's tiles ahead of the camera", () => {
     expect(huge).toBe(76);
     expect(nextStaticTileLimit(huge, 16, 12, 4, 64)).toBe(64);
   });
+});
+
+it("keeps authored ground, roads and camps in portal-sized scenes", () => {
+  const sources = createWorldTileSources({
+    treeSpriteBounds: () => [],
+    snowPine: { naturalWidth: 0 },
+  } as unknown as WorldRendererOptions);
+  const layout = { paths: [], decor: [] };
+  for (const id of [
+    "ember_foundry", "crimson_keep", "sunken_reef", "storm_peak", "starfall_sanctum",
+    "pyramid_valley", "copper_canyon", "mirror_glacier", "lantern_grove", "eclipse_vault",
+  ] as const) {
+    const preview = sources.sceneFor(id, layout, 768);
+    expect(preview.expansionTerrain?.style).toBe(id);
+    expect(preview.expansionTerrain?.camps.length).toBeGreaterThan(0);
+    expect(preview.expansionTerrain).toEqual(sources.sceneFor(id, layout, 640).expansionTerrain);
+  }
+  expect(sources.sceneFor("town", layout, 768).expansionTerrain).toBeUndefined();
 });

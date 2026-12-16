@@ -1,0 +1,25 @@
+
+/* The game's own yes/no prompt, in the frame every other window uses. It is
+   always raised from another window, so it clears every one of them: the item
+   inspector (15), the daily gem gift (18), the prestige window (13) and the
+   tutorial (35). It stops below the reconnect overlay (40), the rewarded ad,
+   game over and the update gate, which should cover a prompt rather than sit
+   under one. */
+#gameConfirm { position: fixed; inset: 0; z-index: 39; display: grid; place-items: center; padding: 13px; background: transparent; }
+.game-confirm-modal { width: min(340px, 100%); border-color: rgba(198,208,210,.56); }
+.game-confirm-modal.is-danger { border-color: rgba(255,155,145,.66); }
+.game-confirm-message { margin: 0; color: #eef1ee; font-size: 13px; line-height: 1.45; }
+.game-confirm-details { display: grid; gap: 6px; margin: 14px 0 0; }
+.game-confirm-details:empty { display: none; }
+.game-confirm-detail { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 7px 8px; border: 1px solid rgba(255,255,255,.16); border-radius: 7px; background: rgba(0,0,0,.2); font-size: 11px; text-align: left; }
+.game-confirm-detail-label { color: #d8e4d4; font-weight: 900; }
+.game-confirm-detail-value { color: var(--confirm-detail-color, var(--gold)); font-weight: 900; text-align: right; font-variant-numeric: tabular-nums; }
+.game-confirm-detail[data-detail-kind="cost"] { --confirm-detail-color: #ff9b91; }
+.game-confirm-detail[data-detail-kind="balance"] { --confirm-detail-color: var(--gold); }
+.game-confirm-detail[data-detail-kind="after"] { --confirm-detail-color: #72ef58; }
+.game-confirm-actions { display: flex; justify-content: center; gap: 10px; margin: 16px 0 0; }
+.game-confirm-actions .window-back-button { width: auto; min-width: 104px; flex: 0 1 auto; margin: 0; }
+.game-confirm-cancel { border-color: var(--ui-outline); background: #3a3d40; box-shadow: var(--button-shadow); }
+/* Going ahead is green; only a dangerous confirm turns it red, below. */
+.game-confirm-accept { border-color: var(--ui-outline); background: #468c48; box-shadow: var(--button-shadow); }
+.game-confirm-modal.is-danger .game-confirm-accept { border-color: var(--ui-outline); background: #a84246; box-shadow: var(--button-shadow); }

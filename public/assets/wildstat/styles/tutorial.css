@@ -1,0 +1,26 @@
+
+  .onboarding-tutorial { position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column; justify-content: flex-start; color: #fff; padding: calc(max(18px, env(safe-area-inset-top)) + 40px) env(safe-area-inset-right) max(22px, env(safe-area-inset-bottom)) env(safe-area-inset-left); pointer-events: none; text-shadow: 0 2px 3px #102518, 1px 0 #102518, -1px 0 #102518; }
+  .onboarding-tutorial header { display: grid; gap: 12px; padding: 12px 18px 18px; text-align: center; justify-items: center; }
+  .onboarding-instruction { color: #fff; max-width: 620px; margin: 0; font-size: clamp(20px, 5vw, 28px); font-weight: 900; line-height: 1.2; }
+  .onboarding-hint { color: #fff; max-width: 560px; margin: 0; font-size: 16px; font-weight: 700; line-height: 1.35; }
+  .onboarding-tutorial button { pointer-events: auto; min-width: 100px; min-height: 44px; }
+  .onboarding-tutorial .onboarding-skip-tutorial { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 12px 16px; border: 0; border-radius: 0; background: none; box-shadow: none; color: #fff; font: 400 13px var(--font-rounded); text-shadow: inherit; cursor: pointer; }
+  .onboarding-tutorial .onboarding-skip-tutorial:focus-visible { outline: 1px solid #fff; outline-offset: -6px; }
+  .is-onboarding #hud { visibility: hidden; pointer-events: none; }
+  .is-onboarding :is(#pickupLog, #pickupNotices) { visibility: visible; }
+  @media (max-height: 480px) { .onboarding-tutorial header { padding-top: 0; gap: 4px; } .onboarding-instruction { font-size: 20px; } }
+  .onboarding-progress { width: 76px; height: 3px; margin: 0 auto; border-radius: 3px; background: #ffffff35; overflow: hidden; }
+  .onboarding-progress::before { content: ""; display: block; width: var(--lesson-progress, 25%); height: 100%; border-radius: inherit; background: #fff; transition: width .3s ease; }
+  .is-onboarding #sceneFade { z-index: 36; }
+  .onboarding-name { position: fixed; inset: 0; z-index: 37; display: grid; align-items: center; justify-items: center; padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom)); background: #000; color: #fff; }
+  .onboarding-name form { width: min(320px, 100%); display: grid; gap: 14px; text-align: center; }
+  .onboarding-name label { font: 900 24px/1.2 var(--font-rounded); }
+  .onboarding-name input { min-width: 0; width: 100%; min-height: 48px; padding: 12px; border: 1px solid #858585; border-radius: 6px; background: #181818; color: #fff; font-size: 18px; text-align: center; }
+  .onboarding-name input:focus { outline: 2px solid #fff; outline-offset: 2px; }
+  .onboarding-name p { margin: 0; color: #fff; font-size: 14px; }
+  .onboarding-name p:empty { display: none; }
+  .onboarding-name .onboarding-skip { min-height: 44px; border: 0; background: transparent; box-shadow: none; color: white; font-size: 16px; }
+
+.leaderboard-page-loader { display: flex; align-items: center; justify-content: center; min-height: 40px; list-style: none; }
+.leaderboard-page-loader .leaderboard-spinner { width: 18px; height: 18px; }
+.leaderboard-page-loader button { border: 0; background: none; box-shadow: none; color: white; padding: 10px 16px; cursor: pointer; }

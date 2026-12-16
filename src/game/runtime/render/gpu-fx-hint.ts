@@ -1,8 +1,6 @@
-/**
- * Lightweight, zero-allocation per-draw shader hint state read by sprite-recorder.ts
- * and executed by webgpu-sprite-pass.ts. Completely ignored on WebGL and Canvas 2D,
- * so fallback renderers remain 100% untouched.
- */
+import type { WorldRendererKind } from "./world-gpu-types";
+
+/** Both GPU passes support portals. Sway, lighting and equipment finishes are WebGPU-only. */
 export const GPU_FX_MODE = {
   normal: 0,
   portalVortex: 4,
@@ -27,24 +25,27 @@ export type GpuFxState = {
   extra: number;
 };
 
-let webGpuRecordingActive = false;
+let backend: WorldRendererKind | null = null;
 let currentFx: GpuFxState | null = null;
 
-export function setWebGPUSpriteRecording(active: boolean) {
-  webGpuRecordingActive = active;
-  if (!active) currentFx = null;
+export function setSpriteRecordingBackend(renderer: WorldRendererKind | null) {
+  backend = renderer;
+  currentFx = null;
 }
 
 export function isWebGPUSpriteRecording() {
-  return webGpuRecordingActive;
+  return backend === "webgpu";
+}
+
+export function isGpuSpriteRecording() {
+  return backend === "webgpu" || backend === "webgl";
 }
 
 export function activeGpuFx(): GpuFxState | null {
-  return webGpuRecordingActive ? currentFx : null;
+  return currentFx;
 }
 
 function runWithFx<T>(next: GpuFxState, fn: () => T): T {
-  if (!webGpuRecordingActive) return fn();
   const previous = currentFx;
   currentFx = next;
   try {
@@ -56,7 +57,7 @@ function runWithFx<T>(next: GpuFxState, fn: () => T): T {
 
 /** Sways the top edge of foliage sprites gently in the WGSL vertex shader, anchored at the trunk base. */
 export function withWindSway<T>(worldX: number, worldY: number, amplitudePx: number, fn: () => T): T {
-  if (!webGpuRecordingActive || !(amplitudePx > 0)) return fn();
+  if (!isWebGPUSpriteRecording() || !(amplitudePx > 0)) return fn();
   return runWithFx({
     mode: GPU_FX_MODE.normal,
     windAmp: amplitudePx,
@@ -69,7 +70,7 @@ export function withWindSway<T>(worldX: number, worldY: number, amplitudePx: num
 
 /** Renders Galaxy or Diamond Galaxy equipment with live 60 FPS WGSL cosmic parallax instead of CPU repaints. */
 export function withGpuGalaxyFinish<T>(finish: "GALAXY" | "DIAMOND_GALAXY", fn: () => T): T {
-  if (!webGpuRecordingActive) return fn();
+  if (!isWebGPUSpriteRecording()) return fn();
   return runWithFx({
     mode: finish === "DIAMOND_GALAXY" ? GPU_FX_MODE.diamondGalaxy : GPU_FX_MODE.galaxy,
     windAmp: 0,
@@ -80,9 +81,9 @@ export function withGpuGalaxyFinish<T>(finish: "GALAXY" | "DIAMOND_GALAXY", fn: 
   }, fn);
 }
 
-/** Draws a procedural 60 FPS WGSL portal vortex with feathered base inside a fillRect quad. */
+/** Draws a procedural portal vortex with feathered base inside a fillRect quad. */
 export function withGpuPortalVortex<T>(isVoid: boolean, phase: number, fn: () => T): T {
-  if (!webGpuRecordingActive) return fn();
+  if (!isGpuSpriteRecording()) return fn();
   return runWithFx({
     mode: GPU_FX_MODE.portalVortex,
     windAmp: 0,
@@ -95,7 +96,7 @@ export function withGpuPortalVortex<T>(isVoid: boolean, phase: number, fn: () =>
 
 /** Boosts subtle biome lighting integration on neutral stone structures (like portal arches). */
 export function withBiomeGradeBoost<T>(boost: number, fn: () => T): T {
-  if (!webGpuRecordingActive || !(boost > 0)) return fn();
+  if (!isWebGPUSpriteRecording() || !(boost > 0)) return fn();
   return runWithFx({
     mode: GPU_FX_MODE.normal,
     windAmp: 0,
@@ -108,7 +109,7 @@ export function withBiomeGradeBoost<T>(boost: number, fn: () => T): T {
 
 /** Skips biome color grading for screen-space HUD overlays (minimap, damage numbers, labels). */
 export function withoutBiomeGrade<T>(fn: () => T): T {
-  if (!webGpuRecordingActive) return fn();
+  if (!isWebGPUSpriteRecording()) return fn();
   return runWithFx({
     mode: GPU_FX_MODE.normal,
     windAmp: 0,

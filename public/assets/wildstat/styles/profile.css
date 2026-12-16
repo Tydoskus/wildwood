@@ -1,0 +1,313 @@
+  #playerProfile { z-index: 9; padding: max(5px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left)); }
+  .modal.player-profile-modal,
+  .modal.profile-editor-modal {
+    --window-back-bottom-gap: 9px;
+    display: flex;
+    flex-direction: column;
+    width: var(--game-window-width);
+    max-height: 100%;
+    overflow: hidden;
+    border-color: var(--ui-outline);
+    background: var(--window-surface);
+    text-align: left;
+    transform: none;
+  }
+  .modal.player-profile-modal { height: min(560px, calc(100dvh - max(5px, env(safe-area-inset-top)) - max(5px, env(safe-area-inset-bottom)))); padding: 8px; }
+  /* A framed portrait reaches past its own box, and this scroller clips: the
+     header icon sits flush against the left edge, so the frame lost its outer
+     rim there. The gutter is the widest overhang a frame can have. */
+  .player-profile-scroll { flex: 1 1 0; min-height: 0; padding-inline: 9px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .player-profile-scroll::-webkit-scrollbar { display: none; }
+  .profile-settings-button,
+  .hud-settings-button {
+    display: grid;
+    place-items: center;
+    margin: 0;
+    border: 1px solid transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+  .profile-settings-button { flex: 0 0 44px; align-self: flex-start; width: 44px; height: 44px; padding: 7px; border-radius: 7px; }
+  .profile-settings-button img { width: 28px; height: 28px; object-fit: contain; }
+  /* The gear rides the player HUD's summary row, beside power. It opens the same
+     profile window the card does, and is the visible sign that the card is a
+     button at all. */
+  .hud-settings-button { flex: 0 0 auto; align-self: center; width: 30px; height: 30px; min-height: 0; padding: 4px; border-radius: 6px; }
+  .hud-settings-button img { width: 22px; height: 22px; object-fit: contain; }
+  .hud-settings-button:active { transform: none; }
+  /* Locked until the Dragon is down: greyed, with a padlock over the icon. */
+  .leaderboard-button.is-locked { filter: grayscale(.85); opacity: .6; cursor: default; }
+  .leaderboard-button.is-locked:active { transform: none; }
+  .leaderboard-button.is-locked .toolbar-icon { opacity: .5; }
+  .leaderboard-button.is-locked::after { content: "\1f512"; position: absolute; right: 4px; top: 2px; font-size: 11px; line-height: 1; pointer-events: none; }
+  .leaderboard-button { position: relative; }
+  .player-summary #playerPower { margin-left: auto; }
+  .player-profile-header { display: flex; align-items: center; gap: 10px; }
+  .player-profile-title-row { min-width: 0; flex: 1; display: flex; align-items: center; gap: 10px; }
+  .player-profile-identity { min-width: 0; flex: 1; }
+  .player-profile-name-row { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .player-profile-guest { position: absolute; bottom: calc(100% + 1px); left: 0; color: #a9b1ad; font-family: var(--player-name-font); font-size: 8px; line-height: 1; }
+  .player-profile-header h2 { display: flex; align-items: center; gap: 3px; min-width: 0; margin: 0; color: var(--text); font-family: var(--player-name-font); font-size: clamp(12px, 2.9vw, 18px); line-height: 1.08; overflow-wrap: anywhere; }
+  .player-name-guest { color: #a9b1ad; font-size: .8em; }
+  .player-profile-header h2 .player-name-guest { display: none; }
+  /* The same white pencil Edit Profile uses, beside the settings gear. */
+  .profile-header-actions { display: flex; flex: 0 0 auto; align-self: flex-start; align-items: center; gap: 8px; }
+  .profile-editor-pencil.profile-name-edit { width: 36px; min-width: 36px; height: 36px; border-radius: 8px; }
+  .profile-editor-pencil.profile-name-edit svg { width: 18px; height: 18px; }
+  .player-profile-presence { margin-top: 4px; color: var(--muted); font-size: 8px; letter-spacing: .08em; }
+  .player-profile-presence.is-online { color: #72ef58; }
+  /* "In challenge - Aggro": under the online line, in the same size, cyan. */
+  .player-profile-challenge { margin-top: 2px; color: #5fd8ff; font-size: 8px; letter-spacing: .08em; }
+  /* The player's guild: badge and name on one line, opening the guild. */
+  .player-profile-guild { display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 28px; margin: 4px 0 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: #e6e6e6; font: 800 13px/1.1 var(--font-rounded); text-align: left; text-transform: none; text-shadow: none; }
+  .player-profile-guild:disabled { opacity: 1; cursor: default; }
+  .player-profile-guild-emblem { flex: 0 0 24px; width: 24px; height: 24px; }
+  .player-profile-guild-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #playerProfilePower { position: absolute; z-index: 2; top: 2px; left: 62px; right: 62px; display: flex; align-items: center; justify-content: center; gap: 3px; color: #fff; font: 900 18px/1 var(--player-name-font); white-space: nowrap; -webkit-text-stroke: var(--text-outline-width) #000; paint-order: stroke fill; text-shadow: var(--text-shadow); pointer-events: none; }
+  #playerProfilePower .power-icon { width: 18px; height: 18px; }
+  #playerProfileName { --prestige-badge-size: 18px; }
+  .power-value { color: #fff; }
+  .profile-character-preview { --inventory-line: rgba(255,255,255,.17); --inventory-muted: #aebcaf; position: relative; display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; grid-template-rows: repeat(2, 54px); justify-content: center; align-content: center; align-items: stretch; gap: 2px 4px; height: 132px; min-height: 132px; margin: 5px 0 2px; padding: 4px; overflow: visible; }
+  .profile-character-stage { position: relative; z-index: 1; grid-column: 2; grid-row: 1 / span 2; min-width: 0; min-height: 0; overflow: visible; border-radius: 3px; background: transparent; pointer-events: none; }
+  .profile-equipment-slot { grid-template-rows: 12px minmax(0, 1fr); gap: 1px; width: 54px; height: 54px; min-height: 54px; aspect-ratio: 1; padding: 2px; border-radius: 5px; cursor: pointer; }
+  .profile-equipment-slot.is-equipped { grid-template-rows: minmax(0, 1fr); gap: 0; border-color: var(--inventory-line); cursor: pointer; }
+  .profile-equipment-slot:disabled { cursor: default; opacity: .72; }
+  .profile-equipment-slot .equipment-slot-label { font-size: 7px; }
+  .profile-equipment-slot.is-equipped .equipment-slot-label { display: none; }
+  .profile-equipment-slot .equipment-slot-name { display: none; }
+  .profile-equipment-slot .equipment-slot-art { place-self: stretch; }
+  .profile-equipment-slot .inventory-item-art { width: 100%; height: 100%; max-width: none; max-height: none; }
+  .profile-equipment-slot .boot-pixel-icon { transform: scale(1.25); }
+  .profile-equipment-slot .inventory-upgrade-level { display: block; top: 3px; right: 2px; bottom: auto; font-size: 7px; line-height: 9px; }
+  .profile-equipment-slot.is-cosmetic-hidden .equipment-slot-art > .inventory-item-art { opacity: .4; filter: grayscale(.45); }
+  .profile-equipment-hidden-mark { position: absolute; top: 58%; left: 50%; width: 31px; height: 2px; border-radius: 999px; background: #e49a9f; box-shadow: 0 1px 0 var(--ui-outline); transform: translate(-50%, -50%) rotate(-36deg); }
+  .player-sprite-selector { display: grid; place-items: center; width: 23px; min-width: 23px; height: 31px; margin: 0 auto; padding: 0; border: var(--ui-seam); border-radius: 4px; background: #fff; }
+  .player-sprite-selector span { width: 0; height: 0; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+  .player-sprite-selector.previous span { border-right: 10px solid var(--ui-outline); }
+  .player-sprite-selector.next span { border-left: 10px solid var(--ui-outline); }
+  .profile-character-stage .player-sprite-selector { position: absolute; z-index: 2; top: 50%; margin: 0; transform: translateY(-50%); pointer-events: auto; }
+  .profile-character-stage .player-sprite-selector.previous { left: 5px; }
+  .profile-character-stage .player-sprite-selector.next { right: 5px; }
+  .player-sprite-selector:active { transform: none; box-shadow: inset 0 0 0 999px rgba(0,0,0,.12); }
+  .profile-tabs { display: flex; gap: 7px; margin: 8px 0 6px; border-bottom: 2px solid rgba(255,255,255,.13); }
+  .profile-tab { display: grid; place-items: center; height: 44px; min-height: 44px; margin: 0 0 -2px; padding: 8px 12px; border: 0; border-bottom: 3px solid transparent; border-radius: 5px 5px 0 0; background: transparent; box-shadow: none; color: var(--muted); font-size: 10px; }
+  .profile-tab.is-active { border-bottom-color: var(--green); color: #fff; }
+  .profile-loading { grid-area: 1 / 1; align-self: center; justify-self: center; padding: 8px; color: var(--muted); font-size: 11px; text-align: center; z-index: 1; }
+  .player-profile-modal .profile-panel { min-height: 0; }
+  /* The fixed outer window stays steady; only the selected tab contributes scroll content. */
+  .profile-tab-panels { display: grid; }
+  .profile-tab-panels.is-loading { min-height: 170px; }
+  .profile-tab-panels.is-loading > .profile-panel { visibility: hidden; pointer-events: none; }
+  .profile-tab-panels > .profile-panel { grid-area: 1 / 1; align-self: start; }
+  /* The profile's Bonuses tab (profile-bonus-toggles.ts): All Bonuses, then a dropdown a group with a switch a bonus. */
+  .profile-bonuses-panel { display: grid; gap: 10px; padding: 10px 2px 4px; }
+  .bonus-toggle-intro { margin: 0; color: #c9ced6; font-size: 13px; line-height: 1.4; }
+  .bonus-toggle-groups { display: grid; gap: 8px; }
+  .bonus-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .bonus-toggle-all, .bonus-toggle-group { border: 1px solid rgba(255,255,255,.1); border-radius: 10px; background: rgba(255,255,255,.04); }
+  .bonus-toggle-all { padding: 10px 12px; border-color: rgba(255,255,255,.18); }
+  .bonus-toggle-group-head { padding: 4px 12px 4px 4px; }
+  .bonus-toggle-expand { display: flex; flex: 1 1 auto; align-items: center; gap: 8px; min-width: 0; min-height: 48px; margin: 0; padding: 6px 8px;
+    border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .bonus-toggle-expand:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+  .bonus-toggle-caret { flex: 0 0 auto; width: 8px; height: 8px; margin: 0 4px 0 2px; border: solid #a9b0ba; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .18s ease; }
+  .bonus-toggle-group.is-open .bonus-toggle-caret { transform: rotate(45deg); }
+  .bonus-toggle-text { display: grid; gap: 3px; min-width: 0; }
+  .bonus-toggle-label { color: #fff; font-size: 15px; font-weight: 800; }
+  .bonus-toggle-item-label { color: #eef0f3; font-size: 14px; font-weight: 700; }
+  .bonus-toggle-detail { color: #a9b0ba; font-size: 13px; line-height: 1.3; }
+  .bonus-toggle-list { display: grid; gap: 6px; margin: 0; padding: 2px 12px 10px 30px; list-style: none; }
+  /* Single bonuses sit inset in their own darker rows, so they read as the group switch's parts. */
+  .bonus-toggle-item { padding: 8px 10px 8px 14px; border-left: 2px solid rgba(255,255,255,.14); border-radius: 0 8px 8px 0; background: rgba(0,0,0,.28); }
+  .bonus-toggle-status { min-height: 1.3em; margin: 0; color: #ffb347; font-size: 13px; }
+  .bonus-toggle-status:empty { display: none; }
+  /* A switch: a circle that slides along a pill. Grey and left when off, green and right when on, halfway when partly on. */
+  .pill-switch { --pill-w: 52px; --pill-h: 30px; --knob: 24px; position: relative; flex: 0 0 auto; width: var(--pill-w); height: var(--pill-h); min-height: 0; margin: 0; padding: 0;
+    border: 0; border-radius: 999px; background: #4a4d52; box-shadow: inset 0 1px 3px rgba(0,0,0,.45); cursor: pointer; transition: background-color .2s ease; }
+  .pill-switch-knob { position: absolute; top: calc((var(--pill-h) - var(--knob)) / 2); left: calc((var(--pill-h) - var(--knob)) / 2); width: var(--knob); height: var(--knob);
+    border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.4); transition: transform .22s cubic-bezier(.3,1.4,.5,1); }
+  .pill-switch[aria-checked="true"] { background: var(--green); }
+  .pill-switch[aria-checked="true"] .pill-switch-knob { transform: translateX(calc(var(--pill-w) - var(--pill-h))); }
+  .pill-switch[aria-checked="mixed"] { background: linear-gradient(90deg, var(--green) 50%, #4a4d52 50%); }
+  .pill-switch[aria-checked="mixed"] .pill-switch-knob { transform: translateX(calc((var(--pill-w) - var(--pill-h)) / 2)); }
+  .pill-switch:active:not(:disabled) .pill-switch-knob { width: calc(var(--knob) + 4px); }
+  .pill-switch[aria-checked="true"]:active:not(:disabled) .pill-switch-knob { transform: translateX(calc(var(--pill-w) - var(--pill-h) - 4px)); }
+  .pill-switch:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .pill-switch:disabled { opacity: .45; cursor: default; }
+  .bonus-toggle-item .pill-switch { --pill-w: 46px; --pill-h: 26px; --knob: 20px; }
+  @media (prefers-reduced-motion: reduce) { .pill-switch, .pill-switch-knob, .bonus-toggle-caret { transition: none; } }
+  #profileStatsPanel { height: auto; max-height: none; overflow: visible; }
+  .profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+  .profile-grid > div { min-width: 0; padding: 8px; border: 1px solid rgba(255,255,255,.14); border-radius: 7px; background: rgba(0,0,0,.2); }
+  #profileInfoPanel .profile-grid > div { background: transparent; border-color: transparent; }
+  .profile-grid dt { color: var(--muted); font-size: 8px; letter-spacing: .07em; }
+  .profile-grid dd { margin: 5px 0 0; color: #fff; font-size: 12px; overflow-wrap: anywhere; }
+  /* The profile's Skills tab (profile-skills.ts): 2-column skill grid + clickable Skill Guide dialog. */
+  .profile-skills-panel { display: grid; gap: 8px; padding: 6px 2px 4px; }
+  .profile-skills-summary { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px; }
+  .profile-skills-total { color: #f2f5f7; font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+  .profile-skills-hint { color: #8f98a6; font-size: 11px; font-weight: 600; }
+  .profile-skill-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .profile-skill { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 8px 9px; border: 0; border-radius: 9px; background: rgba(0,0,0,.32); color: inherit; text-align: left; text-transform: none; box-shadow: inset 0 1px 0 rgba(255,255,255,.05); cursor: pointer; transition: background-color 120ms ease, transform 120ms ease, box-shadow 120ms ease; }
+  .profile-skill:hover { background: rgba(255,255,255,.09); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--skill-accent, #cfd6df) 45%, transparent); }
+  .profile-skill:active { transform: translateY(1px); }
+  .profile-skill:focus-visible { outline: 2px solid var(--skill-accent, #69e56f); outline-offset: -2px; }
+  .profile-skill.is-unstarted { opacity: .78; }
+  .profile-skill-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: color-mix(in srgb, var(--skill-accent, #cfd6df) 16%, rgba(0,0,0,.45)); color: var(--skill-accent, #cfd6df); flex: none; }
+  .profile-skill-icon svg { width: 17px; height: 17px; display: block; }
+  .profile-skill-body { display: grid; gap: 3px; min-width: 0; }
+  .profile-skill-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+  .profile-skill-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f5f7fa; font-size: 12px; font-weight: 800; line-height: 1.15; }
+  .profile-skill-level { flex: none; color: #fff; font-size: 12px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .profile-skill.is-unstarted .profile-skill-level { color: #8f98a6; font-size: 10px; font-weight: 700; }
+  .profile-skill-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: #9aa3b2; font-size: 10px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .profile-skill-meta > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .profile-skill-meta > span:last-child { flex: none; color: #c7d0dc; }
+  .profile-skill-bar { display: block; height: 4px; margin-top: 1px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.12); }
+  .profile-skill-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--skill-accent, #e6e6e6); }
+  .profile-skill-heading { margin: 0; color: #a9b0ba; font-size: 13px; font-weight: 800; }
+
+  /* Skill Guide dialog (profile-skill-guide.ts): detailed XP, bonuses, category filters, and unlock milestones. */
+  .skill-guide-dialog { padding: 0; -webkit-text-stroke: 0; text-shadow: none; font-family: var(--font-rounded); font-weight: 600; line-height: 1.35; }
+  .skill-guide-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 14px 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--skill-accent, #cfd6df) 14%, rgba(0,0,0,.2)), rgba(0,0,0,0)); }
+  .skill-guide-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .skill-guide-icon { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 10px; background: color-mix(in srgb, var(--skill-accent, #cfd6df) 20%, rgba(0,0,0,.5)); color: var(--skill-accent, #cfd6df); }
+  .skill-guide-icon svg { width: 22px; height: 22px; display: block; }
+  .skill-guide-title-wrap { min-width: 0; }
+  .skill-guide-title { margin: 0; color: #fff; font-size: 18px; font-weight: 900; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .skill-guide-subtitle { margin-top: 2px; color: #9aa3b2; font-size: 11px; font-weight: 700; }
+  .skill-guide-header-right { display: flex; align-items: center; gap: 8px; flex: none; }
+  .skill-guide-level-pill { padding: 4px 9px; border-radius: 99px; background: color-mix(in srgb, var(--skill-accent, #cfd6df) 18%, rgba(0,0,0,.45)); color: #fff; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .skill-guide-close { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: rgba(255,255,255,.08); color: #d5dce6; font-size: 20px; font-weight: 700; line-height: 1; cursor: pointer; }
+  .skill-guide-close:hover { background: rgba(255,255,255,.16); color: #fff; }
+  .skill-guide-body { display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; min-height: 0; padding: 0 14px 10px; overflow: hidden; }
+  .skill-guide-xp-card { display: grid; gap: 8px; padding: 10px; border-radius: 10px; background: rgba(0,0,0,.32); flex: none; }
+  .skill-guide-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; }
+  .skill-guide-metric { display: grid; gap: 2px; padding: 6px 8px; border-radius: 7px; background: rgba(255,255,255,.04); min-width: 0; }
+  .skill-guide-metric-label { color: #8f98a6; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .skill-guide-metric-value { color: #fff; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .skill-guide-progress { display: grid; gap: 5px; }
+  .skill-guide-bar { height: 7px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.12); }
+  .skill-guide-bar-fill { display: block; height: 100%; border-radius: 99px; background: var(--skill-accent, #6be088); }
+  .skill-guide-progress-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: #b7c0ce; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .skill-guide-progress-caption > span:last-child { color: #e2e8f0; text-align: right; }
+  .skill-guide-next-note { color: #c7d0dc; font-size: 11px; font-weight: 700; }
+  .skill-guide-overview { display: grid; gap: 7px; flex: none; }
+  .skill-guide-summary { margin: 0; color: #b7c0ce; font-size: 12px; line-height: 1.38; }
+  .skill-guide-bonuses { display: flex; flex-wrap: wrap; gap: 5px; }
+  .skill-guide-bonus-chip { padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,.06); color: #e4ebf5; font-size: 11px; font-weight: 700; }
+  .skill-guide-tabs { display: flex; flex-wrap: wrap; gap: 5px; flex: none; }
+  .skill-guide-tab { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 0; border-radius: 99px; background: rgba(255,255,255,.07); color: #b7c0ce; font-size: 11px; font-weight: 800; cursor: pointer; text-transform: none; }
+  .skill-guide-tab:hover { background: rgba(255,255,255,.13); color: #fff; }
+  .skill-guide-tab.is-active { background: color-mix(in srgb, var(--skill-accent, #6be088) 26%, rgba(0,0,0,.45)); color: #fff; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--skill-accent, #6be088) 55%, transparent); }
+  .skill-guide-tab-count { padding: 0 5px; border-radius: 99px; background: rgba(0,0,0,.35); color: inherit; font-size: 10px; font-weight: 800; opacity: .88; }
+  .skill-guide-list { display: grid; align-content: start; gap: 5px; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 2px; }
+  .skill-guide-unlock { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; background: rgba(0,0,0,.28); }
+  .skill-guide-unlock.is-unlocked { background: rgba(114,239,88,.07); }
+  .skill-guide-unlock.is-next { background: color-mix(in srgb, var(--skill-accent, #f5c258) 14%, rgba(0,0,0,.36)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--skill-accent, #f5c258) 42%, transparent); }
+  .skill-guide-unlock.is-locked { opacity: .66; }
+  .skill-guide-unlock-lvl { flex: 0 0 46px; padding: 3px 5px; border-radius: 6px; background: rgba(255,255,255,.08); color: #d5dce6; font-size: 11px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+  .skill-guide-unlock.is-unlocked .skill-guide-unlock-lvl { background: rgba(114,239,88,.18); color: #8ef27a; }
+  .skill-guide-unlock.is-next .skill-guide-unlock-lvl { background: color-mix(in srgb, var(--skill-accent, #f5c258) 28%, rgba(0,0,0,.4)); color: #fff; }
+  .skill-guide-unlock-img { width: 26px; height: 26px; flex: none; object-fit: contain; image-rendering: auto; }
+  .skill-guide-unlock-copy { display: grid; gap: 1px; flex: 1 1 auto; min-width: 0; }
+  .skill-guide-unlock-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .skill-guide-unlock-name { color: #f6f8fb; font-size: 12px; font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .skill-guide-unlock-tag { flex: none; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,.07); color: #9aa3b2; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+  .skill-guide-unlock-detail { color: #9aa3b2; font-size: 11px; line-height: 1.28; }
+  .skill-guide-unlock-status { flex: none; font-size: 11px; font-weight: 900; color: #72ef58; }
+  .skill-guide-unlock.is-next .skill-guide-unlock-status { padding: 2px 6px; border-radius: 99px; background: rgba(255,255,255,.12); color: #fff; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+  .skill-guide-footer { flex: none; padding: 8px 14px 12px; }
+  @media (max-width: 375px) {
+    .profile-skill { grid-template-columns: 24px minmax(0, 1fr); gap: 6px; padding: 7px 7px; }
+    .profile-skill-icon { width: 24px; height: 24px; }
+    .profile-skill-icon svg { width: 15px; height: 15px; }
+    .profile-skill-name, .profile-skill-level { font-size: 11px; }
+  }
+  /* Your own soul tier kills under Info, as the Soul Portal lists them. */
+  .profile-soul-tier { display: grid; gap: 6px; margin-top: 12px; }
+  .profile-soul-tier-note { margin: 0; color: #a9b0ba; font-size: 13px; line-height: 1.35; }
+  #profileSoulTier .profile-grid > div { padding: 6px 8px; border-color: rgba(255,255,255,.1); background: rgba(0,0,0,.28); }
+  #profileSoulTier .profile-grid dt { color: #a9b0ba; font-size: 13px; letter-spacing: 0; }
+  #profileSoulTier .profile-grid dd { margin-top: 3px; font-size: 14px; }
+  #profileSoulTier .profile-grid > .is-done dd::before { content: "\2713  "; }
+  .profile-stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 0; overflow: hidden; border: 0; border-radius: 6px; background: transparent; font-family: var(--font-mono); }
+  .profile-stat-column { display: block; min-width: 0; margin: 0; }
+  .profile-stat-column:first-child { border-right: 0; }
+  .profile-stat-column > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .7fr); grid-template-rows: minmax(20px, auto); column-gap: 6px; align-content: start; align-items: center; min-width: 0; min-height: 20px; padding: 0 8px; border: 0; border-bottom: 0; border-radius: 0; background: transparent; cursor: pointer; }
+  .profile-stat-column > div.is-expanded { background: transparent; }
+  .profile-stat-column > div:hover { background: transparent; }
+  .profile-stat-column > div:focus-visible { z-index: 1; outline: 2px solid rgba(105,229,111,.8); outline-offset: -2px; }
+  .profile-stat-column > div:last-child { border-bottom: 0; }
+  .profile-stat-grid dt { grid-column: 1; grid-row: 1; font-size: 11px; letter-spacing: 0; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+  .profile-stat-grid dd { min-width: 0; margin: 0; color: #fff; font-size: 11px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
+  .profile-stat-summary { grid-column: 2; grid-row: 1; display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
+  /* The same chevron the stat tracker uses, so a row reads as openable. */
+  .profile-stat-summary::after { content: "\25B8"; flex: none; color: var(--muted); font-size: 10px; line-height: 1; }
+  .profile-stat-column > div.is-expanded .profile-stat-summary::after { content: "\25BE"; }
+  .profile-stat-base { grid-column: 1; min-width: 0; text-align: left; }
+  .profile-stat-equation-operator { min-width: 0; color: var(--muted); text-align: center; }
+  .profile-stat-multiply { grid-column: 2; }
+  .profile-stat-multiplier { grid-column: 3; min-width: 0; color: #f2f4ee; text-align: center; }
+  .profile-stat-equals { grid-column: 4; }
+  .profile-stat-total-group { display: block; min-width: 0; }
+  .profile-stat-total { min-width: 0; text-align: left; }
+  .profile-stat-sources { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; padding: 5px 0; border-top: 0; color: #d4ddd5; text-align: center; }
+  .profile-stat-equation { display: flex; flex-wrap: wrap; flex-basis: 100%; justify-content: center; gap: 4px; }
+  .profile-stat-source strong { color: #fff; }
+  .profile-stat-source-operator { color: var(--muted); }
+  .profile-stat-expanded-detail { color: #fff; }
+  .profile-stat-source-empty { color: var(--muted); }
+  .profile-stat-health dt { color: #72ef58; }
+  .profile-stat-regen dt { color: var(--stat-regen); }
+  .profile-stat-damage dt { color: #ff8b77; }
+  .profile-stat-armor dt { color: var(--stat-armor); }
+  .profile-stat-attack dt { color: #ffe05d; }
+  .profile-stat-range dt { color: #74d8ff; }
+  .profile-stat-speed dt { color: #bf9cff; }
+  .profile-stat-stat-gain dt, .profile-stat-critical dt { color: #f3d36b; }
+  .profile-stat-mining dt { color: #e3a46b; }
+  .profile-stat-double-strike dt, .profile-stat-split-shot dt, .profile-stat-riposte dt { color: #f0c674; }
+  /* Edit Profile (profile-editor.ts): over the profile window, under the picture picker it opens. */
+  #profileNameEditor { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; padding: max(5px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left)); background: rgba(0,0,0,.45); }
+  .modal.profile-editor-modal { height: min(620px, 100%); padding: 12px 12px 0; }
+  .profile-editor-title { flex: 0 0 auto; margin: 0 0 6px; font-size: 18px; text-align: center; }
+  /* A centered stack spread down the window: each thing, then its white pencil beside it. */
+  .profile-editor-scroll { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-evenly; gap: 14px; min-height: 0; padding: 10px 0 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .profile-editor-scroll::-webkit-scrollbar { display: none; }
+  .profile-editor-item { display: grid; grid-template-columns: 42px minmax(0, 250px) 42px; justify-content: center; align-items: center; gap: 12px; }
+  .profile-editor-item > :first-child { grid-column: 2; }
+  .profile-editor-picture { justify-self: center; width: 104px; min-width: 104px; height: 104px; border-radius: 16px; cursor: pointer; }
+  /* Only the name sits in a pill. */
+  .profile-editor-name-pill { display: flex; align-items: center; min-width: 0; height: 46px; padding: 0 18px; border-radius: 23px; background: #0c0c0c; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); cursor: pointer; }
+  .profile-editor-preview { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; font-family: var(--player-name-font); font-size: 17px; font-weight: 900; line-height: 1.25; white-space: nowrap; }
+  /* Name color, gender and skin tone: one quiet line each, a small square or symbol before the text. */
+  .profile-editor-visual { display: flex; align-items: center; gap: 8px; justify-self: center; cursor: pointer; }
+  .profile-editor-caption { color: var(--muted); font-size: 14px; font-weight: 900; white-space: nowrap; }
+  .profile-editor-caption > span { color: var(--text); }
+  .profile-editor-color-dot,
+  .profile-editor-skin-swatch { width: 16px; height: 16px; border-radius: 4px; box-shadow: 0 0 0 2px var(--ui-outline); }
+  .profile-editor-gender { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 14px; font-weight: 900; }
+  .profile-editor-gender .player-gender-icon { width: 16px; height: 18px; }
+  .profile-editor-pencil { display: grid; place-items: center; width: 42px; min-width: 42px; height: 42px; margin: 0; padding: 0 0 3px; border: var(--ui-seam); border-radius: 9px; background: #3a3d40; color: #fff; box-shadow: var(--button-shadow); }
+  .profile-editor-pencil svg { width: 20px; height: 20px; pointer-events: none; }
+  .profile-editor-pencil:active { padding: 3px 0 0; box-shadow: var(--button-pressed-shadow); }
+  /* Each picker opens in a window of its own over Edit Profile. */
+  .profile-editor-picker-overlay { position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,.55); }
+  .modal.profile-editor-picker-window { --window-back-bottom-gap: 9px; display: grid; gap: 16px; width: var(--game-window-width); max-height: 100%; padding: 16px 16px 0; overflow-y: auto; border-color: var(--ui-outline); background: var(--window-surface); text-align: left; transform: none; }
+  .profile-name-editor-note { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+  .profile-name-editor-controls { display: flex; gap: 8px; }
+  #profileNameInput { flex: 1; width: 0; min-height: 44px; font-size: 16px; }
+  #savePlayerNameBtn { min-width: 0; margin: 0; padding: 6px 14px; border-width: 2px; border-radius: 8px; font-size: 13px; line-height: 1; text-transform: none; white-space: nowrap; }
+  .profile-name-color-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; padding: 4px 6px; }
+  .profile-name-color-choice { width: 100%; min-width: 0; height: auto; aspect-ratio: 1; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--name-color); box-shadow: 0 0 0 2px var(--ui-outline); }
+  .profile-name-color-choice.is-auto { border-radius: 14px; color: #111; font: 900 13px/1 var(--font-rounded, Arial), sans-serif; -webkit-text-stroke: 0; text-shadow: none; }
+  .profile-gender-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .profile-gender-choice { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-width: 0; min-height: 120px; margin: 0; padding: 12px; border: 0; border-radius: 14px; background: rgba(255,255,255,.06); color: var(--text); font-size: 15px; text-transform: none; box-shadow: none; }
+  .profile-gender-choice img { width: 40px; height: 46px; object-fit: contain; pointer-events: none; }
+  .profile-gender-choice[aria-pressed="true"] { background: rgba(78,205,82,.18); box-shadow: inset 0 0 0 2px var(--green); }
+  .profile-skin-tone { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; padding: 4px 6px; }
+  .profile-skin-tone-choice { width: 100%; min-width: 0; height: auto; aspect-ratio: 1; margin: 0; padding: 0; border: 0; border-radius: 12px; box-shadow: 0 0 0 2px var(--ui-outline); }
+  .profile-name-color-choice[aria-pressed="true"],
+  .profile-skin-tone-choice[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ui-outline), 0 0 0 5px #fff; }
+  .profile-name-color-choice:disabled, .profile-gender-choice:disabled, .profile-skin-tone-choice:disabled { opacity: .6; }

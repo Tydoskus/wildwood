@@ -1,0 +1,137 @@
+  .dev-badge { color: var(--gold); }
+  .dev-audit-button { min-width: 112px; background: linear-gradient(#5b4a20, #332810); color: var(--gold); font-size: 12px; }
+  .modal.dev-audit-modal { display: flex; flex-direction: column; width: var(--game-window-width); max-height: calc(100vh - var(--toolbar-height) - 20px); max-height: calc(100dvh - var(--toolbar-height) - 20px); min-height: 0; box-sizing: border-box; padding: 13px; overflow: hidden; text-align: left; }
+  .dev-audit-tabs { display: flex; flex: 0 0 auto; min-width: 0; gap: 5px; margin: 3px 0 7px; overflow-x: auto; scrollbar-width: none; }
+  .dev-audit-tabs::-webkit-scrollbar { display: none; }
+  .dev-audit-tabs .profile-tab { flex: 1 1 0; min-width: max-content; }
+  .dev-audit-modal > section[role="tabpanel"]:not([hidden]) { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .dev-audit-modal > section[role="tabpanel"]:not([hidden])::-webkit-scrollbar { display: none; }
+  #devControlsPanel > *, #devPerformancePanel > * { min-width: 0; max-width: 100%; }
+  .dev-presence-control > div { min-width: 0; }
+  .dev-presence-control small { overflow-wrap: anywhere; }
+  .dev-performance-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0; }
+  .dev-performance-stats > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; align-items: center; min-height: 28px; padding: 4px 6px; border: 1px solid rgba(145,207,160,.2); border-radius: 4px; background: rgba(0,0,0,.22); }
+  .dev-performance-stats dt { min-width: 0; color: var(--muted); font-size: 7px; letter-spacing: .06em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dev-performance-stats dd { margin: 0; color: #b8f4be; font-family: var(--font-mono); font-size: 9px; text-align: right; white-space: nowrap; }
+  .dev-presence-control { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 8px; border: 1px solid rgba(145,207,160,.24); border-radius: 5px; background: rgba(0,0,0,.22); }
+  .dev-presence-control > div { display: grid; gap: 4px; }
+  .dev-presence-control strong { color: var(--cream); font-size: 9px; }
+  .dev-presence-control small { color: var(--muted); font-size: 7px; }
+  .dev-presence-control button { flex: 0 0 auto; min-height: 32px; font-size: 8px; }
+  .dev-load-test-control { flex-wrap: wrap; margin-top: 8px; }
+  .dev-load-test-control > :first-child { min-width: 150px; }
+  .dev-presence-control > .dev-load-test-actions { display: flex; grid-auto-flow: column; align-items: center; justify-content: flex-end; gap: 6px; }
+  .dev-load-test-actions label { color: var(--muted); font-size: 7px; letter-spacing: .08em; }
+  .dev-load-test-actions input { width: 66px; min-height: 32px; padding: 0 6px; border: 1px solid rgba(145,207,160,.32); border-radius: 4px; color: var(--cream); background: #171717; font: inherit; font-size: 8px; }
+  .dev-load-test-actions input:disabled { opacity: .5; }
+  .dev-audit-help { margin: 4px 0 9px; font-size: 8px; }
+  .profile-duel-button { width: min(150px, 44vw); margin: 7px auto 0; }
+  .profile-duel-button.is-cooling-down { border-color: var(--ui-outline); background: #3a3d40; box-shadow: none; color: rgba(236,240,236,.62); cursor: not-allowed; }
+  /* Half the height and roughly half the width of the full-size pair they
+     replaced: these are rarely used, and they live inside the INFO tab now. */
+  .player-safety-dialog button, #blockedPlayersList button { min-height: 44px; font-size: 12px; }
+  /* Another player's ⋯ menu: their name, then one action per row. */
+  .profile-actions-menu { width: min(320px, calc(100vw - 32px)); box-sizing: border-box; padding: 0 0 4px; border: 0; border-radius: 10px; color: #fff; background: var(--window-surface-neutral); box-shadow: var(--window-shadow); overflow: hidden; }
+  .profile-actions-menu::backdrop { background: rgba(0,0,0,.55); }
+  .profile-actions-menu h2 { margin: 0; padding: 14px 16px 10px; border-bottom: 1px solid rgba(255,255,255,.09); font-family: var(--player-name-font); font-size: 15px; line-height: 1.2; overflow-wrap: anywhere; text-transform: none; }
+  .profile-actions-menu .chat-message-action-button { padding-inline: 14px; }
+  .profile-actions-menu .chat-message-action-button:last-child { border-bottom: 0; }
+  .setting-support { display: grid; gap: 7px; padding: 12px 0; font-size: 12px; text-align: left; }
+  .setting-support a, .player-safety-dialog a { color: #bce7ff; overflow-wrap: anywhere; }
+  .setting-support small { font-size: 11px; line-height: 1.5; color: var(--muted); }
+  .setting-support summary { cursor: pointer; min-height: 44px; align-content: center; }
+  .community-links { gap: 10px; }
+  .community-links .community-link {
+    display: flex; align-items: center; gap: 12px; min-height: 64px;
+    padding: 10px 14px; box-sizing: border-box; border: 1px solid #ffffff24;
+    border-radius: 9px; background: #1d201f; color: #fff; text-decoration: none;
+    transition: background .15s ease, border-color .15s ease;
+  }
+  .community-link-icon { display: grid; place-items: center; flex: 0 0 32px; }
+  .community-link-icon svg { width: 28px; height: 28px; }
+  .community-link--discord .community-link-icon { color: #8991ff; }
+  .community-link--patreon .community-link-icon { color: #ff8b73; }
+  .community-link-copy { display: grid; gap: 3px; min-width: 0; }
+  .community-link-copy strong { font-size: 14px; line-height: 1.3; }
+  .community-links .community-link-copy small { color: #babeba; font-size: 11px; }
+  .community-link-arrow { margin-left: auto; color: #b9bdb9; font-size: 19px; }
+  .community-links .community-link:hover, .community-links .community-link:focus-visible { background: #292d2b; border-color: #ffffff60; }
+  .community-links .community-link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #blockedPlayersList > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #blockedPlayersList span { overflow-wrap: anywhere; min-width: 0; }
+  .player-safety-dialog { width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); box-sizing: border-box; padding: 18px; border: 0; border-radius: 10px; color: #fff; background: var(--window-surface-neutral); box-shadow: var(--window-shadow); font-size: 14px; }
+  .player-safety-dialog::backdrop { background: rgba(0,0,0,.65); }
+  .player-safety-dialog form { display: grid; gap: 12px; }
+  .player-safety-dialog h2, .player-safety-dialog p { margin: 0; overflow-wrap: anywhere; }
+  .player-safety-dialog label { display: grid; gap: 6px; }
+  .player-safety-dialog select, .player-safety-dialog textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #627466; border-radius: 4px; background: #151515; color: #fff; font: inherit; }
+  .player-safety-dialog textarea { min-height: 90px; resize: vertical; }
+  .player-safety-dialog footer { display: flex; justify-content: flex-end; gap: 8px; }
+  .player-safety-dialog [role="status"] { color: #ffb9aa; }
+  .signin-update-notice {
+    position: fixed;
+    z-index: 2;
+    top: 50vh;
+    top: 50lvh;
+    left: 50%;
+    width: min(400px, calc(100vw - 24px));
+    margin: 0;
+    padding: 16px 17px 18px;
+    overflow: hidden;
+    border: 1px solid rgba(220, 230, 222, .2);
+    border-radius: 15px;
+    background: var(--window-surface-neutral);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .46), inset 0 1px 0 rgba(255, 255, 255, .08);
+    text-align: left;
+    transform: translate(-50%, -50%);
+  }
+  .signin-update-notice header { padding: 0 1px 11px; border-bottom: 1px solid rgba(220, 230, 222, .2); }
+  .signin-update-notice header strong { color: #fff; font-size: 11px; font-weight: 900; letter-spacing: .12em; }
+  .signin-update-scroll {
+    max-height: min(42svh, 300px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .signin-update-scroll::-webkit-scrollbar { display: none; }
+  .signin-update-history {
+    display: grid;
+    gap: 22px;
+    margin: 13px 0 0;
+    padding: 0;
+    color: #e9eeea;
+    font-size: 14px;
+    line-height: 1.45;
+    list-style: none;
+  }
+  /* A rule between versions. Run together the history read as one wall of
+     text and there was no telling where a release ended. */
+  .update-release { margin: 0; padding: 0; }
+  .update-release + .update-release { padding-top: 22px; border-top: 1px solid rgba(255,255,255,.16); }
+  .update-release-heading { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .update-release-heading strong { color: #fff; font-size: 13px; font-weight: 900; }
+  .update-release-heading time { margin-left: auto; color: #c8d0ca; font-size: 10px; font-style: normal; letter-spacing: .06em; text-align: right; }
+  .update-release ul { display: grid; gap: 5px; margin: 0; padding-left: 17px; }
+  .update-release li::marker { color: #fff; }
+  .chat-name { cursor: pointer; }
+  .chat-name:hover { filter: brightness(1.2); }
+  #duelReplay { position: fixed; inset: 0; z-index: 22; background: #42494b; }
+  #duelReplayHud { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); right: var(--hud-safe-right); left: var(--hud-safe-left); display: flex; justify-content: center; color: #eef1ee; font: 900 11px/1.5 var(--font-rounded); letter-spacing: .08em; text-align: center; }
+  #duelReplayTitle { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .duel-replay-player-name { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; }
+  #duelReplay > .window-back-footer { position: absolute; right: 0; bottom: 0; left: 0; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--window-back-bottom-gap)); pointer-events: auto; }
+  body.is-replaying #hud { display: none; }
+  body.is-replaying #duelReplay { display: block; background: transparent; pointer-events: none; }
+  body.is-replaying #duelReplayHud { pointer-events: auto; z-index: 11; }
+  .secondary-button {
+    margin-left: 6px;
+    border-color: var(--ui-outline);
+    background: #3a3d40;
+    box-shadow: var(--button-shadow);
+  }
+  .chat-replay { display: inline-grid; place-items: center; width: 25px; min-width: 25px; height: 25px; margin: 0 0 0 3px; padding: 0; border: 0; border-radius: 4px; background: transparent; box-shadow: none; line-height: 1; vertical-align: middle; }
+  .chat-replay-icon { width: 25px; height: 25px; background: center / contain no-repeat url("../replay-play.svg"); -webkit-text-stroke: 0; text-shadow: none; }
+
+  @media (max-width: 520px) {
+    .duel-stats { grid-template-columns: 1fr; }
+  }

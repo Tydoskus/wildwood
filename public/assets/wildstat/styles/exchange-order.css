@@ -1,0 +1,27 @@
+  .offline-progress-later { margin-top: 6px; width: 100%; }
+  /* Label, step down, field, step up, extra: the same columns in every row, each cell the same height. */
+  .exchange-stepper { display: grid; grid-template-columns: 82px 52px minmax(0, 1fr) 52px 52px; align-items: center; gap: 6px; margin-bottom: 10px; }
+  .exchange-stepper-label { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .exchange-stepper input { box-sizing: border-box; min-width: 0; height: 40px; margin: 0; padding: 0 8px; border: 1.5px solid var(--cell-line); border-radius: 0; background: var(--cell); color: var(--text); font-size: 16px; text-align: center; }
+  .exchange-stepper .exchange-step { box-sizing: border-box; width: 52px; height: 40px; margin: 0 0 3px; padding: 0 0 2px; }
+  .exchange-step { height: 40px; border-radius: 4px; }
+  .exchange-total { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--cell-line); }
+  .exchange-total-label { color: var(--muted); font-size: 13px; }
+  .exchange-total-gold { font-size: 18px; }
+  .exchange-total-gold.is-short { color: #ff9b91; }
+  .exchange-timing { margin: 6px 0 12px; color: var(--muted); font-size: 12px; text-align: right; }
+  .exchange-timing.is-now { color: var(--buy); }
+  .exchange-confirm { width: min(240px, 100%); height: 48px; margin: 0 auto; font-size: 16px; }
+  .exchange-collect .exchange-confirm { flex: 0 0 auto; align-self: center; width: auto; height: 44px; margin: 0 0 3px; padding: 0 18px 2px; }
+
+  .exchange-item-offer { margin-top: 14px; }
+  .exchange-cancel { width: 100%; height: 30px; margin: 2px 0 3px; padding: 0 0 2px; font-size: 13px; }
+  .exchange-slot .exchange-tile { width: 40px; height: 40px; }
+  .exchange-slot .exchange-price { font-size: 12px; }
+  .exchange-slot .exchange-tag { font-size: 11px; white-space: nowrap; }
+  .exchange-each { margin-left: 2px; color: var(--muted); font-size: 11px; }
+  .exchange-total-label { display: flex; flex-direction: column; gap: 2px; }
+  .exchange-sum { color: var(--muted); font-size: 12px; font-family: var(--font-mono); -webkit-text-stroke: 0; }
+  .exchange-tile.is-none { opacity: .35; }
+  .exchange-foot { display: flex; justify-content: center; padding: 8px 12px 12px; }
+  .exchange-foot .window-back-button { min-width: 160px; }

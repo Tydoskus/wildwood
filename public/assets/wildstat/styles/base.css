@@ -1,0 +1,146 @@
+
+  @font-face {
+    font-family: "Wildstat Chat";
+    font-style: normal;
+    font-weight: 400 900;
+    font-display: swap;
+    src: url("../fonts/nunito-latin-v32.woff2") format("woff2");
+  }
+
+  :root {
+    color-scheme: dark;
+    --panel: rgba(18, 18, 18, .90);
+    /* One opaque off-black surface for every game window and toolbar. */
+    --window-surface: #131413;
+    --window-surface-neutral: var(--window-surface);
+    --window-surface-green: var(--window-surface);
+    --window-surface-brown: var(--window-surface);
+    --window-surface-gold: var(--window-surface);
+    --window-surface-red: var(--window-surface);
+    --window-surface-blue: var(--window-surface);
+    --window-surface-purple: var(--window-surface);
+    --panel2: var(--window-surface-neutral);
+    --border: rgba(255,255,255,.14);
+    --text: #f5f5e9;
+    --muted: #b7c5b7;
+    --green: #69e56f;
+    --gold: #ffd85b;
+    --red: #ff6767;
+    --stat-armor: #74d8ff;
+    --stat-regen: #ff7ccb;
+    --font-rounded: "Arial Rounded MT Bold", "Arial Rounded MT", Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --chat-font: "Arial Rounded MT Bold", "Arial Rounded MT", "Wildstat Chat", Arial, sans-serif;
+    --player-name-font: var(--font-rounded);
+    --font-readable-min: 11px;
+    --font-readable-label: 12px;
+    --font-readable-body: 14px;
+    --font-readable-title: 17px;
+    --line-height-readable: 1.3;
+    --profile-portrait-sheet-size: 824%;
+    --text-outline-width: .08em;
+    --text-shadow: .06em .10em 0 #000;
+    --text-shadow-large: .06em .10em 0 #000;
+    --window-content-max-width: 420px;
+    --game-window-width: min(420px, calc(100vw - 24px));
+    --inventory-toolbar-color: #543822;
+    --hud-surface: rgba(24, 24, 24, .60);
+    --ui-outline: #0f0f0f;
+    --ui-shadow: 0 2px 0 var(--ui-outline);
+    --window-shadow: 0 20px 56px rgba(0,0,0,.72);
+    --button-shadow: inset 0 -4px 0 rgba(0,0,0,.35);
+    --button-pressed-shadow: inset 0 2px 0 rgba(0,0,0,.35);
+    --ui-seam: 2px solid var(--ui-outline);
+    /* The HUD's frames (player card, gem row, minimap, trackers, timers): thinner than windows'. */
+    --hud-border: 1.5px;
+    --hud-seam: var(--hud-border) solid var(--ui-outline);
+    --hud-frame: var(--ui-outline);
+    --hud-radius: 9px;
+    --hud-radius-small: 8px;
+    --hud-edge-gap: 8px;
+    --hud-safe-top: max(var(--hud-edge-gap), env(safe-area-inset-top, 0px));
+    --hud-safe-left: max(var(--hud-edge-gap), env(safe-area-inset-left, 0px));
+    --hud-safe-right: max(var(--hud-edge-gap), env(safe-area-inset-right, 0px));
+    --hud-row-height: clamp(59px, 8.5vw, 63px);
+    --hud-map-size: calc(var(--hud-row-height) * 2);
+    --player-hud-height: calc(var(--hud-row-height) + 16px);
+    --player-hud-scale: .8;
+    --player-hud-visual-height: clamp(60px, calc(6.8vw + 12.8px), 63.2px);
+    --mini-chat-height: 58px;
+    --mini-chat-font-size: var(--font-readable-min);
+    --toolbar-button-height: 58px;
+    --toolbar-height: calc(var(--toolbar-button-height) + env(safe-area-inset-bottom, 0px));
+    --gameplay-bottom-inset: var(--toolbar-height);
+    --window-bottom-inset: var(--toolbar-height);
+    --window-back-bottom-gap: 9px;
+  }
+
+  * {
+    box-sizing: border-box;
+    font-family: var(--font-rounded);
+    -webkit-text-stroke: var(--text-outline-width) #000;
+    paint-order: stroke fill;
+    text-shadow: var(--text-shadow);
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    scrollbar-color: rgba(205, 216, 208, .62) transparent;
+    scrollbar-width: thin;
+  }
+  /* A hidden control must stay out of the layout even when its component
+     sets display: grid or flex. Leave find-in-page disclosure to the browser. */
+  [hidden]:not([hidden="until-found" i]) { display: none !important; }
+
+  /* Safari on a Mac lifts an image out of the page when a click drags it a
+     pixel, and a firm trackpad click opens its own preview of it: a player
+     tapping the settings gear saw the gear fill the screen. Images never
+     drag, and an icon inside a button leaves the click to the button. */
+  img { -webkit-user-drag: none; }
+  button img { pointer-events: none; }
+
+  *::-webkit-scrollbar { width: 7px; height: 7px; background: transparent; }
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-track-piece,
+  *::-webkit-scrollbar-corner { background: transparent; }
+  *::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(205, 216, 208, .62); }
+  *::-webkit-scrollbar-thumb:hover { background: rgba(235, 241, 237, .78); }
+
+  .window-title { text-transform: none; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: #000;
+    font-family: var(--font-rounded);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: none;
+  }
+
+  body { position: fixed; inset: 0; }
+
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: #000;
+  }
+
+  /* Smooth the final composite at fractional display scales. Sprite filtering
+     is handled separately inside the renderer. */
+  canvas#game, canvas#gameGpu {
+    image-rendering: auto;
+    bottom: var(--gameplay-bottom-inset);
+    height: auto;
+  }
+
+  #gameGpu { z-index: 0; pointer-events: none; }
+  #game { z-index: 1; }
+  body.has-webgl-world #game { background: transparent; }

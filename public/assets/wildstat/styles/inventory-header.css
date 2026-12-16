@@ -1,0 +1,39 @@
+
+/* Both exact values stay with Inventory while its contents scroll. */
+.compact-hud #compactInventoryHeader {
+  display: flex; align-items: center; flex-direction: column; gap: 4px;
+  padding: max(10px, env(safe-area-inset-top)) var(--hud-safe-right) 0 var(--hud-safe-left);
+}
+.compact-hud #inventoryTitle { margin: 0 auto; }
+.compact-hud #inventoryWallet {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 2px 20px; max-width: 100%; min-width: 0;
+}
+.compact-hud #inventoryWallet .hud-gem-wallet {
+  position: static; gap: 5px; min-height: 24px; min-width: 0; padding: 0;
+  border: 0; outline: 0; background: transparent; box-shadow: none;
+}
+.compact-hud #inventoryWallet .hud-gem-balance {
+  font: 900 14px/1.25 var(--font-rounded); font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere; -webkit-text-stroke: .14em #000; paint-order: stroke fill; text-shadow: var(--text-shadow);
+}
+.compact-hud #inventoryWallet .hud-gem-icon { flex: none; }
+.compact-hud #inventoryPanel {
+  --bag-inset: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --bag-width: min(var(--window-content-max-width), 100% - 2 * var(--bag-inset));
+  grid-template-columns: minmax(0, 1fr);
+}
+.compact-hud #inventoryPanel .inventory-tabs {
+  width: var(--bag-width); gap: 0; padding: 0; min-height: 44px; margin-bottom: 9px; border-color: var(--guild-line);
+}
+.compact-hud #inventoryPanel .inventory-tab { padding: 0 2px; letter-spacing: 0; color: var(--muted); -webkit-text-stroke: .12em #000; paint-order: stroke fill; text-shadow: var(--text-shadow); }
+.compact-hud #inventoryPanel .inventory-tab.is-active { color: #fff; }
+.compact-hud #inventoryPanel .inventory-tab.is-active::after { background: #fff; max-width: 90px; margin: auto; }
+@media (min-width: 580px), (max-height: 540px) {
+  .compact-hud #compactInventoryHeader { flex-direction: row; justify-content: center; gap: 16px; }
+  .compact-hud #inventoryTitle { --banner-width: min(214px, 44vw); margin: 0; }
+}
+@media (max-height: 540px) {
+  .compact-hud #compactInventoryHeader { padding-top: max(4px, env(safe-area-inset-top)); }
+  .compact-hud #inventoryPanel > .window-back-footer { min-height: 52px; padding-block: 4px max(4px, env(safe-area-inset-bottom)); }
+}

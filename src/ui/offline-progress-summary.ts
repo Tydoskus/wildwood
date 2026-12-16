@@ -246,10 +246,8 @@ export function createOfflineProgressSummary(dependencies: {
     const away = formatOfflineDuration(summary.seconds);
     stats.replaceChildren();
     choices.replaceChildren();
-    // The stylesheet's display wins over [hidden] on this button.
-    collect.style.display = summary.choice ? "none" : "";
+    collect.hidden = Boolean(summary.choice);
     later.hidden = !summary.choice;
-    later.style.display = summary.choice ? "" : "none";
     reminder.hidden = true;
     if (summary.choice) {
       showChoice(summary);

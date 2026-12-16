@@ -5,7 +5,7 @@ import { BLACK_BOOTS, STARTER_BOW, type ItemLevel } from "../../shared/items";
 import { playerAttackCap, type PrestigePerkRanks } from "../../shared/prestige-perks";
 import { createEmptyResearchRanks, type ResearchRanks } from "../../shared/research";
 import { DEFAULT_ATTACK_INTERVAL, DEFAULT_ATTACK_RANGE, PLAYER_BASE_DAMAGE, PLAYER_BASE_HP, PLAYER_BASE_REGEN, PLAYER_SPEED } from "../../shared/rules";
-import type { SoulStats } from "../../shared/soul-dimension";
+import { soulStatsAtLevel, type SoulStats } from "../../shared/soul-dimension";
 import type { AttackCap } from "../../shared/stat-rating";
 import { masteryPointsForLevel, type MasteryPoints } from "../../shared/weapon-mastery";
 import type { SlotTiers } from "../../shared/slot-upgrades";
@@ -63,7 +63,7 @@ export const STAT_FIXTURES: readonly StatFixture[] = [
       criticalDamage: 30, critCap: 3, utilityAttackRange: 5 }),
     perks: { keenEdge: 5, fleetFoot: 3, riposte: 4, doubleStrike: 2, splitShot: 1, longShot: 2, quickDraw: 2, weaponCards: 1, helmetCards: 1, armorCards: 1 },
     cards: { HAND: ["ember_raider_card", "magmalisk_card"], HEAD: ["frost_striker_card", "abyss_striker_card"], CHEST: ["rime_guard_card", "reef_archer_card"] },
-    soul: { damage: 400, maxHp: 1_500, armor: 60, regen: 12, attackSpeed: .2, critDamage: 25 },
+    soul: soulStatsAtLevel({ attackSpeed: .2, critDamage: 25 }, 3),
     mastery: { swordplay: masteryPointsForLevel(20) }, prestigeLevel: 6, guildBonus: 1.15,
   },
 ];

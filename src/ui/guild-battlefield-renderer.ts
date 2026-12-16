@@ -8,7 +8,7 @@ import { healthBarTextY } from "../game/runtime/render/health-bar-layout";
 import { canvasRenderPixelRatio } from "../game/runtime/render/render-budget";
 import { createWorldGpuLayer } from "../game/runtime/render/world-gpu-layer";
 import { createSpriteRecorder, SpriteRecorderUnsupported } from "../game/runtime/render/sprite-recorder";
-import { setWebGPUSpriteRecording } from "../game/runtime/render/gpu-fx-hint";
+import { setSpriteRecordingBackend } from "../game/runtime/render/gpu-fx-hint";
 import { drawStartingPlayer, type PlayerAppearanceAssets } from "../game/player-appearance";
 import { PLAYER_WORLD_SCALE } from "../game/player-render-scale";
 import { projectileKindForWeapon } from "../game/item-presentation";
@@ -369,7 +369,7 @@ export function createGuildBattlefieldRenderer(
       if (groundRendered) {
         const backend = gpu.activeRenderer?.() ?? gpu.renderer;
         recorder.begin(ctx, gpu.spritePaths?.() ?? false);
-        setWebGPUSpriteRecording(backend === "webgpu");
+        setSpriteRecordingBackend(backend);
         let recorded = true;
         try {
           paintActorsAndEffects(recorder.context, actors, time, showNames, entranceTime, pose, project);
@@ -378,7 +378,7 @@ export function createGuildBattlefieldRenderer(
           if (!(error instanceof SpriteRecorderUnsupported)) throw error;
           gpuFallbackFrames = 120;
         } finally {
-          setWebGPUSpriteRecording(false);
+          setSpriteRecordingBackend(null);
         }
         if (recorded && !recorder.failure()) {
           drawnOnGpu = Boolean(gpu.drawSprites?.(recorder.finish()));

@@ -1,0 +1,85 @@
+  .pickup {
+    justify-self: center;
+    max-width: 100%;
+    padding: 9px 13px;
+    border: 2px solid rgba(6, 6, 6, .96);
+    border-radius: 13px;
+    background: rgba(21, 21, 21, .97);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .08),
+      0 4px 0 rgba(6, 6, 6, .82),
+      0 9px 18px rgba(0, 0, 0, .30);
+    color: #fff;
+    font: 900 clamp(14px, 4vw, 18px)/1 var(--font-rounded);
+    animation: floatout 2.3s ease forwards;
+    isolation: isolate;
+    will-change: opacity, transform;
+  }
+
+  .stat-reward-toast {
+    --stat-reward-accent: var(--green);
+    display: grid;
+    grid-template-columns: minmax(0, auto) auto;
+    align-items: center;
+    column-gap: 6px;
+    width: max-content;
+    min-height: 38px;
+    padding: 6px 9px;
+    border-color: var(--hud-frame);
+    border-radius: var(--hud-radius);
+    background: var(--hud-surface);
+    box-shadow: var(--ui-shadow); outline: var(--ui-seam); outline-offset: -1px;
+    font-size: clamp(10px, 2.8vw, 13px);
+    opacity: 1;
+    animation: stat-reward-enter 280ms ease-out;
+    transition: opacity 300ms ease;
+  }
+
+  .stat-reward-toast.is-expiring { opacity: 0; }
+  /* The label stays white so the amount carries the stat's color. */
+  .stat-gain-toast {
+    min-height: 0; padding: 0; border: 0; border-radius: 0;
+    background: none; box-shadow: none; outline: none;
+    --text-outline-width: .16em;
+    font-size: clamp(11px, 2.8vw, 12px); line-height: 1.15; column-gap: 4px;
+    transform-origin: left top;
+    animation: stat-gain-enter 160ms ease-out;
+  }
+  .stat-gain-toast .stat-reward-label { color: #fff; font-weight: 800; }
+  .stat-gain-toast .stat-reward-value { color: var(--stat-reward-accent); font-weight: 900; }
+  .stat-gain-toast.is-capped .stat-reward-value { color: #fff; }
+  @keyframes stat-gain-enter {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @media (prefers-reduced-motion: reduce) { #pickupLog .pickup { animation: none; } }
+  .progress-completion-toast { grid-template-columns: 21px minmax(0, auto) auto; max-width: calc(100vw - 20px); }
+  .progress-completion-toast .stat-reward-value { color: var(--stat-reward-accent); }
+  .card-copy-toast { border-color: var(--stat-reward-accent); }
+  .card-copy-toast .stat-reward-label { color: var(--stat-reward-accent); }
+  .card-copy-toast .card-copy-art { height: 26px; border: 1px solid var(--stat-reward-accent); border-radius: 3px; background: center / cover no-repeat #0d0d0d; }
+
+  @keyframes stat-reward-enter {
+    from { opacity: 0; transform: translateY(10px) scale(.95); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .stat-reward-icon {
+    display: grid;
+    place-items: center;
+    width: 21px;
+    min-width: 21px;
+    color: var(--stat-reward-accent);
+    font: 900 17px/1 "Apple Color Emoji", "Segoe UI Emoji", var(--font-rounded);
+    -webkit-text-stroke: 0;
+    text-shadow: 0 2px 2px rgba(0, 0, 0, .82);
+  }
+
+  .stat-reward-label { color: #fff; white-space: nowrap; }
+  .stat-reward-value { color: var(--green); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  @keyframes floatout {
+    0% { opacity: 0; transform: translateY(10px) scale(.95); }
+    12%, 72% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-14px) scale(.98); }
+  }

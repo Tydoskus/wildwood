@@ -1,0 +1,153 @@
+
+  /* New gains start at the portrait's left edge, below any controls pinned there. */
+  #pickupLog {
+    --gain-top: calc(var(--hud-safe-top) + var(--player-hud-visual-height) + 40px + var(--hud-secondary-wrap, 0px));
+    --pinned-height: var(--quest-height, 0px);
+    position: fixed;
+    left: calc(var(--hud-safe-left) + 6px);
+    top: calc(var(--gain-top) + var(--diagnostics-height, 0px) + var(--pinned-height));
+    z-index: 4; pointer-events: none;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+    max-width: calc(100vw - var(--hud-safe-left) - var(--hud-safe-right) - 12px);
+  }
+  body.fps-status-shown #hud { --diagnostics-height: 34px; }
+  .compact-hud #pickupLog {
+    left: var(--hud-safe-left);
+    --gain-top: var(--track-top);
+    --pinned-height: max(var(--quest-height, 0px), var(--breakdown-height, 0px));
+  }
+  #pickupNotices {
+    position: fixed;
+    /* Item and completion notices still appear in the center, clear of the minimap. */
+    --pickup-anchor: max(15%, calc(var(--hud-safe-top, 0px) + var(--hud-map-size) + 44px));
+    /* Bottom-anchored one toast below the anchor: the newest lands where the
+       first one did and pushes older ones up. */
+    top: calc(var(--pickup-anchor) + 38px);
+    left: 50%;
+    bottom: auto;
+    /* Developer Tools allows combat behind it; keep earned rewards visible. */
+    z-index: 9;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    width: min(440px, calc(100vw - 24px));
+    transform: translate(-50%, -100%);
+    pointer-events: none;
+  }
+
+  #itemDropReveal {
+    position: fixed;
+    inset: 0 0 var(--window-bottom-inset);
+    z-index: 7;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  #itemDropReveal:empty { display: none; }
+
+  .item-drop-reveal {
+    --item-drop-color: #ffd45c;
+    position: absolute;
+    top: 84%;
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: min(360px, calc(100vw - 28px));
+    color: #fff;
+    text-align: center;
+    transform: translate(-50%, -50%) translateY(24px) scale(.72);
+    animation: item-drop-reveal 3.4s cubic-bezier(.18, .72, .2, 1) forwards;
+    will-change: top, opacity, transform;
+  }
+
+  .item-drop-art {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: clamp(82px, 22vw, 112px);
+    height: clamp(64px, 17vw, 88px);
+    -webkit-text-stroke: 0;
+    text-shadow: none;
+  }
+
+  .item-drop-art::before {
+    position: absolute;
+    inset: 14%;
+    border-radius: 50%;
+    background: var(--item-drop-color);
+    content: "";
+    filter: blur(17px);
+    opacity: .52;
+    transform: scale(.7);
+    animation: item-drop-glow 1.05s ease-in-out infinite alternate;
+  }
+
+  .item-drop-sprite {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: contain;
+    filter: drop-shadow(0 0 4px var(--item-drop-color)) drop-shadow(0 0 10px var(--item-drop-color));
+    image-rendering: pixelated;
+  }
+  .item-drop-sprite.has-galaxy-finish { image-rendering: auto; }
+
+  .item-drop-name {
+    color: var(--item-drop-color);
+    font: 900 clamp(14px, 4vw, 20px)/1 var(--player-name-font);
+    letter-spacing: .035em;
+    -webkit-text-stroke: .09em #000;
+    paint-order: stroke fill;
+    text-shadow: .06em .11em 0 #000;
+  }
+
+  .item-drop-stats {
+    display: grid;
+    gap: 2px;
+    margin-top: 5px;
+    color: #fff;
+    font: 900 clamp(9px, 2.4vw, 12px)/1.2 var(--font-rounded);
+    letter-spacing: .02em;
+    -webkit-text-stroke: .08em #000;
+    paint-order: stroke fill;
+    text-shadow: .06em .11em 0 #000;
+  }
+
+  @keyframes item-drop-reveal {
+    0% { top: 84%; opacity: 0; transform: translate(-50%, -50%) translateY(24px) scale(.72); }
+    18% { top: 32%; opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+    28%, 72% { top: 30%; opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { top: 26%; opacity: 0; transform: translate(-50%, -50%) translateY(-12px) scale(.96); }
+  }
+
+  /* A gem earned from kills: the card above, then this copy flies to the wallet. */
+  .gem-drop-flight {
+    position: fixed;
+    z-index: 30;
+    width: 28px;
+    height: 28px;
+    margin: -14px 0 0 -14px;
+    background: center / contain no-repeat;
+    pointer-events: none;
+    filter: drop-shadow(0 0 6px rgba(127, 215, 255, .85));
+    animation: gem-drop-flight .65s cubic-bezier(.3, .7, .3, 1) forwards;
+  }
+  @keyframes gem-drop-flight {
+    0% { transform: translate(0, 0) scale(1.2); opacity: 1; }
+    100% { transform: translate(var(--gem-flight-x), var(--gem-flight-y)) scale(.6); opacity: .9; }
+  }
+  :is(#hudGemWallet, #inventoryBtn, #compactMenuButton).is-gem-pulse { animation: gem-wallet-pulse .5s ease-out; }
+  @keyframes gem-wallet-pulse {
+    0% { transform: scale(1); filter: brightness(1); }
+    35% { transform: scale(1.18); filter: brightness(1.6); }
+    100% { transform: scale(1); filter: brightness(1); }
+  }
+
+  @keyframes item-drop-glow {
+    from { opacity: .4; transform: scale(.64); }
+    to { opacity: .68; transform: scale(1); }
+  }

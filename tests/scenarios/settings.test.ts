@@ -47,17 +47,15 @@ async function open(world: ReturnType<typeof gameWorld>, previous?: GameTab, dev
 const DEVICE_TOGGLES = ["selfProfileTapToggle", "scientificNotationToggle", "statPopupsToggle", "ownNamePlateToggle", "enemyHpNumbersToggle", "damageNumbersToggle", "chatTimestampsToggle"];
 
 describe("settings", () => {
-  it("keeps the same working controls across Compact, pins, a reload and Classic", async () => {
+  it("defaults to Compact, keeps pins and remembers an explicit switch to Classic", async () => {
     const world = gameWorld();
     world.join("Ann").disconnect();
     let { tab } = await open(world);
-    const selectLayout = (compact: boolean) => {
-      if (isOn(tab, toggle(tab, "compactHudToggle")) !== compact) tab.tap("compactHudToggle");
-    };
+    expect(tab.shown("compactMenuButton")).toBe(true);
+    expect(isOn(tab, toggle(tab, "compactHudToggle"))).toBe(true);
     const actions = ["inventoryBtn", "shopBtn", "townBtn"];
     const wallets = ["hudGoldWallet", "hudGemWallet"];
     tab.tap("settingsBtn");
-    selectLayout(true);
     tab.tap("pinGuildToggle");
     tab.tap("pinRankToggle");
     tab.tap("closeSettingsBtn");
@@ -180,7 +178,7 @@ describe("settings", () => {
     expect(tab.document.querySelector(".stat-tracker-handle")?.textContent).toBe("Stat tracker ▸");
     expect(isOn(tab, tab.element("playerVisibilityToggle"))).toBe(!playersWereOn);
     tab.tap("compactAllSettings");
-    selectLayout(false);
+    tab.tap("compactHudToggle");
     tab.tap("closeSettingsBtn");
     expect(tab.shown("compactMenuButton")).toBe(false);
     expect(tab.element("playerVisibilityToggle").parentElement?.classList.contains("hud-secondary-controls")).toBe(true);
@@ -196,6 +194,10 @@ describe("settings", () => {
     expect(tab.shown("inventoryPanel")).toBe(true);
     expect(tab.element("inventoryPanel").querySelectorAll(".inventory-loadout .slot-tool")).toHaveLength(1);
     expect(tab.element("inventoryCount").closest(".inventory-bag-toolbar")).toBeNull();
+    ({ tab } = await open(world, tab));
+    expect(isOn(tab, toggle(tab, "compactHudToggle"))).toBe(false);
+    expect(tab.shown("compactMenuButton")).toBe(false);
+    expect(tab.element("inventoryBtn").parentElement?.id).toBe("toolbar");
   }, 60_000);
 
   it("BOOT-16 device settings (haptics, display toggles, HUD timers, keep screen on) stay as set across a reload", async () => {
@@ -212,9 +214,11 @@ describe("settings", () => {
     tab.tap("inventoryBtn");
     expect(pulses.count).toBe(2);
 
-    // Every display toggle flipped from its default, two HUD timers hidden and the ad timer shown.
+    // Compact starts with timers in Upgrade Tasks. Pin two of them and the ad timer.
     const before = Object.fromEntries(DEVICE_TOGGLES.map(id => [id, isOn(tab, toggle(tab, id))]));
     for (const id of DEVICE_TOGGLES) tab.tap(id);
+    expect(isOn(tab, timerToggle(tab, "upgrade queue 1 timer"))).toBe(false);
+    expect(isOn(tab, timerToggle(tab, "tech timer"))).toBe(false);
     press(tab, timerToggle(tab, "upgrade queue 1 timer"));
     press(tab, timerToggle(tab, "tech timer"));
     expect(isOn(tab, timerToggle(tab, "ad timer"))).toBe(false);
@@ -236,9 +240,9 @@ describe("settings", () => {
     // A reload keeps every choice.
     ({ tab, lock, pulses } = await open(world, tab));
     for (const id of DEVICE_TOGGLES) expect([id, isOn(tab, toggle(tab, id))]).toEqual([id, !before[id]]);
-    expect(isOn(tab, timerToggle(tab, "upgrade queue 1 timer"))).toBe(false);
-    expect(isOn(tab, timerToggle(tab, "tech timer"))).toBe(false);
-    expect(isOn(tab, timerToggle(tab, "upgrade queue 2 timer"))).toBe(true);
+    expect(isOn(tab, timerToggle(tab, "upgrade queue 1 timer"))).toBe(true);
+    expect(isOn(tab, timerToggle(tab, "tech timer"))).toBe(true);
+    expect(isOn(tab, timerToggle(tab, "upgrade queue 2 timer"))).toBe(false);
     expect(isOn(tab, timerToggle(tab, "ad timer"))).toBe(true);
     expect(isOn(tab, toggle(tab, "keepScreenOnToggle"))).toBe(true);
     expect(lock.held).toBe(1);

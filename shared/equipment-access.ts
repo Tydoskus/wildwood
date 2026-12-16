@@ -1,4 +1,4 @@
-import { CAMPAIGN_MAPS, type CampaignMapDefinition } from "./campaign-registry";
+import { CAMPAIGN_MAPS, campaignClaimBit, type CampaignMapDefinition } from "./campaign-registry";
 import { MAP_IDS } from "./rules";
 
 export const CAMPAIGN_UNLOCK_FIELDS = ["desertUnlocked", "snowlandsUnlocked", "lavaUnlocked", "infernalUnlocked",
@@ -12,7 +12,7 @@ export function campaignMapUnlocked(index: number, progress: CampaignAccess, map
   const map = maps[index];
   if (!map || index < 0) return false;
   if ((CAMPAIGN_UNLOCK_FIELDS as readonly string[]).includes(map.unlockField)) return Boolean(progress[map.unlockField as typeof CAMPAIGN_UNLOCK_FIELDS[number]]);
-  return Boolean((progress.bossRewardClaims ?? 0) & 2 ** maps[index - 1].claimIndex);
+  return Boolean((progress.bossRewardClaims ?? 0) & campaignClaimBit(maps[index - 1]));
 }
 export function highestCampaignMap(progress: CampaignAccess) {
   return CAMPAIGN_MAPS.reduce((highest, _map, index) => campaignMapUnlocked(index, progress) ? index : highest, 0);

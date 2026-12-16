@@ -1,3 +1,4 @@
+import { campaignMapForBoss } from "../../../../shared/campaign-registry";
 import { carapaceAnglerSpriteFrame } from "./carapace-angler-sprite";
 import { BOSS_ART } from "./boss-art";
 import { drawVoltwardenArt, VOLTWARDEN_ART_TOP } from "./neon-boss-art";
@@ -133,7 +134,7 @@ export const BOSS_LOOKS: { [K in BossKind]: BossLook<BossStates[K], BossHazards[
     body: "sheet", sheetId: "DRAGON", yOffset: DRAGON_SPRITE_Y_OFFSET, groundOffset: DRAGON_SPRITE_GROUND_OFFSET,
     shadowAlpha: .24, artTop: DRAGON_ART_TOP,
     frame: (_state, _hazards, time) => Math.floor(time * 4) % 4,
-    status: { barGap: 20, barWidth: 220, barHeight: 20, fillColor: "#d8352d", name: "Dragon", nameColor: "#f5e9c4", rewardBottomOffsetY: -5 },
+    status: { barGap: 20, barWidth: 220, barHeight: 20, fillColor: "#d8352d", name: campaignMapForBoss("dragon").bossName, nameColor: "#f5e9c4", rewardBottomOffsetY: -5 },
   },
   spider: {
     body: "custom",
@@ -154,14 +155,14 @@ export const BOSS_LOOKS: { [K in BossKind]: BossLook<BossStates[K], BossHazards[
       ctx.restore();
       return y + SPIDER_ART_TOP + (bossFrameCrop("SPIDER", frame.index).statusOffsetY ?? 0);
     },
-    status: { barGap: 32, barWidth: 250, barHeight: 22, fillColor: "#9f5c2f", name: "Desert Scorpion", nameColor: "#f5e9c4", rewardBottomOffsetY: -5 },
+    status: { barGap: 32, barWidth: 250, barHeight: 22, fillColor: "#9f5c2f", name: campaignMapForBoss("spider").bossName, nameColor: "#f5e9c4", rewardBottomOffsetY: -5 },
   },
   frostclaw: {
     body: "sheet", sheetId: "FROSTCLAW", yOffset: FROSTCLAW_SPRITE_Y_OFFSET, groundOffset: FROSTCLAW_SPRITE_GROUND_OFFSET,
     shadowAlpha: .27, artTop: FROSTCLAW_ART_TOP, nudgeY: 2,
     frame: (state, hazards, time) => state.roar ? 2 : state.rift ? 1 : hazards.length ? 3 : Math.floor(time * 3.5) % 4,
     pulse: { speed: 15, amplitude: .018, when: (state) => Boolean(state.roar) },
-    status: { barGap: 34, barWidth: 270, barHeight: 22, fillColor: "#42c9f5", name: "Frostclaw", nameColor: "#dff8ff" },
+    status: { barGap: 34, barWidth: 270, barHeight: 22, fillColor: "#42c9f5", name: campaignMapForBoss("frostclaw").bossName, nameColor: "#dff8ff" },
   },
   magmalisk: {
     // Uses only source frames 0–2.
@@ -169,7 +170,7 @@ export const BOSS_LOOKS: { [K in BossKind]: BossLook<BossStates[K], BossHazards[
     shadowAlpha: .29, artTop: MAGMALISK_ART_TOP,
     frame: (state, hazards) => hazards.length > 0 ? 2 : state.bite ? 1 : 0,
     pulse: { speed: 14, amplitude: .016 },
-    status: { barGap: 34, barWidth: 290, barHeight: 23, fillColor: "#ef6428", name: "Magmalisk", nameColor: "#ffe0ad" },
+    status: { barGap: 34, barWidth: 290, barHeight: 23, fillColor: "#ef6428", name: campaignMapForBoss("magmalisk").bossName, nameColor: "#ffe0ad" },
   },
   gloomroot: {
     body: "custom",
@@ -219,7 +220,7 @@ export const BOSS_LOOKS: { [K in BossKind]: BossLook<BossStates[K], BossHazards[
       ctx.restore();
       return visualY + GLOOMROOT_ART_TOP + (bossFrameCrop("GLOOMROOT", frame).statusOffsetY ?? 0);
     },
-    status: { barGap: 34, barWidth: 300, barHeight: 23, fillColor: "#39cbd3", name: "Gloomroot", nameColor: "#b9fbf5" },
+    status: { barGap: 34, barWidth: 300, barHeight: 23, fillColor: "#39cbd3", name: campaignMapForBoss("gloomroot").bossName, nameColor: "#b9fbf5" },
   },
   tidewyrm: {
     // Its own crop identity; the capture includes the Angler's ground shadow.
@@ -247,7 +248,7 @@ export const BOSS_LOOKS: { [K in BossKind]: BossLook<BossStates[K], BossHazards[
       ctx.fillRect(-76, -3, 18, 13);
       ctx.fillRect(58, -3, 18, 13);
     },
-    status: { barGap: 34, barWidth: 310, barHeight: 23, fillColor: "#35cce5", name: "Carapace Angler", nameColor: "#c7faff" },
+    status: { barGap: 34, barWidth: 310, barHeight: 23, fillColor: "#35cce5", name: campaignMapForBoss("tidewyrm").bossName, nameColor: "#c7faff" },
   },
   koiShogun: {
     body: "sheet", sheetId: "KOI_SHOGUN", yOffset: KOI_SHOGUN_SPRITE_Y_OFFSET, groundOffset: KOI_SHOGUN_SPRITE_GROUND_OFFSET,
@@ -272,7 +273,7 @@ export const BOSS_LOOKS: { [K in BossKind]: BossLook<BossStates[K], BossHazards[
       ctx.fill();
       ctx.stroke();
     },
-    status: { barGap: 34, barWidth: 310, barHeight: 23, fillColor: "#e2832d", name: "Koi Shogun", nameColor: "#ffe6a4" },
+    status: { barGap: 34, barWidth: 310, barHeight: 23, fillColor: "#e2832d", name: campaignMapForBoss("koiShogun").bossName, nameColor: "#ffe6a4" },
   },
   tempestKirin: {
     body: "sheet", sheetId: "TEMPEST_KIRIN", yOffset: TEMPEST_KIRIN_SPRITE_Y_OFFSET, groundOffset: TEMPEST_KIRIN_SPRITE_GROUND_OFFSET,
@@ -296,7 +297,7 @@ export const BOSS_LOOKS: { [K in BossKind]: BossLook<BossStates[K], BossHazards[
       ctx.fill();
       ctx.stroke();
     },
-    status: { barGap: 34, barWidth: 320, barHeight: 23, fillColor: "#65c8ff", name: "Tempest Kirin", nameColor: "#e9fbff" },
+    status: { barGap: 34, barWidth: 320, barHeight: 23, fillColor: "#65c8ff", name: campaignMapForBoss("tempestKirin").bossName, nameColor: "#e9fbff" },
   },
   miremaw: {
     body: "sheet", sheetId: "MIREMAW", yOffset: MIREMAW_SPRITE_Y_OFFSET, groundOffset: MIREMAW_SPRITE_GROUND_OFFSET,
@@ -304,7 +305,7 @@ export const BOSS_LOOKS: { [K in BossKind]: BossLook<BossStates[K], BossHazards[
     frame: (state, hazards) => hazards.length > 0 ? 3 : state.tongue ? (state.tongue.windup > 0 ? 1 : 2) : 0,
     pulse: { speed: 14, amplitude: .018 },
     fallback: (ctx) => drawHornedSilhouette(ctx, "#3caa86", "#102b27", "#b788f4"),
-    status: { ...WIDE_STATUS, fillColor: "#55d6a8", name: "Miremaw", nameColor: "#e9fff5" },
+    status: { ...WIDE_STATUS, fillColor: "#55d6a8", name: campaignMapForBoss("miremaw").bossName, nameColor: "#e9fff5" },
   },
   prismshell: {
     body: "atlas", atlasId: "PRISMSHELL", yOffset: PRISMSHELL_SPRITE_Y_OFFSET, artTop: PRISMSHELL_ART_TOP, spriteFrame: prismshellSpriteFrame,
@@ -328,81 +329,81 @@ export const BOSS_LOOKS: { [K in BossKind]: BossLook<BossStates[K], BossHazards[
       ctx.restore();
     },
     fallback: armoredSilhouette,
-    status: { ...WIDE_STATUS, fillColor: "#ab8be6", name: "Prismshell", nameColor: "#f1e9ff" },
+    status: { ...WIDE_STATUS, fillColor: "#ab8be6", name: campaignMapForBoss("prismshell").bossName, nameColor: "#f1e9ff" },
   },
   ironhorn: {
     body: "atlas", atlasId: "IRONHORN", yOffset: IRONHORN_SPRITE_Y_OFFSET, artTop: IRONHORN_ART_TOP, spriteFrame: ironhornSpriteFrame,
     attackElapsed: (state) => state.spriteAttackElapsed, facing: (state) => state.shatter, fallback: armoredSilhouette,
-    status: { ...WIDE_STATUS, fillColor: "#d9a64e", name: "Ironhorn", nameColor: "#f1e9ff" },
+    status: { ...WIDE_STATUS, fillColor: "#d9a64e", name: campaignMapForBoss("ironhorn").bossName, nameColor: "#f1e9ff" },
   },
   dreadreaper: {
     body: "atlas", atlasId: "DREADREAPER", yOffset: DREADREAPER_SPRITE_Y_OFFSET, artTop: DREADREAPER_ART_TOP, spriteFrame: dreadreaperSpriteFrame,
     attackElapsed: (state) => state.spriteAttackElapsed, facing: (state) => state.shatter, fallback: armoredSilhouette,
-    status: { ...WIDE_STATUS, fillColor: "#a3c563", name: "Dreadreaper", nameColor: "#f1e9ff" },
+    status: { ...WIDE_STATUS, fillColor: "#a3c563", name: campaignMapForBoss("dreadreaper").bossName, nameColor: "#f1e9ff" },
   },
   voltwarden: {
     body: "posed", drawArt: drawVoltwardenArt, cropId: "VOLTWARDEN", posedStatus: true,
     yOffset: VOLTWARDEN_SPRITE_Y_OFFSET, artTop: VOLTWARDEN_ART_TOP,
-    status: { ...WIDE_STATUS, fillColor: "#35dae6", name: "Voltwarden", nameColor: "#f1e9ff" },
+    status: { ...WIDE_STATUS, fillColor: "#35dae6", name: campaignMapForBoss("voltwarden").bossName, nameColor: "#f1e9ff" },
   },
   gravebloom: {
     body: "posed", drawArt: drawGravebloomArt, cropId: "GRAVEBLOOM", posedStatus: false,
     yOffset: GRAVEBLOOM_SPRITE_Y_OFFSET, artTop: GRAVEBLOOM_ART_TOP,
-    status: { ...WIDE_STATUS, fillColor: "#35dae6", name: "Gravebloom", nameColor: "#f1e9ff" },
+    status: { ...WIDE_STATUS, fillColor: "#35dae6", name: campaignMapForBoss("gravebloom").bossName, nameColor: "#f1e9ff" },
   },
   aegisPrime: {
     body: "posed", drawArt: drawAegisPrimeArt, cropId: "AEGIS_PRIME", posedStatus: false,
     yOffset: AEGIS_PRIME_SPRITE_Y_OFFSET, artTop: AEGIS_PRIME_ART_TOP,
-    status: { ...WIDE_STATUS, fillColor: "#35dae6", name: "Aegis Prime", nameColor: "#f1e9ff" },
+    status: { ...WIDE_STATUS, fillColor: "#35dae6", name: campaignMapForBoss("aegisPrime").bossName, nameColor: "#f1e9ff" },
   },
   cinderjaw: {
     body: "posed", drawArt: drawCinderjawArt, cropId: "CINDERJAW", posedStatus: false,
     yOffset: CINDERJAW_SPRITE_Y_OFFSET, artTop: CINDERJAW_ART_TOP,
-    status: { ...WIDE_STATUS, fillColor: "#ff7e38", name: "Cinderjaw", nameColor: "#ffe8d6" },
+    status: { ...WIDE_STATUS, fillColor: "#ff7e38", name: campaignMapForBoss("cinderjaw").bossName, nameColor: "#ffe8d6" },
   },
   bloodthorn: {
     body: "posed", drawArt: drawBloodthornArt, cropId: "BLOODTHORN", posedStatus: false,
     yOffset: BLOODTHORN_SPRITE_Y_OFFSET, artTop: BLOODTHORN_ART_TOP,
-    status: { ...WIDE_STATUS, fillColor: "#e63963", name: "Bloodthorn", nameColor: "#ffdbe3" },
+    status: { ...WIDE_STATUS, fillColor: "#e63963", name: campaignMapForBoss("bloodthorn").bossName, nameColor: "#ffdbe3" },
   },
   abyssalMaw: {
     body: "posed", drawArt: drawAbyssalMawArt, cropId: "ABYSSAL_MAW", posedStatus: false,
     yOffset: ABYSSAL_MAW_SPRITE_Y_OFFSET, artTop: ABYSSAL_MAW_ART_TOP,
-    status: { ...WIDE_STATUS, fillColor: "#4be8d8", name: "Abyssal Maw", nameColor: "#d9fffb" },
+    status: { ...WIDE_STATUS, fillColor: "#4be8d8", name: campaignMapForBoss("abyssalMaw").bossName, nameColor: "#d9fffb" },
   },
   tempestRex: {
     body: "posed", drawArt: drawTempestRexArt, cropId: "TEMPEST_REX", posedStatus: false,
     yOffset: TEMPEST_REX_SPRITE_Y_OFFSET, artTop: TEMPEST_REX_ART_TOP,
-    status: { ...WIDE_STATUS, fillColor: "#7eb8ff", name: "Tempest Rex", nameColor: "#e0efff" },
+    status: { ...WIDE_STATUS, fillColor: "#7eb8ff", name: campaignMapForBoss("tempestRex").bossName, nameColor: "#e0efff" },
   },
   astralCrown: {
     body: "posed", drawArt: drawAstralCrownArt, cropId: "ASTRAL_CROWN", posedStatus: false,
     yOffset: ASTRAL_CROWN_SPRITE_Y_OFFSET, artTop: ASTRAL_CROWN_ART_TOP,
-    status: { ...WIDE_STATUS, fillColor: "#e8c46a", name: "Astral Crown", nameColor: "#fff4d1" },
+    status: { ...WIDE_STATUS, fillColor: "#e8c46a", name: campaignMapForBoss("astralCrown").bossName, nameColor: "#fff4d1" },
   },
   sunscarab: {
     body: "posed", drawArt: makeBossArtDrawer("SUNSCARAB"), cropId: "SUNSCARAB", posedStatus: false,
     yOffset: SUNSCARAB_SPRITE_Y_OFFSET, artTop: SUNSCARAB_ART_TOP,
-    status: { ...WIDE_STATUS, fillColor: "#ffc65b", name: BOSS_ART.SUNSCARAB.name, nameColor: "#fff" },
+    status: { ...WIDE_STATUS, fillColor: "#ffc65b", name: campaignMapForBoss("sunscarab").bossName, nameColor: "#fff" },
   },
   plaguewing: {
     body: "posed", drawArt: makeBossArtDrawer("PLAGUEWING"), cropId: "PLAGUEWING", posedStatus: false,
     yOffset: PLAGUEWING_SPRITE_Y_OFFSET, artTop: PLAGUEWING_ART_TOP,
-    status: { ...WIDE_STATUS, fillColor: "#c2ea56", name: BOSS_ART.PLAGUEWING.name, nameColor: "#fff" },
+    status: { ...WIDE_STATUS, fillColor: "#c2ea56", name: campaignMapForBoss("plaguewing").bossName, nameColor: "#fff" },
   },
   boneking: {
     body: "posed", drawArt: makeBossArtDrawer("BONEKING"), cropId: "BONEKING", posedStatus: false,
     yOffset: BONEKING_SPRITE_Y_OFFSET, artTop: BONEKING_ART_TOP,
-    status: { ...WIDE_STATUS, fillColor: "#6bf3c5", name: BOSS_ART.BONEKING.name, nameColor: "#fff" },
+    status: { ...WIDE_STATUS, fillColor: "#6bf3c5", name: campaignMapForBoss("boneking").bossName, nameColor: "#fff" },
   },
   jadefang: {
     body: "posed", drawArt: makeBossArtDrawer("JADEFANG"), cropId: "JADEFANG", posedStatus: false,
     yOffset: JADEFANG_SPRITE_Y_OFFSET, artTop: JADEFANG_ART_TOP,
-    status: { ...WIDE_STATUS, fillColor: "#55e6a2", name: BOSS_ART.JADEFANG.name, nameColor: "#fff" },
+    status: { ...WIDE_STATUS, fillColor: "#55e6a2", name: campaignMapForBoss("jadefang").bossName, nameColor: "#fff" },
   },
   voidweaver: {
     body: "posed", drawArt: makeBossArtDrawer("VOIDWEAVER"), cropId: "VOIDWEAVER", posedStatus: false,
     yOffset: VOIDWEAVER_SPRITE_Y_OFFSET, artTop: VOIDWEAVER_ART_TOP,
-    status: { ...WIDE_STATUS, fillColor: "#c497ff", name: BOSS_ART.VOIDWEAVER.name, nameColor: "#fff" },
+    status: { ...WIDE_STATUS, fillColor: "#c497ff", name: campaignMapForBoss("voidweaver").bossName, nameColor: "#fff" },
   },
 };

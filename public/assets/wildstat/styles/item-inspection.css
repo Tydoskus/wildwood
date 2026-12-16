@@ -1,0 +1,75 @@
+
+  .item-inspection-panel { position: fixed; inset: 0 0 var(--window-bottom-inset); z-index: 15; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); overflow: hidden; background: rgba(0,0,0,.4); color: #f4f3e8; pointer-events: auto; }
+  .item-inspection-window { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; width: min(320px, 100%); max-height: 100%; min-height: 0; overflow: hidden; border: 0; border-radius: 12px; background: var(--window-surface-brown); box-shadow: var(--window-shadow); }
+  .item-inspection-summary { display: grid; justify-items: center; gap: 8px; width: 100%; min-width: 0; }
+  .item-inspection-preview { display: grid; justify-items: center; align-content: center; gap: 6px; min-width: 0; width: 100%; }
+  .item-inspection-tools { position: absolute; top: 8px; left: 8px; z-index: 1; display: flex; align-items: center; }
+  .item-inspection-name { width: calc(100% - 112px); margin: 0; color: #fff; font-size: 18px; font-weight: 900; line-height: 1.2; text-align: center; overflow-wrap: anywhere; text-transform: none; }
+  .item-inspection-content { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: safe center; align-items: center; text-align: center; gap: 12px; width: 100%; min-height: 0; padding: 16px 16px 6px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; color: #c9d3cb; font-size: var(--font-readable-body); line-height: var(--line-height-readable); }
+  .item-inspection-content::-webkit-scrollbar { display: none; }
+  .item-inspection-icon { display: grid; place-items: center; width: 150px; height: 150px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .item-inspection-icon img { transform: rotate(var(--item-art-rotation, 0deg)); display: block; width: 140px; height: 140px; object-fit: contain; image-rendering: pixelated; }
+  .item-inspection-icon.has-fallback-art { height: 100px; }
+  .item-inspection-icon .boot-pixel-icon { height: 15px; transform: scale(3); transform-origin: center top; }
+  /* A short phone gives the art less room, so a weapon's stats and skills fit without scrolling. */
+  @media (max-height: 720px) {
+    .item-inspection-icon { width: 100px; height: 100px; }
+    .item-inspection-icon img { width: 92px; height: 92px; }
+  }
+  .item-inspection-copy { display: grid; gap: 8px; min-width: 0; }
+  .item-inspection-copy p { max-width: none; margin: 0; color: #d5ddd6; font-size: var(--font-readable-body); line-height: var(--line-height-readable); }
+  .item-inspection-context { color: #f0bb61; font-size: var(--font-readable-min); font-weight: 900; letter-spacing: .04em; }
+  .item-inspection-stats { display: grid; justify-items: center; gap: 5px; color: #d9e0db; font-size: 16px; font-weight: 900; letter-spacing: .01em; }
+  .item-inspection-stats span { padding: 0; border: 0; background: transparent; }
+  .item-inspection-stats [data-stat-kind="damage"] { color: #ff8872; }
+  .item-inspection-stats [data-stat-kind="health"] { color: #69e56f; }
+  .item-inspection-stats [data-stat-kind="armor"] { color: var(--stat-armor); }
+  .item-inspection-stats [data-stat-kind="regen"] { color: var(--stat-regen); }
+  .item-inspection-actions { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); justify-content: center; gap: 8px; width: 100%; margin-top: 6px; }
+  .item-inspection-window > .window-back-footer { padding: 2px 16px 14px; min-height: 60px; }
+  .item-inspection-window .item-inspection-back { width: 100%; }
+  .item-inspection-actions:empty { display: none; }
+  .item-inspection-actions-host { padding: 8px 16px 0; }
+  .item-inspection-actions-host:empty { display: none; }
+  .item-inspection-actions-host > .item-inspection-actions { margin-top: 0; }
+  .item-inspection-actions button { min-width: 0; min-height: 44px; margin: 0; padding: 6px 8px 9px; border: var(--ui-seam); border-radius: 9px; box-shadow: var(--button-shadow); color: #fff; font-size: var(--font-readable-min); line-height: 1.15; }
+  .item-inspection-actions button:active:not(:disabled) { padding: 9px 8px 6px; box-shadow: var(--button-pressed-shadow); }
+  .item-inspection-action-primary { background: #468c48; }
+  .item-inspection-action-secondary { background: #3a3d40; }
+  .item-inspection-actions button:disabled { border-color: #a39786; background: #d4cab9; box-shadow: none; color: #827766; cursor: default; }
+
+  @keyframes inventory-equipped-pop {
+    0% { transform: scale(.94); }
+    55% { transform: scale(1.07); }
+    100% { transform: scale(1); }
+  }
+
+  @media (max-width: 760px) {
+    .inventory-content {
+      gap: 8px;
+      padding: 10px max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
+    }
+  }
+
+  @media (max-width: 460px) {
+    :root { --game-window-width: min(360px, calc(100vw - 16px)); }
+    .inventory-content { --inventory-grid-gap: 4px; --inventory-slot-size: calc(18.75% - 2.25px); --inventory-slot-row-size: calc(18.75cqi - 2.25px); }
+    .card.inventory-panel { max-height: none; padding: 0; }
+    .inventory-capacity { font-size: var(--font-readable-min); }
+    .inventory-loadout { padding: 5px; }
+    .equipment-slot { grid-template-rows: 14px minmax(0, 1fr) 14px; padding: 2px; }
+    .equipment-slot-label { font-size: var(--font-readable-min); }
+    .equipment-slot-name { font-size: var(--font-readable-min); }
+    .equipment-slot .inventory-item-art { max-width: 42px; max-height: 33px; }
+    .bag-section { margin: 0; padding: 5px; }
+    .inventory-section-title { margin-bottom: 4px; font-size: var(--font-readable-label); }
+    .inventory-item { padding: 4px; border-radius: 6px; }
+    .inventory-item-art-wrap .inventory-item-art { width: min(54px, 88%); height: min(51px, 88%); }
+    .item-inspection-content { grid-template-columns: 1fr; justify-items: center; align-content: safe center; gap: 12px; padding-top: 12px; padding-bottom: 6px; text-align: center; }
+    .item-inspection-stats { justify-content: center; }
+    .item-inspection-actions { width: 100%; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .equipment-slot.is-equipped-now { animation: none; }
+  }

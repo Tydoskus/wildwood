@@ -12,7 +12,7 @@ import { ENEMY_SPRITE_LAYOUTS } from "../../src/game/enemy-sprite-layouts.mjs";
 import { enemySpriteAssetSources, type EnemySpriteSource } from "../../src/game/enemies";
 import { ITEM_PRESENTATIONS } from "../../src/game/item-presentation";
 import { hatchetArtSource } from "../../src/game/runtime/town/hatchet-sprite";
-import { PORTAL_SWIRL_SOURCE } from "../../src/game/portal-presentation";
+import { PORTAL_ARCH_SOURCE } from "../../src/game/portal-presentation";
 import { DUEL_PLATFORM_ART_SOURCE, DUEL_SPACE_BACKGROUND_SOURCE } from "../../src/game/duel";
 import { generatedBossArt, generatedMapContent } from "../../src/game/procedural-maps";
 import { createSpawnSites, TUTORIAL_FOREST_MAP_ID, type MapId } from "../../src/game/world";
@@ -114,7 +114,7 @@ describe("map art lifecycle", () => {
       ...Object.values(ITEM_PRESENTATIONS).flatMap(presentation => [presentation.inventory.source, presentation.world && "source" in presentation.world ? presentation.world.source : undefined,
         presentation.world && "frontSource" in presentation.world ? presentation.world.frontSource : undefined]),
       ...Array.from({ length: TOOL_MAX_LEVEL + 1 }, (_, level) => hatchetArtSource(level)),
-      PORTAL_SWIRL_SOURCE,
+      PORTAL_ARCH_SOURCE,
     ].filter((source): source is string => Boolean(source) && !source!.startsWith("data:")));
     for (const source of sources) expect(shipped(source), source).toBe(true);
     // A map's enemy art is exactly the camps it spawns; Endless never draws a slime.

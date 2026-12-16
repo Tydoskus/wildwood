@@ -1,7 +1,8 @@
+import type { BossSimulationKind } from "./boss-simulation";
 import type { RewardType } from "./enemy-definitions";
 import { chanceWithLuck } from "./luck-research";
 import { generateMap, proceduralMapNumber } from "./procedural-map-core";
-import { CAMPAIGN_MAPS } from "./campaign-registry";
+import { CAMPAIGN_MAPS, campaignMapForBoss } from "./campaign-registry";
 import type { WoodTreeKind } from "./woodcutting";
 
 /**
@@ -87,6 +88,11 @@ export const cardKillChance = (card: Pick<CardDefinition, "rarity" | "outcomes">
 export const cardSureByKills = (card: Pick<CardDefinition, "rarity" | "outcomes">, cardHunter = 0) =>
   Math.ceil(cardOutcomes(card) * CARD_METER_MULTIPLE / (1 + Math.max(0, cardHunter)) - 1e-9);
 
+function bossCardSource(kind: BossSimulationKind) {
+  const map = campaignMapForBoss(kind);
+  return { enemy: map.bossName, mapId: map.id, tier: CAMPAIGN_MAPS.indexOf(map) + 1, rarity: "boss" as const };
+}
+
 export const CARDS: readonly CardDefinition[] = Object.freeze([
   { id: "bramble_card", enemy: "Bramble", mapId: "tutorial_forest", tier: 1, rarity: "regular", slot: "CHEST",
     effects: [{ effect: "reflect", value: 1.5 }] },
@@ -106,7 +112,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "eliteSlayer", value: 9 }] },
   { id: "striker_card", enemy: "Striker", mapId: "tutorial_forest", tier: 1, rarity: "regular", slot: "HEAD",
     effects: [{ effect: "critChance", value: 1 }] },
-  { id: "dragon_card", enemy: "Dragon", mapId: "tutorial_forest", tier: 1, rarity: "boss", slot: "HAND",
+  { id: "dragon_card", ...bossCardSource("dragon"), slot: "HAND",
     effects: [{ effect: "splash", value: 25 }] },
   { id: "dune_raider_card", enemy: "Dune Raider", mapId: "beginner_desert", tier: 2, rarity: "regular", slot: "HAND",
     effects: [{ effect: "raceSlayer", value: 9, mapId: "beginner_desert" }] },
@@ -124,7 +130,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "quickDraw", value: 0.05 }] },
   { id: "dune_striker_card", enemy: "Dune Striker", mapId: "beginner_desert", tier: 2, rarity: "regular", slot: "HAND",
     effects: [{ effect: "critDamage", value: 6 }] },
-  { id: "desert_spider_card", enemy: "Desert Spider", mapId: "beginner_desert", tier: 2, rarity: "boss", slot: "CHEST",
+  { id: "desert_spider_card", ...bossCardSource("spider"), slot: "CHEST",
     effects: [{ effect: "web", value: 40, seconds: 2 }, { effect: "maxHealth", value: 6 }] },
   { id: "frost_raider_card", enemy: "Frost Raider", mapId: "intermediate_snowlands", tier: 3, rarity: "regular", slot: "HAND",
     effects: [{ effect: "chill", value: 4.6 }] },
@@ -142,7 +148,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "arrowStorm", value: 1.1 }] },
   { id: "frost_striker_card", enemy: "Frost Striker", mapId: "intermediate_snowlands", tier: 3, rarity: "regular", slot: "HEAD",
     effects: [{ effect: "critChance", value: 1.1 }] },
-  { id: "frostclaw_card", enemy: "Frostclaw", mapId: "intermediate_snowlands", tier: 3, rarity: "boss", slot: "HAND",
+  { id: "frostclaw_card", ...bossCardSource("frostclaw"), slot: "HAND",
     effects: [{ effect: "stun", value: 12, seconds: 1.5 }] },
   { id: "ember_raider_card", enemy: "Ember Raider", mapId: "advanced_lava_wastes", tier: 4, rarity: "regular", slot: "HAND",
     effects: [{ effect: "atk", value: 4.9 }, { effect: "maxHealth", value: -3.6 }] },
@@ -160,7 +166,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "doubleStrike", value: 1.2 }] },
   { id: "cinder_striker_card", enemy: "Cinder Striker", mapId: "advanced_lava_wastes", tier: 4, rarity: "regular", slot: "HAND",
     effects: [{ effect: "opener", value: 10 }] },
-  { id: "magmalisk_card", enemy: "Magmalisk", mapId: "advanced_lava_wastes", tier: 4, rarity: "boss", slot: "HAND",
+  { id: "magmalisk_card", ...bossCardSource("magmalisk"), slot: "HAND",
     effects: [{ effect: "burn", value: 100, share: .3 }, { effect: "atk", value: 6 }] },
   { id: "depth_raider_card", enemy: "Depth Raider", mapId: "infernal_depths", tier: 5, rarity: "regular", slot: "HAND",
     effects: [{ effect: "raceSlayer", value: 10, mapId: "infernal_depths" }] },
@@ -178,7 +184,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "weaken", value: 3.9 }] },
   { id: "abyss_striker_card", enemy: "Abyss Striker", mapId: "infernal_depths", tier: 5, rarity: "regular", slot: "HEAD",
     effects: [{ effect: "critChance", value: 0.9 }, { effect: "fleetFoot", value: 0.9 }] },
-  { id: "gloomroot_card", enemy: "Gloomroot", mapId: "infernal_depths", tier: 5, rarity: "boss", slot: "CHEST",
+  { id: "gloomroot_card", ...bossCardSource("gloomroot"), slot: "CHEST",
     effects: [{ effect: "lastStand", value: 50 }] },
   { id: "tide_raider_card", enemy: "Tide Raider", mapId: "water_reach", tier: 6, rarity: "regular", slot: "HAND",
     effects: [{ effect: "knockback", value: 5.4 }] },
@@ -196,7 +202,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "ricochet", value: 1.4 }] },
   { id: "reef_striker_card", enemy: "Reef Striker", mapId: "water_reach", tier: 6, rarity: "regular", slot: "HAND",
     effects: [{ effect: "critDamage", value: 8 }] },
-  { id: "tidewyrm_card", enemy: "Tidewyrm", mapId: "water_reach", tier: 6, rarity: "boss", slot: "HAND",
+  { id: "tidewyrm_card", ...bossCardSource("tidewyrm"), slot: "HAND",
     effects: [{ effect: "splash", value: 60, chance: 15 }] },
   { id: "sakura_ronin_card", enemy: "Sakura Ronin", mapId: "samurai_garden", tier: 7, rarity: "regular", slot: "HAND",
     effects: [{ effect: "doubleStrike", value: 1 }, { effect: "critChance", value: 1 }] },
@@ -214,7 +220,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "piercing", value: 1.4 }] },
   { id: "petal_striker_card", enemy: "Petal Striker", mapId: "samurai_garden", tier: 7, rarity: "regular", slot: "HAND",
     effects: [{ effect: "opener", value: 11 }] },
-  { id: "koi_shogun_card", enemy: "Koi Shogun", mapId: "samurai_garden", tier: 7, rarity: "boss", slot: "HAND",
+  { id: "koi_shogun_card", ...bossCardSource("koiShogun"), slot: "HAND",
     effects: [{ effect: "iaido", value: 1 }, { effect: "critDamage", value: 15 }] },
   { id: "gale_prowler_card", enemy: "Gale Prowler", mapId: "cloudspire", tier: 8, rarity: "regular", slot: "HAND",
     effects: [{ effect: "momentum", value: 1.5 }] },
@@ -232,7 +238,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "quickDraw", value: 0.08 }] },
   { id: "gale_striker_card", enemy: "Gale Striker", mapId: "cloudspire", tier: 8, rarity: "regular", slot: "HEAD",
     effects: [{ effect: "critChance", value: 1.5 }] },
-  { id: "tempest_kirin_card", enemy: "Tempest Kirin", mapId: "cloudspire", tier: 8, rarity: "boss", slot: "HEAD",
+  { id: "tempest_kirin_card", ...bossCardSource("tempestKirin"), slot: "HEAD",
     effects: [{ effect: "fleetFoot", value: 10 }, { effect: "quickDraw", value: .2 }] },
   { id: "fen_prowler_card", enemy: "Fen Prowler", mapId: "moonfen", tier: 9, rarity: "regular", slot: "HAND",
     effects: [{ effect: "raceSlayer", value: 13, mapId: "moonfen" }] },
@@ -250,7 +256,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "lifesteal", value: 0.79 }] },
   { id: "fen_striker_card", enemy: "Fen Striker", mapId: "moonfen", tier: 9, rarity: "regular", slot: "HAND",
     effects: [{ effect: "execute", value: 13 }] },
-  { id: "miremaw_card", enemy: "Miremaw", mapId: "moonfen", tier: 9, rarity: "boss", slot: "CHEST",
+  { id: "miremaw_card", ...bossCardSource("miremaw"), slot: "CHEST",
     effects: [{ effect: "secondWind", value: 3 }, { effect: "regen", value: 20 }] },
   { id: "shard_hopper_card", enemy: "Shard Hopper", mapId: "crystal_hollows", tier: 10, rarity: "regular", slot: "HAND",
     effects: [{ effect: "splash", value: 8 }] },
@@ -268,7 +274,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "doubleStrike", value: 1.6 }] },
   { id: "shard_striker_card", enemy: "Shard Striker", mapId: "crystal_hollows", tier: 10, rarity: "regular", slot: "HAND",
     effects: [{ effect: "critDamage", value: 10 }] },
-  { id: "prismshell_card", enemy: "Prismshell", mapId: "crystal_hollows", tier: 10, rarity: "boss", slot: "CHEST",
+  { id: "prismshell_card", ...bossCardSource("prismshell"), slot: "CHEST",
     effects: [{ effect: "reflect", value: 8 }, { effect: "prism", value: 1 }] },
   { id: "gear_prowler_card", enemy: "Gear Prowler", mapId: "clockwork_ruins", tier: 11, rarity: "regular", slot: "HAND",
     effects: [{ effect: "steady", value: 7 }] },
@@ -286,7 +292,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "quickDraw", value: 0.09 }] },
   { id: "gear_striker_card", enemy: "Gear Striker", mapId: "clockwork_ruins", tier: 11, rarity: "regular", slot: "HEAD",
     effects: [{ effect: "critChance", value: 1.7 }] },
-  { id: "ironhorn_card", enemy: "Ironhorn", mapId: "clockwork_ruins", tier: 11, rarity: "boss", slot: "CHEST",
+  { id: "ironhorn_card", ...bossCardSource("ironhorn"), slot: "CHEST",
     effects: [{ effect: "bossGuard", value: 15 }, { effect: "eliteGuard", value: 15 }, { effect: "armor", value: 12 }] },
   { id: "gourd_prowler_card", enemy: "Gourd Prowler", mapId: "duskfall_orchard", tier: 12, rarity: "regular", slot: "HAND",
     effects: [{ effect: "execute", value: 14 }] },
@@ -304,7 +310,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "splitShot", value: 3.6 }] },
   { id: "gourd_striker_card", enemy: "Gourd Striker", mapId: "duskfall_orchard", tier: 12, rarity: "regular", slot: "HAND",
     effects: [{ effect: "critDamage", value: 11 }] },
-  { id: "dreadreaper_card", enemy: "Dreadreaper", mapId: "duskfall_orchard", tier: 12, rarity: "boss", slot: "HAND",
+  { id: "dreadreaper_card", ...bossCardSource("dreadreaper"), slot: "HAND",
     effects: [{ effect: "reap", value: 10 }, { effect: "bossSlayer", value: 10 }] },
   { id: "circuit_prowler_card", enemy: "Circuit Prowler", mapId: "neon_bastion", tier: 13, rarity: "regular", slot: "HAND",
     effects: [{ effect: "chainLightning", value: 3.7 }] },
@@ -322,7 +328,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "quickDraw", value: 0.09 }] },
   { id: "circuit_striker_card", enemy: "Circuit Striker", mapId: "neon_bastion", tier: 13, rarity: "regular", slot: "HEAD",
     effects: [{ effect: "critChance", value: 1.3 }, { effect: "fleetFoot", value: 1.3 }] },
-  { id: "voltwarden_card", enemy: "Voltwarden", mapId: "neon_bastion", tier: 13, rarity: "boss", slot: "HAND",
+  { id: "voltwarden_card", ...bossCardSource("voltwarden"), slot: "HAND",
     effects: [{ effect: "chainLightning", value: 20, targets: 3, share: .7 }, { effect: "quickDraw", value: .2 }] },
   { id: "mossbound_stalker_card", enemy: "Mossbound Stalker", mapId: "verdant_catacombs", tier: 14, rarity: "regular", slot: "HAND",
     effects: [{ effect: "raceSlayer", value: 15, mapId: "verdant_catacombs" }] },
@@ -340,7 +346,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "weaken", value: 5.8 }] },
   { id: "moss_striker_card", enemy: "Moss Striker", mapId: "verdant_catacombs", tier: 14, rarity: "regular", slot: "HAND",
     effects: [{ effect: "opener", value: 15 }] },
-  { id: "gravebloom_card", enemy: "Gravebloom", mapId: "verdant_catacombs", tier: 14, rarity: "boss", slot: "HEAD",
+  { id: "gravebloom_card", ...bossCardSource("gravebloom"), slot: "HEAD",
     effects: [{ effect: "allStatGain", value: 10 }] },
   { id: "ion_patrol_card", enemy: "Ion Patrol", mapId: "ion_citadel", tier: 15, rarity: "regular", slot: "HAND",
     effects: [{ effect: "atk", value: 4 }] },
@@ -358,7 +364,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "quickDraw", value: 0.1 }] },
   { id: "ion_striker_card", enemy: "Ion Striker", mapId: "ion_citadel", tier: 15, rarity: "regular", slot: "HAND",
     effects: [{ effect: "critChance", value: 1.4 }, { effect: "critDamage", value: 8 }] },
-  { id: "aegis_prime_card", enemy: "Aegis Prime", mapId: "ion_citadel", tier: 15, rarity: "boss", slot: "CHEST",
+  { id: "aegis_prime_card", ...bossCardSource("aegisPrime"), slot: "CHEST",
     effects: [{ effect: "shield", value: 25, seconds: 6 }, { effect: "bossGuard", value: 10 }] },
   // Map 16 — Ember Foundry
   { id: "slag_bruiser_card", enemy: "Slag Bruiser", mapId: "ember_foundry", tier: 16, rarity: "regular", slot: "HAND",
@@ -377,7 +383,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "quickDraw", value: 0.11 }] },
   { id: "foundry_striker_card", enemy: "Foundry Striker", mapId: "ember_foundry", tier: 16, rarity: "regular", slot: "HAND",
     effects: [{ effect: "critDamage", value: 12 }] },
-  { id: "cinderjaw_card", enemy: "Cinderjaw", mapId: "ember_foundry", tier: 16, rarity: "boss", slot: "HAND",
+  { id: "cinderjaw_card", ...bossCardSource("cinderjaw"), slot: "HAND",
     effects: [{ effect: "atk", value: 5.5 }, { effect: "burn", value: 6 }] },
   // Map 17 — Crimson Keep
   { id: "keep_stalker_card", enemy: "Keep Stalker", mapId: "crimson_keep", tier: 17, rarity: "regular", slot: "HAND",
@@ -396,7 +402,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "doubleStrike", value: 1.8 }] },
   { id: "crimson_striker_card", enemy: "Crimson Striker", mapId: "crimson_keep", tier: 17, rarity: "regular", slot: "HAND",
     effects: [{ effect: "critChance", value: 1.9 }] },
-  { id: "bloodthorn_card", enemy: "Bloodthorn", mapId: "crimson_keep", tier: 17, rarity: "boss", slot: "CHEST",
+  { id: "bloodthorn_card", ...bossCardSource("bloodthorn"), slot: "CHEST",
     effects: [{ effect: "lifesteal", value: 1.4 }, { effect: "reflect", value: 3.2 }] },
   // Map 18 — Sunken Reef
   { id: "trench_skitterer_card", enemy: "Trench Skitterer", mapId: "sunken_reef", tier: 18, rarity: "regular", slot: "HAND",
@@ -415,7 +421,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "quickDraw", value: 0.12 }] },
   { id: "abyssal_striker_card", enemy: "Abyssal Striker", mapId: "sunken_reef", tier: 18, rarity: "regular", slot: "HAND",
     effects: [{ effect: "opener", value: 17 }] },
-  { id: "abyssal_maw_card", enemy: "Abyssal Maw", mapId: "sunken_reef", tier: 18, rarity: "boss", slot: "CHEST",
+  { id: "abyssal_maw_card", ...bossCardSource("abyssalMaw"), slot: "CHEST",
     effects: [{ effect: "armor", value: 9.5 }, { effect: "shield", value: 26, seconds: 6 }] },
   // Map 19 — Storm Peak
   { id: "squall_fang_card", enemy: "Squall Fang", mapId: "storm_peak", tier: 19, rarity: "regular", slot: "HAND",
@@ -434,7 +440,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "arrowStorm", value: 1.3 }] },
   { id: "storm_striker_card", enemy: "Storm Striker", mapId: "storm_peak", tier: 19, rarity: "regular", slot: "HAND",
     effects: [{ effect: "critDamage", value: 13.5 }] },
-  { id: "tempest_rex_card", enemy: "Tempest Rex", mapId: "storm_peak", tier: 19, rarity: "boss", slot: "HAND",
+  { id: "tempest_rex_card", ...bossCardSource("tempestRex"), slot: "HAND",
     effects: [{ effect: "chainLightning", value: 6.0 }, { effect: "doubleStrike", value: 2.4 }] },
   // Map 20 — Starfall Sanctum
   { id: "astral_runner_card", enemy: "Astral Runner", mapId: "starfall_sanctum", tier: 20, rarity: "regular", slot: "HAND",
@@ -453,7 +459,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "quickDraw", value: 0.13 }] },
   { id: "astral_striker_card", enemy: "Astral Striker", mapId: "starfall_sanctum", tier: 20, rarity: "regular", slot: "HAND",
     effects: [{ effect: "critChance", value: 2.1 }] },
-  { id: "astral_crown_card", enemy: "Astral Crown", mapId: "starfall_sanctum", tier: 20, rarity: "boss", slot: "HEAD",
+  { id: "astral_crown_card", ...bossCardSource("astralCrown"), slot: "HEAD",
     effects: [{ effect: "allStatGain", value: 12 }, { effect: "bossSlayer", value: 12 }] },
   // Map 21 — Pyramid Valley
   { id: "sand_crawler_card", enemy: "Sand Crawler", mapId: "pyramid_valley", tier: 21, rarity: "regular", slot: "HAND",
@@ -472,7 +478,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "quickDraw", value: 0.14 }] },
   { id: "scarab_striker_card", enemy: "Scarab Striker", mapId: "pyramid_valley", tier: 21, rarity: "regular", slot: "HAND",
     effects: [{ effect: "critDamage", value: 14 }] },
-  { id: "sunscarab_card", enemy: "Sunscarab", mapId: "pyramid_valley", tier: 21, rarity: "boss", slot: "HAND",
+  { id: "sunscarab_card", ...bossCardSource("sunscarab"), slot: "HAND",
     effects: [{ effect: "lifesteal", value: 1.45 }, { effect: "poison", value: 7 }] },
   // Map 22 — Copper Canyon
   { id: "dust_charger_card", enemy: "Dust Charger", mapId: "copper_canyon", tier: 22, rarity: "regular", slot: "HAND",
@@ -491,7 +497,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "doubleStrike", value: 2 }] },
   { id: "canyon_striker_card", enemy: "Canyon Striker", mapId: "copper_canyon", tier: 22, rarity: "regular", slot: "HAND",
     effects: [{ effect: "critChance", value: 2.2 }] },
-  { id: "plaguewing_card", enemy: "Plaguewing", mapId: "copper_canyon", tier: 22, rarity: "boss", slot: "CHEST",
+  { id: "plaguewing_card", ...bossCardSource("plaguewing"), slot: "CHEST",
     effects: [{ effect: "meleeGuard", value: 11 }, { effect: "reflect", value: 3.5 }] },
   // Map 23 — Mirror Glacier
   { id: "ice_drifter_card", enemy: "Ice Drifter", mapId: "mirror_glacier", tier: 23, rarity: "regular", slot: "HAND",
@@ -510,7 +516,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "quickDraw", value: 0.15 }] },
   { id: "glacier_striker_card", enemy: "Glacier Striker", mapId: "mirror_glacier", tier: 23, rarity: "regular", slot: "HAND",
     effects: [{ effect: "opener", value: 18 }] },
-  { id: "boneking_card", enemy: "Boneking", mapId: "mirror_glacier", tier: 23, rarity: "boss", slot: "CHEST",
+  { id: "boneking_card", ...bossCardSource("boneking"), slot: "CHEST",
     effects: [{ effect: "armor", value: 10 }, { effect: "shield", value: 26, seconds: 6 }] },
   // Map 24 — Lantern Grove
   { id: "briar_bud_card", enemy: "Briar Bud", mapId: "lantern_grove", tier: 24, rarity: "regular", slot: "HAND",
@@ -529,7 +535,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "arrowStorm", value: 1.45 }] },
   { id: "grove_striker_card", enemy: "Grove Striker", mapId: "lantern_grove", tier: 24, rarity: "regular", slot: "HAND",
     effects: [{ effect: "critDamage", value: 15 }] },
-  { id: "jadefang_card", enemy: "Jadefang", mapId: "lantern_grove", tier: 24, rarity: "boss", slot: "HAND",
+  { id: "jadefang_card", ...bossCardSource("jadefang"), slot: "HAND",
     effects: [{ effect: "splitShot", value: 5 }, { effect: "doubleStrike", value: 2.5 }] },
   // Map 25 — Eclipse Vault
   { id: "dusk_watcher_card", enemy: "Dusk Watcher", mapId: "eclipse_vault", tier: 25, rarity: "regular", slot: "HAND",
@@ -548,7 +554,7 @@ export const CARDS: readonly CardDefinition[] = Object.freeze([
     effects: [{ effect: "quickDraw", value: 0.16 }] },
   { id: "vault_striker_card", enemy: "Vault Striker", mapId: "eclipse_vault", tier: 25, rarity: "regular", slot: "HAND",
     effects: [{ effect: "critChance", value: 2.3 }] },
-  { id: "voidweaver_card", enemy: "Voidweaver", mapId: "eclipse_vault", tier: 25, rarity: "boss", slot: "HEAD",
+  { id: "voidweaver_card", ...bossCardSource("voidweaver"), slot: "HEAD",
     effects: [{ effect: "allStatGain", value: 12 }, { effect: "bossSlayer", value: 13 }] },
   // Endless: one Warden card for each band of ten maps, at the boss odds.
   { id: "warden_i_card", enemy: "Warden I", mapId: "endless", tier: 15, rarity: "boss", slot: "CHEST", endless: { from: 1, to: 10 }, shop: false,

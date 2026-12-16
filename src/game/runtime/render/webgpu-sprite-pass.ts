@@ -411,14 +411,14 @@ export async function createWebGPUSpritePass(
       for (const { batch, slot } of run.entries) {
         const fx = batch.fx;
         const fxMode = fx?.mode ?? 0;
-        const mode = fxMode !== 0 ? fxMode : batch.linear ? 3 : batch.ring ? 2 : batch.radial === null ? 0 : 1;
+        const mode = fxMode !== 0 ? fxMode : batch.shape ? 7 : batch.linear ? 3 : batch.ring ? 2 : batch.radial === null ? 0 : 1;
         const smooth = batch.source !== null && batch.smooth ? 8 : 0;
         const windFlag = fx && fx.windAmp > 0 ? 128 : 0;
         const skipGrade = (fx?.skipGrade || batch.blend === "add" || batch.source === null) ? 256 : 0;
         const flags = (slot & 7) | smooth | ((mode & 7) << 4) | windFlag | skipGrade;
-        const param0 = fxMode === 4 ? (fx?.extra ?? 0) : windFlag ? (fx?.windAmp ?? 0) : batch.ring ? batch.ring[0] : (batch.radial ?? 0);
-        const param1 = fxMode === 4 || windFlag ? (fx?.phase ?? 0) : batch.ring ? batch.ring[1] : 0;
-        const param2 = fx?.gradeBoost ?? 0;
+        const param0 = fxMode === 4 ? (fx?.extra ?? 0) : windFlag ? (fx?.windAmp ?? 0) : batch.shape?.rx ?? batch.ring?.[0] ?? batch.radial ?? 0;
+        const param1 = fxMode === 4 || windFlag ? (fx?.phase ?? 0) : batch.shape?.ry ?? batch.ring?.[1] ?? 0;
+        const param2 = batch.shape ? Number(batch.shape.kind === "ellipse") : fx?.gradeBoost ?? 0;
         const end = batch.first + batch.count;
         for (let quad = batch.first; quad < end; quad += 1) {
           const offset = quad * QUAD_META_WORDS;

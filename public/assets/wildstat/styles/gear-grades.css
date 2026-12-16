@@ -1,0 +1,48 @@
+
+  /*
+   * Gear tiles by grade, Crude (0) to Eternal (14), on the rarity ladder players know: grey, green, blue,
+   * purple, orange, red, then sky, gold and pearl. A deepened frame, a glow rising from the bottom and a lit top edge;
+   * the middle stays dark so names stay readable. Legendary on glows outside, Divine and Eternal also catch a shine.
+   */
+  :is(.inventory-item, .equipment-slot)[data-grade] {
+    border-color: color-mix(in srgb, var(--grade) 78%, #000);
+    background:
+      radial-gradient(110% 70% at 50% 108%, color-mix(in srgb, var(--grade) 34%, transparent), transparent 72%),
+      linear-gradient(180deg, color-mix(in srgb, var(--grade) 9%, #1d1d20), #111113);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--grade) 30%, rgba(255,255,255,.12)), inset 0 -2px 0 rgba(0,0,0,.35);
+  }
+  :is(.inventory-item, .equipment-slot):is([data-grade="9"], [data-grade="10"], [data-grade="11"], [data-grade="12"], [data-grade="13"], [data-grade="14"]) {
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--grade) 40%, rgba(255,255,255,.15)), inset 0 -2px 0 rgba(0,0,0,.35),
+      0 0 7px color-mix(in srgb, var(--grade) 45%, transparent);
+  }
+  :is(.inventory-item, .equipment-slot):is([data-grade="13"], [data-grade="14"])::after {
+    content: "";
+    position: absolute;
+    inset: -40% auto -40% -60%;
+    width: 40%;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,.22), transparent);
+    transform: translateX(0) rotate(12deg);
+    animation: grade-shine 4.5s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes grade-shine { 0%, 62% { transform: translateX(0) rotate(12deg); } 100% { transform: translateX(520%) rotate(12deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    :is(.inventory-item, .equipment-slot):is([data-grade="13"], [data-grade="14"])::after { animation: none; opacity: 0; }
+  }
+  /* Picked: a white ring outside the grade's frame, so the grade still shows. */
+  .inventory-item.is-selected[data-grade] { outline: 2px solid rgba(255,255,255,.85); outline-offset: 1px; }
+  :is(.inventory-item, .equipment-slot)[data-grade="0"] { --grade: #666666; } /* Crude: dark grey */
+  :is(.inventory-item, .equipment-slot)[data-grade="1"] { --grade: #c9c9c9; } /* Common: light grey */
+  :is(.inventory-item, .equipment-slot)[data-grade="2"] { --grade: #a8794c; } /* Sturdy: bronze */
+  :is(.inventory-item, .equipment-slot)[data-grade="3"] { --grade: #9fbf2e; } /* Fine: yellow-lime */
+  :is(.inventory-item, .equipment-slot)[data-grade="4"] { --grade: #2f9a4c; } /* Superior: green */
+  :is(.inventory-item, .equipment-slot)[data-grade="5"] { --grade: #5ab4f0; } /* Rare: light blue */
+  :is(.inventory-item, .equipment-slot)[data-grade="6"] { --grade: #2a44a8; } /* Exquisite: deep blue */
+  :is(.inventory-item, .equipment-slot)[data-grade="7"] { --grade: #a77af2; } /* Epic: violet */
+  :is(.inventory-item, .equipment-slot)[data-grade="8"] { --grade: #e277c8; } /* Heroic: pink */
+  :is(.inventory-item, .equipment-slot)[data-grade="9"] { --grade: #f0952e; } /* Legendary: orange */
+  :is(.inventory-item, .equipment-slot)[data-grade="10"] { --grade: #d9502c; } /* Mythic: red-orange */
+  :is(.inventory-item, .equipment-slot)[data-grade="11"] { --grade: #a4202f; } /* Ancient: crimson */
+  :is(.inventory-item, .equipment-slot)[data-grade="12"] { --grade: #5fe3d6; } /* Celestial: aqua */
+  :is(.inventory-item, .equipment-slot)[data-grade="13"] { --grade: #f5dc45; } /* Divine: gold */
+  :is(.inventory-item, .equipment-slot)[data-grade="14"] { --grade: #eeeaf5; } /* Eternal: pearl */

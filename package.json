@@ -42,6 +42,7 @@
     "release": "node scripts/release.mjs",
     "release:live": "node scripts/release-live.mjs",
     "ship": "node scripts/ship.mjs",
+    "check:client": "node scripts/check-client.mjs",
     "check:release": "node scripts/release.mjs --check && node scripts/subscribed-schema.mjs && node scripts/check-code-health.mjs",
     "check:code-health": "node scripts/check-code-health.mjs",
     "typecheck:coop": "tsc --noEmit -p config/tsconfig.coop.json",

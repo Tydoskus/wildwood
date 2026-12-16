@@ -1,10 +1,11 @@
 import { defineConfig } from "vite";
+import { gameStyles } from "./vite-game-styles";
 import { recentChangelog } from "./vite-recent-changelog";
 
 // Paths remain relative to the repository root, where npm scripts run.
 
 export default defineConfig({
-  plugins: [recentChangelog()],
+  plugins: [recentChangelog(), gameStyles()],
   // Worker URLs stay relative so the same artifact works at localhost `/`
   // and the GitHub Pages `/wildwood/` project path.
   base: "./",

@@ -1,0 +1,70 @@
+
+  /* Guild Glass Crossing: featured quest card & interactive 50/50 glass bridge arena */
+  .guild-crossing-card { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; padding: 12px; border: 1.5px solid rgba(95,227,214,.38); border-radius: 12px; background: linear-gradient(160deg, rgba(18,38,52,.85), rgba(14,18,26,.94)); box-shadow: inset 0 1px 0 rgba(160,240,255,.16); }
+  .guild-crossing-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .guild-crossing-card-step { color: #ffd34d; font-size: 12.5px; font-weight: 800; }
+  .guild-crossing-card-sub { color: #b7c8d4; font-size: 11.5px; }
+  .guild-crossing-track { height: 6px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .guild-crossing-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #34c759, #5fe3d6, #ffd34d); transition: width .25s ease; }
+
+  .crossing-content { display: flex; flex-direction: column; gap: 8px; }
+  .crossing-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .crossing-stats { display: flex; flex-wrap: wrap; gap: 6px; }
+  .crossing-pill { padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(16,22,30,.88); color: #eaf2f8; font-size: 12px; font-weight: 800; }
+  .crossing-pill--gold { border-color: rgba(255,211,77,.42); color: #ffd34d; background: rgba(255,211,77,.1); }
+  .crossing-pill--streak { border-color: rgba(95,227,214,.55); color: #7ff5e8; background: rgba(95,227,214,.14); }
+  .crossing-pill--win { border-color: rgba(71,209,108,.6); color: #8af5a4; background: rgba(71,209,108,.16); }
+  .crossing-tries { font-size: 12.5px; color: #c7d4df; font-weight: 700; }
+  .crossing-milestones { display: flex; flex-wrap: wrap; gap: 6px; }
+  .crossing-milestone { padding: 3px 8px; border-radius: 7px; border: 1px solid rgba(255,255,255,.12); background: rgba(12,16,22,.72); color: #95a4b3; font-size: 11px; font-weight: 800; }
+  .crossing-milestone.is-done { border-color: rgba(255,211,77,.5); background: rgba(255,211,77,.14); color: #ffe17a; }
+  .crossing-toast { margin: 0; padding: 8px 10px; border-radius: 9px; font-size: 12.5px; font-weight: 800; text-align: center; }
+  .crossing-toast--safe { background: rgba(40,180,99,.2); border: 1px solid rgba(71,209,108,.55); color: #9cf8b3; }
+  .crossing-toast--fell { background: rgba(220,68,68,.2); border: 1px solid rgba(255,112,112,.5); color: #ffb3b3; }
+  .crossing-toast--win { background: rgba(255,211,77,.2); border: 1px solid rgba(255,211,77,.65); color: #ffe999; }
+  .crossing-toast--error { background: rgba(220,68,68,.18); border: 1px solid rgba(255,120,120,.45); color: #ffc2c2; }
+
+  .crossing-bridge-scroll { max-height: 360px; overflow-y: auto; padding: 12px 10px; border: 1.5px solid rgba(120,175,210,.22); border-radius: 12px; background: radial-gradient(80% 30% at 50% 0%, rgba(255,211,77,.14), transparent 65%), linear-gradient(180deg, #09121e 0%, #0b1019 55%, #111520 100%); }
+  .crossing-bridge { display: flex; flex-direction: column; gap: 8px; max-width: 360px; margin: 0 auto; }
+  .crossing-portal { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; border: 2px solid rgba(255,211,77,.42); border-radius: 14px; background: radial-gradient(100% 100% at 50% 50%, rgba(255,211,77,.22), rgba(16,28,42,.88)); color: #fff7d6; text-align: center; }
+  .crossing-portal small { color: #d8cfa8; font-size: 11.5px; }
+  .crossing-portal.is-ready { border-color: #ffd34d; box-shadow: 0 0 18px rgba(255,211,77,.35); }
+  .crossing-portal.is-cleared { border-color: #47d16c; background: radial-gradient(100% 100% at 50% 50%, rgba(71,209,108,.24), rgba(16,28,24,.9)); }
+  .crossing-winner { display: flex; align-items: center; gap: 8px; }
+  .crossing-finish-btn { width: 100%; }
+  .crossing-checkpoint { text-align: center; font-size: 11px; font-weight: 900; letter-spacing: .04em; color: #c7b57a; padding: 3px 8px; border-radius: 999px; border: 1px dashed rgba(255,211,77,.3); background: rgba(255,211,77,.06); }
+  .crossing-checkpoint.is-done { color: #ffd34d; border-style: solid; border-color: rgba(255,211,77,.55); background: rgba(255,211,77,.14); }
+  .crossing-row { display: grid; grid-template-columns: 1fr 28px 1fr; align-items: center; gap: 8px; padding: 4px; border-radius: 12px; }
+  .crossing-row.is-frontier { background: rgba(95,227,214,.09); box-shadow: 0 0 0 1.5px rgba(95,227,214,.42); }
+  .crossing-step-num { text-align: center; font-size: 11px; font-weight: 900; color: #7c8ea0; font-variant-numeric: tabular-nums; }
+  .crossing-row.is-frontier .crossing-step-num { color: #7ff5e8; }
+  .crossing-tile { min-height: 58px; padding: 7px 8px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; box-sizing: border-box; font: inherit; position: relative; overflow: hidden; }
+  .crossing-tile-label { font-size: 13px; font-weight: 900; }
+  .crossing-tile-sub { font-size: 11px; color: #9eb0c2; font-weight: 700; }
+  .crossing-tile--frontier { border: 2px solid #5fe3d6; background: linear-gradient(155deg, rgba(110,235,230,.24), rgba(24,52,72,.88) 55%, rgba(16,32,48,.94)); color: #f2fffe; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 12px rgba(0,0,0,.35); transition: transform .1s ease, border-color .14s ease, box-shadow .14s ease; }
+  .crossing-tile--frontier:hover:not(:disabled) { border-color: #a8fff5; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 0 14px rgba(95,227,214,.45); }
+  .crossing-tile--frontier:active:not(:disabled) { transform: scale(.97); }
+  .crossing-tile--frontier:disabled { opacity: .52; cursor: default; }
+  .crossing-tile--frontier.is-stepping { border-color: #ffd34d; animation: crossing-pulse .24s ease-in-out infinite alternate; }
+  .crossing-tile--safe { border: 2px solid #2fb85c; background: linear-gradient(160deg, rgba(52,199,89,.26), rgba(16,44,28,.88)); color: #b9ffd0; }
+  .crossing-tile--safe .crossing-tile-sub { color: #8fe3a9; }
+  .crossing-tile--safe.is-flash-safe { animation: crossing-safe-pop .4s ease-out; }
+  .crossing-tile--broken { border: 1.5px dashed rgba(255,105,105,.38); background: radial-gradient(circle at 50% 50%, #05070b, #170d14); color: #8e7b84; }
+  .crossing-tile--broken.has-fallen { border-color: rgba(255,115,115,.62); }
+  .crossing-tile--broken.is-flash-shatter { animation: crossing-shatter .38s ease-out; }
+  .crossing-tile--future { border: 1.5px solid rgba(165,205,235,.15); background: rgba(20,30,44,.42); color: #64788c; }
+  .crossing-fallen-badge { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; }
+  .crossing-fallen-portrait { position: relative; display: inline-flex; }
+  .crossing-fallen-avatar { width: 28px; height: 28px; filter: grayscale(.35) brightness(.88); border-color: rgba(255,120,120,.7); }
+  .crossing-skull { position: absolute; right: -5px; bottom: -3px; font-size: 12px; line-height: 1; text-shadow: 0 1px 3px #000; }
+  .crossing-fallen-name { font-size: 11px; color: #ffcccc; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crossing-start { text-align: center; padding: 10px; border: 1.5px solid rgba(255,255,255,.16); border-radius: 10px; background: rgba(24,30,40,.85); color: #dbe6f0; display: flex; flex-direction: column; gap: 2px; }
+  .crossing-start small { color: #95a7b8; font-size: 11px; }
+  .crossing-fallen-wall { padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(255,115,115,.25); background: rgba(34,14,20,.6); color: #e2c7cd; font-size: 11.5px; line-height: 1.4; }
+  .crossing-fallen-wall strong { color: #ffadad; }
+  @keyframes crossing-pulse { from { transform: scale(.98); } to { transform: scale(1.03); } }
+  @keyframes crossing-safe-pop { 0% { transform: scale(1.08); box-shadow: 0 0 18px rgba(71,209,108,.85); } 100% { transform: scale(1); } }
+  @keyframes crossing-shatter { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
+  @media (prefers-reduced-motion: reduce) {
+    .crossing-tile--frontier.is-stepping, .crossing-tile--safe.is-flash-safe, .crossing-tile--broken.is-flash-shatter, .cook-flame { animation: none; }
+  }

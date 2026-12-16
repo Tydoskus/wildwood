@@ -1,0 +1,19 @@
+
+/* Compact reaction chips sit beneath the bubble without changing message layout. */
+.chat-message-reaction-picker { grid-row: 3; display: flex; align-items: center; justify-content: space-around; gap: 8px; padding: 2px 4px 10px; }
+.chat-message-reaction-picker button { width: 48px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: transparent; box-shadow: none; font-size: 26px; line-height: 1; }
+.chat-message-reaction-picker button img { display: block; width: 34px; height: 34px; margin: auto; object-fit: contain; }
+.chat-message-reaction-picker button[aria-pressed="true"] { background: rgba(255,255,255,.16); }
+.chat-message-reaction-picker button:disabled { opacity: .45; }
+#chatPanel.is-large .chat-text.has-reactions { position: relative; overflow: visible; margin-bottom: 24px; }
+.chat-bubble-reactions { position: absolute; top: calc(100% + 4px); left: 2px; right: auto; display: flex; flex-direction: row; direction: ltr; align-items: center; gap: 3px; padding: 0; line-height: 1; white-space: nowrap; pointer-events: none; }
+.chat-bubble-reaction { display: inline-flex; align-items: center; justify-content: center; gap: 1px; height: 19px; min-height: 19px; margin: 0; padding: 0 4px; border: 1px solid rgba(255,255,255,.4); border-radius: 3px; background: transparent; box-shadow: 0 0 3px .25px rgba(255,244,214,.45), 0 0 5px rgba(255,235,190,.2), inset 0 0 3px rgba(255,244,214,.18); box-sizing: border-box; font-size: 15px; -webkit-text-stroke: 0; text-shadow: none; }
+button.chat-bubble-reaction { pointer-events: auto; cursor: pointer; }
+button.chat-bubble-reaction:hover { border-color: #fff; background: rgba(255,255,255,.12); }
+.chat-bubble-reaction.is-active { border-color: #fff; background: rgba(255,255,255,.2); }
+.chat-bubble-reaction img { display: block; width: 16px; height: 16px; object-fit: contain; }
+.chat-reaction-count { color: #fff; font-family: var(--player-name-font); font-size: 10px; font-weight: 900; line-height: 1; }
+
+.profile-avatar-column { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 0 0 auto; }
+.profile-heart-total { display: flex; align-items: center; justify-content: center; gap: 3px; color: #fff; font-size: 10.5px; font-weight: 900; line-height: 1; white-space: nowrap; }
+.profile-heart-total > span:first-child { font-size: 11.25px; -webkit-text-stroke: 0; text-shadow: none; }

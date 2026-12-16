@@ -112,7 +112,7 @@ function profileRows(fixture: StatFixture) {
 }
 
 /** Auto-farm's evaluator, fed as main.ts feeds it (createAutoFarmProgress). */
-function autoFarmStats(fixture: StatFixture) {
+function farmEvaluator(fixture: StatFixture) {
   const player = worldPlayer(fixture), itemLevel = fixtureItemLevel(fixture);
   const research = createResearchController({ player, getRanks: () => fixture.research, isDueling: () => false, maxPlayerStat: 1e300, saveProgress: () => {},
     prestigePerks: () => fixture.perks, cards: () => fixtureCardStats(fixture), equippedWeapon: () => fixture.loadout.rightHand, itemLevel });
@@ -123,6 +123,10 @@ function autoFarmStats(fixture: StatFixture) {
     minAttackInterval: () => fixtureAttackCap(fixture), criticalChance: research.criticalChance,
     criticalMultiplier: (extra = 0) => research.criticalDamageMultiplier(fixture.soul?.critDamage ?? 0, (player.critRating ?? 0) + extra),
   });
+  return evaluator;
+}
+function autoFarmStats(fixture: StatFixture) {
+  const evaluator = farmEvaluator(fixture);
   const { stats, power } = evaluator.evaluate() as { stats: PlayerPowerStats; power: number };
   return pinAll({ maxHp: stats.maxHp, damage: stats.damage, armor: stats.armor, regen: stats.regen, attackRate: stats.attackRate, power, dps: evaluator.dps() });
 }
@@ -153,7 +157,7 @@ function rewardPopups(fixture: StatFixture) {
   const research = createResearchController({ player, getRanks: () => fixture.research, isDueling: () => false, maxPlayerStat: 1e300, saveProgress: () => {},
     prestigeLevel: () => fixture.prestigeLevel, guildQuestBonus: () => fixture.guildBonus });
   const display = createRewardDisplay(research.rewardMultiplier, () => fixture.research, () => false, () => inventoryOf(fixture), fixtureItemLevel(fixture),
-    () => fixtureCardIds(fixture));
+    () => fixtureCardIds(fixture), () => fixture.soul);
   return pinAll({ damage: display.totalAmount("damage", 1), health: display.totalAmount("health", 1), armor: display.totalAmount("armor", 1),
     regen: display.totalAmount("regen", 1), speed: display.totalAmount("speed", 1) });
 }
@@ -300,17 +304,17 @@ describe("player stat golden fixtures", () => {
     const fixture = STAT_FIXTURES[2];
     expect(worldStats(fixture)).toMatchInlineSnapshot(`
       {
-        "armor": 5259.48,
+        "armor": 20524.8,
         "attackInterval": 0.2941176471,
         "critChance": 0.47,
         "critMultiplier": 8,
-        "damage": 296892487.1,
+        "damage": 1182080304,
         "doubleStrikeChance": 0.08,
-        "maxHp": 1948394679,
+        "maxHp": 7778155753,
         "moveSpeed": 441.91,
         "range": 138,
         "reflectChance": 0.24,
-        "regen": 530376.9489,
+        "regen": 2093593.219,
         "skillChanceFactor": 1,
         "splitShotChance": 0.08,
         "statGain": 2.576,
@@ -319,12 +323,12 @@ describe("player stat golden fixtures", () => {
     `);
     expect(profileRows(fixture)).toMatchInlineSnapshot(`
       [
-        "health | 2.50m 777.82 = 1.95b | Soul +4,957, Tech ×2.1, Equipment ×51.19, Slot Upgrade ×3.27, Refine ×2.29, Cards ×0.96",
-        "damage | 180,836 1641.78 = 297m | Soul +836, Tech ×2.2, Equipment ×76.28, Slot Upgrade ×3.37, Refine ×2.49, Class Set ×1.05, Cards ×1.11",
-        "armor | 2,460 2.14 = 5,259 (57.7% Block) | Soul +60, Tech ×2, Cards ×1.07",
+        "health | 2.50m 3111.26 = 7.78b | Soul ×4, Tech ×2.1, Equipment ×51.19, Slot Upgrade ×3.27, Refine ×2.29, Cards ×0.96",
+        "damage | 180,000 6567.11 = 1.18b | Soul ×4, Tech ×2.2, Equipment ×76.28, Slot Upgrade ×3.37, Refine ×2.49, Class Set ×1.05, Cards ×1.11",
+        "armor | 2,400 8.55 = 20,525 (63.1% Block) | Soul ×4, Tech ×2, Cards ×1.07",
         "attack | 3.40/s (Max) 1.00 = 3.40/s (Max) (3.40/s) 3.40/s Cap | Soul +0.000/s, Equipment +1.18/s",
         "range | 75 1.84 = 138 | Tech +50 range, Prestige +10 range, Cards +3 range",
-        "regen | 912/s 581.55 = 530k/s | Soul +12.0/s, Tech ×1.9, Equipment ×51.19, Slot Upgrade ×3.16, Refine ×1.99, Cards ×0.95",
+        "regen | 900/s 2326.21 = 2.09m/s | Soul ×4, Tech ×1.9, Equipment ×51.19, Slot Upgrade ×3.16, Refine ×1.99, Cards ×0.95",
         "speed | 250 1.77 = 442 | Tech +50%, Tech +15 speed, Prestige +6%, Cards +0.9%, Boots +25 speed",
         "stat-gain | 1.40 1.84 = ×2.58 | Tech ×1.4, Prestige ×1.6, Guild ×1.15",
         "critical | 0% 47% = 47% | Tech +20%, Prestige +25%, Cards +2%",
@@ -334,32 +338,32 @@ describe("player stat golden fixtures", () => {
         "riposte | 0% 24% = 24% (Reflects 100% of each hit before armor, up to half your max health; no cap in Reflect Only; half in duels) | Prestige +24%",
       ]
     `);
-    expect(profilePower(profileOf(fixture), fixture.soul)).toMatchInlineSnapshot(`8709253382`);
+    expect(profilePower(profileOf(fixture), fixture.soul)).toMatchInlineSnapshot(`34696397630`);
     expect(autoFarmStats(fixture)).toMatchInlineSnapshot(`
       {
-        "armor": 5259.48,
+        "armor": 20524.8,
         "attackRate": 0.2941176471,
-        "damage": 296892487.1,
-        "dps": 4330473817,
-        "maxHp": 1948394679,
-        "power": 8709253382,
-        "regen": 530376.9489,
+        "damage": 1182080304,
+        "dps": 17241823310,
+        "maxHp": 7778155753,
+        "power": 34696397630,
+        "regen": 2093593.219,
       }
     `);
     expect(trackerStats(fixture)).toMatchInlineSnapshot(`
       {
-        "armor": 5259.48,
-        "damage": 296892487.1,
-        "maxHp": 1948394679,
-        "regen": 530376.9489,
+        "armor": 20524.8,
+        "damage": 1182080304,
+        "maxHp": 7778155753,
+        "regen": 2093593.219,
       }
     `);
     expect(rewardPopups(fixture)).toMatchInlineSnapshot(`
       {
-        "armor": 5.507488,
-        "damage": 4229.220643,
-        "health": 2003.652922,
-        "regen": 1498.082259,
+        "armor": 22.029952,
+        "damage": 16916.88257,
+        "health": 8014.611688,
+        "regen": 5992.329036,
         "speed": 2.576,
       }
     `);
@@ -398,7 +402,7 @@ describe("every path agrees with the world", () => {
   });
 
   it("2: profile power is the power Auto Farm and the server count", () => {
-    for (const fixture of STAT_FIXTURES) expect(profilePower(profileOf(fixture), fixture.soul), fixture.name).toBe(Math.round(autoFarmStats(fixture).power));
+    for (const fixture of STAT_FIXTURES) expect(profilePower(profileOf(fixture), fixture.soul), fixture.name).toBe(Math.round(farmEvaluator(fixture).evaluate().power));
   });
 
   it("2: another player's profile counts their research and perks in play", () => {

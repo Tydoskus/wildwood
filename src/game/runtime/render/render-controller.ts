@@ -202,11 +202,13 @@ export function createRenderController(options: {
     vignetteShown = on;
     vignetteFrame.style.display = on ? "block" : "none";
   }
-  function drawVignette() {
+  function drawVignette(cutscene: boolean) {
     if (currentMapIsInfernal() && !isDueling()) return;
     const { width, height } = viewport();
-    const x = Math.round((player.x - camera.x) * camera.zoom);
-    const y = Math.round((player.y - camera.y) * camera.zoom);
+    // A reveal can leave the player thousands of pixels outside the view. Keep
+    // its lighting on the camera and never translate the gradient past the frame.
+    const x = Math.round(cutscene ? width / 2 : clamp((player.x - camera.x) * camera.zoom, 0, width));
+    const y = Math.round(cutscene ? height / 2 : clamp((player.y - camera.y) * camera.zoom, 0, height));
     // Darkest at the corners of a centred view; off centre (a map edge) the far side stays at that darkness.
     const outerRadius = Math.ceil(Math.hypot(width, height) / 2);
     const innerRadius = Math.round(clamp(player.attackRange * camera.zoom * 1.08, 56, outerRadius * .72));
@@ -398,7 +400,7 @@ export function createRenderController(options: {
       if (staticWorldRenderedByWebGL) options.endGpuFrame?.();
       drawWorld();
     }
-    drawVignette();
+    drawVignette(cutscene);
     drawWellInterior(ctx, width, height, options.drawWellPlayer);
   }
 

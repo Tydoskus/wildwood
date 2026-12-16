@@ -2,28 +2,9 @@
 /* A centered game window, framed like the Mailbox: ribbon banner, readable
  * outlined text, and the red Back button beside the action. */
 .farm-sheet {
-  box-sizing: border-box;
-  width: var(--game-window-width);
-  max-width: calc(100vw - 24px);
-  height: min(600px, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px));
+  --sheet-height: 600px;
   max-height: none;
-  margin: auto;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: 14px;
-  background: var(--window-surface);
-  color: var(--text);
-  box-shadow: 0 20px 56px rgba(0,0,0,.72);
-  font: 900 var(--font-readable-body)/1.35 var(--font-rounded);
-  -webkit-text-stroke: var(--text-outline-width) #000;
-  paint-order: stroke fill;
-  text-shadow: var(--text-shadow);
 }
-.farm-sheet[open] { display: flex; flex-direction: column; }
-.farm-sheet::backdrop { background: #0008; }
-.farm-sheet:focus { outline: none; }
-.farm-sheet button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 .farm-header { flex-shrink: 0; padding: 18px 12px 2px; }
 .farm-map { flex-shrink: 0; margin: 0 14px 8px; color: var(--muted); text-align: center; font-size: 12px; }
 /* Shared rows: Home's travel portal, the Soul Dimension and Guild Hall windows reuse these. */
@@ -89,29 +70,13 @@
 .farm-enemy[aria-pressed="true"] .farm-check { border-color: var(--green); background: var(--green); color: #0f0f0f; font-size: 13px; }
 .farm-footer { flex-shrink: 0; padding: 8px 14px max(12px, env(safe-area-inset-bottom, 0px)); }
 .farm-selection { min-height: 0; margin: 0 0 8px; color: #ffcf7a; text-align: center; font-size: 12px; line-height: 1.35; }
-.farm-selection[hidden] { display: none; }
-.farm-actions { display: flex; justify-content: center; gap: 10px; }
 .farm-actions .window-back-button { flex: 0 1 150px; width: auto; margin: 0; }
 .farm-sheet .farm-start {
-  display: flex;
   flex: 0 1 150px;
-  align-items: center;
-  justify-content: center;
   min-width: 0;
-  height: 44px;
-  min-height: 44px;
-  padding: 0 8px 3px;
-  border: 2px solid var(--ui-outline);
-  border-radius: 9px;
-  background: #468c48;
-  box-shadow: inset 0 -4px 0 rgba(0,0,0,.35);
-  color: #fff;
-  font: 900 11px/1 var(--font-rounded);
   text-transform: uppercase;
   cursor: pointer;
 }
-.farm-sheet .farm-start:active:not(:disabled) { padding: 3px 8px 0; box-shadow: inset 0 2px 0 rgba(0,0,0,.35); }
-.farm-sheet .farm-start:disabled { opacity: .45; cursor: default; }
 .farm-empty { padding: 24px 12px; color: var(--muted); text-align: center; font-size: 13px; line-height: 1.6; }
 @media (max-height: 480px) {
   .farm-sheet { height: calc(100dvh - 16px); }
@@ -130,7 +95,6 @@
   height: fit-content;
   max-height: min(600px, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px));
 }
-#autoFarmSheet [hidden] { display: none !important; }
 .farm-body {
   display: flex;
   flex: 1 1 auto;
@@ -166,17 +130,14 @@
 .farm-weight { display: grid; grid-template-columns: 96px minmax(0, 1fr) 44px auto; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 /* Aggro beside each slider (auto-farm-panel.ts): a small slide switch, and the count on the Stats heading. */
 .farm-weight .farm-aggro-switch { --pill-w: 40px; --pill-h: 24px; --knob: 18px; }
-.farm-weight .farm-aggro-switch[hidden] { display: none; }
 /* On but waiting its turn (Aggro pulls only so many at once): amber, not green. */
 .farm-weight .farm-aggro-switch.is-waiting[aria-checked="true"] { background: #e0a53a; }
 .farm-stats-heading { display: flex; align-items: center; justify-content: space-between; }
 .farm-aggro-count { color: #c9ced6; font-size: 13px; font-weight: 800; }
-.farm-aggro-count[hidden] { display: none; }
 .farm-weight-name { display: grid; gap: 1px; min-width: 0; }
 /* Off · Farm · Aggro beside each stat (0.901.64, in place of its slider). */
 .farm-weight.farm-mode-row, #autoFarmSheet.farm-card .farm-weight.farm-mode-row { grid-template-columns: minmax(0, 1fr) auto; cursor: default; }
 .farm-mode-row.is-off .farm-weight-label { color: var(--muted); }
-.farm-mode-row .farm-mode button[hidden] { display: none; }
 :is(.farm-sheet) .farm-mode-row .farm-mode button.is-waiting[aria-checked="true"] { color: #e0a53a; box-shadow: inset 0 -2px #e0a53a; }
 .farm-weight-label { overflow: hidden; color: var(--farm-stat-color, #fff); font-size: 14px; line-height: 1.15; white-space: nowrap; text-overflow: ellipsis; }
 .farm-weight-sub { overflow: hidden; color: #e8e8e8; font-size: 13px; line-height: 1.15; white-space: nowrap; text-overflow: ellipsis; -webkit-text-stroke: 0; text-shadow: none; }
@@ -233,8 +194,6 @@
 .farm-segment.is-off { opacity: .45; }
 .farm-sheet .farm-segment button:disabled { cursor: default; }
 .farm-segment.is-off button[aria-checked="true"] { box-shadow: inset 0 -2px var(--muted); }
-/* During an Aggro run the window opens the picker from this row; display: flex above would override hidden. */
-.farm-aggro-row[hidden] { display: none; }
 /* The Aggro picker's Target row: the same segment as the window's, which it mirrors. */
 .aggro-pick-target { --muted: #bdbdbd; --farm-line: rgba(255,255,255,.13); font: 900 13px/1.35 var(--font-rounded); }
 .aggro-pick-window .farm-segment button { margin: 0; }
@@ -268,10 +227,6 @@
   height: auto;
   max-height: min(600px, calc(100dvh - 16px));
   margin: 0;
-  border: var(--hud-border) solid var(--hud-frame);
-  border-radius: var(--hud-radius-small);
-  background: var(--hud-surface);
-  box-shadow: var(--ui-shadow); outline: var(--hud-seam); outline-offset: -1px;
   font: 700 13px/1.3 "Wildstat Chat", sans-serif;
   pointer-events: auto;
 }
@@ -280,7 +235,7 @@
   paint-order: normal;
   text-shadow: none;
 }
-#autoFarmSheet.farm-card[hidden], #hud.chat-large #autoFarmSheet { display: none; }
+#hud.chat-large #autoFarmSheet { display: none; }
 :root:not(.compact-hud) #chatPanel[hidden] ~ #autoFarmSheet { bottom: calc(var(--toolbar-height) + 12px); }
 #autoFarmSheet.farm-card.is-world-gesture, #autoFarmSheet.farm-card.is-world-gesture * { pointer-events: none; }
 #autoFarmSheet.farm-card .farm-header { display: flex; align-items: center; padding: 0; }
@@ -346,7 +301,6 @@
 #autoFarmSheet.farm-card.is-collapsed .farm-card-caret { font-size: 11px; }
 /* Opened: the ordinary Auto Farm window, centred and fixed, over a backdrop that closes it. */
 .farm-window-backdrop { position: fixed; inset: 0; z-index: 19; background: #0008; pointer-events: auto; }
-.farm-window-backdrop[hidden] { display: none; }
 #autoFarmSheet.is-window {
   /* The HUD lets touches through to the world; the window takes its own, or they fell through to the backdrop and closed it. */
   pointer-events: auto;
@@ -368,7 +322,6 @@
 #autoFarmSheet.is-window .farm-body, #autoFarmSheet.is-window .farm-help { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
 #autoFarmSheet.is-window .farm-body::-webkit-scrollbar, #autoFarmSheet.is-window .farm-help::-webkit-scrollbar { display: none; }
 #autoFarmSheet.is-window .farm-footer { flex-shrink: 0; }
-#autoFarmSheet .farm-help-toggle[hidden] { display: none; }
 @media (any-pointer: coarse) {
   #autoFarmSheet.farm-card:not(.is-collapsed) .farm-card-handle,
   #autoFarmSheet.farm-card .farm-switch,
@@ -431,7 +384,6 @@
   top: calc(var(--hud-safe-top) + var(--player-hud-visual-height) + 42px);
   left: 50%;
   z-index: 14;
-  box-sizing: border-box;
   display: grid;
   gap: 8px;
   width: min(340px, calc(100vw - 24px));
@@ -439,23 +391,11 @@
   padding: 12px 12px 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 0;
-  border-radius: 14px;
-  background: var(--window-surface);
-  color: var(--text);
-  box-shadow: 0 20px 56px rgba(0,0,0,.72);
-  font: 900 var(--font-readable-body)/1.35 var(--font-rounded);
-  -webkit-text-stroke: var(--text-outline-width) #000;
-  paint-order: stroke fill;
-  text-shadow: var(--text-shadow);
   transform: translateX(-50%);
   pointer-events: auto;
   animation: equipment-offer-enter .22s cubic-bezier(.2,.9,.24,1.2);
 }
-.equipment-offer[hidden] { display: none; }
-.equipment-offer:focus { outline: none; }
 .equipment-offer button { margin: 0; }
-.equipment-offer button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 .equipment-offer-close {
   position: absolute;
   top: 4px;
@@ -489,7 +429,6 @@
 .equipment-offer-name { margin: 0; overflow: hidden; font: inherit; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
 .equipment-offer-note { color: #ffcf7a; font-size: 12px; }
 .equipment-offer-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.equipment-offer-compare[hidden] { display: none; }
 .equipment-offer-roll {
   display: grid;
   align-content: start;
@@ -505,29 +444,15 @@
 .equipment-offer-roll.is-new { border-color: var(--green); background: rgba(105,229,111,.08); }
 .equipment-offer-lines { display: grid; gap: 1px; }
 .equipment-offer-timer { margin: 0; color: var(--muted); text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.farm-actions,
 .equipment-offer-actions { display: flex; justify-content: center; gap: 10px; }
 .equipment-offer-actions .window-back-button { flex: 0 1 140px; width: auto; margin: 0; }
 .equipment-offer .equipment-offer-keep {
-  display: flex;
   flex: 0 1 140px;
-  align-items: center;
-  justify-content: center;
   min-width: 0;
-  height: 44px;
-  min-height: 44px;
-  padding: 0 8px 3px;
-  border: 2px solid var(--ui-outline);
-  border-radius: 9px;
-  background: #468c48;
-  box-shadow: inset 0 -4px 0 rgba(0,0,0,.35);
-  color: #fff;
-  font: 900 11px/1 var(--font-rounded);
-  -webkit-text-stroke: var(--text-outline-width) #000;
-  paint-order: stroke fill;
-  text-shadow: var(--text-shadow);
   cursor: pointer;
 }
-.equipment-offer .equipment-offer-keep:active:not(:disabled) { padding: 3px 8px 0; box-shadow: inset 0 2px 0 rgba(0,0,0,.35); }
+.farm-sheet .farm-start:disabled,
 .equipment-offer button:disabled { opacity: .45; cursor: default; }
 @keyframes equipment-offer-enter {
   from { opacity: 0; transform: translateX(-50%) translateY(-8px) scale(.96); }
@@ -559,7 +484,6 @@
   text-shadow: none;
   pointer-events: none;
 }
-.equipment-offer-badge[hidden] { display: none; }
 .equipment-offer-review {
   width: 100%;
   min-height: 34px;
@@ -574,7 +498,6 @@
   text-align: center;
   cursor: pointer;
 }
-.equipment-offer-review[hidden] { display: none; }
 .equipment-offer-score { margin-top: 2px; color: #ff8872; font-weight: 700; }
 
 /* Daily Quest board: today's three quests, then the guild's week and ranking. */
@@ -592,7 +515,6 @@
 .quest-sheet .quest-week-step.is-done { background: var(--green); }
 /* The HUD tracker's switch, at the foot of the board. */
 .quest-sheet .quest-tracker-setting { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 0; padding: 8px 10px; border: 2px solid transparent; border-radius: 10px; background: #1b1c1d; font-weight: 800; }
-.quest-sheet .quest-tracker-setting[hidden] { display: none; }
 .quest-sheet .quest-tracker-switch { flex: none; margin: 0; }
 /* A quest a guildmate collected: no longer this player's to finish. */
 .quest-sheet .quest-row.is-taken { opacity: .55; }
@@ -634,7 +556,7 @@
 /* The Smith's button is gold, the refine's own color, and button-sized, not the
    card's full width. Its text stays white with the black outline every button's text has: dark text under that
    outline read as black on black. */
-.smith-sheet .farm-start.smith-refine { justify-self: center; min-width: 150px; height: 44px; min-height: 44px; padding: 0 18px 3px; border-color: var(--ui-outline); background: #b89337; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); font-size: 15px; text-transform: none; }
+.smith-sheet .farm-start.smith-refine { justify-self: center; min-width: 150px; height: 44px; min-height: 44px; padding: 0 18px 3px; border-color: var(--ui-outline); background: #b89337; box-shadow: var(--button-shadow); font-size: 15px; text-transform: none; }
 .smith-sheet .farm-start.smith-refine:active:not(:disabled) { box-shadow: 0 1px 0 #5a3c00; }
 .smith-sheet .smith-outcome { margin: 0; text-align: center; font-size: 14px; font-weight: 900; }
 .smith-sheet .smith-outcome.is-good { color: #ffd75e; }
@@ -646,18 +568,15 @@
 .smith-sheet .smith-filters { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 14px 10px; }
 .smith-sheet .smith-filters .inventory-filter { flex: 1 1 auto; min-height: 32px; padding: 0 6px; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; background: #141414; color: #c7c7c7; font: 800 13px/1 var(--font-rounded); }
 .smith-sheet .smith-filters .inventory-filter[aria-pressed="true"] { border-color: #fff; background: #fff; color: #111; text-shadow: none; -webkit-text-stroke: 0; }
-.smith-sheet .smith-mining[hidden], .smith-sheet .farm-start[hidden] { display: none; }
 /* A card's effects, as the Card Seller lists them. */
 .smith-sheet .smith-card-effects { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; text-align: center; font-size: 14px; font-weight: 800; }
 .smith-sheet .smith-card-effects .is-cost { color: #ff9b91; }
 /* The Smith's gear for gold: the gold held, then a compact row per line with its next grade, price and Buy. */
 .smith-sheet .smith-shop { display: grid; gap: 10px; margin: 0 14px 12px; }
-.smith-sheet .smith-shop[hidden] { display: none; }
 .smith-sheet .smith-shop-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .smith-sheet .smith-shop-head h3 { margin: 0 2px; color: #fff; font: 900 16px/20px var(--font-rounded); }
 .smith-sheet .smith-coin { flex: 0 0 auto; width: 16px; height: 16px; }
 .smith-sheet .smith-gold { display: inline-flex; align-items: center; gap: 5px; color: #ffd75e; font-size: 15px; font-weight: 900; }
-.smith-sheet .smith-gold[hidden] { display: none; }
 .smith-sheet .smith-shop-rows { display: grid; gap: 8px; }
 /* A row: art beside the name (on its own line, never cut), grade and kind, stat and needs; under them, the one way
    its tab gets it (Buy for gold, Craft from materials), its terms on the left and a short button on the right. */
@@ -722,7 +641,6 @@
 .smith-sheet .farm-start.smith-refine.smith-shop-buy.craft-action { align-self: center; justify-self: center; width: auto; min-width: 150px; max-width: 100%; min-height: 44px; margin: 0 auto; padding: 0 18px 2px; font-size: 15px; white-space: normal; text-wrap: balance; }
 /* The Smith's tabs as a pill toggle, as the Cards tab's: Buy, Craft, Refine, Upgrade. */
 .smith-sheet .smith-views-bar { display: flex; justify-content: center; margin: 0 14px 12px; }
-.smith-sheet .smith-views-bar[hidden], .smith-sheet .smith-view[hidden] { display: none; }
 .smith-sheet .smith-views { display: inline-flex; gap: 0; padding: 3px; border: 0; border-radius: 999px; background: #0c0d0e; overflow: visible; }
 .smith-sheet .smith-views .inventory-filter { position: relative; min-width: 86px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; color: #b3b3b3; font: 900 14px/1 var(--font-rounded); letter-spacing: .02em; }
 .smith-sheet .smith-views .inventory-filter[aria-pressed="true"] { background: #fff; color: #111; border-bottom: 0; text-shadow: none; -webkit-text-stroke: 0; }
@@ -740,9 +658,9 @@
 .smith-sheet .slot-upgrades-queue > .inventory-upgrade-level { font-size: 13px; line-height: 15px; }
 .smith-sheet .slot-upgrades-stat-row span, .smith-sheet .slot-upgrades-picker-stat span:last-child { color: #fff; }
 .smith-sheet .slot-upgrades-timer { color: #fff; font-size: 14px; }
-.smith-sheet .slot-upgrades-action { width: auto; min-width: 150px; max-width: 100%; border-color: var(--ui-outline); background: #b89337; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); font-size: 15px; }
-.smith-sheet .slot-upgrades-action.is-cancel { border-color: var(--ui-outline); background: #a84246; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
-.smith-sheet .slot-upgrades-action.slot-upgrades-speed-up { border-color: var(--ui-outline); background: #bd5a8a; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
+.smith-sheet .slot-upgrades-action { width: auto; min-width: 150px; max-width: 100%; border-color: var(--ui-outline); background: #b89337; box-shadow: var(--button-shadow); font-size: 15px; }
+.smith-sheet .slot-upgrades-action.is-cancel { border-color: var(--ui-outline); background: #a84246; box-shadow: var(--button-shadow); }
+.smith-sheet .slot-upgrades-action.slot-upgrades-speed-up { border-color: var(--ui-outline); background: #bd5a8a; box-shadow: var(--button-shadow); }
 .smith-sheet .slot-upgrades-action:disabled { border-color: rgba(255,255,255,.18); background: rgba(255,255,255,.08); box-shadow: none; color: var(--muted); }
 /* The slot list covers the whole window, as it did the old standalone window's. */
 .smith-sheet .slot-upgrades-picker { position: fixed; z-index: 5; }
@@ -769,13 +687,12 @@
 .smith-auto-refine :is(.smith-auto-mode > summary, input):disabled { opacity: .55; cursor: default; }
 .smith-refine-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; grid-column: 1 / -1; }
 .smith-sheet .smith-refine-actions .farm-start { justify-self: stretch; width: 100%; min-width: 0; max-width: 100%; height: auto; min-height: 44px; padding: 4px 8px 6px; font-size: 14px; }
-.smith-sheet .smith-refine-actions .smith-auto-start { border-color: var(--ui-outline); background: #3a3d40; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
-.smith-sheet .smith-refine-actions .smith-auto-start.is-running { border-color: var(--ui-outline); background: #a84246; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
+.smith-sheet .smith-refine-actions .smith-auto-start { border-color: var(--ui-outline); background: #3a3d40; box-shadow: var(--button-shadow); }
+.smith-sheet .smith-refine-actions .smith-auto-start.is-running { border-color: var(--ui-outline); background: #a84246; box-shadow: var(--button-shadow); }
 .smith-sheet .smith-refine-actions .smith-auto-start:active:not(:disabled) { box-shadow: 0 1px 0 #111; }
 .smith-sheet .smith-refine-actions .smith-auto-start.is-running:active { box-shadow: 0 1px 0 #431d1d; }
 .smith-auto-status { grid-column: 1 / -1; font-size: 13px; color: var(--muted); text-align: center; }
 .smith-auto-status:empty { display: none; }
-.smith-auto-refine [hidden] { display: none; }
 .smith-auto-mode > summary::-webkit-details-marker { display: none; }
 .smith-auto-mode > summary[aria-disabled="true"] { opacity: .55; cursor: default; }
 .smith-auto-mode { position: relative; }
@@ -796,7 +713,6 @@
 .station-sheet .station-detail-row { padding: 10px 12px; }
 /* A second grid's name in a tab: the Smith's Arrows under his gear. */
 .station-sheet .station-subhead { margin: 2px 0 -4px; color: #fff; font: 900 15px/1.2 var(--font-rounded); }
-.station-sheet .station-subhead[hidden] { display: none; }
 /* A school's Mastery card, as the Smith's crafting card. */
 .school-window .school-window-card { border-color: rgba(255,255,255,.12); border-radius: 12px; background: #141414; }
 .school-window .school-window-bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,.1); }
@@ -819,7 +735,6 @@
 .card-seller-sheet .card-seller-price .is-short .card-seller-have { color: #ff9b91; }
 .card-seller-sheet .farm-start.card-seller-buy { justify-self: start; min-width: 120px; height: 40px; min-height: 40px; font-size: 14px; }
 .card-seller-sheet .smith-outcome { margin: 0 14px 10px; }
-.card-seller-sheet .smith-outcome[hidden] { display: none; }
 /* A refine on any item: a gold star and its level, where the slot tier keeps its green +N. */
 .refine-badge { position: absolute; top: 2px; right: 4px; color: #ffd75e; font-size: 11px; font-weight: 900; text-shadow: 0 1px 0 #000, 0 0 3px rgba(0,0,0,.8); pointer-events: none; }
 /* A worn slot hides its +N (the banner says the level), so the star takes that corner. A bag tile's tier sits
@@ -842,9 +757,7 @@
 }
 /* The Cards tab: each card held as a bag-style tile, its portrait framed in its rarity's colour. */
 .inventory-tabs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-.inventory-content > [hidden] { display: none; }
 .builds-tab { display: flex; flex-direction: column; gap: 10px; grid-column: 1; grid-row: 1 / span 2; min-width: 0; padding: 7px; }
-.builds-tab[hidden] { display: none; }
 .builds-tab-list { display: flex; flex-direction: column; gap: 4px; }
 /* One compact row a build: name and gear on the left, its buttons on the right. */
 .builds-tab-card { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 6px; background: #1c1d1e; }
@@ -855,9 +768,8 @@
 .builds-tab-name { flex: 1; min-width: 0; height: 26px; padding: 0 8px; border: 1px solid #8a8a8a; border-radius: 4px; background: #141414; color: #fff; font: inherit; font-size: 14px; font-weight: 700; }
 .builds-tab-detail { overflow: hidden; color: rgba(255,255,255,.72); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .builds-tab-actions { display: flex; flex: none; gap: 4px; }
-.builds-tab-actions button { min-width: 34px; height: 34px; padding: 0 10px 2px; border: 2px solid var(--ui-outline); border-radius: 7px; background: #3a3d40; box-shadow: inset 0 -3px 0 rgba(0,0,0,.35); color: #fff; font: inherit; font-size: 13px; font-weight: 700; }
+.builds-tab-actions button { min-width: 34px; height: 34px; padding: 0 10px 2px; border: var(--ui-seam); border-radius: 7px; background: #3a3d40; box-shadow: inset 0 -3px 0 rgba(0,0,0,.35); color: #fff; font: inherit; font-size: 13px; font-weight: 700; }
 .builds-tab-actions .builds-tab-rename { padding: 0; }
-.builds-tab-actions .builds-tab-rename[hidden] { display: none; }
 .builds-tab-actions .builds-tab-equip:not(:disabled) { border-color: var(--green, #5fd35a); }
 .builds-tab-actions button:disabled { opacity: .5; }
 /* A school's window, in its Town building: its Mastery level and bar, its passives and its five techniques. */
@@ -888,7 +800,6 @@
 .cards-search { box-sizing: border-box; width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 5px; background: #111; color: var(--text, #fff); font: inherit; }
 .cards-search:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .cards-search-status { margin: 0; color: #b3b3b3; font-size: 12px; }
-.cards-tab .inventory-item[hidden], .cards-zone[hidden], .cards-search-status[hidden] { display: none; }
 /* Active cards, at the top above the zones: a row per type, four slots each; empty is dashed, locked is dim. */
 .cards-active-row { display: grid; gap: 3px; }
 .cards-slot-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -915,12 +826,10 @@
 .cards-views-bar .inventory-filter { min-width: 96px; min-height: 34px; padding: 0 16px; border: 0; border-radius: 999px; color: #b3b3b3; font: 900 14px/1 var(--font-rounded); letter-spacing: .02em; }
 .cards-views-bar .inventory-filter[aria-pressed="true"] { background: #fff; color: #111; border-bottom: 0; }
 .cards-collection, .cards-equip { display: grid; gap: 12px; }
-.cards-collection[hidden], .cards-equip[hidden] { display: none; }
 .cards-collection { gap: 6px; }
 .cards-progress { display: block; width: min(220px, 70%); height: 4px; margin: -2px auto 2px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; }
 .cards-progress > span { display: block; height: 100%; border-radius: inherit; background: #fff; }
 .cards-zone-grid { padding: 6px; }
-.cards-zone-grid[hidden] { display: none; }
 .inventory-item.is-card.is-equipped { border-color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.5); }
 
 /* The loadout: Weapon, Helmet and Armor, each with the cards in its slots. */
@@ -928,7 +837,6 @@
 .cards-type { display: grid; justify-items: center; gap: 6px; min-width: 0; margin: 0; padding: 10px 6px 8px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; background: #141414; box-shadow: none; color: #fff; cursor: pointer; }
 .cards-type[aria-pressed="true"] { border-color: #fff; background: #1f1f1f; box-shadow: inset 0 0 0 1px #fff; }
 .cards-type-name { font: 900 15px/18px var(--font-rounded); }
-.cards-type-used { color: #b3b3b3; font: 800 13px/16px var(--font-rounded); }
 .cards-type-strip { display: flex; justify-content: center; gap: 4px; min-height: 30px; }
 .cards-type-mini { width: 24px; height: 30px; border: 1px solid #8f9aa3; border-radius: 4px; background: center / cover no-repeat #0d0d0d; }
 .cards-type-mini.is-elite { border-color: #b48cff; }
@@ -938,7 +846,6 @@
 /* A section's heading: name on the left, its count on the right. */
 .cards-section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 2px 6px; }
 .cards-section-head strong { color: #fff; font: 900 15px/18px var(--font-rounded); }
-.cards-section-head span { color: #b3b3b3; font: 800 13px/16px var(--font-rounded); }
 .cards-equip .cards-slot-row { gap: 8px; }
 .cards-equip .cards-slot { width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); aspect-ratio: 3 / 4; min-height: 0; margin: 0; gap: 3px; padding: 4px 2px; border-radius: 8px; font-size: clamp(10px, 3.2cqi, 13px); line-height: 1.2; }
 @container (max-width: 330px) {
@@ -961,6 +868,8 @@
 .cards-equip-head strong { color: #fff; font: 900 17px/21px var(--font-rounded); }
 .cards-equip-head.is-elite strong { color: #c9adff; }
 .cards-equip-head.is-boss strong { color: #f2c14e; }
+.cards-type-used,
+.cards-section-head span,
 .cards-equip-head span { color: #b3b3b3; font: 800 13px/16px var(--font-rounded); }
 .cards-equip-effects { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .cards-equip-effects li { max-width: 100%; overflow-wrap: anywhere; padding: 5px 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; background: #1d1d1d; color: #fff; font: 800 14px/17px var(--font-rounded); }
@@ -1026,28 +935,42 @@
 .item-card-slot.is-empty .item-card-text span { color: var(--muted, #b9bdb9); }
 html.text-outline-shadow .inventory-stack-count { text-shadow: 1px 0 0 #080b08, -1px 0 0 #080b08, 0 1px 0 #080b08, 0 -1px 0 #080b08, .7px .7px 0 #080b08, -.7px .7px 0 #080b08, .7px -.7px 0 #080b08, -.7px -.7px 0 #080b08; }
 /* The Soul Dimension portal's window: its stats and tier progress, in the travel window's frame. */
-.soul-sheet .soul-body { display: flex; flex-direction: column; gap: 10px; }
+.soul-sheet { --guild-line: #ffffff20; background: var(--window-surface-green); }
+.soul-sheet .soul-body { display: block; font: 800 14px/1.35 var(--font-rounded); font-variant-numeric: tabular-nums; }
+.soul-body section { padding: 11px 0; border-bottom: 1px solid var(--guild-line); }
+.soul-body section:last-of-type { border: 0; }
+.soul-body h3, .soul-body p { margin: 0; }
+.soul-body h3 { color: #fff; font-size: 16px; }
+.soul-body p { margin-top: 5px; color: var(--muted); font-size: 13px; }
+.soul-pair { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 10px; }
+.soul-pair strong { color: #fff; font-weight: 900; }
+.soul-progress .soul-level-bar { margin: 7px 0; }
+.soul-progress .soul-pair:last-child { font-size: 13px; }
+.soul-step { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; text-align: center; }
+.soul-step > span { font-size: 22px; }
+.soul-step > div { color: var(--muted); font-size: 13px; }
+.soul-step strong { display: block; color: #fff; font-size: clamp(18px, 6vw, 26px); overflow-wrap: anywhere; }
+.soul-boost p { text-align: center; text-wrap: balance; }
+.soul-ratings, .soul-goals { display: grid; gap: 5px; }
+.soul-goals { margin-top: 7px; font-size: 13px; }
+.soul-sheet .soul-toggle { width: 100%; min-height: 44px; background: #3a3d40; border: 2px solid var(--ui-outline); border-radius: 7px; }
+.soul-sheet .soul-toggle[aria-pressed="true"] { border-color: #fff; }
 .soul-section { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 2px solid rgba(196,140,255,.28); border-radius: 12px; background: #ffffff06; }
 .soul-section h3 { margin: 0 0 2px; color: #d9b8ff; font-size: 15px; }
 .soul-row { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 14px; }
 .soul-row strong { color: #fff; font-variant-numeric: tabular-nums; }
-.soul-row.is-done strong { color: #7ee08a; }
 .soul-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.35; }
 .soul-level-bar { display: block; height: 8px; overflow: hidden; border-radius: 4px; background: rgba(255,255,255,.14); }
-.soul-level-bar > span { display: block; height: 100%; border-radius: inherit; background: #c48cff; transition: width .2s; }
-.soul-level-xp { margin: 0; color: #fff; font-size: 14px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
-.farm-sheet .soul-toggle { justify-content: center; font-weight: 700; }
+.soul-level-bar > span { display: block; height: 100%; border-radius: inherit; background: #fff; transition: width .2s; }
 .guild-hall-sheet .soul-section { border-color: rgba(255,207,107,.28); }
 .guild-hall-sheet .soul-section h3 { color: #ffd98a; }
 .guild-hall-crest { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 2px 0 0; color: #fff; font-size: 16px; }
 .guild-hall-crest .guild-hall-badge { width: 52px; height: 52px; }
 .guild-hall-sheet .guild-hall-fund { color: #ffd98a; font-size: 14px; font-weight: 700; }
 .farm-sheet .guild-hall-upgrade { margin-top: 4px; font-size: 13px; }
-.guild-hall-sheet .guild-hall-enter[hidden] { display: none; }
 
 /* A card found: rays, a burst and sparks in its rarity's colour behind the card, until tapped. */
 .card-found { --card-found-color: #b9c3cc; position: fixed; inset: 0; z-index: 38; pointer-events: none; display: grid; place-items: center; overflow: hidden; background: rgba(0,0,0,.62); cursor: pointer; animation: card-found-in .2s ease-out both; }
-.card-found[hidden] { display: none; }
 .card-found-rays, .card-found-burst, .card-found-sparks { position: absolute; top: 40%; left: 50%; pointer-events: none; }
 /* Bounded radial halo: avoids giant 84vmax rotating conic-gradient + mask-image composite stalls. */
 .card-found-rays { width: min(340px, 76vmin); height: min(340px, 76vmin); border-radius: 50%; background: radial-gradient(circle, var(--card-found-color) 0, transparent 68%); opacity: 0; transform: translate(-50%, -50%); animation: card-found-rays-in .35s ease-out .05s forwards; }
@@ -1097,7 +1020,6 @@ html.text-outline-shadow .inventory-stack-count { text-shadow: 1px 0 0 #080b08, 
   height: fit-content;
 }
 .has-fullscreen-window .non-modal-sheet { display: none; }
-.cooking-fire [hidden], .cook-sub-sheet [hidden] { display:none !important; }
 
 /* Keep the recipe, selected copy or slot in the same window as its action. */
 .smith-workshop { --guild-line: #ffffff20; background: var(--window-surface-green); }
@@ -1128,7 +1050,7 @@ html.text-outline-shadow .inventory-stack-count { text-shadow: 1px 0 0 #080b08, 
 .smith-workshop .smith-slot-targets button:disabled { opacity: .65; }
 .smith-workshop .smith-upgrade { overflow-y: auto; overscroll-behavior: contain; }
 .smith-workshop .slot-upgrades-panel:not([hidden]) { position: static; display: block; width: auto; padding: 6px 12px 16px; overflow: visible; background: none; }
-.smith-workshop #slotUpgradesTitle, .smith-workshop [hidden] { display: none !important; }
+.smith-workshop #slotUpgradesTitle { display: none !important; }
 .smith-workshop .slot-upgrades-content { gap: 10px; max-width: 470px; }
 .smith-workshop .slot-upgrades-action:not(.is-cancel, .slot-upgrades-speed-up, :disabled),
 .smith-workshop .farm-start.smith-refine:not(:disabled) { background: #468c48; border-radius: 7px; color: #fff; }
@@ -1180,7 +1102,6 @@ html.text-outline-shadow .inventory-stack-count { text-shadow: 1px 0 0 #080b08, 
 .compact-hud #hud:has(.non-modal-sheet[open]) :is(.quest-tracker,.stat-tracker,.dps-breakdown) { visibility: hidden; }
 
 /* Keep Stop available independently of the Farm setup handle. */
-#autoFarmSheet .farm-stop-shortcut[hidden] { display: none; }
 .compact-hud #autoFarmSheet.farm-card.is-collapsed {
   left: auto; right: var(--hud-safe-right); bottom: calc(var(--compact-bottom) + var(--compact-step));
   height: 46px; min-width: var(--compact-menu-width); transform: none; border-radius: 8px;

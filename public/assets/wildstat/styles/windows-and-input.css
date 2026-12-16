@@ -1,0 +1,276 @@
+
+  @media (max-width: 600px), (pointer: coarse) {
+    .modal.player-profile-modal { border-width: 2px; border-radius: 10px; }
+    .player-profile-header { gap: 7px; }
+    .profile-window-icon { width: 46px; min-width: 46px; height: 46px; border-radius: 6px; }
+    .player-profile-title-row { gap: 7px; }
+    .player-profile-header h2 { font-size: clamp(11px, 3.8vw, 16px); }
+    .player-profile-presence { margin-top: 2px; font-size: 7px; line-height: 1.15; }
+    .player-profile-challenge { font-size: 7px; line-height: 1.15; }
+    .player-profile-modal .profile-tabs { margin: 8px 0 5px; }
+    .player-profile-modal .profile-tab { padding: 5px 9px; font-size: 9px; }
+    .player-profile-modal .profile-grid { gap: 4px; }
+    .player-profile-modal .profile-grid > div { padding: 6px 4px; }
+    .player-profile-modal .profile-grid dt { font-size: 7px; }
+    .player-profile-modal .profile-grid dd { margin-top: 2px; font-size: 10px; }
+    .player-profile-modal .profile-stat-grid { gap: 0; }
+    .player-profile-modal .profile-stat-column > div { column-gap: 4px; min-height: 26px; padding: 0 4px; }
+    .player-profile-modal .profile-stat-sources { gap: 5px; }
+    .player-profile-modal .profile-stat-grid dt, .player-profile-modal .profile-stat-grid dd { margin: 0; font-size: 9px; }
+    .modal.leaderboard-modal { padding: max(9px, env(safe-area-inset-top)) max(9px, env(safe-area-inset-right)) 0 max(9px, env(safe-area-inset-left)); }
+    .leaderboard-tabs { margin: 4px 0 3px; }
+    .leaderboard-prestige { margin: 5px auto 2px; }
+    .leaderboard-prestige .leaderboard-prestige-heading { min-height: 36px; padding: 5px 10px; }
+    .leaderboard-prestige .leaderboard-prestige-chip { min-height: 34px; padding: 5px 10px; }
+    .leaderboard-tabs .profile-tab { padding: 0 4px; gap: 5px; font-size: 10px; }
+    .leaderboard-podium { margin-bottom: 3px; }
+    .leaderboard-column-headings { padding: 8px 7px 5px; font-size: 7px; }
+    .leaderboard-rows { gap: 0; padding: 0; }
+    .leaderboard-row { min-height: 44px; padding: 0 7px; }
+    .leaderboard-rank { font-size: 8px; }
+    .leaderboard-name, .leaderboard-value { font-size: 9px; }
+    .modal.dev-audit-modal { padding: 9px; }
+    .dev-audit-tabs .profile-tab { flex: 0 0 auto; }
+  }
+
+  @media (max-width: 420px) {
+    .player-profile-title-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  }
+
+  .modal {
+    width: min(620px, calc(100vw - 26px));
+    background: var(--panel2);
+    border: 0;
+    border-radius: 14px;
+    box-shadow: var(--window-shadow);
+    padding: 20px;
+    text-align: center;
+  }
+
+  #connectionPanel,
+  #accountChoicePanel {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  h1 {
+    margin: 0 0 8px;
+    font-size: clamp(28px, 7vw, 54px);
+    line-height: .95;
+    color: #ffe777;
+    text-shadow: var(--text-shadow-large);
+  }
+
+  p {
+    color: var(--muted);
+    margin: 8px auto;
+    max-width: 540px;
+    line-height: 1.45;
+  }
+
+  button {
+    pointer-events: auto;
+    border: var(--ui-seam);
+    border-radius: 9px;
+    background: #468c48;
+    color: white;
+    font: 900 20px var(--font-rounded);
+    padding: 11px 24px 14px;
+    margin-top: 12px;
+    cursor: pointer;
+    text-shadow: var(--text-shadow);
+  }
+  #beginAdventureBtn { box-shadow: var(--button-shadow); }
+
+  :fullscreen,
+  :-webkit-full-screen {
+    width: 100%;
+    height: 100%;
+    background: #000;
+  }
+
+
+  .key {
+    display: inline-block;
+    min-width: 24px;
+    padding: 2px 5px;
+    border: 1px solid #777;
+    border-bottom-width: 3px;
+    border-radius: 4px;
+    background: #282d2a;
+    color: #fff;
+    text-align: center;
+  }
+
+  #joystick {
+    display: block;
+    pointer-events: none;
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 118px;
+    height: 118px;
+    border-radius: 50%;
+    border: 3px solid rgba(255,255,255,.25);
+    background: rgba(0,0,0,.24);
+    opacity: 0;
+    transform: translate3d(-160px, -160px, 0);
+    will-change: transform, opacity;
+    contain: layout paint;
+    z-index: 4;
+  }
+
+  #stick {
+    position: absolute;
+    left: 36px;
+    top: 36px;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.42);
+    border: var(--ui-seam);
+    transform: translate3d(0, 0, 0);
+    will-change: transform;
+  }
+
+  @media (pointer: coarse), (max-width: 800px) {
+    .card {
+      background: rgba(18, 18, 18, .96);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    .card { padding: 6px 8px; }
+    .topbar { top: var(--hud-safe-top); right: var(--hud-safe-right); left: var(--hud-safe-left); }
+    .player-hud-card { column-gap: 7px; padding: 6px 7px 6px 6px; background: var(--hud-surface); }
+    .profile-icon-button { border-radius: 5px; }
+    .player-summary { min-width: 0; gap: 5px; padding: 0 2px; }
+    .bar { width: 100%; height: 100%; margin: 0; }
+    #playerName, #playerPower { font-size: 11.25px; }
+    #hpText { font-size: 10px; line-height: 11px; transform: translateY(-1px); }
+    .settings-button { font-size: 25px; }
+    .toolbar-icon { width: 28px; height: 28px; }
+    #chatPanel {
+      padding-bottom: 5px;
+    }
+  }
+
+  /*
+   * Readability guardrails for functional UI copy. Apple recommends 17pt body
+   * text and an 11pt minimum on iOS; these selectors keep compact game labels
+   * at that minimum while the semantic tokens above leave room for text scaling.
+   */
+  #musicVolumeValue,
+  #sfxVolumeValue,
+  .account-button,
+  .account-status,
+  .hud-progress-timer,
+  .respawn-ad-countdown,
+  #duelStatus,
+  .item-drop-stats,
+  #topMeta,
+  .chat-header,
+  #chatMessages,
+  #chatPanel:not(.is-large) #topMeta,
+  #chatPanel:not(.is-large) .chat-name,
+  #chatPanel:not(.is-large) .chat-text,
+  #chatPanel:not(.is-large) .chat-line.has-replay .chat-text,
+  .chat-time,
+  .signin-version,
+  .tech-tree-active,
+  .tech-tree-node strong,
+  .tech-tree-detail-content span,
+  .tech-tree-research-time span,
+  .tech-tree-timer-label,
+  .tech-tree-action,
+  .player-profile-presence,
+  .player-profile-challenge,
+  .profile-tab,
+  .profile-grid dt,
+  .profile-stat-grid dt,
+  .profile-stat-grid dd,
+  .leaderboard-podium-name,
+  .leaderboard-column-headings,
+  .leaderboard-rank,
+  .leaderboard-name,
+  .leaderboard-guest,
+  .leaderboard-value,
+  .dev-audit-button,
+  .dev-performance-stats dt,
+  .dev-performance-stats dd,
+  .dev-presence-control strong,
+  .dev-presence-control small,
+  .dev-presence-control button,
+  .dev-load-test-actions label,
+  .dev-load-test-actions input,
+  .dev-audit-help,
+  .profile-duel-button,
+  .update-release-heading time,
+  #playerProfilePower,
+  #hpText,
+  .player-profile-modal .profile-tab,
+  .player-profile-modal .profile-grid dt,
+  .player-profile-modal .profile-grid dd,
+  .player-profile-modal .profile-stat-grid dt,
+  .player-profile-modal .profile-stat-grid dd,
+  .leaderboard-tabs .profile-tab {
+    font-size: var(--font-readable-min);
+  }
+  /* HP reads at a glance: one size for every value, the largest at which the
+     widest one, "888.8M / 888.8M", still fits the 146px phone bar. The id and
+     class together outrank the readable-minimum rule above and the phone rule. */
+  .bar #hpText { font-size: 17px; line-height: 1; letter-spacing: .02em; transform: none; white-space: nowrap; }
+  /* Narrower bars (Samsung screen zoom leaves one about 100px wide) shrink the
+     text with the bar instead of wrapping it: 11.6% of the width is the size
+     at which "888.8M / 888.8M" still fits. */
+  @supports (container-type: inline-size) {
+    .player-hud-card .bar { container-type: inline-size; }
+    .bar #hpText { font-size: min(17px, 11.6cqw); }
+  }
+  /* The card is drawn at --player-hud-scale but was laid out at full size, so
+     on a phone its contents were squeezed while the shrunken card left a gap
+     before the minimap. Lay it out at the size that fills its slot once scaled. */
+  @media (max-width: 760px) {
+    .player-hud-card { width: calc(100% / var(--player-hud-scale)); }
+  }
+
+  .loading-detail,
+  .session-takeover-note {
+    font-size: var(--font-readable-min) !important;
+  }
+
+  .item-inspection-copy p,
+  .chat-text,
+  .loading-detail,
+  .session-takeover-note {
+    line-height: var(--line-height-readable);
+  }
+
+  @media (prefers-contrast: more) {
+    :root {
+      --border: rgba(255,255,255,.34);
+      --muted: #e0e8e1;
+    }
+
+    .card,
+    .item-inspection-window {
+      border-color: rgba(255,255,255,.38);
+      background-color: rgba(5,9,7,.98);
+    }
+
+    /* A message stays a bubble: lighter than the chat behind it, outlined, never the same black. */
+    #chatPanel.is-large .chat-text {
+      border: 1px solid rgba(255,255,255,.42);
+      background-color: #2c2f2c;
+    }
+
+    .card.inventory-panel,
+    .card.settings-panel,
+    #chatPanel.is-large,
+    .modal.leaderboard-modal,
+    .tech-tree-window {
+      --inventory-muted: #e0e8e1;
+      background: #050907;
+      color: #fff;
+    }
+  }

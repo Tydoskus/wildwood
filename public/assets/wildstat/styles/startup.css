@@ -1,0 +1,284 @@
+
+  #start, #gameOver {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    z-index: 5;
+  }
+
+  #start {
+    top: -2px;
+    right: 0;
+    bottom: auto;
+    left: 0;
+    width: 100vw;
+    height: calc(100vh + 30px);
+    height: calc(100lvh + 30px);
+    isolation: isolate;
+    /* Plain black behind sign-in and loading: the painted artwork was cropped and out of scale on large screens. */
+    background: #000;
+  }
+
+  .signin-mute-button {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, .58);
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(28, 27, 20, .76), rgba(28, 24, 20, .76));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 4px 12px rgba(0, 0, 0, .34);
+    color: #fff;
+    -webkit-text-stroke: 0;
+    text-shadow: none;
+    cursor: pointer;
+    transition: border-color 120ms ease, box-shadow 120ms ease, color 120ms ease, filter 120ms ease, transform 120ms ease;
+  }
+
+  .signin-mute-button svg { display: block; width: 26px; height: 26px; overflow: visible; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .5)); pointer-events: none; }
+  .signin-sound-speaker { fill: currentColor; }
+  .signin-sound-waves, .signin-sound-muted { fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; }
+  .signin-sound-muted { display: none; }
+  .signin-mute-button:hover { border-color: rgba(255, 255, 255, .5); filter: brightness(1.12); }
+  .signin-mute-button[aria-pressed="true"] { border-color: rgba(255, 255, 255, .2); background: linear-gradient(180deg, rgba(35, 35, 35, .9), rgba(7, 11, 8, .9)); color: #bdc6bf; }
+  .signin-mute-button[aria-pressed="true"] .signin-sound-waves { display: none; }
+  .signin-mute-button[aria-pressed="true"] .signin-sound-muted { display: block; }
+  .signin-mute-button:active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 2px 6px rgba(0, 0, 0, .3); transform: translateY(1px); }
+
+  .signin-install-button {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: auto;
+    min-width: 0;
+    min-height: 48px;
+    margin: 0;
+    padding: 0 13px 0 10px;
+    border: 1px solid rgba(255, 255, 255, .58);
+    border-radius: 12px;
+    background: linear-gradient(180deg, rgba(28, 27, 20, .82), rgba(28, 24, 20, .82));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 4px 12px rgba(0, 0, 0, .34);
+    color: #fff;
+    font: 900 10px/1 var(--font-rounded);
+    letter-spacing: .06em;
+    -webkit-text-stroke: 0;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .72);
+    cursor: pointer;
+    transition: border-color 120ms ease, filter 120ms ease, transform 120ms ease;
+  }
+
+  .signin-install-button::before {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 2px solid currentColor;
+    border-radius: 5px;
+    content: "+";
+    font: 900 17px/1 Arial, sans-serif;
+  }
+
+  .signin-install-button:hover { border-color: #fff; filter: brightness(1.12); }
+  .signin-mute-button:focus-visible,
+  .signin-install-button:focus-visible { outline: 3px solid rgba(255, 255, 255, .92); outline-offset: 3px; }
+  .signin-install-button:active { transform: translateY(1px); }
+  .signin-install-button:disabled { opacity: .62; cursor: wait; }
+
+  .signin-install-hint {
+    position: fixed;
+    top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+    left: max(12px, env(safe-area-inset-left));
+    z-index: 4;
+    width: min(270px, calc(100vw - 24px));
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid rgba(255, 255, 255, .32);
+    border-radius: 7px;
+    background: rgba(7, 12, 8, .9);
+    color: #fff;
+    font: 800 10px/1.4 var(--font-rounded);
+    letter-spacing: .035em;
+    text-align: left;
+    text-shadow: 0 1px 0 #000;
+  }
+
+  #accountChoicePanel[hidden] ~ .signin-install-button,
+  #accountChoicePanel[hidden] ~ .signin-install-hint { display: none; }
+
+  #reconnectOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: grid;
+    place-items: center;
+    background: rgba(0, 0, 0, .62);
+    color: #fff;
+    font: 900 clamp(18px, 4vw, 28px) var(--font-rounded);
+    letter-spacing: .08em;
+    pointer-events: auto;
+  }
+  /* Updates sit above every window, as the reload follows. */
+  #reconnectOverlay.is-updating { z-index: 100000; }
+  /* Still full-screen and still catching taps: an action sent mid-reconnect
+     reaches a server that has no session for it yet. Only the look is small. */
+  #reconnectOverlay.is-quiet {
+    place-items: start center;
+    padding-top: calc(18vh + env(safe-area-inset-top));
+    background: none;
+    font-size: 13px;
+  }
+  #reconnectOverlay.is-quiet .reconnect-content { width: auto; padding: 7px 14px; border-radius: 999px; background: rgba(0, 0, 0, .62); }
+  #reconnectOverlay.is-quiet #reconnectDetail { display: none; }
+  .reconnect-content {
+    display: grid;
+    width: min(360px, calc(100vw - 40px));
+    justify-items: center;
+    gap: 12px;
+    text-align: center;
+  }
+  #reconnectDetail {
+    margin: 0;
+    color: rgba(255, 255, 255, .78);
+    font: 700 13px/1.35 var(--font-rounded);
+    letter-spacing: .02em;
+  }
+  #connectionRetryBtn {
+    width: min(220px, 100%);
+  }
+  #connectionRetryBtn { margin: 12px auto 0; }
+  .reconnect-ellipsis::after { content: "..."; display: inline-block; width: 0; overflow: hidden; vertical-align: bottom; animation: reconnect-ellipsis 1s steps(4, end) infinite; }
+
+  @keyframes reconnect-ellipsis { to { width: 1.15em; } }
+
+  #browserRewardedAd {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 12px;
+    background: #000;
+    color: #fff;
+    pointer-events: auto;
+  }
+  .browser-rewarded-ad-label { font-size: 15px; font-weight: 900; letter-spacing: .22em; }
+  .browser-rewarded-ad-timer { min-width: 4ch; font: 900 clamp(38px, 12vw, 76px)/1 var(--font-rounded); font-variant-numeric: tabular-nums; text-align: center; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .respawn-ad-glow,
+    #connectionPanel .wildstat-wordmark-title,
+    #accountChoicePanel .wildstat-wordmark-title,
+    .claim-card,
+    .claim-art::before,
+    .claim-art img,
+    .claim-overlay.is-claimed .claim-art img { animation: none; }
+    .chat-message-actions-backdrop,
+    .chat-message-action-sheet { transition: none; }
+  }
+
+  #gameOver {
+    z-index: 80;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    background: transparent;
+    color: #f02d3d;
+    /* Taps go through to the menus and chat under it. */
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .24s ease-out;
+  }
+
+  #gameOver.is-visible { opacity: 1; }
+
+  .death-screen {
+    display: grid;
+    place-items: center;
+    gap: 16px;
+    width: 100%;
+    padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    color: #f02d3d;
+    text-align: center;
+    transform: translateY(-25vh);
+    transform: translateY(-25dvh);
+  }
+
+  .death-screen h1 {
+    margin: 0;
+    color: #f02d3d;
+    font-size: clamp(34px, 9.8vw, 78px);
+    line-height: .9;
+    letter-spacing: -.03em;
+    text-shadow: none;
+    -webkit-text-stroke: .09em #000;
+    paint-order: stroke fill;
+  }
+
+  .death-countdown {
+    margin: 0;
+    color: #fff;
+    font-size: clamp(12px, 3.5vw, 20px);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .06em;
+    text-shadow: none;
+  }
+
+  .modal.connection-modal,
+  .modal.account-choice-modal {
+    position: fixed;
+    top: 50vh;
+    top: 50lvh;
+    /* Centred, but never so high that the logo (20px into the panel) runs
+       under the install, Discord and sound buttons on a short phone. */
+    top: max(50lvh, calc(max(12px, env(safe-area-inset-top)) + 44px + min(586px, calc(100lvh - 24px)) / 2));
+    left: 50%;
+    width: min(430px, calc(100vw - 36px));
+    height: min(586px, calc(100vh - 24px));
+    height: min(586px, calc(100lvh - 24px));
+    max-height: calc(100lvh - 24px);
+    margin: 0;
+    overflow-y: auto;
+    transform: translate(-50%, -50%);
+  }
+
+  /* A large landscape screen grows the startup panels with its height, so the logo and loading bar keep their size against it. */
+  @media (min-aspect-ratio: 4/3) and (min-height: 900px) {
+    .modal.connection-modal, .modal.account-choice-modal { transform: translate(-50%, -50%) scale(1.25); }
+  }
+  @media (min-aspect-ratio: 4/3) and (min-height: 1200px) {
+    .modal.connection-modal, .modal.account-choice-modal { transform: translate(-50%, -50%) scale(1.6); }
+  }
+  @media (min-aspect-ratio: 4/3) and (min-height: 1600px) {
+    .modal.connection-modal, .modal.account-choice-modal { transform: translate(-50%, -50%) scale(2.1); }
+  }
+
+
+  .modal.account-choice-modal {
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+    scrollbar-width: none;
+  }
+  .modal.account-choice-modal::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+  .connection-modal {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    overflow: hidden;
+    overscroll-behavior: none;
+    text-align: center;
+  }

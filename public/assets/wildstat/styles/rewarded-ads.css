@@ -1,0 +1,157 @@
+
+  .respawn-ad-button {
+    display: grid;
+    align-self: flex-end;
+    width: 42px;
+    height: 34px;
+    min-height: 0;
+    place-items: center;
+    margin: 4px 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: #fff;
+    pointer-events: auto;
+  }
+  .respawn-ad-button:active .respawn-ad-video-icon { transform: translateY(1px) scale(.96); }
+  .respawn-ad-button:disabled { cursor: default; }
+  .respawn-ad-button:focus-visible { outline: 0; }
+  .respawn-ad-button:hover:not(:disabled) .respawn-ad-video-icon,
+  .respawn-ad-button:focus-visible .respawn-ad-video-icon { filter: brightness(1.13); transform: scale(1.06); }
+  .respawn-ad-button[data-state="checking"],
+  .respawn-ad-button[data-state="showing"] { opacity: .58; }
+
+  .respawn-ad-video-icon,
+  .respawn-ad-prompt-video {
+    position: relative;
+    display: block;
+    width: 24px;
+    height: 17px;
+    border: 2px solid currentColor;
+    border-radius: 4px;
+    color: #fff;
+    -webkit-text-stroke: 0;
+    text-shadow: none;
+  }
+
+  .respawn-ad-video-icon {
+    width: 28px;
+    height: 20px;
+    border-color: #fff0ad;
+    border-radius: 5px;
+    background: transparent;
+    box-shadow: 0 0 4px rgba(255,206,67,.35), var(--ui-shadow);
+    transition: filter 120ms ease, transform 120ms ease;
+  }
+
+  /* The pulse fades a wider glow in and out: opacity runs on the compositor, a box-shadow keyframe repaints every frame.
+     On top (its box is empty), so the play arrow is not lifted into a layer of its own and blurred. */
+  .respawn-ad-glow {
+    position: absolute;
+    z-index: 2;
+    inset: -2px;
+    border-radius: inherit;
+    box-shadow: 0 0 8px rgba(255,215,79,.5);
+    opacity: 0;
+    pointer-events: none;
+    animation: respawn-reward-glow 2.8s ease-in-out infinite;
+  }
+
+  .respawn-ad-video-icon::before {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    z-index: 1;
+    width: 10px;
+    height: 10px;
+    background: #ffe66d;
+    clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+    content: "";
+    filter: drop-shadow(0 0 3px rgba(255,225,91,.8));
+  }
+
+  @keyframes respawn-reward-glow {
+    0%, 100% { opacity: 0; }
+    50% { opacity: 1; }
+  }
+
+  .respawn-ad-video-icon::after,
+  .respawn-ad-prompt-video::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+    border-left: 6px solid currentColor;
+    content: "";
+    transform: translate(-35%, -50%);
+  }
+
+  /*
+   * Between ads the button stays in its spot as a countdown pill, dressed like
+   * the progress timers above it: the wait on one line, the day's ads left on
+   * the next. The server holds the limits; this only shows them.
+   */
+  .respawn-ad-button:is([data-state="cooldown"], [data-state="limit"]) {
+    align-self: stretch;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 4px 2px;
+    border: var(--hud-border) solid var(--hud-frame);
+    border-radius: var(--hud-radius-small);
+    background: var(--hud-surface);
+    box-shadow: var(--ui-shadow); outline: var(--hud-seam); outline-offset: -1px;
+  }
+
+  .respawn-ad-button:is([data-state="cooldown"], [data-state="limit"]) .respawn-ad-video-icon { display: none; }
+
+  .respawn-ad-countdown {
+    color: #fff0ad;
+    font: 900 var(--font-readable-min)/1.2 var(--font-rounded);
+    letter-spacing: .025em;
+    text-align: center;
+    text-shadow: 1px 2px 0 #000;
+    white-space: pre-line;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .respawn-ad-prompt {
+    position: fixed;
+    inset: 0 0 var(--window-bottom-inset);
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    padding: max(18px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 18px max(18px, env(safe-area-inset-left));
+    background: rgba(4,8,5,.66);
+    pointer-events: auto;
+  }
+
+  .respawn-ad-prompt-card {
+    display: grid;
+    width: min(330px, 100%);
+    justify-items: center;
+    gap: 12px;
+    padding: 22px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--window-surface-green);
+    box-shadow: var(--window-shadow);
+    color: #fff;
+    text-align: center;
+  }
+
+  .respawn-ad-prompt-video { width: 48px; height: 34px; border-width: 3px; border-radius: 7px; color: #72ef58; }
+  .respawn-ad-prompt-video::after { border-top-width: 7px; border-bottom-width: 7px; border-left-width: 10px; }
+  .respawn-ad-prompt-card h2 { margin: 0; color: #fff; font-size: 22px; line-height: 1.05; }
+  .respawn-ad-prompt-card p { margin: 0; color: rgba(255,255,255,.82); font-size: 13px; line-height: 1.4; -webkit-text-stroke: 0; text-shadow: none; }
+  .respawn-ad-prompt-actions { display: grid; width: min(240px, 100%); gap: 9px; margin-top: 4px; }
+  .respawn-ad-prompt-actions button { width: 100%; min-height: 46px; margin: 0; padding: 9px 15px; border-width: 2px; border-radius: 8px; font-size: 15px; line-height: 1; }
+  .respawn-ad-prompt-confirm { border-color: var(--ui-outline); background: #468c48; box-shadow: var(--button-shadow); }
+  .respawn-ad-prompt-cancel { border-color: var(--ui-outline); background: #3a3d40; box-shadow: var(--button-shadow); color: rgba(255,255,255,.92); }
+  .respawn-ad-prompt-actions button:focus-visible { border-color: #fff; outline: 2px solid rgba(114,239,88,.62); outline-offset: 2px; }
+  .respawn-ad-prompt-actions button:active { transform: translateY(1px); }

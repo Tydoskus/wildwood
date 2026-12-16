@@ -9,46 +9,46 @@ type SceneEntry = {
 
 const CATALOG: readonly SceneEntry[] = [
   // Guilds & Quests
-  { id: "guild-crossing", label: "Glass Crossing (Live)", group: "Guilds & Quests", files: "src/ui/guild-crossing.ts · game.css", tag: "Live" },
-  { id: "guild-crossing-finish", label: "Glass Crossing (Portal Open)", group: "Guilds & Quests", files: "src/ui/guild-crossing.ts · game.css", tag: "Live" },
-  { id: "guild-crossing-cleared", label: "Glass Crossing (Cleared)", group: "Guilds & Quests", files: "src/ui/guild-crossing.ts · game.css" },
-  { id: "guild-panel", label: "Guilds Window (Quests)", group: "Guilds & Quests", files: "src/ui/guild-panel.ts · game.css", tag: "Live" },
-  { id: "guild-hall", label: "Guild Hall Upgrades", group: "Guilds & Quests", files: "src/ui/guild-hall-window.ts · game.css" },
-  { id: "quest-tracker", label: "HUD Quest Tracker", group: "Guilds & Quests", files: "src/ui/quest-tracker.ts · game.css" },
+  { id: "guild-crossing", label: "Glass Crossing (Live)", group: "Guilds & Quests", files: "src/ui/guild-crossing.ts · styles/guild-crossing.css", tag: "Live" },
+  { id: "guild-crossing-finish", label: "Glass Crossing (Portal Open)", group: "Guilds & Quests", files: "src/ui/guild-crossing.ts · styles/guild-crossing.css", tag: "Live" },
+  { id: "guild-crossing-cleared", label: "Glass Crossing (Cleared)", group: "Guilds & Quests", files: "src/ui/guild-crossing.ts · styles/guild-crossing.css" },
+  { id: "guild-panel", label: "Guilds Window (Quests)", group: "Guilds & Quests", files: "src/ui/guild-panel.ts · guild.css", tag: "Live" },
+  { id: "guild-hall", label: "Guild Hall Upgrades", group: "Guilds & Quests", files: "src/ui/guild-hall-window.ts · guild.css" },
+  { id: "quest-tracker", label: "HUD Quest Tracker", group: "Guilds & Quests", files: "src/ui/quest-tracker.ts · styles/trackers.css" },
 
   // Town & Gathering
-  { id: "cooking-fire", label: "Cooking Fire (Live)", group: "Town & Gathering", files: "src/ui/cooking-fire.ts · game.css", tag: "Live" },
-  { id: "cooking-fire-empty", label: "Cooking Fire (Empty)", group: "Town & Gathering", files: "src/ui/cooking-fire.ts · game.css" },
+  { id: "cooking-fire", label: "Cooking Fire (Live)", group: "Town & Gathering", files: "src/ui/cooking-fire.ts · styles/cooking.css", tag: "Live" },
+  { id: "cooking-fire-empty", label: "Cooking Fire (Empty)", group: "Town & Gathering", files: "src/ui/cooking-fire.ts · styles/cooking.css" },
   { id: "skill-badges", label: "Overhead Skill Badges", group: "Town & Gathering", files: "src/game/runtime/town/fishing-badge.ts" },
   { id: "shops", label: "Smith & Gear Shops", group: "Town & Gathering", files: "src/ui/smith-window.ts · src/ui/gear-seller-window.ts" },
   { id: "world-map-town", label: "World Map (Town)", group: "Town & Gathering", files: "src/ui/map-guide-controller.ts" },
 
   // Leaderboards & Economy
-  { id: "leaderboard", label: "Leaderboard (5 Tabs)", group: "Leaderboards & Economy", files: "src/ui/leaderboard.ts · game.css", tag: "Live" },
-  { id: "exchange-window", label: "Trade Chrysanthemum", group: "Leaderboards & Economy", files: "src/ui/exchange-window.ts · game.css" },
-  { id: "gem-shop", label: "Gem Shop", group: "Leaderboards & Economy", files: "src/ui/gem-shop-controller.ts · game.css" },
-  { id: "server-boost", label: "Server Boost HUD", group: "Leaderboards & Economy", files: "src/ui/server-boost-hud.ts · game.css" },
+  { id: "leaderboard", label: "Leaderboard (5 Tabs)", group: "Leaderboards & Economy", files: "src/ui/leaderboard.ts · styles/leaderboard.css", tag: "Live" },
+  { id: "exchange-window", label: "Trade Chrysanthemum", group: "Leaderboards & Economy", files: "src/ui/exchange-window.ts · styles/exchange.css" },
+  { id: "gem-shop", label: "Gem Shop", group: "Leaderboards & Economy", files: "src/ui/gem-shop-controller.ts · styles/gem-shop.css" },
+  { id: "server-boost", label: "Server Boost HUD", group: "Leaderboards & Economy", files: "src/ui/server-boost-hud.ts · styles/hud-status.css" },
 
   // Character & Gear
   { id: "icons", label: "Inventory & Bag Icons", group: "Character & Gear", files: "src/ui/hud.ts · src/ui/bag-item-tile.ts" },
-  { id: "grades", label: "Gear Grade Ladder", group: "Character & Gear", files: "public/assets/wildstat/game.css" },
+  { id: "grades", label: "Gear Grade Ladder", group: "Character & Gear", files: "public/assets/wildstat/styles/gear-grades.css" },
   { id: "item-window", label: "Item Window (Bag)", group: "Character & Gear", files: "src/ui/item-inspection-controller.ts" },
   { id: "item-window-worn", label: "Item Window (Worn)", group: "Character & Gear", files: "src/ui/item-inspection-controller.ts" },
   { id: "card-window", label: "Card Window", group: "Character & Gear", files: "src/ui/item-inspection-controller.ts" },
   { id: "builds", label: "Builds Tab", group: "Character & Gear", files: "src/ui/builds-tab.ts" },
-  { id: "profile-own", label: "Profile (Own)", group: "Character & Gear", files: "src/ui/profile-skills.ts · game.css" },
-  { id: "profile-other", label: "Profile (Other Player)", group: "Character & Gear", files: "src/ui/profile-guild.ts · game.css" },
+  { id: "profile-own", label: "Profile (Own)", group: "Character & Gear", files: "src/ui/profile-skills.ts · styles/profile.css" },
+  { id: "profile-other", label: "Profile (Other Player)", group: "Character & Gear", files: "src/ui/profile-guild.ts · styles/profile.css" },
   { id: "prestige-runs", label: "Prestige & Runs", group: "Character & Gear", files: "src/ui/prestige-runs-tab.ts" },
   { id: "offline-choice", label: "Offline Progress Summary", group: "Character & Gear", files: "src/ui/offline-progress-summary.ts" },
 
   // HUD & Overlays
-  { id: "hud", label: "Main HUD", group: "HUD & Overlays", files: "src/ui/hud.ts · game.css" },
+  { id: "hud", label: "Main HUD", group: "HUD & Overlays", files: "src/ui/hud.ts · styles/compact-hud.css" },
   { id: "hud-arrow", label: "HUD Arrow Chip", group: "HUD & Overlays", files: "src/ui/hud-arrow-chip.ts" },
   { id: "hud-power-jump", label: "HUD Power Jump", group: "HUD & Overlays", files: "src/ui/power-jump-effect.ts" },
   { id: "dps-breakdown", label: "DPS Breakdown", group: "HUD & Overlays", files: "src/ui/dps-breakdown.ts" },
   { id: "chat-announcement", label: "Chat Announcements", group: "HUD & Overlays", files: "src/ui/chat-announcement-line.ts" },
   { id: "settings-search", label: "Settings Search", group: "HUD & Overlays", files: "src/ui/settings.ts" },
-  { id: "wordmark", label: "Title Wordmark", group: "HUD & Overlays", files: "public/index.html · game.css" },
+  { id: "wordmark", label: "Title Wordmark", group: "HUD & Overlays", files: "public/index.html · styles/sign-in.css" },
 ];
 
 const VIEWPORTS = {

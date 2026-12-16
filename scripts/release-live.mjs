@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { checkClient } from "./check-client.mjs";
 
 import { spawnSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
@@ -35,6 +36,8 @@ function versionParts(version) {
 
 export function incrementVersion(version) {
   const parts = versionParts(version);
+  // Keep the 0.9xx series short even when the previous release had a patch suffix.
+  if (parts[0] === 0 && parts[1] >= 900 && parts[1] < 999) return "0." + (parts[1] + 1);
   const last = parts.length - 1;
   parts[last] += 1;
   if (!Number.isSafeInteger(parts[last])) throw new Error(`Version cannot be incremented safely: ${version}`);
@@ -302,11 +305,7 @@ async function main() {
     releaseFilesUpdated = true;
     command("node", ["scripts/release.mjs", nextVersion]);
 
-    command("npm", ["run", "check:release"]);
-    command("npm", ["run", "typecheck:coop"]);
-    command("npm", ["run", "test:unit"]);
-    command("npm", ["run", "build:client"]);
-    command("node", ["scripts/check-client-build.mjs"]);
+    await checkClient();
     command("git", ["diff", "--check"]);
     command("git", ["diff", "--cached", "--check"]);
 

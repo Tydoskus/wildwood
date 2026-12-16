@@ -6,6 +6,12 @@ import { paintFrontierTile } from "./frontier-terrain";
 export type ExpansionTerrainStyleId = StoneStyle | FrontierMapId;
 const isFrontier = (style: ExpansionTerrainStyleId): style is FrontierMapId => style in FRONTIER_THEMES;
 
+/** Portal previews and cached ground use the same set of authored terrain styles. */
+export function isExpansionTerrainStyle(mapId: string): mapId is ExpansionTerrainStyleId {
+  return Object.prototype.hasOwnProperty.call(PALETTES, mapId)
+    || Object.prototype.hasOwnProperty.call(FRONTIER_THEMES, mapId);
+}
+
 type StoneStyle =
   | "ember_foundry"
   | "crimson_keep"

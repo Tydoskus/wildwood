@@ -199,12 +199,13 @@ it("wins on the spot when a boss clear meets the goal, as Reflect Only does", as
 it("plays an Aggro run without soul stats, and adds them back once it ends", async () => {
   const { soulStatsFor } = await import("./soul-dimension");
   const f = fixture();
+  f.seed("playerSoulLevel", { identity: f.ctx.sender, level: 3, xp: 12n });
   f.seed("playerSoulStats", { identity: f.ctx.sender, damage: 100, maxHp: 1_000, armor: 50, regen: 5, attackSpeed: 0, critDamage: .1, kills: 10n });
-  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 100 });
+  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 3 });
   f.run(server.startAggroRun);
   expect(soulStatsFor(f.ctx, f.ctx.sender)).toBeNull();
   f.run(server.abandonAggroRun);
-  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 100, critDamage: .1 });
+  expect(soulStatsFor(f.ctx, f.ctx.sender)).toMatchObject({ damage: 3, critDamage: .1 });
 });
 
 it("never takes an Aggro run back to a map only the main run has open: Fight from the Town falls back to the forest", () => {

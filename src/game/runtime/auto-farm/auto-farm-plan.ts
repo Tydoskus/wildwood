@@ -7,8 +7,8 @@ export const SHARE_REPLAN_SECONDS = 20;
 
 /** What the player's build would be, with or without one more kill's reward: its power, and its effective stats when known. */
 export type FarmEvaluation = { power: number; stats?: PlayerPowerStats };
-/** `flat`: paid as it is, never grown by research or prestige (soul rewards). */
-export type FarmReward = { type: RewardType; amount: number; flat?: boolean };
+/** Camp type stays available for routing. Soul XP gives no immediate run stat. */
+export type FarmReward = { type: RewardType; amount: number; soulXp?: boolean };
 
 /**
  * The sliders: each stat group's share of the farming time, in whole percents

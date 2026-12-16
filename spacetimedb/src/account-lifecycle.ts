@@ -1,3 +1,22 @@
+import { transferResearch, transferResearchTimer, transferUpgradeLevels, transferUpgradeSlots } from "./guest-upgrade-transfer";
+import type { Identity } from "spacetimedb";
+import type { ModuleReducerCtx as Ctx } from "./index";
+import { mergeOldGearPayout, payOutOldGear } from "./old-gear-payout";
+import { effectiveMovementSpeedForProgress } from "./player-speed";
+import { earlierTimestamp } from "./timestamp-utils";
+import { unlockedPortalCutsceneMask } from "../../shared/portal-cutscenes";
+import { playerWithMotion, syncPlayerMotionIdentity, persistWorldLocation } from "./presence-runtime";
+import { activeDuelFor } from "./duel-runtime";
+import { recordAnalyticsConversion } from "./analytics";
+import { hasSpacetimeAuthAccount, LEGACY_CLIENT_ERRORS, requireSupportedSessionProtocol, sameIdentity } from "./session-guards";
+import { hasFreshProgress, equipmentPresentationForProgress, leaderboardAppearanceForProgress } from "./progress-helpers";
+import { removeResearchCompletionSchedules } from "./research-runtime";
+import { powerFieldsForProgress } from "./player-power";
+import { removePlayerItemUpgradeData } from "./item-upgrade-runtime";
+import { ensureGemWallet, applyGemBalanceChange } from "./gem-wallet";
+import { refreshLeaderboard } from "./leaderboard-refresh";
+import { generatedDisplayName, isGeneratedDisplayName, syncDisplayNamePresentation, repairModeratedDisplayName } from "./display-names";
+import { adjustVirtualPlayerCount, removePlayerRealtimeState } from "./maintenance-runtime";
 import { CHALLENGE_ABSOLUTE_MIN_INTERVAL } from "../../shared/prestige-challenge";
 import { mergeEquipmentLocks, removeEquipmentLocks } from "./equipment-locks";
 // Guest-to-account claiming and identity removal: the claimGuestAccount body
@@ -6,11 +25,10 @@ import { mergeEquipmentLocks, removeEquipmentLocks } from "./equipment-locks";
 // Spacetime-auth checks around them. The beginAccountLink, claimGuestAccount
 // and deletion reducer declarations, the accountLink table and the schema
 // registration stay in index.ts; this module only owns the bodies they call.
-// Helpers that still live in index.ts arrive through createAccountLifecycle's
-// deps so the moved code reads exactly as it did.
+
 import { SenderError } from "spacetimedb/server";
 import { removePlayerJoinDate, syncPlayerJoinDate } from "./player-join-date";
-import { movePausedResearch, removePausedResearch } from "./research-pause";
+import { removePausedResearch } from "./research-pause";
 import { removeStreamCursors } from "./regular-enemy-loot";
 import { DEFAULT_ATTACK_INTERVAL } from "../../shared/rules";
 import { HOME_EXTERIOR_MAP_ID } from "../../shared/home";
@@ -58,21 +76,21 @@ import { deleteSnapshotRow, insertSnapshotRow, updateSnapshotRow } from "./snaps
 import { mergeSocialAccount, removeSocialAccount } from "./social-service";
 import { readPlayerProgress, deleteReplayWide } from "./wide-stats";
 import { eraseIdentityRows } from "./account-erasure";
-import { deleteLuckResearch, luckRanksFor, writeLuckRanks } from "./luck-research";
-import { deleteRankTableResearch, rankTableRanksFor, writeRankTableRanks } from "./research-rank";
+import { deleteLuckResearch } from "./luck-research";
+import { deleteRankTableResearch } from "./research-rank";
 import { carryNameColor } from "./profile-look";
-import { hasSpacetimeAuthAccount } from "./session-guards";
+
 
 export const ACCOUNT_LINK_LIFETIME_MICROS = 600_000_000n;
 
-export function dailyGemBonusClaimReference(identity: any, dayKey: string, cycle: bigint) {
+export function dailyGemBonusClaimReference(identity: Identity, dayKey: string, cycle: bigint) {
   return `daily-claim:${identity.toHexString()}:${dayKey}:${cycle}`;
 }
 
-export function clearExpiredAccountLinks(ctx: any) {
+export function clearExpiredAccountLinks(ctx: Ctx) {
   const now = ctx.timestamp.microsSinceUnixEpoch;
   const expiredCodes: string[] = [];
-  for (const link of ctx.db.accountLink.iter() as Iterable<any>) {
+  for (const link of ctx.db.accountLink.iter()) {
     if (now - link.createdAt.microsSinceUnixEpoch >= ACCOUNT_LINK_LIFETIME_MICROS) {
       expiredCodes.push(link.code);
     }
@@ -80,51 +98,23 @@ export function clearExpiredAccountLinks(ctx: any) {
   for (const code of expiredCodes) ctx.db.accountLink.code.delete(code);
 }
 
+export function ensureCutsceneHistory(ctx: Ctx, identity: Identity) {
+  const existing = ctx.db.playerCutsceneHistory.identity.find(identity);
+  if (existing) return existing;
+  return ctx.db.playerCutsceneHistory.insert({
+    identity,
+    seenMask: unlockedPortalCutsceneMask(readPlayerProgress(ctx, identity)),
+    generation: 0,
+  });
+}
+
+type Progress = NonNullable<ReturnType<Ctx["db"]["playerProgress"]["identity"]["find"]>>;
+
 export type AccountLifecycleDeps = {
-  LEGACY_CLIENT_ERRORS: { existingAccountProgress: string };
-  UPGRADE_BENCH_SLOT_ONE: number;
-  UPGRADE_BENCH_SLOT_TWO: number;
-  UPGRADE_BENCH_SLOT_THREE: number;
-  guildService: {
-    removeAccount: (ctx: any, identity: any) => void;
-    mergeGuest: (ctx: any, guest: any, accountIdentity: any) => void;
-  };
-  activeDuelFor: (ctx: any, identity: any) => any;
-  activeItemUpgradeForSlot: (ctx: any, identity: any, slot: number) => any;
-  mergeOldGearPayout: (ctx: any, guest: any, account: any) => void;
-  payOutOldGear: (ctx: any, identity: any) => { gold: number; changed: boolean };
-  adjustVirtualPlayerCount: (ctx: any, owner: any, change: number) => void;
-  applyGemBalanceChange: (ctx: any, input: any) => any;
-  earlierTimestamp: (first: any, second: any) => any;
-  effectiveMovementSpeedForProgress: (ctx: any, progress: any, research?: any) => number;
-  ensureCutsceneHistory: (ctx: any, identity: any) => any;
-  ensureGemWallet: (ctx: any, identity: any) => any;
-  ensureItemUpgradeCompletionSchedule: (ctx: any, active: any, slot: number) => void;
-  ensureResearchCompletionSchedule: (ctx: any, active: any) => void;
-  equipmentPresentationForProgress: (ctx: any, progress: any) => any;
-  finishDuel: (ctx: any, current: any) => void;
-  generatedDisplayName: (identity: any) => string;
-  hasFreshProgress: (progress: any) => boolean;
-  insertActiveItemUpgrade: (ctx: any, slot: number, active: any) => void;
-  isGeneratedDisplayName: (displayName: string) => boolean;
-  slotUpgradeKey: (identity: any, slot: string) => string;
-  leaderboardAppearanceForProgress: (ctx: any, progress: any, profile: any) => any;
-  persistWorldLocation: (ctx: any, activePlayer: any) => void;
-  playerWithMotion: (ctx: any, activePlayer: any) => any;
-  powerFieldsForProgress: (ctx: any, progress: any) => { power: number; powerLevel: number };
-  refreshLeaderboard: (ctx: any) => void;
-  removeItemUpgradeCompletionSchedules: (ctx: any, identity: any, slot?: number) => void;
-  removePlayerItemUpgradeData: (ctx: any, identity: any, removeDrops?: boolean) => void;
-  removePlayerRealtimeState: (ctx: any, identity: any) => void;
-  removePlayerSafetyData: (ctx: any, identity: any) => void;
-  removeResearchCompletionSchedules: (ctx: any, identity: any) => void;
-  repairModeratedDisplayName: (ctx: any, profile: any) => any;
-  requireSupportedSessionProtocol: (ctx: any) => void;
-  sameIdentity: (a: any, b: any) => boolean;
-  syncDisplayNamePresentation: (ctx: any, identity: any, displayName: string) => void;
-  syncPlayerMotionIdentity: (ctx: any, activePlayer: any) => void;
-  transferPlayerBlocks: (ctx: any, guest: any, account: any) => void;
-  recordAnalyticsConversion: (ctx: any, guest: any, account: any) => void;
+  guildService: Pick<ReturnType<typeof import("./guild-service").createGuildService>, "removeAccount" | "mergeGuest">;
+  finishDuel: (ctx: Ctx, duel: NonNullable<ReturnType<Ctx["db"]["duel"]["id"]["find"]>>) => void;
+  removePlayerSafetyData: (ctx: Ctx, identity: Identity) => void;
+  transferPlayerBlocks: (ctx: Ctx, guest: Identity, account: Identity) => void;
 };
 
 /**
@@ -161,25 +151,12 @@ const PLAYER_STATE_TABLES: ReadonlySet<string> = new Set([
   "proceduralContribution", "proceduralInstanceContribution", "proceduralProgress",
   "releaseAcknowledgement", "soloQuestWeek", "startupTelemetryRateLimit", "virtualPlayerLoad", "virtualPlayerRun",
 ]);
-const removePlayerStateRows = (ctx: any, identity: any) => eraseIdentityRows(ctx, [identity], Infinity, PLAYER_STATE_TABLES);
+const removePlayerStateRows = (ctx: Ctx, identity: Identity) => eraseIdentityRows(ctx, [identity], Infinity, PLAYER_STATE_TABLES);
 
 export function createAccountLifecycle(deps: AccountLifecycleDeps) {
-  const {
-    LEGACY_CLIENT_ERRORS, UPGRADE_BENCH_SLOT_ONE, UPGRADE_BENCH_SLOT_TWO, UPGRADE_BENCH_SLOT_THREE, guildService,
-    activeDuelFor, activeItemUpgradeForSlot, mergeOldGearPayout, payOutOldGear, adjustVirtualPlayerCount, applyGemBalanceChange,
-    earlierTimestamp, effectiveMovementSpeedForProgress, ensureCutsceneHistory, ensureGemWallet,
-    ensureItemUpgradeCompletionSchedule, ensureResearchCompletionSchedule,
-    equipmentPresentationForProgress, finishDuel, generatedDisplayName, hasFreshProgress,
-    insertActiveItemUpgrade, isGeneratedDisplayName, slotUpgradeKey,
-    leaderboardAppearanceForProgress, persistWorldLocation, playerWithMotion,
-    powerFieldsForProgress, refreshLeaderboard,
-    removeItemUpgradeCompletionSchedules, removePlayerItemUpgradeData, removePlayerRealtimeState,
-    removePlayerSafetyData, removeResearchCompletionSchedules, repairModeratedDisplayName,
-    requireSupportedSessionProtocol, sameIdentity, syncDisplayNamePresentation,
-    syncPlayerMotionIdentity, transferPlayerBlocks, recordAnalyticsConversion,
-  } = deps;
+  const { guildService, finishDuel, removePlayerSafetyData, transferPlayerBlocks } = deps;
 
-  function syncSenderAccountStatus(ctx: any) {
+  function syncSenderAccountStatus(ctx: Ctx) {
     const current = ctx.db.playerAccountStatus.identity.find(ctx.sender);
     const next = { identity: ctx.sender, isGuest: !hasSpacetimeAuthAccount(ctx) };
     if (!current) insertSnapshotRow(ctx, "playerAccountStatus", next);
@@ -187,7 +164,7 @@ export function createAccountLifecycle(deps: AccountLifecycleDeps) {
     syncPlayerMotionIdentity(ctx, playerWithMotion(ctx, ctx.db.player.identity.find(ctx.sender)));
   }
 
-  function mergeGuestGemWallet(ctx: any, guestIdentity: any, accountIdentity: any, accountLinkCode: string) {
+  function mergeGuestGemWallet(ctx: Ctx, guestIdentity: Identity, accountIdentity: Identity, accountLinkCode: string) {
     const accountWallet = ensureGemWallet(ctx, accountIdentity);
     const guestWallet = ctx.db.playerGemWallet.identity.find(guestIdentity);
     if (!guestWallet) return accountWallet;
@@ -213,7 +190,7 @@ export function createAccountLifecycle(deps: AccountLifecycleDeps) {
     return ctx.db.playerGemWallet.identity.find(accountIdentity);
   }
 
-  function mergeBalanceApologyNotice(ctx: any, guestIdentity: any, accountIdentity: any) {
+  function mergeBalanceApologyNotice(ctx: Ctx, guestIdentity: Identity, accountIdentity: Identity) {
     const guestNotice = ctx.db.balanceApologyNotice.identity.find(guestIdentity);
     if (!guestNotice) return;
     const accountNotice = ctx.db.balanceApologyNotice.identity.find(accountIdentity);
@@ -227,7 +204,7 @@ export function createAccountLifecycle(deps: AccountLifecycleDeps) {
     ctx.db.balanceApologyNotice.identity.delete(guestIdentity);
   }
 
-  function claimGuestAccountFor(ctx: any, code: string) {
+  function claimGuestAccountFor(ctx: Ctx, code: string) {
     requireSupportedSessionProtocol(ctx);
     if (!hasSpacetimeAuthAccount(ctx)) throw new SenderError("Sign in required.");
     clearExpiredAccountLinks(ctx);
@@ -239,12 +216,12 @@ export function createAccountLifecycle(deps: AccountLifecycleDeps) {
       throw new SenderError("Finish duel before linking this account.");
     }
 
-    const accountProgress = readPlayerProgress(ctx, ctx.sender);
+    const accountProgress: Progress | null = readPlayerProgress(ctx, ctx.sender);
     if (accountProgress && !hasFreshProgress(accountProgress)) {
       throw new SenderError(LEGACY_CLIENT_ERRORS.existingAccountProgress);
     }
 
-    const guestProgress = readPlayerProgress(ctx, link.guest);
+    const guestProgress: Progress | null = readPlayerProgress(ctx, link.guest);
     if (!guestProgress) throw new SenderError("Guest save unavailable. Return to guest mode and try again.");
     const guestCutscenes = ensureCutsceneHistory(ctx, link.guest);
     const accountCutscenes = ensureCutsceneHistory(ctx, ctx.sender);
@@ -321,16 +298,7 @@ export function createAccountLifecycle(deps: AccountLifecycleDeps) {
       ctx.db.homeReturnLocation.identity.delete(ctx.sender);
     }
 
-    const guestResearch = ctx.db.playerResearch.identity.find(link.guest);
-    const accountResearch = ctx.db.playerResearch.identity.find(ctx.sender);
-    if (guestResearch) {
-      const nextResearch = { ...guestResearch, identity: ctx.sender, frontierMastery: 0 };
-      if (accountResearch) updateSnapshotRow(ctx, "playerResearch", nextResearch);
-      else insertSnapshotRow(ctx, "playerResearch", nextResearch);
-      // The guest's luck and rank-table ranks come with the rest of its research.
-      writeLuckRanks(ctx, ctx.sender, luckRanksFor(ctx, link.guest));
-      writeRankTableRanks(ctx, ctx.sender, rankTableRanksFor(ctx, link.guest));
-    }
+    const guestResearch = transferResearch(ctx, link.guest);
     const guestReactionUnlock = ctx.db.chatReactionUnlock.identity.find(link.guest);
     if (guestReactionUnlock) {
       const accountReactionUnlock = ctx.db.chatReactionUnlock.identity.find(ctx.sender);
@@ -338,73 +306,14 @@ export function createAccountLifecycle(deps: AccountLifecycleDeps) {
       if (accountReactionUnlock) ctx.db.chatReactionUnlock.identity.update(next);
       else ctx.db.chatReactionUnlock.insert(next);
     }
-    const guestActiveResearch = ctx.db.activeResearch.identity.find(link.guest);
-    const accountActiveResearch = ctx.db.activeResearch.identity.find(ctx.sender);
-    if (guestActiveResearch && !accountActiveResearch) {
-      const transferredActiveResearch = { ...guestActiveResearch, identity: ctx.sender };
-      ctx.db.activeResearch.insert(transferredActiveResearch);
-      removeResearchCompletionSchedules(ctx, link.guest);
-      ensureResearchCompletionSchedule(ctx, transferredActiveResearch);
-    } else if (guestActiveResearch) {
-      removeResearchCompletionSchedules(ctx, link.guest);
-    }
-    movePausedResearch(ctx, link.guest, ctx.sender);
+    const guestActiveResearch = transferResearchTimer(ctx, link.guest);
 
-    for (const guestUpgrade of [...ctx.db.playerItemUpgrade.byIdentity.filter(link.guest) as Iterable<any>]) {
-      // Rows are keyed by slot, so this merges a guest's tiers into
-      // the account's, keeping whichever went further on each track.
-      const key = slotUpgradeKey(ctx.sender, guestUpgrade.itemId);
-      const accountUpgrade = ctx.db.playerItemUpgrade.key.find(key);
-      const transferred = {
-        key,
-        identity: ctx.sender,
-        itemId: guestUpgrade.itemId,
-        level: Math.max(accountUpgrade?.level ?? 0, guestUpgrade.level),
-      };
-      if (accountUpgrade) updateSnapshotRow(ctx, "playerItemUpgrade", transferred);
-      else insertSnapshotRow(ctx, "playerItemUpgrade", transferred);
-    }
-    for (const slot of [UPGRADE_BENCH_SLOT_ONE, UPGRADE_BENCH_SLOT_TWO, UPGRADE_BENCH_SLOT_THREE]) {
-      const guestActiveItemUpgrade = activeItemUpgradeForSlot(ctx, link.guest, slot);
-      const accountActiveItemUpgrade = activeItemUpgradeForSlot(ctx, ctx.sender, slot);
-      if (guestActiveItemUpgrade && !accountActiveItemUpgrade) {
-        const transferred = { ...guestActiveItemUpgrade, identity: ctx.sender };
-        insertActiveItemUpgrade(ctx, slot, transferred);
-        removeItemUpgradeCompletionSchedules(ctx, link.guest, slot);
-        ensureItemUpgradeCompletionSchedule(ctx, transferred, slot);
-      } else if (guestActiveItemUpgrade) {
-        removeItemUpgradeCompletionSchedules(ctx, link.guest, slot);
-      }
-    }
+    transferUpgradeLevels(ctx, link.guest);
 
     // A guest save still holding old map gear is paid out for it as migration 62 paid everyone.
     if (payOutOldGear(ctx, ctx.sender).changed) nextProgress = readPlayerProgress(ctx, ctx.sender) ?? nextProgress;
 
-    const guestUpgradeBench = ctx.db.playerUpgradeBench.identity.find(link.guest);
-    const accountUpgradeBench = ctx.db.playerUpgradeBench.identity.find(ctx.sender);
-    const guestThirdSlot = ctx.db.playerUpgradeBenchThirdSlot.identity.find(link.guest);
-    const accountThirdSlot = ctx.db.playerUpgradeBenchThirdSlot.identity.find(ctx.sender);
-    if ((guestUpgradeBench?.secondSlotUnlocked || guestThirdSlot) && !accountUpgradeBench?.secondSlotUnlocked) {
-      const transferred = {
-        identity: ctx.sender,
-        secondSlotUnlocked: true,
-        updatedAt: ctx.timestamp,
-      };
-      if (accountUpgradeBench) ctx.db.playerUpgradeBench.identity.update(transferred);
-      else ctx.db.playerUpgradeBench.insert(transferred);
-    }
-    if (guestThirdSlot && !accountThirdSlot) ctx.db.playerUpgradeBenchThirdSlot.insert({ identity: ctx.sender, updatedAt: ctx.timestamp });
-    const guestInventoryCapacity = ctx.db.playerInventoryCapacity.identity.find(link.guest);
-    const accountInventoryCapacity = ctx.db.playerInventoryCapacity.identity.find(ctx.sender);
-    if (guestInventoryCapacity) {
-      const transferred = {
-        identity: ctx.sender,
-        slotsUnlocked: Math.max(accountInventoryCapacity?.slotsUnlocked ?? 0, guestInventoryCapacity.slotsUnlocked),
-        updatedAt: ctx.timestamp,
-      };
-      if (accountInventoryCapacity) ctx.db.playerInventoryCapacity.identity.update(transferred);
-      else ctx.db.playerInventoryCapacity.insert(transferred);
-    }
+    transferUpgradeSlots(ctx, link.guest);
 
     const guestLifetime = ctx.db.playerLifetime.identity.find(link.guest);
     const accountLifetime = ctx.db.playerLifetime.identity.find(ctx.sender);
@@ -565,19 +474,19 @@ export function createAccountLifecycle(deps: AccountLifecycleDeps) {
     ctx.db.playerCutsceneHistory.identity.delete(link.guest);
     transferPlayerBlocks(ctx, link.guest, ctx.sender);
 
-    const guestSessions = [...ctx.db.playerSession.byIdentity.filter(link.guest) as Iterable<any>];
+    const guestSessions = [...ctx.db.playerSession.byIdentity.filter(link.guest)];
     for (const session of guestSessions) { ctx.db.playerSession.connectionId.delete(session.connectionId); ctx.db.playerSessionAnalytics.connectionId.delete(session.connectionId); }
     const guestController = ctx.db.playerController.identity.find(link.guest);
     if (guestController) ctx.db.playerController.identity.delete(link.guest);
 
     const guestLinkCodes: string[] = [];
-    for (const pendingLink of ctx.db.accountLink.iter() as Iterable<any>) {
+    for (const pendingLink of ctx.db.accountLink.iter()) {
       if (sameIdentity(pendingLink.guest, link.guest)) guestLinkCodes.push(pendingLink.code);
     }
     for (const pendingCode of guestLinkCodes) ctx.db.accountLink.code.delete(pendingCode);
   }
 
-  function removeIdentityPresence(ctx: any, identity: any) {
+  function removeIdentityPresence(ctx: Ctx, identity: Identity) {
     const currentDuel = activeDuelFor(ctx, identity);
     let disconnectedDuelOrigin: { x: number; y: number } | null = null;
     if (currentDuel) {
@@ -606,7 +515,7 @@ export function createAccountLifecycle(deps: AccountLifecycleDeps) {
   }
 
   /** Erases every durable and realtime row owned by one simulated client. */
-  function removeVirtualPlayerData(ctx: any, identity: any, adjustOwnerCount = true) {
+  function removeVirtualPlayerData(ctx: Ctx, identity: Identity, adjustOwnerCount = true) {
     const registration = ctx.db.virtualPlayer.identity.find(identity);
     if (!registration) return false;
     removeSocialAccount(ctx, identity);
@@ -647,19 +556,19 @@ export function createAccountLifecycle(deps: AccountLifecycleDeps) {
     removeIgnoredDrops(ctx, identity);
     removeStreamCursors(ctx, identity);
 
-    for (const session of [...ctx.db.playerSession.byIdentity.filter(identity) as Iterable<any>]) {
+    for (const session of [...ctx.db.playerSession.byIdentity.filter(identity)]) {
       ctx.db.playerSession.connectionId.delete(session.connectionId);
       ctx.db.playerSessionAnalytics.connectionId.delete(session.connectionId);
     }
 
     const linkCodes: string[] = [];
-    for (const link of ctx.db.accountLink.iter() as Iterable<any>) {
+    for (const link of ctx.db.accountLink.iter()) {
       if (sameIdentity(link.guest, identity)) linkCodes.push(link.code);
     }
     for (const code of linkCodes) ctx.db.accountLink.code.delete(code);
 
     const reportIds: bigint[] = [];
-    for (const report of ctx.db.bugReport.byReporter.filter(identity) as Iterable<any>) reportIds.push(report.id);
+    for (const report of ctx.db.bugReport.byReporter.filter(identity)) reportIds.push(report.id);
     for (const id of reportIds) ctx.db.bugReport.id.delete(id);
 
     removePlayerStateRows(ctx, identity);
@@ -674,7 +583,7 @@ export function createAccountLifecycle(deps: AccountLifecycleDeps) {
    * are included so this is a full account-data deletion rather than merely a
    * leaderboard removal.
    */
-  function removePlayerIdentityData(ctx: any, identity: any) {
+  function removePlayerIdentityData(ctx: Ctx, identity: Identity) {
     clearProceduralProgress(ctx, identity);
     removeSocialAccount(ctx, identity);
     guildService.removeAccount(ctx, identity);
@@ -716,25 +625,25 @@ export function createAccountLifecycle(deps: AccountLifecycleDeps) {
     removeStreamCursors(ctx, identity);
 
 
-    for (const session of [...ctx.db.playerSession.byIdentity.filter(identity) as Iterable<any>]) {
+    for (const session of [...ctx.db.playerSession.byIdentity.filter(identity)]) {
       ctx.db.playerSession.connectionId.delete(session.connectionId);
       ctx.db.playerSessionAnalytics.connectionId.delete(session.connectionId);
     }
 
-    const linkCodes = [...ctx.db.accountLink.iter() as Iterable<any>]
-      .filter((link: any) => sameIdentity(link.guest, identity))
-      .map((link: any) => link.code);
+    const linkCodes = [...ctx.db.accountLink.iter()]
+      .filter(link => sameIdentity(link.guest, identity))
+      .map(link => link.code);
     for (const code of linkCodes) ctx.db.accountLink.code.delete(code);
 
     const removedMessageIds = new Set<bigint>();
-    for (const message of [...ctx.db.chatMessage.bySender.filter(identity) as Iterable<any>]) {
+    for (const message of [...ctx.db.chatMessage.bySender.filter(identity)]) {
       removedMessageIds.add(message.id);
       removeMessageReactions(ctx, "public", message.id);
       unmarkChatAnnouncement(ctx, message.id);
       ctx.db.chatMessage.id.delete(message.id);
     }
 
-    for (const report of [...ctx.db.chatMessageReport.iter() as Iterable<any>]) {
+    for (const report of [...ctx.db.chatMessageReport.iter()]) {
       if (
         sameIdentity(report.reporter, identity) ||
         sameIdentity(report.accused, identity) ||
@@ -742,23 +651,23 @@ export function createAccountLifecycle(deps: AccountLifecycleDeps) {
       ) ctx.db.chatMessageReport.id.delete(report.id);
     }
 
-    for (const report of [...ctx.db.bugReport.byReporter.filter(identity) as Iterable<any>]) {
+    for (const report of [...ctx.db.bugReport.byReporter.filter(identity)]) {
       ctx.db.bugReport.id.delete(report.id);
     }
 
     const duelIds = new Set<bigint>();
-    for (const current of [...ctx.db.duel.iter() as Iterable<any>]) {
+    for (const current of [...ctx.db.duel.iter()]) {
       if (!sameIdentity(current.challenger, identity) && !sameIdentity(current.opponent, identity)) continue;
       duelIds.add(current.id);
       deleteSnapshotRow(ctx, "duel", current.id);
       ctx.db.duelRiposte.duelId.delete(current.id);
     }
-    for (const schedule of [...ctx.db.duelResolutionSchedule.iter() as Iterable<any>]) {
+    for (const schedule of [...ctx.db.duelResolutionSchedule.iter()]) {
       if (duelIds.has(schedule.duelId)) ctx.db.duelResolutionSchedule.scheduledId.delete(schedule.scheduledId);
     }
 
     const identityHex = identity.toHexString().replace(/^0x/i, "").toLowerCase();
-    for (const replay of [...ctx.db.duelReplay.iter() as Iterable<any>]) {
+    for (const replay of [...ctx.db.duelReplay.iter()]) {
       const challengerHex = replay.challengerIdentity.replace(/^0x/i, "").toLowerCase();
       const opponentHex = replay.opponentIdentity.replace(/^0x/i, "").toLowerCase();
       if (challengerHex === identityHex || opponentHex === identityHex) { ctx.db.duelReplay.id.delete(replay.id); deleteReplayWide(ctx, replay.id); }

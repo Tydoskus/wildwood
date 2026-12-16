@@ -1,5 +1,6 @@
 import { MAX_BATCH_QUADS, SPRITE_VERTEX_FLOATS, STENCIL, type SpriteRecording, type SpriteSource } from "./sprite-recorder";
 import { canvasVersion } from "./frozen-canvas";
+import { GPU_FX_MODE } from "./gpu-fx-hint";
 
 /** A texture not drawn for this many frames is released. */
 const TEXTURE_IDLE_FRAMES = 180;
@@ -35,12 +36,69 @@ uniform float u_straight;
 uniform float u_radial;
 uniform float u_inner;
 uniform float u_feather;
+uniform float u_time;
 varying vec2 v_uv;
 varying vec4 v_tint;
 
+// Match portal_vortex_color in webgpu-shaders.ts. Cartesian noise stays
+// continuous across the angle wrap on the left side of the doorway.
+float portalHash(vec2 p) {
+  vec2 q = fract(p * vec2(123.34, 456.21));
+  q += dot(q, q + 45.32);
+  return fract(q.x * q.y);
+}
+float portalNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(portalHash(i), portalHash(i + vec2(1, 0)), u.x),
+             mix(portalHash(i + vec2(0, 1)), portalHash(i + vec2(1, 1)), u.x), u.y);
+}
+vec4 portalVortex(vec2 uv, vec4 tint, bool night, float phase) {
+  vec2 p = (uv - vec2(0.5, 0.52)) * 2.0;
+  float r = length(p * vec2(1.04, 0.92));
+  float spin = u_time * 0.36 + phase;
+  float cs = cos(spin), sn = sin(spin);
+  vec2 rp = mat2(cs, sn, -sn, cs) * p;
+  float wobble = portalNoise(rp * 2.5 + vec2(phase, -u_time * 0.45)) * 0.52;
+  float twist = atan(p.y, p.x) + 4.2 / (r + 0.30) - u_time * 0.85 + phase;
+  float arm1 = 0.5 + 0.5 * sin(twist * 3.0 + wobble * 3.0);
+  float arm2 = 0.5 + 0.5 * sin(twist * 5.0 - r * 5.0 + u_time * 0.62);
+  float wisp = pow(clamp(arm1 * 0.65 + arm2 * 0.35, 0.0, 1.0), 1.55);
+  float core = smoothstep(0.08, 0.54, r);
+  float rim = smoothstep(0.60, 0.98, r) * 0.55;
+  float mask = (1.0 - smoothstep(0.88, 1.0, uv.y)) * smoothstep(0.0, 0.03, min(uv.x, 1.0 - uv.x));
+  if (uv.y < 0.45) mask *= 1.0 - smoothstep(1.02, 1.18, length(uv - vec2(0.5, 0.45)) * 2.0);
+  vec3 base = tint.rgb / max(tint.a, 0.001);
+  vec3 rgb;
+  if (night) {
+    vec3 mist = vec3(0.58, 0.54, 0.72);
+    rgb = mix(vec3(0.03, 0.03, 0.06), mist, wisp * core * 0.85)
+        + vec3(0.90, 0.88, 0.98) * pow(wisp, 3.0) * core * 0.65 + mist * rim * 0.38;
+  } else {
+    vec3 bright = mix(base, vec3(1.0), 0.72);
+    rgb = mix(base * 0.14, base, (0.28 + wisp * 0.72) * core)
+        + bright * (pow(wisp, 2.8) * core * 0.85 + rim * 0.45);
+  }
+  float alpha = mask * tint.a;
+  return vec4(rgb * alpha, alpha);
+}
+
 void main() {
   vec4 texel;
-  if (u_radial > 2.5) {
+  if (u_radial > 7.5) {
+    // Signed distance near the ellipse edge from its implicit gradient.
+    vec2 radii = vec2(u_inner, u_feather);
+    vec2 q = v_uv / radii;
+    float distancePx = (1.0 - dot(q, q)) / max(2.0 * length(q / radii), 0.000001);
+    texel = vec4(clamp(distancePx + 0.5, 0.0, 1.0));
+  } else if (u_radial > 6.5) {
+    vec2 halfSize = vec2(u_inner, u_feather);
+    vec2 area = clamp(halfSize - abs(v_uv) + 0.5, vec2(0.0), min(2.0 * halfSize, vec2(1.0)));
+    texel = vec4(area.x * area.y);
+  } else if (u_radial > 3.5) {
+    gl_FragColor = portalVortex(v_uv, v_tint, u_inner > 0.5, u_feather);
+    return;
+  } else if (u_radial > 2.5) {
     texel = texture2D(u_texture, vec2((clamp(v_uv.x, 0.0, 1.0) * 255.0 + 0.5) / 256.0, 0.5));
   } else if (u_radial > 1.5) {
     float d = length(v_uv);
@@ -84,6 +142,7 @@ export function createWebGLSpritePass(
   const radial = gl.getUniformLocation(program, "u_radial");
   const inner = gl.getUniformLocation(program, "u_inner");
   const feather = gl.getUniformLocation(program, "u_feather");
+  const time = gl.getUniformLocation(program, "u_time");
   const vertexBuffer = gl.createBuffer();
   const indexBuffer = gl.createBuffer();
   if (positionUv < 0 || tint < 0 || !resolution || !sampler || !straight || !radial || !inner || !feather || !vertexBuffer || !indexBuffer) {
@@ -256,7 +315,7 @@ export function createWebGLSpritePass(
   }
 
   /** Draws the recording; returns the largest texture it uploaded in bytes (0 for none), for the layer's allocation check. */
-  function draw(recording: SpriteRecording, backingWidth: number, backingHeight: number) {
+  function draw(recording: SpriteRecording, backingWidth: number, backingHeight: number, gameTime = 0) {
     frame += 1;
     largestUpload = 0;
     if (!recording.quads) return 0;
@@ -267,6 +326,7 @@ export function createWebGLSpritePass(
     useAttributes(positionUv, tint);
     const stride = SPRITE_VERTEX_FLOATS * 4;
     gl.uniform2f(resolution, backingWidth, backingHeight);
+    gl.uniform1f(time, gameTime);
     // Paths mark the stencil buffer; it starts each frame clear.
     if (recording.batches.some(batch => batch.stencil)) {
       gl.stencilMask(0xff);
@@ -288,12 +348,14 @@ export function createWebGLSpritePass(
       let straightBatch = 0;
       if (batch.source) straightBatch = bindSource(batch.source, batch.smooth).straight ? 1 : 0;
       else bindWhite();
-      const radialBatch = batch.linear ? 3 : batch.ring ? 2 : batch.radial === null ? 0 : 1;
-      const innerBatch = batch.ring ? batch.ring[0] : batch.radial;
+      const portal = batch.fx?.mode === GPU_FX_MODE.portalVortex ? batch.fx : null;
+      const radialBatch = portal ? portal.mode : batch.shape ? (batch.shape.kind === "ellipse" ? 8 : 7) : batch.linear ? 3 : batch.ring ? 2 : batch.radial === null ? 0 : 1;
+      const innerBatch = portal?.extra ?? batch.shape?.rx ?? batch.ring?.[0] ?? batch.radial;
+      const featherBatch = portal?.phase ?? batch.shape?.ry ?? batch.ring?.[1];
       if (straightBatch !== straightNow) { gl.uniform1f(straight, straightBatch); straightNow = straightBatch; }
       if (radialBatch !== radialNow) { gl.uniform1f(radial, radialBatch); radialNow = radialBatch; }
       if (innerBatch !== null && innerBatch !== innerNow) { gl.uniform1f(inner, innerBatch); innerNow = innerBatch; }
-      if (batch.ring && batch.ring[1] !== featherNow) { gl.uniform1f(feather, batch.ring[1]); featherNow = batch.ring[1]; }
+      if (featherBatch !== undefined && featherBatch !== featherNow) { gl.uniform1f(feather, featherBatch); featherNow = featherBatch; }
       if (batch.scissor !== scissorNow) {
         scissorNow = batch.scissor;
         if (!scissorNow) gl.disable(gl.SCISSOR_TEST);

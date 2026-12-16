@@ -1,0 +1,150 @@
+
+/* Supporter artwork overlays portraits without changing their size or hit area. */
+.avatar-frame-portrait { position: relative; }
+.avatar-frame-portrait.profile-icon { --avatar-portrait-border: 2px; }
+.avatar-frame-portrait.chat-profile-icon { --avatar-portrait-border: 1px; }
+.avatar-frame-portrait[data-avatar-frame="gold"],
+.avatar-frame-portrait[data-avatar-frame="silver"],
+.avatar-frame-portrait[data-avatar-frame="diamond"],
+#chatPanel.is-large .avatar-frame-portrait[data-avatar-frame="gold"],
+#chatPanel.is-large .avatar-frame-portrait[data-avatar-frame="silver"],
+#chatPanel.is-large .avatar-frame-portrait[data-avatar-frame="diamond"] {
+  overflow: visible; border-color: transparent; border-radius: 10%;
+}
+/* Each frame's metal has to straddle the portrait edge, but the artwork carries
+   a baked glow around it, and how much differs between the two. The overhang is how far
+   past the portrait the image reaches on each side, measured per frame so the
+   metal lands where the retired single frame's did. Recompute it if the art
+   changes: overhang = (108.67% / metal span - 1) / 2. Compensate for the existing border
+   without changing its box, grid track, spacing, or click target. */
+.avatar-frame-portrait { --avatar-frame-overhang: 5.5%; }
+.avatar-frame-portrait[data-avatar-frame="silver"],
+.avatar-frame-choices [data-frame="silver"] { --avatar-frame-overhang: 12.8%; }
+.avatar-frame-portrait[data-avatar-frame="gold"],
+.avatar-frame-choices [data-frame="gold"] { --avatar-frame-overhang: 10.3%; }
+.avatar-frame-portrait[data-avatar-frame="diamond"],
+.avatar-frame-choices [data-frame="diamond"] { --avatar-frame-overhang: 12.5%; }
+.avatar-frame-art {
+  position: absolute;
+  inset: calc(-1 * var(--avatar-frame-overhang) - var(--avatar-portrait-border, 0px));
+  width: calc(100% + 2 * var(--avatar-frame-overhang) + 2 * var(--avatar-portrait-border, 0px));
+  height: calc(100% + 2 * var(--avatar-frame-overhang) + 2 * var(--avatar-portrait-border, 0px));
+  max-width: none; margin: 0; padding: 0; border: 0; object-fit: fill;
+  pointer-events: none; z-index: 1;
+}
+[data-avatar-frame="gold"] > .avatar-frame-art,
+.avatar-frame-summary[data-frame="gold"] img,
+.avatar-frame-choices [data-frame="gold"] img { filter: drop-shadow(0 0 2px rgba(255, 201, 93, .32)); }
+/* Chrome on its own washes out against the world's green and the window blue.
+   A dark rim gives it an edge to sit on and the contrast brings the bevels
+   back; the tint stays neutral so the blue reads as the tier above it. */
+[data-avatar-frame="silver"] > .avatar-frame-art,
+.avatar-frame-summary[data-frame="silver"] img,
+.avatar-frame-choices [data-frame="silver"] img {
+  filter: contrast(1.2) drop-shadow(0 0 1px rgba(6, 10, 16, .95)) drop-shadow(0 0 3px rgba(190, 222, 255, .45));
+}
+[data-avatar-frame="diamond"] > .avatar-frame-art,
+.avatar-frame-summary[data-frame="diamond"] img,
+.avatar-frame-choices [data-frame="diamond"] img { filter: drop-shadow(0 0 2px rgba(150, 214, 255, .55)); }
+/* Mask the moving light on a child, then cast its halo from the outer layer.
+   A filter on the masked child itself gets clipped to the artwork. */
+[data-avatar-frame="gold"], .avatar-frame-choices [data-frame="gold"] { --avatar-glow-color: #ffe1a0; --avatar-glow-halo: rgba(255, 211, 117, .7); }
+[data-avatar-frame="silver"], .avatar-frame-choices [data-frame="silver"] { --avatar-glow-color: #f5faff; --avatar-glow-halo: rgba(237, 246, 255, .8); }
+[data-avatar-frame="diamond"], .avatar-frame-choices [data-frame="diamond"] { --avatar-glow-color: #d8f2ff; --avatar-glow-halo: rgba(126, 203, 255, .85); }
+.avatar-frame-glow {
+  position: absolute;
+  inset: calc(-1 * var(--avatar-frame-overhang) - var(--avatar-portrait-border, 0px));
+  width: calc(100% + 2 * var(--avatar-frame-overhang) + 2 * var(--avatar-portrait-border, 0px));
+  height: calc(100% + 2 * var(--avatar-frame-overhang) + 2 * var(--avatar-portrait-border, 0px));
+  display: block; overflow: visible;
+  filter: drop-shadow(0 0 2px var(--avatar-glow-halo));
+  pointer-events: none; z-index: 2;
+}
+.avatar-frame-glow-mask {
+  display: block; position: absolute; inset: 0; overflow: hidden;
+  -webkit-mask: center / 100% 100% no-repeat;
+  mask: center / 100% 100% no-repeat;
+}
+[data-avatar-frame="gold"] .avatar-frame-glow-mask,
+.avatar-frame-choices [data-frame="gold"] .avatar-frame-glow-mask {
+  -webkit-mask-image: url("../avatar-frames/patreon_gold.webp");
+  mask-image: url("../avatar-frames/patreon_gold.webp");
+}
+[data-avatar-frame="silver"] .avatar-frame-glow-mask,
+.avatar-frame-choices [data-frame="silver"] .avatar-frame-glow-mask {
+  -webkit-mask-image: url("../avatar-frames/patreon_silver.webp");
+  mask-image: url("../avatar-frames/patreon_silver.webp");
+}
+[data-avatar-frame="diamond"] .avatar-frame-glow-mask,
+.avatar-frame-choices [data-frame="diamond"] .avatar-frame-glow-mask {
+  -webkit-mask-image: url("../avatar-frames/patreon_diamond.webp");
+  mask-image: url("../avatar-frames/patreon_diamond.webp");
+}
+.avatar-frame-glow-mask::before {
+  content: ""; display: block; position: absolute; inset: -25%;
+  /* Two highlights, half a turn apart, so opposite sides of the frame catch the
+     light at once. The second band is the first shifted back 180 degrees. */
+  background: conic-gradient(
+    transparent 0deg 75deg,
+    var(--avatar-glow-color) 120deg,
+    white 132deg 145deg,
+    transparent 170deg 255deg,
+    var(--avatar-glow-color) 300deg,
+    white 312deg 325deg,
+    transparent 350deg 360deg);
+  opacity: .9;
+  transform: rotate(0deg);
+  animation: avatar-frame-glow-orbit 10s linear infinite;
+}
+.avatar-frame-choice-art > .avatar-frame-glow {
+  inset: 0; width: 100%; height: 100%;
+}
+@keyframes avatar-frame-glow-orbit { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .avatar-frame-glow-mask::before { animation: none; }
+}
+.leaderboard-framed-portrait { display: block; width: 25px; height: 25px; }
+.leaderboard-framed-portrait[data-avatar-frame="gold"] > canvas,
+.leaderboard-framed-portrait[data-avatar-frame="silver"] > canvas { border-color: transparent; border-radius: 10%; }
+.profile-icon-picker-modal { grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; gap: 8px; height: min(680px, calc(100vh - 18px)); height: min(680px, calc(100dvh - 18px)); }
+.profile-icon-picker-modal > .window-back-footer { grid-row: 6; }
+.profile-icon-picker-modal > .profile-icon-choices { grid-row: 5; }
+/* "Snapshot Character": a preview of the saved character (also Use Snapshot) beside the button that takes one. */
+.profile-icon-snapshot { grid-row: 2; display: flex; align-items: center; gap: 12px; padding: 8px; border: 1px solid rgba(255,255,255,.13); border-radius: 8px; background: #111; }
+.profile-icon-snapshot-preview { flex: 0 0 72px; width: 72px; height: 72px; cursor: pointer; }
+.profile-icon-snapshot-preview:disabled { cursor: default; opacity: .55; }
+.profile-icon-snapshot-preview:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.profile-icon-snapshot-copy { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.profile-icon-snapshot-title { color: #fff; font: 900 15px/1.2 var(--font-rounded); }
+.profile-icon-snapshot-note { color: #bdbdbd; font-size: 13px; line-height: 1.3; }
+.profile-icon-snapshot-take { min-height: 34px; margin: 2px 0 0; padding: 0 14px; font-size: 14px; text-transform: none; white-space: nowrap; }
+.profile-frame-options { grid-row: 1; min-height: 0; max-height: 35dvh; overflow-y: auto; }
+.profile-frame-options > summary { min-height: 32px; display: list-item; cursor: pointer; color: #ddd; font-size: 13px; }
+.avatar-frame-summary { display: inline-flex; align-items: center; gap: 5px; height: 22px; vertical-align: middle; font-size: 12px; color: #fff; }
+.avatar-frame-summary img { width: 20px; height: 20px; object-fit: contain; }
+.profile-frame-options .avatar-frame-picker > h3 { display: none; }
+/* The backdrop behind the current picture: the autofarm window's segment. */
+.profile-icon-background { grid-row: 3; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; }
+.profile-icon-background-label { color: #bdbdbd; font-size: 14px; }
+.profile-icon-background-choice { display: flex; flex: 0 0 auto; overflow: hidden; border: 2px solid rgba(255,255,255,.13); border-radius: 8px; background: #000; }
+.profile-icon-background-choice button { min-width: 68px; height: 34px; margin: 0; padding: 0 12px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #bdbdbd; font: 900 14px/1 var(--font-rounded); text-shadow: none; text-transform: none; white-space: nowrap; cursor: pointer; }
+.profile-icon-background-choice button + button { border-left: 1px solid rgba(255,255,255,.13); }
+.profile-icon-background-choice button[aria-checked="true"] { background: #262626; color: #fff; box-shadow: inset 0 -2px var(--green); }
+.profile-icon-background-choice button:active { transform: none; }
+.profile-icon-background-choice button:disabled { cursor: default; }
+.profile-icon-tabs { grid-row: 4; display: flex; gap: 8px; }
+.profile-icon-tabs button { flex: 1; margin: 0; min-height: 42px; padding: 8px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; color: #aeb5b1; font-size: 15px; text-transform: none; }
+.profile-icon-tabs button[aria-selected="true"] { color: #fff; border-bottom-color: #fff; background: rgba(255,255,255,.04); }
+.profile-icon-background-choice button:focus-visible,
+.profile-icon-tabs button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.avatar-frame-picker { min-width: 0; }
+.avatar-frame-picker h3 { margin: 0 0 6px; color: #fff; font-size: 14px; }
+.avatar-frame-picker p { margin: 8px 0; color: #ccc; font-size: 11px; line-height: 1.3; }
+.avatar-frame-choices { display: flex; justify-content: center; gap: 12px; }
+.avatar-frame-choices button { display: grid; justify-items: center; gap: 4px; min-width: 64px; margin: 0; padding: 6px; border: 1px solid transparent; border-radius: 5px; background: transparent; box-shadow: none; color: #fff; font-size: 11px; }
+.avatar-frame-choices button[aria-pressed="true"] { border-color: rgba(255,255,255,.65); }
+.avatar-frame-choices button:disabled { opacity: .4; }
+.avatar-frame-choice-art { position: relative; display: block; width: 48px; height: 48px; border-radius: 4px; background: rgba(255,255,255,.08); }
+.avatar-frame-choice-art img { width: 100%; height: 100%; }
+.avatar-frame-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.avatar-frame-controls button, .avatar-frame-controls a { min-height: 44px; margin: 0; padding: 6px 10px; border: 1px solid rgba(255,255,255,.25); border-radius: 5px; background: transparent; box-shadow: none; color: #fff; font-size: 11px; }

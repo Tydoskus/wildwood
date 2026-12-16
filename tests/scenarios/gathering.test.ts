@@ -109,6 +109,8 @@ describe("Auto Mine and Auto Chop", () => {
     expect(await tab.until(tab.playing, 20_000)).toBe(true);
     await tab.play(60_000);
     expect(autoGather(tab).cardShown()).toBe(true);
+    expect(tab.element("autoFarmSheet").querySelector(".farm-badge")?.textContent).toBe("Mine");
+    expect(autoGather(tab).canStart()).toBe(true);
     expect(tab.element("autoFarmSheet").textContent).toContain("Auto Mine: Off");
     expect([ann.position().x, ann.position().y]).toEqual([standing.x, standing.y]);
     const inReach = (id: number) => distance(MINING_NODES.find(node => node.id === id)!, feetOf(standing)) <= MINING_REACH;

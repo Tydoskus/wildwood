@@ -1,5 +1,5 @@
 import { ENEMY_TYPES, type EnemyDefinition, type EnemyKind, type RewardType } from '../../enemies';
-import { SOUL_STAT_DETAILS, SOUL_STAT_ORDER, type SoulStatId } from '../../../../shared/soul-dimension';
+import { SOUL_XP_PER_KILL, SOUL_STAT_ORDER, type SoulStatId } from '../../../../shared/soul-dimension';
 import { soulStatOfCampName } from '../../soul-world';
 import type { FarmReward } from './auto-farm-plan';
 
@@ -56,13 +56,9 @@ export function farmGroupRewardType(group: string): RewardType | null {
   if (soul) return SOUL_REWARD[soul];
   return group.startsWith('stat:') ? group.slice(5) as RewardType : null;
 }
-/**
- * One soul kill, priced as the stat it adds: flat (research and prestige never
- * grow soul rewards). Crit Damage adds no power, so Auto leaves it to routes.
- */
+/** Preserve camp selections. Every camp contributes equally to the next Soul level. */
 export function soulFarmReward(stat: SoulStatId): FarmReward {
-  const type = SOUL_REWARD[stat];
-  return type ? { type, amount: SOUL_STAT_DETAILS[stat].reward, flat: true } : { type: 'damage', amount: 0, flat: true };
+  return { type: SOUL_REWARD[stat] ?? "damage", amount: SOUL_XP_PER_KILL, soulXp: true };
 }
 
 export const AUTO_FARM_PRIORITIES: readonly { id: AutoFarmPriority; label: string }[] = [

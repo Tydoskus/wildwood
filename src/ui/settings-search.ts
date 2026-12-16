@@ -40,7 +40,8 @@ export function installSettingsSearch(doc: Document, content: HTMLElement, tabli
     if (query && !wasOpen) wasOpen = new Map([...content.querySelectorAll("details")].map(details => [details, details.open]));
     let found = 0;
     for (const panel of panels()) {
-      const label = doc.getElementById(panel.getAttribute("aria-labelledby") ?? "")?.textContent ?? "";
+      const tab = doc.getElementById(panel.getAttribute("aria-labelledby") ?? "");
+      const label = tab?.textContent ?? "";
       panel.dataset.searchLabel = label;
       let inPanel = 0;
       const show = (rows: HTMLElement[], sectionWords: string) => {
@@ -63,7 +64,7 @@ export function installSettingsSearch(doc: Document, content: HTMLElement, tabli
         inPanel += shown;
       }
       for (const heading of panel.querySelectorAll<HTMLElement>(".settings-section-title")) heading.classList.toggle("is-search-hidden", Boolean(query));
-      panel.classList.toggle("is-search-empty", Boolean(query) && !inPanel);
+      panel.hidden = query ? inPanel === 0 : tab?.getAttribute("aria-selected") !== "true";
       found += inPanel;
     }
     empty.hidden = !query || found > 0;

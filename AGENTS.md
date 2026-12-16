@@ -6,6 +6,7 @@
 
 ## Verification preferences
 
+- Use short game versions for the rest of the `0.9xx` series. Follow `0.923` with `0.924`, `0.925` and so on.
 - After pushing a requested release, do not wait for hosted builds to go live; the user will report deployment issues. Relevant pre-push checks still apply.
 
 ## Naming & references

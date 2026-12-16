@@ -1,4 +1,4 @@
-import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
+import { CAMPAIGN_MAPS, recordCampaignClaim } from "../../shared/campaign-registry";
 import { CAMPAIGN_UNLOCK_FIELDS } from "../../shared/equipment-access";
 import { proceduralMapNumber } from "../../shared/procedural-maps";
 import { readPlayerProgress } from "./wide-stats";
@@ -25,7 +25,7 @@ export function recordBossGateClear(ctx: GameReducerContext, mapId: string) {
   if (index < 0) return null;
   const progress = readPlayerProgress(ctx, ctx.sender);
   if (!progress) return null;
-  const claims = (progress.bossRewardClaims | 2 ** CAMPAIGN_MAPS[index].claimIndex) >>> 0;
+  const claims = recordCampaignClaim(progress.bossRewardClaims, CAMPAIGN_MAPS[index]);
   const unlock = CAMPAIGN_MAPS[index + 1]?.unlockField;
   const legacyUnlock = (CAMPAIGN_UNLOCK_FIELDS as readonly string[]).includes(unlock) ? unlock : null;
   if (claims === progress.bossRewardClaims && (!legacyUnlock || progress[legacyUnlock])) return null;

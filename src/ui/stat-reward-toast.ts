@@ -21,6 +21,7 @@ const STAT_REWARD_PRESENTATION: Readonly<Record<string, StatRewardPresentation>>
   "CRIT DAMAGE": { label: "Crit Damage" },
   "HP/SEC": { label: "Regeneration" },
   // Soul kills (soul-dimension-runtime.ts): shown as stat gains, kept apart from the run's own so totals never mix.
+  "SOUL XP": { label: "Soul XP" },
   "SOUL DAMAGE": { label: "Soul Damage" },
   "SOUL HEALTH": { label: "Soul Health" },
   "SOUL ARMOR": { label: "Soul Armor" },

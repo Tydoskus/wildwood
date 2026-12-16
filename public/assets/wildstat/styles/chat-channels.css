@@ -1,0 +1,103 @@
+
+/* Expanded chat channels share the existing chat history and composer. */
+#chatPanel:not(.is-large) .chat-channels { display: none; }
+#chatPanel.is-large { grid-template-rows: auto minmax(0, 1fr) auto; }
+#chatPanel.is-large .chat-channels { grid-row: 1; min-width: 0; }
+#chatPanel.is-large #chatMessages { grid-row: 2; }
+#chatPanel.is-large #chatForm { grid-row: 3; }
+.chat-history-row {
+  display: grid; place-items: center; flex: 0 0 48px;
+  width: 100%; overflow-anchor: none; pointer-events: none;
+}
+.chat-history-spinner, .profile-loading-spinner {
+  display: inline-block;
+  width: 16px; height: 16px;
+  border: 3px solid rgba(255,255,255,.25); border-top-color: #fff;
+  border-radius: 50%; pointer-events: none;
+  animation: chat-history-spin .8s linear infinite;
+}
+@keyframes chat-history-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .chat-history-spinner, .profile-loading-spinner { animation: none; } }
+.chat-channel-navigation { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; }
+.chat-discord-link { display: grid; place-items: center; width: 44px; height: 44px; color: #5865f2; border-left: 1px solid rgba(255,255,255,.2); text-decoration: none; touch-action: manipulation; }
+.chat-discord-link svg { width: 22px; height: 22px; overflow: visible; }
+#chatPanel.is-large .chat-discord-link svg { animation: discord-open-hop .55s ease-in-out 2 both; }
+@keyframes discord-open-hop {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-5px); }
+  72% { transform: translateY(1px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #chatPanel.is-large .chat-discord-link svg { animation: none; }
+}
+.chat-discord-link:hover { color: #7983f5; }
+.chat-discord-link:focus-visible { outline: 1px solid #fff; outline-offset: -3px; }
+.chat-channel-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+.chat-channel-tabs button { min-width: 0; min-height: 44px; margin: 0; padding: 8px 5px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #fff; font-size: 13px; }
+.chat-channel-label { position: relative; display: inline-block; }
+.chat-channel-unread { bottom: calc(100% - 6px); left: calc(100% - 1px); white-space: nowrap; }
+.chat-channel-tabs button + button { border-left: 1px solid rgba(255,255,255,.2); }
+.chat-channel-tabs button:hover, .chat-channel-tabs button:active { background: transparent; box-shadow: none; transform: none; }
+.chat-channel-tabs button[aria-selected="true"] { background: rgba(255,255,255,.07); box-shadow: inset 0 -2px rgba(255,255,255,.35); }
+.chat-channel-tabs button:focus-visible { outline: 1px solid #fff; outline-offset: -3px; }
+.chat-private-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; margin-top: 6px; }
+.chat-private-picker input { min-width: 0; min-height: 40px; padding: 7px; border: 1px solid #73667c; border-radius: 6px; background: #29252d; color: #fff; font-size: 14px; }
+.chat-private-picker > button { min-height: 40px; margin: 0; font-size: 14px; border-color: var(--ui-outline); background: #468c48; box-shadow: var(--button-shadow); }
+/* Player search: the recipient field in private chat and the leaderboard's magnifier. Names come from one load and filter as they are typed. */
+.player-search { position: relative; min-width: 0; }
+.player-search-field { position: relative; display: flex; align-items: center; min-width: 0; }
+.player-search-icon { position: absolute; left: 11px; width: 16px; height: 16px; color: #bdb3c6; pointer-events: none; }
+.player-search-icon svg, .player-search-toggle svg { display: block; width: 100%; height: 100%; }
+.player-search .player-search-input { width: 100%; min-width: 0; min-height: 40px; padding: 7px 10px 7px 34px; border: 1px solid #73667c; border-radius: 8px; background: #29252d; color: #fff; font: 700 14px var(--font-rounded); appearance: none; }
+.player-search-input::-webkit-search-cancel-button { display: none; }
+.player-search-input::placeholder { color: #a99fb2; }
+.player-search-input:focus { outline: none; border-color: #fff; }
+.player-search-results { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; max-height: min(300px, 46vh); margin: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; list-style: none; border: 0; border-radius: 10px; background: rgba(29,26,32,.98); box-shadow: 0 14px 30px rgba(0,0,0,.68); }
+.player-search-option { display: flex; align-items: center; min-height: 40px; padding: 0 11px; border-radius: 7px; color: #fff; font: 800 14px var(--font-rounded); cursor: pointer; }
+.player-search-option + .player-search-option { margin-top: 2px; }
+.player-search-option:hover, .player-search-option[aria-selected="true"] { background: rgba(255,255,255,.11); }
+.player-search-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-search-name mark { padding: 0; background: none; color: #ffd45a; }
+.player-search-message { padding: 11px 10px; color: #bdb3c6; font: 700 13px var(--font-rounded); text-align: center; }
+/* Lined up with the board's own edge: the screen margin on a phone, the centred column on a wide screen. */
+.leaderboard-search { position: absolute; z-index: 6; top: max(12px, env(safe-area-inset-top)); right: max(13px, env(safe-area-inset-right), calc((100% - var(--window-content-max-width)) / 2)); display: flex; gap: 6px; }
+.leaderboard-search.is-open { left: max(13px, env(safe-area-inset-left), calc((100% - var(--window-content-max-width)) / 2)); }
+.leaderboard-search .player-search-field { flex: 1; order: -1; }
+/* Landscape phones split the board into two columns as wide as the screen, so the corner is the board's corner. */
+@media (min-width: 480px) and (max-height: 560px) and (min-aspect-ratio: 6/5) {
+  .leaderboard-search { top: max(9px, env(safe-area-inset-top)); right: max(13px, env(safe-area-inset-right)); }
+  .leaderboard-search.is-open { left: auto; width: min(420px, calc(100% - 26px)); }
+}
+.leaderboard-search .player-search-results { right: 46px; }
+.player-search .player-search-toggle { flex: none; display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; margin: 0; padding: 9px; border: 2px solid rgba(255,255,255,.22); border-radius: 50%; background: rgba(0,0,0,.53); color: #fff; box-shadow: none; cursor: pointer; }
+.player-search .player-search-toggle:hover { border-color: rgba(255,255,255,.42); transform: none; }
+.player-search .player-search-toggle:active { transform: none; }
+.player-search .player-search-toggle:focus-visible { outline: 1px solid rgba(255,255,255,.7); outline-offset: 1px; }
+#chatPanel:not(.is-large) .chat-conversations { display: none; }
+#chatPanel.is-large.is-private-inbox #chatMessages { display: none; }
+#chatPanel.is-large.is-private-inbox #chatForm { grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: "back"; }
+#chatPanel.is-large.is-private-inbox #chatForm > :not(#chatBackBtn) { display: none; }
+#chatPanel.is-large .chat-conversations { grid-row: 2; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.chat-conversation-row, .chat-conversation-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; margin: 0; padding: 12px 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #fff; text-align: left; font-size: 15px; }
+.chat-conversation-row + .chat-conversation-row { border-top: 1px solid rgba(255,255,255,.15); }
+.chat-conversation-content { display: grid; gap: 5px; flex: 1; min-width: 0; }
+.chat-conversation-name, .chat-conversation-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-conversation-preview { color: #aaa; font-size: 12px; font-weight: 400; text-shadow: none; -webkit-text-stroke: 0; }
+#chatPanel.is-large .chat-conversation-row .chat-conversation-portrait { display: block; flex: 0 0 42px; width: 42px; height: 42px; aspect-ratio: 1; }
+.chat-conversation-heading { justify-content: center; font-weight: 700; }
+.chat-conversation-unread { flex-shrink: 0; color: #bce7ff; font-size: 12px; }
+.chat-conversation-row:hover, .chat-conversation-heading:hover { background: rgba(255,255,255,.04); box-shadow: none; }
+.chat-conversations-empty { padding: 16px 8px; color: #aaa; font-size: 13px; }
+.chat-channel-status { padding: 5px 2px 0; color: #d7d2ca; font-size: 11px; line-height: 1.3; }
+/* A guild invitation at the top of the inviter's private conversation. */
+.chat-guild-invites { display: grid; gap: 6px; margin-top: 6px; }
+.chat-guild-invite { display: grid; gap: 8px; padding: 10px; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; background: rgba(0,0,0,.38); }
+.chat-guild-invite p { margin: 0; color: #fff; font: 800 14px/1.3 var(--font-rounded); -webkit-text-stroke: 0; text-shadow: none; }
+.chat-guild-invite-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.chat-guild-invite-actions button { min-height: 40px; margin: 0; padding: 0 10px 3px; border: var(--ui-seam); border-radius: 9px; background: #3a3d40; box-shadow: var(--button-shadow); color: #fff; font: 900 14px/1 var(--font-rounded); -webkit-text-stroke: 0; text-shadow: none; }
+.chat-guild-invite-actions button.is-primary { border-color: #18371b; background: linear-gradient(#63ad5c, #347536); box-shadow: 0 3px 0 #18371b; -webkit-text-stroke: initial; text-shadow: initial; }
+.chat-guild-invite-actions button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ui-outline); }
+.chat-guild-invite-actions button:disabled { opacity: .6; }
+#chatForm { position: relative; }
+#chatForm #chatLatestBtn { position: absolute; right: 4px; bottom: calc(100% + 6px); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 44px; min-width: 44px; height: 36px; min-height: 36px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #fff; font: 22px/1 sans-serif; -webkit-text-stroke: 0; text-shadow: 0 1px 3px #000; }
+#chatForm #chatLatestBtn.has-unread { width: auto; height: 30px; min-height: 30px; padding: 0 10px; border: 2px solid #fff; border-radius: 6px; background: linear-gradient(#2d2d2d, #1b1b1b); box-shadow: 0 2px 6px #0008; font: 900 11px/1 var(--font-rounded); white-space: nowrap; }

@@ -5,7 +5,7 @@ import { DEFAULT_ATTACK_INTERVAL, TUTORIAL_FOREST_MAP_ID } from "../../shared/ru
 import { carryOwnership, savedMainRun, writeEndless } from "./prestige-challenge";
 import { updateSnapshotRow } from "./snapshot-row-writes";
 import { readPlayerProgress } from "./wide-stats";
-import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
+import { CAMPAIGN_MAPS, campaignClaimsThrough } from "../../shared/campaign-registry";
 import { CAMPAIGN_GATEWAYS } from "../../shared/map-gateways";
 import { CAMPAIGN_UNLOCK_FIELDS } from "../../shared/equipment-access";
 import { referenceBuildForMap } from "../../shared/progression";
@@ -153,8 +153,7 @@ export function rebuildParkedAggroRun(ctx: any, name: string, power: number) {
   const research = ctx.db.playerResearch.identity.find(identity);
   const runAt = (index: number, scale: number) => {
     const build = referenceBuildForMap(index), opened: Record<string, boolean> = {};
-    let claims = 0;
-    for (let map = 0; map < index; map += 1) claims |= 2 ** CAMPAIGN_MAPS[map].claimIndex;
+    const claims = campaignClaimsThrough(index);
     for (let map = 1; map <= index; map += 1) {
       const field = CAMPAIGN_MAPS[map].unlockField as typeof CAMPAIGN_UNLOCK_FIELDS[number];
       if ((CAMPAIGN_UNLOCK_FIELDS as readonly string[]).includes(field)) opened[field] = true;

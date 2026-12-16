@@ -319,7 +319,7 @@ export function createAutoFarmPanel(options: {
         const row = document.createElement('div');
         row.className = 'farm-weight farm-mode-row';
         row.dataset.group = choice.key;
-        // A soul stat looks as its kill popup does: its own colour, a flat amount (never grown by research or prestige).
+        // Soul camps keep their routing groups even when several pay the same XP.
         const soul = choice.soul ? SOUL_STAT_DETAILS[choice.soul] : null;
         row.style.setProperty('--farm-stat-color', soul?.color ?? REWARD_DATA[reward.type].color);
         row.innerHTML = '<span class="farm-weight-name"><span class="farm-weight-label"></span><span class="farm-weight-sub"></span></span>'

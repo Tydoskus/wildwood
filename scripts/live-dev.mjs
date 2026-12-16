@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, createServer } from 'vite';
-import { createLocalDevWork, localChangeKind } from './local-dev-work.mjs';
+import { createLocalDevWork, localChangeKind, stylesheetUrl } from './local-dev-work.mjs';
 import { openBrowser } from './open-browser.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -110,7 +110,7 @@ try {
     if (path.startsWith('src/module_bindings/')) return;
     const kind = localChangeKind(path);
     if (kind === 'style') {
-      const url = '/' + path.slice('public/'.length);
+      const url = stylesheetUrl(path);
       server.ws.send({ type: 'update', updates: [{ type: 'css-update', path: url, acceptedPath: url, timestamp: Date.now() }] });
       console.log(`Style updated: ${path}`);
     } else work.add(kind);

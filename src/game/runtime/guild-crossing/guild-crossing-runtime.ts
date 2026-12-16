@@ -22,7 +22,7 @@ import type { MapId } from "../../world";
 import type { Camera } from "../render/camera";
 import type { PlayerState } from "../types";
 import {
-  guildCrossingScene,
+  CROSSING_VICTORY_COLORS, guildCrossingScene,
   pickCrossingFallCry,
   resetGuildCrossingScene,
   spawnCrossingPop,
@@ -118,7 +118,7 @@ export function createGuildCrossingRuntime(deps: {
           }
         }
         if (next.completed && !prev.completed && !stepping) {
-          spawnCrossingShards(GUILD_CROSSING_FINISH_PORTAL.x, GUILD_CROSSING_FINISH_PORTAL.y, 40, ["#ffd34d", "#fff2a6", "#7ef7eb", "#7df7a3"]);
+          spawnCrossingShards(GUILD_CROSSING_FINISH_PORTAL.x, GUILD_CROSSING_FINISH_PORTAL.y, 40, CROSSING_VICTORY_COLORS);
           spawnCrossingShockwave(GUILD_CROSSING_FINISH_PORTAL.x, GUILD_CROSSING_FINISH_PORTAL.y, "#ffe27a", 160);
           showBanner(`${next.winner?.name ?? "Your guild"} cleared the Glass Crossing!`, "#ffe27a");
         }
@@ -149,7 +149,7 @@ export function createGuildCrossingRuntime(deps: {
       const pts = gained > 0 ? ` (+${gained} Guild Quest Points!)` : "";
       if (side === "finish" || (next.completed && !prev.completed)) {
         if (side === "left" || side === "right") guildCrossingScene.safeFlash = { step, side, left: 0.7 };
-        spawnCrossingShards(GUILD_CROSSING_FINISH_PORTAL.x, GUILD_CROSSING_FINISH_PORTAL.y, 44, ["#ffd34d", "#fff2a6", "#7ef7eb", "#7df7a3"]);
+        spawnCrossingShards(GUILD_CROSSING_FINISH_PORTAL.x, GUILD_CROSSING_FINISH_PORTAL.y, 44, CROSSING_VICTORY_COLORS);
         spawnCrossingShockwave(GUILD_CROSSING_FINISH_PORTAL.x, GUILD_CROSSING_FINISH_PORTAL.y, "#ffe27a", 170);
         spawnCrossingPop(GUILD_CROSSING_FINISH_PORTAL.x, GUILD_CROSSING_FINISH_PORTAL.y - 54, `VICTORY! +${gained || 20} PTS`, "#ffe27a", 1.25);
         triggerCrossingShake(9, 0.35);

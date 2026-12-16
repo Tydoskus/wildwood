@@ -28,9 +28,8 @@ export function installCompactHud(doc: Document) {
   const originalRankLabel = rankLabel?.textContent;
   const players = doc.getElementById("minimapPlayers");
   const version = doc.getElementById("minimapVersion");
-  const compactDefault = win.matchMedia?.("(pointer: coarse), (max-width: 960px)")?.matches ?? false;
   function read(id: Preference) {
-    const fallback = id === "compactHud" && compactDefault;
+    const fallback = id === "compactHud";
     try {
       const saved = win!.localStorage?.getItem(storageKey(id));
       return saved == null ? fallback : saved === "true";

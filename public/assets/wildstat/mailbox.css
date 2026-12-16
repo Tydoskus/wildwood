@@ -1,6 +1,5 @@
 /* The HUD envelope inherits the eye's exact hit area, icon scale and stroke. */
 .player-visibility-toggle.mailbox-toggle { flex: 0 0 auto; }
-.mailbox-toggle[hidden] { display: none; }
 .mailbox-unread-dot,
 .mailbox-tab-dot,
 .mailbox-row-dot {
@@ -13,31 +12,12 @@
   box-shadow: 0 0 0 1.5px var(--ui-outline);
 }
 .mailbox-unread-dot { position: absolute; right: 7px; top: 5px; }
-.mailbox-unread-dot[hidden], .mailbox-tab-dot[hidden] { display: none; }
 
 .game-mailbox {
-  box-sizing: border-box;
-  width: var(--game-window-width);
-  height: min(560px, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px));
-  max-width: calc(100vw - 24px);
+  --sheet-height: 560px;
   max-height: none;
-  margin: auto;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: 14px;
-  background: var(--window-surface);
-  color: var(--text);
-  box-shadow: 0 20px 56px rgba(0,0,0,.72);
-  font: 900 var(--font-readable-body)/1.35 var(--font-rounded);
-  -webkit-text-stroke: var(--text-outline-width) #000;
-  paint-order: stroke fill;
-  text-shadow: var(--text-shadow);
 }
-.game-mailbox[open] { display: flex; flex-direction: column; }
-.game-mailbox:focus, .mailbox-scroll:focus { outline: none; }
-.game-mailbox button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-.game-mailbox::backdrop { background: #0008; }
+.mailbox-scroll:focus { outline: none; }
 .mailbox-header { padding: 18px 12px 6px; flex-shrink: 0; }
 .mailbox-tabs {
   display: flex;
@@ -150,10 +130,8 @@
 .account-deletion-dialog h2 { font-size: 20px; text-align: center; }
 .account-deletion-dialog p { font-size: 13px; line-height: 1.5; }
 .account-deletion-dialog .window-back-footer { display: flex; flex-direction: column; gap: 10px; align-items: center; padding-top: 12px; }
-.account-deletion-dialog [hidden] { display: none; }
 .account-deletion-status { color: var(--green); }
 
 /* The developer's unseen bug report dot, as the mailbox's. */
 .has-dev-bug-dot { position: relative; }
 .dev-bug-dot { position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 1.5px var(--ui-outline); pointer-events: none; }
-.dev-bug-dot[hidden] { display: none; }

@@ -1,4 +1,5 @@
 import { TOWN_FEET_OFFSET } from "../../../../shared/town";
+import { createFrameRewards } from "../reward-display";
 import { createWorldSpriteCapture } from "./world-sprite-capture";
 import type { SwitchableContext } from "./switchable-context";
 import { drawTownTeleport } from "../town/town-teleport";
@@ -109,7 +110,6 @@ export type WorldRenderRuntimeOptions = {
     cherryTreeSpritesheet: HTMLImageElement;
     cherryTreeSpriteBounds: () => { x: number; y: number; w: number; h: number; groundCenter: number; groundWidth: number; canopyWidth: number }[];
     portalArch: HTMLImageElement;
-    portalSwirl: HTMLImageElement;
     snowPine: HTMLImageElement;
     workbench: HTMLImageElement;
     lavaPools: HTMLImageElement[];
@@ -316,6 +316,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
     showBossHitboxes: options.showBossHitboxes,
   });
   const fishingLine = createFishingLine(options.camera);
+  const rewards = createFrameRewards(options);
   const actor = createActorRenderer({
     ctx: options.ctx,
     camera: options.camera,
@@ -358,7 +359,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
     duelPlatformArt: options.assets.duelPlatformArt,
     player: options.player,
     rewardMultiplier: options.rewardMultiplier,
-    rewardAmount: options.rewardAmount, rewardContext: options.rewardContext,
+    rewardAmount: rewards.amount, rewardContext: rewards.context,
     enemyTextVisible: options.enemyTextVisible,
     pixelCircle: options.pixelCircle,
     outlinedText: options.outlinedText,
@@ -459,7 +460,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
     const drawHallCrossingPortal = createGuildHallCrossingPortalRenderer({
       ctx: options.ctx, camera: options.camera, time: options.gameTime,
       active: () => isGuildHallMap(options.currentMapId()) && !guildHallShown.indoors,
-      arch: () => options.assets.portalArch, swirl: () => options.assets.portalSwirl,
+      arch: () => options.assets.portalArch,
     });
     const drawCrossingGround = createGuildCrossingGroundRenderer({
       ctx: options.ctx, camera: options.camera, viewport: options.viewport, time: options.gameTime,
@@ -468,7 +469,6 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
         duelSpaceBackground: options.assets.duelSpaceBackground,
         duelPlatformArt: options.assets.duelPlatformArt,
         portalArch: options.assets.portalArch,
-        portalSwirl: options.assets.portalSwirl,
         guildHallProps: options.assets.guildHallProps,
         guildEmblemSheets: options.assets.guildEmblemSheets,
         playerAppearanceAssets: options.playerAppearanceAssets,
@@ -604,7 +604,10 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
         if (mapBoss) boss.drawBossTelegraphs[mapBoss.kind]();
       },
       drawProjectile: actor.drawProjectile,
-      drawDepthSortedWorld: depth.drawDepthSortedWorld,
+      drawDepthSortedWorld: (remotes, includePortal) => {
+        rewards.begin();
+        depth.drawDepthSortedWorld(remotes, includePortal ? null : options.cutscenePortal());
+      },
       drawMinimap: world.drawMinimap,
       drawCutscenePortal: world.drawCutscenePortal,
       drawParticles: (ctx, camera) => frame.drawParticles(ctx, camera, options.devicePixelRatio()),

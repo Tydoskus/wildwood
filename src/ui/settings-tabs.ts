@@ -21,12 +21,14 @@ const SETTINGS_GROUPS: readonly { id: string; label: string; sections: readonly 
 
 export function bindSettingsTabs(tabs: HTMLButtonElement[], panels: HTMLElement[]) {
   function select(index: number, focus = false) {
+    // Search shows matches across tabs. Selection determines where clearing it returns.
+    const searching = tabs[index].parentElement?.classList.contains("is-searching");
     tabs.forEach((tab, tabIndex) => {
       const active = tabIndex === index;
       tab.classList.toggle("is-active", active);
       tab.setAttribute("aria-selected", String(active));
       tab.tabIndex = active ? 0 : -1;
-      panels[tabIndex].hidden = !active;
+      if (!searching) panels[tabIndex].hidden = !active;
     });
     if (focus) tabs[index].focus();
   }

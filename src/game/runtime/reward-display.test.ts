@@ -3,7 +3,7 @@ import { createEmptyResearchRanks, researchStatRewardMultiplier } from "../../..
 import { prestigeStatMultiplier } from "../../../shared/prestige";
 import { createResearchController } from "./research-controller";
 import { addPlayerBaseMaxHealth, setPlayerBaseMaxHealth } from "./player-health";
-import { createRewardDisplay } from "./reward-display";
+import { createFrameRewards, createRewardDisplay } from "./reward-display";
 import type { PlayerState } from "./types";
 
 // main.ts's wiring: the research controller's reward multiplier is the stat gain the server pays.
@@ -43,4 +43,26 @@ it("shows the base reward with Show Base Stat Rewards on", () => {
   const { display } = wired(true);
   expect(display.displayedAmount("health", 50)).toBe(50);
   expect(display.displayedMultiplier()).toBe(1);
+});
+
+it("reuses each camp payout only within a frame and keeps different rewards separate", () => {
+  let multiplier = 2;
+  const rewardAmount = vi.fn((_type: string, base: number) => base * multiplier);
+  const rewardContext = vi.fn(() => ({
+    attackCap: undefined, runAttackInterval: 1, soulAttackSpeed: 0, critParts: {}, soulRewardMultiplier: multiplier,
+  }));
+  const rewards = createFrameRewards({ rewardAmount, rewardContext });
+  rewards.begin();
+  for (let i = 0; i < 100; i++) {
+    expect(rewards.amount!("damage", 3)).toBe(6);
+    expect(rewards.amount!("health", 3)).toBe(6);
+    expect(rewards.context!().soulRewardMultiplier).toBe(2);
+  }
+  expect(rewardAmount).toHaveBeenCalledTimes(2);
+  expect(rewardContext).toHaveBeenCalledTimes(1);
+  expect(rewards.amount!("damage", 6)).toBe(12);
+  multiplier = 4;
+  rewards.begin();
+  expect(rewards.amount!("damage", 6)).toBe(24);
+  expect(rewards.context!().soulRewardMultiplier).toBe(4);
 });

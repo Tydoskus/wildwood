@@ -1,0 +1,32 @@
+
+
+  /* Shop shares the fullscreen game-window bounds. */
+  .gem-shop {
+    z-index: 12;
+    width: 100%;
+    height: calc(100% - var(--window-bottom-inset));
+    max-width: none;
+    margin: 0;
+    color: #f5f2f5;
+    touch-action: pan-y;
+  }
+  .gem-shop-content { width: min(100%, 440px); height: 100%; min-height: 0; margin: auto; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; }
+  .gem-shop-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 16px; scrollbar-width: none; }
+  .gem-shop-scroll::-webkit-scrollbar { display: none; }
+  .gem-shop-header { text-align: center; }
+  .gem-shop-header h1 { margin: 0 0 8px; font-size: 28px; }
+  .gem-shop-header p, .gem-shop-notice { margin: 0; color: #bfb7bf; font-size: 12px; line-height: 1.5; text-align: center; }
+  .gem-shop-packs { display: grid; gap: 10px; }
+  .gem-shop-pack { display: flex; align-items: center; gap: 14px; min-height: 82px; padding: 14px; background: #151315; border: 2px solid #302830; border-radius: 10px; }
+  .gem-shop-pack > img { width: 42px; height: 42px; object-fit: contain; }
+  .gem-shop-amount { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+  .gem-shop-amount strong { font-size: 23px; color: #ff9ed5; line-height: 1; }
+  .gem-shop-amount span { font-size: 12px; color: #bfb7bf; }
+  .gem-shop-pack button { visibility: hidden; min-width: 90px; min-height: 44px; padding: 8px 12px; border: 2px solid #302830; border-radius: 7px; background: #352431; color: #f5f2f5; font-size: 16px; }
+  .gem-shop-pack button:disabled { opacity: 1; cursor: default; }
+  .gem-shop-back { align-self: center; outline: none; -webkit-tap-highlight-color: transparent; }
+  .gem-shop-back:focus-visible { filter: brightness(1.12); }
+  @media (max-height: 600px) {
+    .gem-shop-content { gap: 12px; }
+    .gem-shop-pack { min-height: 64px; padding: 9px 12px; }
+  }

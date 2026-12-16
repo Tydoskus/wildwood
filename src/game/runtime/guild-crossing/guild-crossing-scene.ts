@@ -123,9 +123,12 @@ export function triggerCrossingShake(intensity: number, duration = 0.35) {
   guildCrossingScene.shake = { intensity, left: duration, duration };
 }
 
+export const CROSSING_GLASS_COLORS = ["#c4f8ff", "#7ee7f7", "#ffffff", "#7db2ff", "#ff9ea9"] as const;
+export const CROSSING_VICTORY_COLORS = ["#ffd34d", "#fff2a6", "#7ef7eb", "#7df7a3"] as const;
+
 /** Spawns a burst of spinning cel-shaded crystal shards when fragile glass shatters. */
 export function spawnCrossingShards(x: number, y: number, count = 34, palette?: readonly string[]) {
-  const colors = palette ?? ["#c4f8ff", "#7ee7f7", "#ffffff", "#7db2ff", "#ff9ea9"];
+  const colors = palette ?? CROSSING_GLASS_COLORS;
   for (let i = 0; i < count; i++) {
     const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.55;
     const speed = 75 + Math.random() * 240;

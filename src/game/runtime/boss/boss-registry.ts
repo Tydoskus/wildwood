@@ -35,14 +35,8 @@ import {
   SUNSCARAB_DEPTH_OFFSET, PLAGUEWING_DEPTH_OFFSET, BONEKING_DEPTH_OFFSET, JADEFANG_DEPTH_OFFSET, VOIDWEAVER_DEPTH_OFFSET,
   WORLD,
 } from "../../constants";
-import {
-  ADVANCED_LAVA_WASTES_MAP_ID, BEGINNER_DESERT_MAP_ID, CLOCKWORK_RUINS_MAP_ID, CLOUDSPIRE_MAP_ID, CRYSTAL_HOLLOWS_MAP_ID,
-  DUSKFALL_ORCHARD_MAP_ID, INFERNAL_DEPTHS_MAP_ID, INTERMEDIATE_SNOWLANDS_MAP_ID, ION_CITADEL_MAP_ID, MOONFEN_MAP_ID,
-  NEON_BASTION_MAP_ID, SAMURAI_GARDEN_MAP_ID, TUTORIAL_FOREST_MAP_ID, VERDANT_CATACOMBS_MAP_ID, WATER_REACH_MAP_ID,
-  EMBER_FOUNDRY_MAP_ID, CRIMSON_KEEP_MAP_ID, SUNKEN_REEF_MAP_ID, STORM_PEAK_MAP_ID, STARFALL_SANCTUM_MAP_ID,
-  PYRAMID_VALLEY_MAP_ID, COPPER_CANYON_MAP_ID, MIRROR_GLACIER_MAP_ID, LANTERN_GROVE_MAP_ID, ECLIPSE_VAULT_MAP_ID,
-  type MapId,
-} from "../../world";
+import { CAMPAIGN_MAPS, campaignMapForBoss } from "../../../../shared/campaign-registry";
+import type { CampaignMapId } from "../../world";
 import { BOSS_ART } from "./boss-art";
 import { CARAPACE_ANGLER_ATLAS, CARAPACE_ANGLER_USED_PAGES } from "./carapace-angler-sprite";
 import { DREADREAPER_ATLAS, DREADREAPER_USED_PAGES } from "./dreadreaper-sprite";
@@ -133,7 +127,7 @@ export type BossArtSource =
 
 export type BossDefinitionOf<K extends BossKind> = {
   kind: K;
-  mapId: MapId;
+  mapId: CampaignMapId;
   /** Shown on the map guide. */
   name: string;
   /** Its mark on the minimap. */
@@ -156,6 +150,11 @@ export type BossDefinitionOf<K extends BossKind> = {
 /** Any one world boss's entry. */
 export type BossDefinition = { [K in BossKind]: BossDefinitionOf<K> }[BossKind];
 
+function bossIdentity<K extends BossKind>(kind: K) {
+  const map = campaignMapForBoss(kind);
+  return { kind, mapId: map.id as CampaignMapId, name: map.bossName };
+}
+
 const sheet = (file: string) => `assets/wildstat/${file}`;
 const atlasPages = (atlas: { pages: readonly { src: string }[] }) => atlas.pages.map((page) => page.src);
 const ARENA_CENTRE = { x: 4050, y: 4050 };
@@ -168,7 +167,7 @@ const ARENA_CENTRE = { x: 4050, y: 4050 };
  */
 export const BOSSES = {
   dragon: {
-    kind: "dragon", mapId: TUTORIAL_FOREST_MAP_ID, name: "Dragon", minimapColor: "#ff6b52", depthOffset: DRAGON_DEPTH_OFFSET,
+    ...bossIdentity("dragon"), minimapColor: "#ff6b52", depthOffset: DRAGON_DEPTH_OFFSET,
     spawn: { x: WORLD.w - 760, y: WORLD.h - 560 },
     body: { radius: DRAGON_RADIUS, verticalRadius: DRAGON_VERTICAL_RADIUS, hitboxOffsetY: DRAGON_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.DRAGON_MAX_HP,
@@ -176,7 +175,7 @@ export const BOSSES = {
     assetGroup: "forestBoss", art: { sheet: sheet(BOSS_ART.DRAGON.sheet), chroma: { greenThreshold: 145, ratio: 1.45 } },
   },
   spider: {
-    kind: "spider", mapId: BEGINNER_DESERT_MAP_ID, name: "Desert Scorpion", minimapColor: "#e9ac4e", depthOffset: SPIDER_DEPTH_OFFSET,
+    ...bossIdentity("spider"), minimapColor: "#e9ac4e", depthOffset: SPIDER_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: SPIDER_RADIUS, verticalRadius: SPIDER_VERTICAL_RADIUS, hitboxOffsetY: SPIDER_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.SPIDER_MAX_HP,
@@ -184,7 +183,7 @@ export const BOSSES = {
     assetGroup: "desertBoss", art: { sheet: SCORPION_SPRITE.source },
   },
   frostclaw: {
-    kind: "frostclaw", mapId: INTERMEDIATE_SNOWLANDS_MAP_ID, name: "Frostclaw", minimapColor: "#67dcff", depthOffset: FROSTCLAW_DEPTH_OFFSET,
+    ...bossIdentity("frostclaw"), minimapColor: "#67dcff", depthOffset: FROSTCLAW_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: FROSTCLAW_RADIUS, verticalRadius: FROSTCLAW_VERTICAL_RADIUS, hitboxOffsetY: FROSTCLAW_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.FROSTCLAW_MAX_HP,
@@ -192,7 +191,7 @@ export const BOSSES = {
     assetGroup: "snowBoss", art: { sheet: sheet(BOSS_ART.FROSTCLAW.sheet) },
   },
   magmalisk: {
-    kind: "magmalisk", mapId: ADVANCED_LAVA_WASTES_MAP_ID, name: "Magmalisk", minimapColor: "#ff752f", depthOffset: MAGMALISK_DEPTH_OFFSET,
+    ...bossIdentity("magmalisk"), minimapColor: "#ff752f", depthOffset: MAGMALISK_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: MAGMALISK_RADIUS, verticalRadius: MAGMALISK_VERTICAL_RADIUS, hitboxOffsetY: MAGMALISK_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.MAGMALISK_MAX_HP,
@@ -200,7 +199,7 @@ export const BOSSES = {
     assetGroup: "lavaBoss", art: { sheet: sheet(BOSS_ART.MAGMALISK.sheet) },
   },
   gloomroot: {
-    kind: "gloomroot", mapId: INFERNAL_DEPTHS_MAP_ID, name: "Gloomroot", minimapColor: "#69f0e7", depthOffset: GLOOMROOT_DEPTH_OFFSET,
+    ...bossIdentity("gloomroot"), minimapColor: "#69f0e7", depthOffset: GLOOMROOT_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: GLOOMROOT_RADIUS, verticalRadius: GLOOMROOT_VERTICAL_RADIUS, hitboxOffsetY: GLOOMROOT_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.GLOOMROOT_MAX_HP,
@@ -208,7 +207,7 @@ export const BOSSES = {
     assetGroup: "nightBoss", art: { sheet: sheet(BOSS_ART.GLOOMROOT.sheet) },
   },
   tidewyrm: {
-    kind: "tidewyrm", mapId: WATER_REACH_MAP_ID, name: "Tidewyrm", minimapColor: "#55ddf4", depthOffset: TIDEWYRM_DEPTH_OFFSET,
+    ...bossIdentity("tidewyrm"), minimapColor: "#55ddf4", depthOffset: TIDEWYRM_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: TIDEWYRM_RADIUS, verticalRadius: TIDEWYRM_VERTICAL_RADIUS, hitboxOffsetY: TIDEWYRM_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.TIDEWYRM_MAX_HP,
@@ -216,7 +215,7 @@ export const BOSSES = {
     assetGroup: "waterBoss", art: { pages: atlasPages(CARAPACE_ANGLER_ATLAS), used: CARAPACE_ANGLER_USED_PAGES },
   },
   koiShogun: {
-    kind: "koiShogun", mapId: SAMURAI_GARDEN_MAP_ID, name: "Koi Shogun", minimapColor: "#e48a35", depthOffset: KOI_SHOGUN_DEPTH_OFFSET,
+    ...bossIdentity("koiShogun"), minimapColor: "#e48a35", depthOffset: KOI_SHOGUN_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: KOI_SHOGUN_RADIUS, verticalRadius: KOI_SHOGUN_VERTICAL_RADIUS, hitboxOffsetY: KOI_SHOGUN_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.KOI_SHOGUN_MAX_HP,
@@ -224,7 +223,7 @@ export const BOSSES = {
     assetGroup: "samuraiBoss", art: { sheet: sheet(BOSS_ART.KOI_SHOGUN.sheet) },
   },
   tempestKirin: {
-    kind: "tempestKirin", mapId: CLOUDSPIRE_MAP_ID, name: "Tempest Kirin", minimapColor: "#7fd8ff", depthOffset: TEMPEST_KIRIN_DEPTH_OFFSET,
+    ...bossIdentity("tempestKirin"), minimapColor: "#7fd8ff", depthOffset: TEMPEST_KIRIN_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: TEMPEST_KIRIN_RADIUS, verticalRadius: TEMPEST_KIRIN_VERTICAL_RADIUS, hitboxOffsetY: TEMPEST_KIRIN_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.TEMPEST_KIRIN_MAX_HP,
@@ -232,7 +231,7 @@ export const BOSSES = {
     assetGroup: "cloudspireBoss", art: { sheet: sheet(BOSS_ART.TEMPEST_KIRIN.sheet) },
   },
   miremaw: {
-    kind: "miremaw", mapId: MOONFEN_MAP_ID, name: "Miremaw", minimapColor: "#79efc3", depthOffset: MIREMAW_DEPTH_OFFSET,
+    ...bossIdentity("miremaw"), minimapColor: "#79efc3", depthOffset: MIREMAW_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: MIREMAW_RADIUS, verticalRadius: MIREMAW_VERTICAL_RADIUS, hitboxOffsetY: MIREMAW_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.MIREMAW_MAX_HP,
@@ -240,7 +239,7 @@ export const BOSSES = {
     assetGroup: "moonfenBoss", art: { sheet: sheet(BOSS_ART.MIREMAW.sheet) },
   },
   prismshell: {
-    kind: "prismshell", mapId: CRYSTAL_HOLLOWS_MAP_ID, name: "Prismshell", minimapColor: "#c3a6ff", depthOffset: PRISMSHELL_DEPTH_OFFSET,
+    ...bossIdentity("prismshell"), minimapColor: "#c3a6ff", depthOffset: PRISMSHELL_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: PRISMSHELL_RADIUS, verticalRadius: PRISMSHELL_VERTICAL_RADIUS, hitboxOffsetY: PRISMSHELL_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.PRISMSHELL_MAX_HP,
@@ -248,7 +247,7 @@ export const BOSSES = {
     assetGroup: "crystalHollowsBoss", art: { pages: atlasPages(PRISMSHELL_ATLAS), used: PRISMSHELL_USED_PAGES },
   },
   ironhorn: {
-    kind: "ironhorn", mapId: CLOCKWORK_RUINS_MAP_ID, name: "Ironhorn", minimapColor: "#c3a6ff", depthOffset: IRONHORN_DEPTH_OFFSET,
+    ...bossIdentity("ironhorn"), minimapColor: "#c3a6ff", depthOffset: IRONHORN_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: IRONHORN_RADIUS, verticalRadius: IRONHORN_VERTICAL_RADIUS, hitboxOffsetY: IRONHORN_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.IRONHORN_MAX_HP,
@@ -256,7 +255,7 @@ export const BOSSES = {
     assetGroup: "clockworkRuinsBoss", art: { pages: atlasPages(IRONHORN_ATLAS), used: IRONHORN_USED_PAGES },
   },
   dreadreaper: {
-    kind: "dreadreaper", mapId: DUSKFALL_ORCHARD_MAP_ID, name: "Dreadreaper", minimapColor: "#c3a6ff", depthOffset: DREADREAPER_DEPTH_OFFSET,
+    ...bossIdentity("dreadreaper"), minimapColor: "#c3a6ff", depthOffset: DREADREAPER_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: DREADREAPER_RADIUS, verticalRadius: DREADREAPER_VERTICAL_RADIUS, hitboxOffsetY: DREADREAPER_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.DREADREAPER_MAX_HP,
@@ -264,7 +263,7 @@ export const BOSSES = {
     assetGroup: "duskfallOrchardBoss", art: { pages: atlasPages(DREADREAPER_ATLAS), used: DREADREAPER_USED_PAGES },
   },
   voltwarden: {
-    kind: "voltwarden", mapId: NEON_BASTION_MAP_ID, name: "Voltwarden", minimapColor: "#c3a6ff", depthOffset: VOLTWARDEN_DEPTH_OFFSET,
+    ...bossIdentity("voltwarden"), minimapColor: "#c3a6ff", depthOffset: VOLTWARDEN_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: VOLTWARDEN_RADIUS, verticalRadius: VOLTWARDEN_VERTICAL_RADIUS, hitboxOffsetY: VOLTWARDEN_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.VOLTWARDEN_MAX_HP,
@@ -272,7 +271,7 @@ export const BOSSES = {
     assetGroup: "neonBastionBoss", art: { pages: [VOLTWARDEN_ART_SOURCE], used: [0] },
   },
   gravebloom: {
-    kind: "gravebloom", mapId: VERDANT_CATACOMBS_MAP_ID, name: "Gravebloom", minimapColor: "#c3a6ff", depthOffset: GRAVEBLOOM_DEPTH_OFFSET,
+    ...bossIdentity("gravebloom"), minimapColor: "#c3a6ff", depthOffset: GRAVEBLOOM_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: GRAVEBLOOM_RADIUS, verticalRadius: GRAVEBLOOM_VERTICAL_RADIUS, hitboxOffsetY: GRAVEBLOOM_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.GRAVEBLOOM_MAX_HP,
@@ -280,7 +279,7 @@ export const BOSSES = {
     assetGroup: "verdantCatacombsBoss", art: { pages: [GRAVEBLOOM_ART_SOURCE], used: [0] },
   },
   aegisPrime: {
-    kind: "aegisPrime", mapId: ION_CITADEL_MAP_ID, name: "Aegis Prime", minimapColor: "#c3a6ff", depthOffset: AEGIS_PRIME_DEPTH_OFFSET,
+    ...bossIdentity("aegisPrime"), minimapColor: "#c3a6ff", depthOffset: AEGIS_PRIME_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: AEGIS_PRIME_RADIUS, verticalRadius: AEGIS_PRIME_VERTICAL_RADIUS, hitboxOffsetY: AEGIS_PRIME_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.AEGIS_PRIME_MAX_HP,
@@ -288,7 +287,7 @@ export const BOSSES = {
     assetGroup: "ionCitadelBoss", art: { pages: [AEGIS_PRIME_ART_SOURCE], used: [0] },
   },
   cinderjaw: {
-    kind: "cinderjaw", mapId: EMBER_FOUNDRY_MAP_ID, name: "Cinderjaw", minimapColor: "#ff964f", depthOffset: CINDERJAW_DEPTH_OFFSET,
+    ...bossIdentity("cinderjaw"), minimapColor: "#ff964f", depthOffset: CINDERJAW_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: CINDERJAW_RADIUS, verticalRadius: CINDERJAW_VERTICAL_RADIUS, hitboxOffsetY: CINDERJAW_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.CINDERJAW_MAX_HP,
@@ -296,7 +295,7 @@ export const BOSSES = {
     assetGroup: "emberFoundryBoss", art: { pages: [CINDERJAW_ART_SOURCE], used: [0] },
   },
   bloodthorn: {
-    kind: "bloodthorn", mapId: CRIMSON_KEEP_MAP_ID, name: "Bloodthorn", minimapColor: "#f05478", depthOffset: BLOODTHORN_DEPTH_OFFSET,
+    ...bossIdentity("bloodthorn"), minimapColor: "#f05478", depthOffset: BLOODTHORN_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: BLOODTHORN_RADIUS, verticalRadius: BLOODTHORN_VERTICAL_RADIUS, hitboxOffsetY: BLOODTHORN_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.BLOODTHORN_MAX_HP,
@@ -304,7 +303,7 @@ export const BOSSES = {
     assetGroup: "crimsonKeepBoss", art: { pages: [BLOODTHORN_ART_SOURCE], used: [0] },
   },
   abyssalMaw: {
-    kind: "abyssalMaw", mapId: SUNKEN_REEF_MAP_ID, name: "Abyssal Maw", minimapColor: "#4be8d8", depthOffset: ABYSSAL_MAW_DEPTH_OFFSET,
+    ...bossIdentity("abyssalMaw"), minimapColor: "#4be8d8", depthOffset: ABYSSAL_MAW_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: ABYSSAL_MAW_RADIUS, verticalRadius: ABYSSAL_MAW_VERTICAL_RADIUS, hitboxOffsetY: ABYSSAL_MAW_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.ABYSSAL_MAW_MAX_HP,
@@ -312,7 +311,7 @@ export const BOSSES = {
     assetGroup: "sunkenReefBoss", art: { pages: [ABYSSAL_MAW_ART_SOURCE], used: [0] },
   },
   tempestRex: {
-    kind: "tempestRex", mapId: STORM_PEAK_MAP_ID, name: "Tempest Rex", minimapColor: "#7eb8ff", depthOffset: TEMPEST_REX_DEPTH_OFFSET,
+    ...bossIdentity("tempestRex"), minimapColor: "#7eb8ff", depthOffset: TEMPEST_REX_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: TEMPEST_REX_RADIUS, verticalRadius: TEMPEST_REX_VERTICAL_RADIUS, hitboxOffsetY: TEMPEST_REX_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.TEMPEST_REX_MAX_HP,
@@ -320,7 +319,7 @@ export const BOSSES = {
     assetGroup: "stormPeakBoss", art: { pages: [TEMPEST_REX_ART_SOURCE], used: [0] },
   },
   astralCrown: {
-    kind: "astralCrown", mapId: STARFALL_SANCTUM_MAP_ID, name: "Astral Crown", minimapColor: "#e8c46a", depthOffset: ASTRAL_CROWN_DEPTH_OFFSET,
+    ...bossIdentity("astralCrown"), minimapColor: "#e8c46a", depthOffset: ASTRAL_CROWN_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: ASTRAL_CROWN_RADIUS, verticalRadius: ASTRAL_CROWN_VERTICAL_RADIUS, hitboxOffsetY: ASTRAL_CROWN_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.ASTRAL_CROWN_MAX_HP,
@@ -328,7 +327,7 @@ export const BOSSES = {
     assetGroup: "starfallSanctumBoss", art: { pages: [ASTRAL_CROWN_ART_SOURCE], used: [0] },
   },
   sunscarab: {
-    kind: "sunscarab", mapId: PYRAMID_VALLEY_MAP_ID, name: BOSS_ART.SUNSCARAB.name, minimapColor: "#ffc65b", depthOffset: SUNSCARAB_DEPTH_OFFSET,
+    ...bossIdentity("sunscarab"), minimapColor: "#ffc65b", depthOffset: SUNSCARAB_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: SUNSCARAB_RADIUS, verticalRadius: SUNSCARAB_VERTICAL_RADIUS, hitboxOffsetY: SUNSCARAB_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.SUNSCARAB_MAX_HP,
@@ -336,7 +335,7 @@ export const BOSSES = {
     assetGroup: "pyramidValleyBoss", art: { pages: [sheet(BOSS_ART.SUNSCARAB.sheet)], used: [0] },
   },
   plaguewing: {
-    kind: "plaguewing", mapId: COPPER_CANYON_MAP_ID, name: BOSS_ART.PLAGUEWING.name, minimapColor: "#c2ea56", depthOffset: PLAGUEWING_DEPTH_OFFSET,
+    ...bossIdentity("plaguewing"), minimapColor: "#c2ea56", depthOffset: PLAGUEWING_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: PLAGUEWING_RADIUS, verticalRadius: PLAGUEWING_VERTICAL_RADIUS, hitboxOffsetY: PLAGUEWING_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.PLAGUEWING_MAX_HP,
@@ -344,7 +343,7 @@ export const BOSSES = {
     assetGroup: "copperCanyonBoss", art: { pages: [sheet(BOSS_ART.PLAGUEWING.sheet)], used: [0] },
   },
   boneking: {
-    kind: "boneking", mapId: MIRROR_GLACIER_MAP_ID, name: BOSS_ART.BONEKING.name, minimapColor: "#6bf3c5", depthOffset: BONEKING_DEPTH_OFFSET,
+    ...bossIdentity("boneking"), minimapColor: "#6bf3c5", depthOffset: BONEKING_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: BONEKING_RADIUS, verticalRadius: BONEKING_VERTICAL_RADIUS, hitboxOffsetY: BONEKING_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.BONEKING_MAX_HP,
@@ -352,7 +351,7 @@ export const BOSSES = {
     assetGroup: "mirrorGlacierBoss", art: { pages: [sheet(BOSS_ART.BONEKING.sheet)], used: [0] },
   },
   jadefang: {
-    kind: "jadefang", mapId: LANTERN_GROVE_MAP_ID, name: BOSS_ART.JADEFANG.name, minimapColor: "#55e6a2", depthOffset: JADEFANG_DEPTH_OFFSET,
+    ...bossIdentity("jadefang"), minimapColor: "#55e6a2", depthOffset: JADEFANG_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: JADEFANG_RADIUS, verticalRadius: JADEFANG_VERTICAL_RADIUS, hitboxOffsetY: JADEFANG_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.JADEFANG_MAX_HP,
@@ -360,7 +359,7 @@ export const BOSSES = {
     assetGroup: "lanternGroveBoss", art: { pages: [sheet(BOSS_ART.JADEFANG.sheet)], used: [0] },
   },
   voidweaver: {
-    kind: "voidweaver", mapId: ECLIPSE_VAULT_MAP_ID, name: BOSS_ART.VOIDWEAVER.name, minimapColor: "#c497ff", depthOffset: VOIDWEAVER_DEPTH_OFFSET,
+    ...bossIdentity("voidweaver"), minimapColor: "#c497ff", depthOffset: VOIDWEAVER_DEPTH_OFFSET,
     spawn: ARENA_CENTRE,
     body: { radius: VOIDWEAVER_RADIUS, verticalRadius: VOIDWEAVER_VERTICAL_RADIUS, hitboxOffsetY: VOIDWEAVER_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.VOIDWEAVER_MAX_HP,
@@ -370,7 +369,7 @@ export const BOSSES = {
 } satisfies { [K in BossKind]: BossDefinitionOf<K> };
 
 /** Every world boss, in campaign order. */
-export const BOSS_KINDS = Object.keys(BOSSES) as BossKind[];
+export const BOSS_KINDS = CAMPAIGN_MAPS.map(map => map.bossKind as BossKind);
 
 const BOSS_BY_MAP = new Map<string, BossDefinition>(BOSS_KINDS.map((kind) => [BOSSES[kind].mapId, BOSSES[kind]]));
 

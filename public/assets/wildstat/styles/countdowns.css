@@ -1,0 +1,15 @@
+
+/* Match the ad reward timer; countdowns never take layout space. */
+.scheduled-update {
+  position: fixed; top: calc(env(safe-area-inset-top, 0px) + clamp(64px, 12vh, 112px)); left: 50%;
+  transform: translateX(-50%); z-index: 100000; pointer-events: none;
+  color: #72ef58; font: 900 var(--font-readable-min)/1.2 var(--font-rounded); letter-spacing: .025em;
+  text-align: center; text-shadow: 1px 2px 0 #000; max-width: calc(100% - 24px);
+  font-variant-numeric: tabular-nums;
+}
+.scheduled-update > span { text-shadow: inherit; }
+
+
+.player-visibility-toggle { position: relative; }
+.player-visibility-countdown { position: absolute; right: 0; bottom: 0; font-size: 11px; line-height: 1; color: white; text-shadow: 0 1px 2px #000, 1px 0 2px #000; pointer-events: none; }
+.player-visibility-idle { position: absolute; inset: 0; display: grid; place-items: center; color: #66ef7d; font-size: 11px; font-weight: 900; line-height: 1; text-shadow: 0 1px 1px #000, 1px 0 1px #000; pointer-events: none; }

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { parseHTML } from "linkedom";
 
 // Recovering from a draw error is covered by tests/scenarios/rendering.test.ts.
 import { createRenderController, snapToDevicePixel } from "./render-controller";
@@ -38,6 +39,34 @@ it("does not redraw a covered world while keeping menu previews alive", () => {
   f.options.worldOccluded = () => false;
   f.render();
   expect(f.options.drawDuelScene).toHaveBeenCalledOnce();
+});
+
+it("keeps the vignette over the full viewport through a long portal pan and return", () => {
+  const f = arena(true, false);
+  const { document } = parseHTML("<html><body><canvas></canvas></body></html>");
+  let revealing = true;
+  f.ctx.canvas = document.querySelector("canvas");
+  Object.assign(f.options, {
+    isDueling: () => false, portalCutsceneActive: () => revealing, portalBlackoutOpacity: () => .5,
+    projectiles: [], enemyShots: [], webGLProjectileBatch: () => ({ frames: [], complete: false }),
+    webGLParticleBatch: () => ({ frames: [], complete: false }),
+  });
+  const { render } = createRenderController(f.options);
+  vi.stubGlobal("document", document);
+  try {
+    for (const x of [-3000, 8500]) {
+      f.options.camera.x = x;
+      render();
+      const frame = document.querySelector("canvas + div") as HTMLElement;
+      expect(frame.style.display).toBe("block");
+      expect((frame.firstElementChild as HTMLElement).style.transform).toBe("translate3d(-450px,-350px,0)");
+    }
+    expect(f.options.drawCutscenePortal).toHaveBeenCalledTimes(2);
+    revealing = false;
+    Object.assign(f.options.camera, { x: 4900, y: 4800 });
+    render();
+    expect((document.querySelector("canvas + div > div") as HTMLElement).style.transform).toBe("translate3d(-800px,-500px,0)");
+  } finally { vi.unstubAllGlobals(); }
 });
 
 describe("snapToDevicePixel", () => {

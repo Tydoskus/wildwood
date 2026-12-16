@@ -184,7 +184,7 @@ export function createDepthWorldRenderer(options: {
     }
   }
 
-  function drawDepthSortedWorld(remotePlayers: RemotePlayer[], includePortal = true) {
+  function drawDepthSortedWorld(remotePlayers: RemotePlayer[], revealing: Portal | null = null) {
     let layerCount = 0;
     const queueLayer = (depth: number, priority: number, kind: DepthLayerKind, entity?: WorldDecor | EnemyState | RemotePlayer, opacity = 1) => {
       const layer = dynamicLayers[layerCount] ?? (dynamicLayers[layerCount] = { depth: 0, priority: 0, kind, opacity: 1 });
@@ -222,16 +222,19 @@ export function createDepthWorldRenderer(options: {
     const mapBoss = bossForMap(options.currentMapId());
     queuedBoss = mapBoss && bossVisible(options.bosses[mapBoss.kind]) ? mapBoss.kind : null;
     if (mapBoss && queuedBoss) queueLayer(options.bosses[mapBoss.kind].y + mapBoss.depthOffset, 1, "boss");
-    const portal = options.activePortal();
-    if (includePortal && portal) queueLayer(portal.depth, 2, "portal");
-    const secondary = options.secondaryPortal();
+    // The reveal pass draws its own gate above the blackout. Either doorway
+    // can be the one opening, so retain the other in the normal depth order.
+    const primary = options.activePortal(), other = options.secondaryPortal();
+    const portal = primary === revealing ? null : primary;
+    const secondary = other === revealing ? null : other;
+    if (portal) queueLayer(portal.depth, 2, "portal");
     if (secondary) queueLayer(secondary.depth, 2, "secondaryPortal");
     // Someone standing still in a gateway draws over its swirl; walking, everyone sorts by their feet, so they
     // sink into a portal and come out of it.
     const inFront = (x: number, feet: number, standing: boolean) => {
       let depth = feet;
       if (!standing) return depth;
-      for (const gate of [includePortal ? portal : null, secondary]) {
+      for (const gate of [portal, secondary]) {
         if (!gate || gate.x === undefined || !gate.width || !gate.height) continue;
         if (Math.abs(x - gate.x) <= gate.width * .32 && feet < gate.depth && feet > gate.depth - gate.height * .5) depth = Math.max(depth, gate.depth + .5);
       }

@@ -18,7 +18,7 @@
     "claimIndex": 1,
     "unlockField": "desertUnlocked",
     "displayName": "Beginner Desert - 2",
-    "bossName": "Desert Spider",
+    "bossName": "Desert Scorpion",
     "campsKey": "DESERT_CAMPS"
   },
   {
@@ -62,7 +62,7 @@
     "claimIndex": 5,
     "unlockField": "waterUnlocked",
     "displayName": "Water Reach - 6",
-    "bossName": "Tidewyrm",
+    "bossName": "Carapace Angler",
     "campsKey": "WATER_CAMPS"
   },
   {

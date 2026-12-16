@@ -1,26 +1,27 @@
 import { soulInPlayFor } from "../../../../shared/bonus-toggles";
 import {
-  addSoulKills, cleanSoulStats, EMPTY_REWARD_KILLS, isSoulMap, soulDimensionAccess, soulEnemyStats, soulTier,
+  soulStatsAtLevel, cleanSoulStats, EMPTY_REWARD_KILLS, isSoulMap, soulDimensionAccess, soulEnemyStats, soulTier,
   withSoulStats, withoutSoulStats, EMPTY_SOUL_STATS, SOUL_CAMPS, SOUL_STAT_DETAILS, soulCritRatingAfterKills, soulAttackSpeedRatingAfterKills, soulAttackSpeedBonus,
-  cleanSoulLevel, soulLevelTotalXp, soulLevelXpNeeded, soulRewardMultiplier, SOUL_LEVEL_CAP, SOUL_XP_PER_KILL,
+  cleanSoulLevel, soulLevelTotalXp, soulLevelXpNeeded, soulRewardMultiplier, SOUL_XP_PER_KILL,
   type RewardKillCounts, type SoulLevel, type SoulStatId, type SoulStats, type SoulStrength,
 } from "../../../../shared/soul-dimension";
 import { TOWN_SOUL_PORTAL } from "../../../../shared/town";
 import { isDeveloperIdentity } from "../../../app/developer";
 import { ENEMY_TYPES, type EnemyDefinition } from "../../enemies";
 import { regionSpawnPoints } from "../../region-scatter";
-import { soulCampName, soulCampStat, soulRewardText, soulStatOfCampName, SOUL_ENEMY_SPECIES } from "../../soul-world";
+import { soulCampName, soulCampStat, soulRewardText, soulStatOfCampName, SOUL_ENEMY_SPECIES, SOUL_XP_REWARD_TEXT } from "../../soul-world";
 import type { MapId, SpawnSite } from "../../world";
 import type { MapPortal } from "../map-controller";
 import type { EnemyState, PlayerState } from "../types";
 import { createSoulDefenseForce } from "./soul-defense-force";
-import { type AttackCapArg } from "../../../../shared/stat-rating";
+import { RATING_MAX, type AttackCapArg } from "../../../../shared/stat-rating";
 
 /** Long enough for any kill report to come back: soul kills the server has not counted by then never will be. */
 const PENDING_SOUL_KILL_MS = 15_000;
 
 export type SoulDimensionSource = {
   localIdentity?: () => string | undefined;
+  research?: () => { soulGain?: number } | null | undefined;
   prestige?: () => { level: number } | null;
   soulStats?: () => SoulStats | null;
   soulLevel?: () => SoulLevel | null;
@@ -80,8 +81,6 @@ export function createSoulDimensionRuntime(deps: {
     critMultiplier: deps.researchCritMultiplier && (() => deps.researchCritMultiplier!(inPlay().critDamage)),
     notice: deps.notice });
   let strengthClock = 0;
-  /** Soul kills this client has made since the server's soul row last changed: shown and fought with at once. */
-  let pending: SoulStats = cleanSoulStats(null);
   let lastServerSoul: SoulStats | null = null;
   /** Soul crit kills since the server's row: each pays from where the soul's crit stands, so they are counted, not summed. */
   let pendingCritKills = 0;
@@ -92,7 +91,18 @@ export function createSoulDimensionRuntime(deps: {
   let pendingXp = 0;
   let lastServerLevel: SoulLevel | null = null;
 
-  const source = () => deps.source();
+  let owner: string | undefined;
+  function source() {
+    const current = deps.source();
+    const identity = current?.localIdentity?.();
+    if (owner !== identity) {
+      owner = identity;
+      lastServerLevel = null;
+      lastServerSoul = null;
+      pendingXp = pendingSpeedKills = pendingCritKills = 0;
+    }
+    return current;
+  }
   const serverSoul = () => source()?.soulStats?.() ?? null;
   /**
    * A new server row takes off only the kills it counts. Clearing them all dropped kills still on their way,
@@ -100,10 +110,8 @@ export function createSoulDimensionRuntime(deps: {
    * Kills the server never counts drop out after a while.
    */
   function settle(server: SoulStats | null) {
-    const before = lastServerSoul ? cleanSoulStats(lastServerSoul) : null, after = cleanSoulStats(server);
+    const before = cleanSoulStats(lastServerSoul), after = cleanSoulStats(server);
     lastServerSoul = server;
-    if (!before) { pending = cleanSoulStats(null); pendingCritKills = 0; pendingSpeedKills = 0; return; }
-    for (const key of ["damage", "maxHp", "armor", "regen"] as const) pending[key] = Math.max(0, pending[key] - Math.max(0, after[key] - before[key]));
     const speedCounted = (soulAttackSpeedBonus(after.attackSpeed) - soulAttackSpeedBonus(before.attackSpeed)) / SOUL_STAT_DETAILS.attackSpeed.reward;
     pendingSpeedKills = Number.isFinite(speedCounted) ? Math.max(0, pendingSpeedKills - Math.max(0, Math.round(speedCounted))) : 0;
     // The fewest kills that reach the server's rating: each kill at a higher Soul Level counts as several.
@@ -137,21 +145,19 @@ export function createSoulDimensionRuntime(deps: {
     soulStats();
     const server = serverLevel();
     const needed = soulLevelXpNeeded(server.level);
-    const xp = server.level >= SOUL_LEVEL_CAP ? 0 : Math.min(needed, server.xp + pendingXp);
-    return { level: server.level, xp, needed, multiplier: soulRewardMultiplier(server.level), max: server.level >= SOUL_LEVEL_CAP };
+    const xp = Math.min(needed, server.xp + pendingXp);
+    return { level: server.level, xp, needed, multiplier: soulRewardMultiplier(server.level) };
   }
   function soulStats(): SoulStats {
     const server = serverSoul();
     if (server !== lastServerSoul) settle(server);
-    if (Date.now() - lastSoulKillAt > PENDING_SOUL_KILL_MS && (pendingSpeedKills || pendingCritKills || pending.damage || pending.maxHp || pending.armor || pending.regen)) {
-      pending = cleanSoulStats(null); pendingCritKills = 0; pendingSpeedKills = 0; pendingXp = 0;
+    if ((pendingXp || pendingSpeedKills || pendingCritKills) && Date.now() - lastSoulKillAt > PENDING_SOUL_KILL_MS) {
+      pendingSpeedKills = 0; pendingCritKills = 0; pendingXp = 0;
     }
-    const base = cleanSoulStats(server);
-    return {
-      damage: base.damage + pending.damage, maxHp: base.maxHp + pending.maxHp, armor: base.armor + pending.armor,
-      regen: base.regen + pending.regen, attackSpeed: soulAttackSpeedRatingAfterKills(base.attackSpeed, pendingSpeedKills),
-      critDamage: soulCritRatingAfterKills(base.critDamage, pendingCritKills),
-    };
+    const result = soulStatsAtLevel(server, serverLevel().level);
+    if (pendingSpeedKills) result.attackSpeed = soulAttackSpeedRatingAfterKills(result.attackSpeed, pendingSpeedKills);
+    if (pendingCritKills) result.critDamage = soulCritRatingAfterKills(result.critDamage, pendingCritKills);
+    return result;
   }
   /** The soul stats in play: all of them in a normal run but those switched off, none during a challenge (Reflect Only or Aggro). */
   function inPlay(): SoulStats {
@@ -222,14 +228,17 @@ export function createSoulDimensionRuntime(deps: {
     },
     /** A soul kill: counted and shown at once, until the server's row catches up (combat adds it to the player itself). */
     soulKill(stat: SoulStatId) {
-      soulStats();
+      const before = soulStats();
       const multiplier = rewardMultiplier();
       lastSoulKillAt = Date.now();
       defenseForce.countKill();
       pendingXp += SOUL_XP_PER_KILL;
-      if (stat === "critDamage") pendingCritKills += multiplier; else if (stat === "attackSpeed") pendingSpeedKills += multiplier; else pending = addSoulKills(pending, stat, 1, multiplier);
       const detail = SOUL_STAT_DETAILS[stat];
-      deps.logPickup?.(`${soulRewardText(stat, multiplier)} Soul ${detail.label}`, detail.color);
+      if ((stat === "critDamage" || stat === "attackSpeed") && before[stat] < RATING_MAX) {
+        if (stat === "critDamage") pendingCritKills += multiplier;
+        else pendingSpeedKills += multiplier;
+        deps.logPickup?.(soulRewardText(stat, multiplier) + " Soul " + detail.label, detail.color);
+      } else deps.logPickup?.(SOUL_XP_REWARD_TEXT, detail.color);
     },
     /** Saved progress with the soul stats added: what the player's stats load from. Nothing is added in a challenge. */
     withSoul<T extends { damage: number; maxHp: number; armor: number; regen: number; attackRate: number }>(progress: T | null): T | null {

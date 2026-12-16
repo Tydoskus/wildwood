@@ -1,19 +1,18 @@
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
 /**
- * Watches public/assets/wildstat/game.css (which Vite's publicDir does not HMR
- * by default) and pushes a custom HMR event so the UI Studio iframe swaps its
- * stylesheet live without losing scroll position or interactive state.
+ * Refresh game.css and its screen styles without losing the iframe's state.
  */
 function livePublicCss(): Plugin {
   const cssPath = resolve(import.meta.dirname, "../public/assets/wildstat/game.css");
+  const styles = resolve(dirname(cssPath), "styles");
   return {
     name: "wildstat-live-public-css",
     configureServer(server) {
-      server.watcher.add(cssPath);
+      server.watcher.add([cssPath, styles]);
       server.watcher.on("change", changed => {
-        if (resolve(changed) === cssPath) {
+        if (resolve(changed) === cssPath || (dirname(resolve(changed)) === styles && changed.endsWith(".css"))) {
           server.ws.send({ type: "custom", event: "wildstat:css-update", data: { at: Date.now() } });
         }
       });

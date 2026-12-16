@@ -338,7 +338,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     connection: () => farmConnection,
     later: {
       session: () => session, mapController: () => mapController, proceduralBoss: () => proceduralBoss,
-      playerCombat: () => playerCombat, research: () => research, soulCritDamage: () => soulDimension.critDamage(),
+      playerCombat: () => playerCombat, research: () => research, soul: () => soulDimension.inPlay(),
       rewardContext: () => rewardLabelContext(),
     },
   });
@@ -403,7 +403,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
   });
   const { ranks: researchRanks, rewardMultiplier: researchRewardMultiplier, applyVitality: applyVitalityResearch } = research;
   const rewardDisplay = createRewardDisplay(researchRewardMultiplier, researchRanks, appShell.showBaseStatRewards,
-    () => inventory, coopAccess.itemLevel, () => coop?.activeCardIds?.() ?? []);
+    () => inventory, coopAccess.itemLevel, () => coop?.activeCardIds?.() ?? [], () => soulDimension.inPlay());
   progress = createProgressController({
     player,
     inventory,

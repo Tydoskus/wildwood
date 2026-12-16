@@ -2,7 +2,7 @@ import { challengeMinimumInterval } from "./prestige-challenge";
 import { RATING_MAX, attackIntervalForRating, attackSpeedRatingForInterval } from "./stat-rating";
 import { describe, expect, it } from "vitest";
 import {
-  soulBonus, soulAdjustedGain, soulGrowthRate, SOUL_RATE_LIMIT, addSoulXp, cleanSoulLevel, mergeSoulLevels, soulLevelTotalXp, soulLevelXpNeeded, soulRewardMultiplier, SOUL_LEVEL_BASE_XP, SOUL_LEVEL_CAP, SOUL_LEVEL_GROWTH,
+  statWithSoul, soulStatsAtLevel, addSoulXp, cleanSoulLevel, mergeSoulLevels, soulLevelTotalXp, soulLevelXpNeeded, soulRewardMultiplier, SOUL_LEVEL_BASE_XP, SOUL_LEVEL_GROWTH,
   addSoulKills, cleanSoulStats, EMPTY_SOUL_STATS, soulAttackSpeedBonus, soulAttackSpeedRatingAfterKills, soulCritRatingAfterKills, soulDimensionAccess, soulEnemyStats, soulStatsUnlocked, soulTier, soulTierKillsNeeded, withSoulStats, withoutSoulStats, SOUL_CAMPS, SOUL_POPULATION, SOUL_TIER_KILL_TYPES,
 } from "./soul-dimension";
 import { MIN_ATTACK_INTERVAL } from "./rules";
@@ -39,13 +39,12 @@ describe("soul tiers", () => {
 });
 
 describe("soul stats", () => {
-  it("pay a flat amount a kill that never grows", () => {
+  it("leave the core multiplier to Soul levels and grant ratings on special kills", () => {
     let soul = addSoulKills(null, "damage", 10);
     soul = addSoulKills(soul, "health", 3);
     soul = addSoulKills(soul, "critDamage", 5);
-    expect(soul.damage).toBe(10);
-    // Health pays ten a kill, ten times Damage's one.
-    expect(soul.maxHp).toBe(30);
+    expect(soul.damage).toBe(0);
+    expect(soul.maxHp).toBe(0);
     // Crit damage is a rating, paid at 0.002x a kill: five kills from nothing is 1.06x.
     expect(critDamageForLevels(ratingLevels(soul.critDamage))).toBeCloseTo(1.06, 9);
   });
@@ -53,8 +52,8 @@ describe("soul stats", () => {
   it("add to a run's base stats, attack speed flat on top of the run's, never past the cap nor slowing a faster run", () => {
     const run = { damage: 10, maxHp: 100, armor: 5, regen: 1, attackRate: attackIntervalForRating(200) };
     const soulSpeed = soulAttackSpeedRatingAfterKills(0, 100);
-    const boosted = withSoulStats(run, { damage: 2, maxHp: 50, armor: 1, regen: .5, attackSpeed: soulSpeed });
-    expect(boosted).toMatchObject({ damage: 12, maxHp: 150, armor: 6, regen: 1.5 });
+    const boosted = withSoulStats(run, soulStatsAtLevel({ attackSpeed: soulSpeed }, 3));
+    expect(boosted).toMatchObject({ damage: 40, maxHp: 400, armor: 20, regen: 4 });
     // A hundred soul kills: 0.1 attacks a second more, whatever the run's own rating.
     expect(1 / boosted.attackRate - 1 / run.attackRate).toBeCloseTo(.1, 9);
     expect(withSoulStats(run, { attackSpeed: RATING_MAX }).attackRate).toBeCloseTo(MIN_ATTACK_INTERVAL);
@@ -167,37 +166,34 @@ describe("soul attack speed at the old pace (0.901.55)", () => {
 });
 
 describe("the Soul Level", () => {
-  it("needs 300 Soul XP for level 2 and 1.3 times as much for each level after, rounded, up to level 50", () => {
-    expect([SOUL_LEVEL_BASE_XP, SOUL_LEVEL_GROWTH, SOUL_LEVEL_CAP]).toEqual([300, 1.3, 50]);
+  it("needs 300 Soul XP for level 2 and 1.3 times as much for each level after, including beyond level 50", () => {
+    expect([SOUL_LEVEL_BASE_XP, SOUL_LEVEL_GROWTH]).toEqual([300, 1.3]);
     expect([1, 2, 3, 4, 5, 9, 49].map(soulLevelXpNeeded)).toEqual([300, 390, 507, 659, 857, 2_447, 88_389_803]);
-    expect(soulLevelXpNeeded(SOUL_LEVEL_CAP)).toBe(0);
+    expect(soulLevelXpNeeded(50)).toBeGreaterThan(soulLevelXpNeeded(49));
     expect(soulLevelTotalXp({ level: 10, xp: 0 })).toBe(9_604);
-    expect(soulLevelTotalXp({ level: SOUL_LEVEL_CAP, xp: 0 })).toBe(383_021_477);
+    expect(soulLevelTotalXp({ level: 50, xp: 0 })).toBe(383_021_477);
   });
 
-  it("levels up as Soul XP comes in, carrying the rest, and stops at the cap", () => {
+  it("levels up as Soul XP comes in, carrying the rest through level 50", () => {
     expect(addSoulXp(null, 299)).toEqual({ level: 1, xp: 299 });
     expect(addSoulXp(null, 300)).toEqual({ level: 2, xp: 0 });
     expect(addSoulXp({ level: 1, xp: 290 }, 30)).toEqual({ level: 2, xp: 20 });
     expect(addSoulXp(null, 690 + 5)).toEqual({ level: 3, xp: 5 });
-    expect(addSoulXp(null, 1e12)).toEqual({ level: SOUL_LEVEL_CAP, xp: 0 });
-    expect(addSoulXp({ level: SOUL_LEVEL_CAP, xp: 0 }, 50)).toEqual({ level: SOUL_LEVEL_CAP, xp: 0 });
-    expect(cleanSoulLevel({ level: 99, xp: 5 })).toEqual({ level: SOUL_LEVEL_CAP, xp: 0 });
+    expect(soulLevelTotalXp(addSoulXp(null, 1e12))).toBe(1e12);
+    expect(addSoulXp({ level: 50, xp: soulLevelXpNeeded(50) - 1 }, 4)).toEqual({ level: 51, xp: 3 });
+    expect(cleanSoulLevel({ level: 99, xp: 5 })).toEqual({ level: 99, xp: 5 });
     expect(cleanSoulLevel({ level: 0, xp: -3 })).toEqual({ level: 1, xp: 0 });
   });
 
-  it("doubles the reward multiplier every level: 1×, 2×, 4× … 2^49× at the cap", () => {
-    expect([1, 2, 3, 4, 10, 20, 50, 51].map(soulRewardMultiplier)).toEqual([1, 2, 4, 8, 512, 524_288, 2 ** 49, 2 ** 49]);
+  it("doubles every level, including level 51", () => {
+    expect([1, 2, 3, 4, 10, 20, 50, 51].map(soulRewardMultiplier)).toEqual([1, 2, 4, 8, 512, 524_288, 2 ** 49, 2 ** 50]);
   });
 
-  it("pays each soul stat its reward times the multiplier, rating stats included", () => {
+  it("keeps the rating rewards separate from the core multiplier", () => {
     for (const multiplier of [2, 4, 512]) {
       const doubled = (stat: Parameters<typeof addSoulKills>[1]) => addSoulKills(EMPTY_SOUL_STATS, stat, 3, multiplier);
       const plain = (stat: Parameters<typeof addSoulKills>[1]) => addSoulKills(EMPTY_SOUL_STATS, stat, 3 * multiplier);
-      expect(doubled("damage").damage).toBe(3 * multiplier);
-      expect(doubled("health").maxHp).toBe(30 * multiplier);
-      expect(doubled("armor").armor).toBe(3 * multiplier);
-      expect(doubled("regen").regen).toBeCloseTo(.3 * multiplier, 9);
+      for (const stat of ["damage", "health", "armor", "regen"] as const) expect(doubled(stat)).toEqual(EMPTY_SOUL_STATS);
       expect(doubled("attackSpeed").attackSpeed).toBe(plain("attackSpeed").attackSpeed);
       expect(doubled("critDamage").critDamage).toBe(plain("critDamage").critDamage);
     }
@@ -215,24 +211,21 @@ describe("the Soul Level", () => {
 });
 
 describe("Soul investment scales with run stats", () => {
-  it("keeps the larger of the flat and percentage bonuses, with matching units and diminishing returns", () => {
-    for (const [field, unit] of [["damage", 1], ["armor", 1], ["maxHp", 10], ["regen", .1]] as const) {
-      const points = 1e6 * unit;
-      expect(soulBonus(field, 1, points)).toBe(points);
-      expect(soulGrowthRate(field, points)).toBeCloseTo(.05, 10);
-      expect(soulGrowthRate(field, points * 1e20)).toBeLessThan(SOUL_RATE_LIMIT);
-      expect(soulBonus(field, 1e35, 0)).toBe(0);
-      const base = 1e35 * unit;
-      expect(soulBonus(field, base, points) / base).toBeCloseTo(.05, 12);
-      const total = base + soulBonus(field, base, points);
-      const afterRun = total + soulAdjustedGain(field, total, points, base);
-      const afterSoul = afterRun + soulAdjustedGain(field, afterRun, points, 0, points * 2);
-      expect(afterSoul / (base * 2 + soulBonus(field, base * 2, points * 2))).toBeCloseTo(1, 13);
+  it("uses only the level, never historical points or the enemy type", () => {
+    const base = { damage: 10, maxHp: 100, armor: 5, regen: 1, attackRate: .5 };
+    for (const level of [1, 2, 3, 4, 16, 51]) {
+      const soul = soulStatsAtLevel({ damage: 1e30, maxHp: 777 }, level);
+      const result = withSoulStats(base, soul);
+      for (const field of ["damage", "maxHp", "armor", "regen"] as const) {
+        expect(result[field]).toBe(base[field] * 2 ** (level - 1));
+        expect(statWithSoul(base[field] + 10, soul[field])).toBe(result[field] + statWithSoul(10, soul[field]));
+      }
+      expect(withoutSoulStats(result, soul, .5)).toEqual(base);
     }
   });
-  it("round trips without adding the bonus to saved stats, even at the crossover", () => {
+  it("round trips without adding the bonus to saved stats, even at high levels", () => {
     for (const magnitude of [1000, 2e7 - 1, 2e7, 2e7 + 1, 1e35, 1e120]) {
-      const soul = { damage: 1e6, armor: 1e6, maxHp: 1e7, regen: 1e5 };
+      const soul = soulStatsAtLevel(null, 17);
       let run = { damage: magnitude, maxHp: magnitude * 10, armor: magnitude, regen: magnitude / 10, attackRate: .5 };
       for (let i = 0; i < 50; i++) run = withoutSoulStats(withSoulStats(run, soul), soul, .5);
       expect(run.damage / magnitude).toBeCloseTo(1, 12);

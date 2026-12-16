@@ -1,4 +1,4 @@
-import { soulBonus } from "../../shared/soul-dimension";
+import { statWithSoul } from "../../shared/soul-dimension";
 // Player progress rows and what they own: the default row, the fresh-save and
 // equal-values checks, the inventory a row describes, slot upgrade tiers, the
 // equipped and cosmetic presentation, and max health. Moved out of index.ts
@@ -334,7 +334,7 @@ export function maxHealthForProgress(ctx: any, identity: any, progress: any) {
   const headItem = equippedHeadForProgress(progress);
   const chestItem = equippedChestForProgress(progress);
   const vitalityMultiplier = 1 + (researchInPlay(ctx, identity)?.vitality ?? 0) * .02;
-  return equipmentMaxHealth(progress.maxHp + soulBonus("maxHp", progress.maxHp, soulStatsFor(ctx, identity)?.maxHp ?? 0),
+  return equipmentMaxHealth(statWithSoul(progress.maxHp, soulStatsFor(ctx, identity)?.maxHp ?? 0),
     headItem,
     chestItem,
     vitalityMultiplier,

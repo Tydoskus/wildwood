@@ -195,7 +195,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
  * - bit 3:     sampler (0 = nearest, 1 = linear)
  * - bits 4..6: mode (0 = texture/solid, 1 = radial ramp, 2 = antialiased circle/ring,
  *                    3 = linear ramp, 4 = procedural portal vortex, 5 = Galaxy cosmic parallax,
- *                    6 = Diamond Galaxy cosmic parallax)
+ *                    6 = Diamond Galaxy cosmic parallax, 7 = solid rectangle or ellipse)
  * - bit 7:     wind sway (sways top two corners of foliage sprites in vertex shader)
  * - bit 8:     skip biome color grading (HUD/text/glows)
  * - bit 9:     straight alpha (1 if texture needs rgb *= a; 0 for premultiplied)
@@ -452,7 +452,18 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   }
 
   var texel: vec4<f32>;
-  if (mode == 3u) {
+  if (mode == 7u) {
+    let half_size = vec2<f32>(in.param0, in.param1);
+    if (in.param2 > 0.5) {
+      // Signed distance near the ellipse edge from its implicit gradient.
+      let q = in.uv / half_size;
+      let distance_px = (1.0 - dot(q, q)) / max(2.0 * length(q / half_size), 0.000001);
+      texel = vec4<f32>(clamp(distance_px + 0.5, 0.0, 1.0));
+    } else {
+      let area = clamp(half_size - abs(in.uv) + vec2<f32>(0.5), vec2<f32>(0.0), min(2.0 * half_size, vec2<f32>(1.0)));
+      texel = vec4<f32>(area.x * area.y);
+    }
+  } else if (mode == 3u) {
     let ramp_u = (clamp(in.uv.x, 0.0, 1.0) * 255.0 + 0.5) / 256.0;
     texel = sample_slot(slot, true, vec2<f32>(ramp_u, 0.5));
   } else if (mode == 2u) {

@@ -1,0 +1,100 @@
+
+
+/* Mini chat leaves the middle free. Expanded chat keeps all its channels and actions. */
+.compact-hud #chatPanel:not(.is-large) {
+  right: auto; left: var(--hud-safe-left); bottom: var(--compact-bottom);
+  height: 46px; min-height: 46px; max-height: 46px; width: 46px;
+  padding: 0; overflow: visible; background: transparent; box-shadow: none;
+}
+.compact-hud #chatPanel:not(.is-large) .chat-header { display: flex; }
+.compact-hud #chatPanel:not(.is-large) #chatSizeToggle {
+  display: grid; place-items: center; flex: 0 0 46px; height: 46px;
+}
+.compact-hud #chatPanel:not(.is-large) .chat-header > :not(#chatSizeToggle),
+.compact-hud #chatPanel:not(.is-large) .chat-size-icon,
+.compact-hud #chatPanel:not(.is-large) :is(.chat-power,.prestige-badge,.player-identity-power,.chat-gender) { display: none; }
+.compact-hud #chatPanel:not(.is-large) #chatSizeToggle::after {
+  content: ""; width: 31px; height: 31px; background: center / contain no-repeat url("../icons/Icon_Misc_ETC_Chat01.webp");
+}
+.compact-hud #chatPanel:not(.is-large) #chatUnreadBadge { top: -4px; right: -4px; }
+.compact-hud #chatPanel:not(.is-large) #chatMessages {
+  position: absolute; bottom: 0; left: var(--chat-start, 52px);
+  width: min(390px, max(0px, calc(100vw - var(--hud-safe-left) - var(--hud-safe-right) - var(--chat-start, 52px) - var(--compact-menu-width) - var(--compact-gap))));
+  height: auto; max-height: 46px; min-height: 0; margin: 0; padding: 3px 6px; overflow: hidden;
+  border-radius: 6px; background: rgba(18,18,18,.81);
+}
+.compact-hud.hud-pin-guild #chatPanel:not(.is-large) #chatMessages { --chat-start: 104px; }
+.compact-hud #chatPanel:not(.is-large) .chat-name { max-width: 40%; overflow: hidden; white-space: nowrap; }
+.compact-hud:not(.hud-pin-chat) #chatPanel:not(.is-large,.show-recent) #chatMessages,
+.compact-hud:not(.hud-pin-chat) #chatPanel:not(.is-large) #chatMessages .chat-line:not(:last-child),
+.compact-hud #chatPanel:not(.is-large) #chatMessages:empty { display: none; }
+.compact-hud #chatPanel.is-quick { z-index: 8; }
+.compact-hud #chatPanel.is-quick:not(.is-large) #chatForm {
+  position: absolute; left: 0; bottom: max(52px, var(--chat-keyboard, 0px));
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px;
+  width: min(440px, calc(100vw - var(--hud-safe-left) - var(--hud-safe-right)));
+  padding: 6px; background: var(--window-surface-green); border: var(--compact-edge);
+  border-radius: 8px; cursor: auto;
+}
+.compact-hud .chat-quick-recipient { grid-column: 1 / -1; padding: 0 3px; color: #fff; font: 900 13px/1.2 var(--font-rounded); overflow-wrap: anywhere; }
+.compact-hud #chatPanel.is-quick #chatInput { width: 100%; font-size: 16px; padding-block: 7px; }
+.compact-hud #chatPanel.is-quick #chatForm button { width: 56px; min-height: 44px; padding-inline: 2px; margin: 0; font-size: 12px; }
+.compact-hud .fps-status { top: var(--track-top); }
+
+/* Quests and DPS share a row. The Stat Tracker keeps its original floating layout. */
+.compact-hud #hud > .stat-tracker:not(.stat-tracker-settings) {
+  /* Leave Farm and Menu clear, including on short landscape screens. */
+  --tracker-bottom: calc(var(--compact-bottom) + 2 * var(--compact-step));
+  bottom: var(--tracker-bottom);
+  max-height: calc(100dvh - var(--hud-safe-top) - var(--tracker-bottom));
+  overscroll-behavior: contain; touch-action: pan-y;
+}
+.compact-objective { display: none; }
+.compact-hud #hud :is(.quest-tracker, .dps-breakdown) {
+  --track-y: calc(var(--track-top) + var(--diagnostics-height, 0px));
+  top: var(--track-y); right: auto; bottom: auto; left: var(--hud-safe-left);
+  box-sizing: border-box; border-radius: 7px;
+}
+.compact-hud #hud :is(.quest-tracker,.dps-breakdown).is-collapsed {
+  height: 44px; min-width: 44px; padding: 0; color: #fff;
+  background: var(--hud-surface); border: var(--hud-seam); box-shadow: var(--ui-shadow);
+}
+.compact-hud #hud .dps-breakdown.is-collapsed header { height: 100%; padding: 0; gap: 0; }
+.compact-hud #hud .is-collapsed.is-position-locked .dps-breakdown-handle::after {
+  position: absolute; right: 3px; top: 2px; width: 8px; height: 9px; margin: 0;
+}
+.compact-hud #hud :is(.quest-tracker,.dps-breakdown).is-collapsed :is(.quest-tracker-header,header > button) {
+  height: 100%; justify-content: center; text-align: center; font: 900 12px/1.1 var(--font-rounded);
+}
+.compact-hud #hud .quest-tracker.is-collapsed { width: var(--quest-width); }
+.compact-hud #hud .quest-tracker.is-collapsed .quest-tracker-header { padding: 0 5px; }
+.compact-hud .quest-tracker.is-collapsed .quest-tracker-header > :not(.compact-objective) { display: none; }
+.compact-hud .quest-tracker.is-collapsed .compact-objective { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.compact-hud #hud:has(.quest-tracker:not([hidden])) { --quest-offset: calc(var(--quest-width) + 4px); }
+.compact-hud #hud:has(.dps-breakdown:not([hidden])) { --dps-space: 50px; }
+.compact-hud #hud .dps-breakdown.is-collapsed { left: calc(var(--hud-safe-left) + var(--quest-offset, 0px)); width: 46px; }
+.compact-hud #hud .dps-breakdown.is-collapsed header > button { padding: 0 3px; font-size: 12px; width: 100%; }
+.compact-hud #hud :is(.quest-tracker,.dps-breakdown):not(.is-collapsed) {
+  top: calc(var(--track-y) + var(--tracker-open-gap));
+  z-index: 6;
+  max-width: calc(100vw - var(--hud-safe-left) - var(--hud-safe-right));
+  max-height: max(92px, calc(100% - var(--track-y) - 106px - var(--compact-bottom)));
+  overflow: auto; overscroll-behavior: contain; touch-action: pan-y;
+}
+.compact-hud .quest-tracker { --quest-hide-size: 44px; }
+.compact-hud #hud .quest-tracker:not(.is-collapsed) :is(.quest-tracker-header,.quest-tracker-auto) { min-height: 44px; }
+.compact-hud.has-fullscreen-window #hud :is(.quest-tracker, .stat-tracker:not(.stat-tracker-settings), .dps-breakdown),
+.compact-hud.has-fullscreen-window #chatPanel:not(.is-large) { display: none; }
+@media (max-height: 430px) {
+  .compact-hud #hud { --tracker-open-gap: 0px; }
+  .compact-hud #hud :is(.quest-tracker,.dps-breakdown):not(.is-collapsed) {
+    max-height: calc(100% - var(--track-y) - 56px - var(--compact-bottom));
+  }
+  .compact-hud .minimap-meta .hud-timer-column { max-height: max(50px, calc(100dvh - var(--hud-safe-top) - var(--hud-map-size) - var(--compact-bottom) - 176px)); overflow-y: auto; pointer-events: auto; touch-action: pan-y; }
+}
+@media (min-width: 570px) {
+  .compact-hud.hud-pin-rank .player-hud-stack { --rank-space: 52px; }
+  .compact-hud .hud-secondary-controls #leaderboardBtn {
+    position: fixed; right: calc(var(--hud-safe-right) + var(--hud-map-size) + var(--hud-zoom-reserve, 46px)); top: var(--hud-safe-top);
+  }
+}

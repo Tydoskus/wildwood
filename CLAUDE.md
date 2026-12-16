@@ -47,7 +47,7 @@ committed `src/module_bindings` match it. It never deploys anything.
 `npm run ship` does it, or by hand `npm run spacetime:publish:live`. Never publish to
 `wildwood-coop`, `wildwood-balance-local`, or maincloud from a worktree.
 
-**Version bump.** For a client-only release the one-shot helper is:
+**Version bump.** Use short game versions for the rest of the `0.9xx` series. Follow `0.923` with `0.924`, `0.925` and so on. For a client-only release the one-shot helper is:
 
     npm run release:live
 

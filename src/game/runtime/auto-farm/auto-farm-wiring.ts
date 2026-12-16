@@ -1,3 +1,4 @@
+import type { SoulStats } from "../../../../shared/soul-dimension";
 import { leaderboardEligible } from "../../../../shared/leaderboard-window";
 import { createAutoFarmResumeStore } from "../../../app/auto-farm-resume";
 import type { MapId } from "../../world";
@@ -6,7 +7,7 @@ import type { createProceduralBossController } from "../boss/procedural-boss-con
 import type { CoopAccess } from "../coop-access";
 import type { createGameBootstrap } from "../game-bootstrap";
 import type { createMapController } from "../map-controller";
-import { liveRewardText, soulRewardCapped, type RewardLabelContext } from "../reward-labels";
+import { liveRewardText, type RewardLabelContext } from "../reward-labels";
 import type { createResearchController } from "../research-controller";
 import { aggroPullCamps, forcedAggroGroups } from "./aggro-picks";
 import { createAutoFarmProgress } from "./auto-farm-build";
@@ -28,7 +29,7 @@ export type AutoFarmWiringDeps = {
     proceduralBoss: () => Pick<ReturnType<typeof createProceduralBossController>, "boss">;
     playerCombat: () => { feedsOnAdds: () => boolean };
     research: () => Pick<ReturnType<typeof createResearchController>, "ranks" | "rewardMultiplier" | "criticalChance" | "criticalDamageMultiplier">;
-    soulCritDamage: () => number;
+    soul: () => SoulStats;
     rewardContext: () => RewardLabelContext;
   };
 };
@@ -71,10 +72,10 @@ export function createAutoFarm(deps: AutoFarmWiringDeps) {
     weaponSkills: () => coop.weaponSkills(equippedWeapon()),
     research: () => later.research().ranks(),
     upgradeLevel: coop.itemLevel, cards: () => client?.activeCardTotals?.(),
-    rewardMultiplier: () => later.research().rewardMultiplier(),
+    rewardMultiplier: () => later.research().rewardMultiplier(), soul: later.soul,
     minAttackInterval: coop.attackCap,
     criticalChance: () => later.research().criticalChance(),
-    criticalMultiplier: (extra = 0) => later.research().criticalDamageMultiplier(later.soulCritDamage(), (player.critRating ?? 0) + extra),
+    criticalMultiplier: (extra = 0) => later.research().criticalDamageMultiplier(later.soul().critDamage, (player.critRating ?? 0) + extra),
     reflectOnly: () => Boolean(client?.prestigeChallenge?.()?.active),
     mapBoss,
     portalUnlocked: portal => later.mapController().portalIsUnlocked(portal as never),
@@ -89,9 +90,8 @@ export function createAutoFarm(deps: AutoFarmWiringDeps) {
       : aggroPullCamps(client?.bonusOff?.().includes("challenge.aggro") ? null : client?.aggroChallenge?.()),
     forcedGroups: () => forcedAggroGroups(client?.aggroChallenge?.(), coop.localIdentity()),
     equippedWeapon,
-    rewardCapped: (reward, soul) => soul
-      ? soulRewardCapped(soul, later.rewardContext())
-      : liveRewardText(reward, later.rewardContext()) === "Capped",
+    // Capped speed and crit enemies still earn Soul XP.
+    rewardCapped: (reward, soul) => !soul && liveRewardText(reward, later.rewardContext()) === "Capped",
     localIdentity: coop.localIdentity, mining: () => client,
     connection: () => deps.connection() === "ready" && (!coop.connected() || !later.session()?.isRunning() || isTraveling())
       ? "recovering" : deps.connection(),

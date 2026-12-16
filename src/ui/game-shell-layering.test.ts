@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseHTML } from "linkedom";
 import { describe, expect, it } from "vitest";
+import { readGameStyles } from "../../config/vite-game-styles";
 import { installGameShell } from "./game-shell";
 
 describe("game shell window layering", () => {
@@ -21,12 +22,12 @@ describe("game shell window layering", () => {
   });
 
   it("hides #pickupLog when any fullscreen window is open", () => {
-    const css = readFileSync(resolve(process.cwd(), "public/assets/wildstat/game.css"), "utf8");
+    const { css } = readGameStyles();
     expect(css).toContain(".has-fullscreen-window #pickupLog");
   });
 
   it("layers #offlineProgress above game windows and styles Town station sheets as non-modal fixed sheets", () => {
-    const gameCss = readFileSync(resolve(process.cwd(), "public/assets/wildstat/game.css"), "utf8");
+    const { css: gameCss } = readGameStyles();
     const autoFarmCss = readFileSync(resolve(process.cwd(), "public/assets/wildstat/auto-farm.css"), "utf8");
     expect(gameCss).toMatch(/#offlineProgress\s*\{[^}]*z-index:\s*24/);
     expect(autoFarmCss).toMatch(/\.non-modal-sheet\s*\{[^}]*position:\s*fixed[^}]*z-index:\s*6[^}]*pointer-events:\s*auto/s);

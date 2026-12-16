@@ -1,0 +1,234 @@
+
+/* Compact keeps the world clear. Classic gets the original toolbar and wallets. */
+:root.compact-hud {
+  --toolbar-height: 0px;
+  --mini-chat-height: 0px;
+  --window-bottom-inset: 0px;
+  --compact-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  --compact-step: 52px;
+  --compact-gap: 6px;
+  --compact-menu-width: 88px;
+  --compact-card-width: 232px;
+  --compact-button: #3a3d40;
+  --compact-shadow: inset 0 -4px 0 rgba(0,0,0,.35);
+  --compact-edge: 2px solid var(--ui-outline);
+  --guild-line: #ffffff20;
+}
+.compact-hud #hud {
+  --tracker-open-gap: 48px;
+  --track-top: calc(var(--hud-safe-top) + var(--player-hud-visual-height) + 6px + var(--hud-secondary-space, 0px));
+  --quest-width: clamp(70px, calc(100vw - var(--hud-safe-left) - var(--hud-safe-right) - var(--hud-map-size) - var(--hud-zoom-reserve, 40px) - var(--dps-space, 0px) - 6px), 162px);
+}
+/* Only the identity can grow into the free space before the minimap. */
+.compact-hud body { --player-hud-visual-height: var(--compact-card-height, 64px); }
+@media (max-width: 354px) {
+  .compact-hud #hud { --hud-map-size: clamp(90px, 100vw - 230px, 118px); }
+}
+.compact-hud .player-hud-stack {
+  --portrait-size: 46px;
+  --portrait-gap: 7px;
+  --identity-width: calc(100vw - var(--hud-safe-left) - var(--hud-safe-right) - var(--hud-map-size) - var(--hud-zoom-reserve, 46px) - var(--rank-space, 0px));
+  width: var(--identity-width); height: auto;
+}
+.compact-hud .player-hud-card {
+  --prestige-badge-size: 15px;
+  --text-outline-width: 2px;
+  width: fit-content; min-width: min(var(--compact-card-width), 100%); max-width: 100%;
+  height: auto; min-height: calc(var(--portrait-size) + 18px); transform: none; padding: 0; overflow: visible;
+  background: transparent; border: 0; border-radius: 0; outline: none; box-shadow: none;
+  grid-template-columns: var(--portrait-size) minmax(0, 1fr); grid-template-rows: auto; gap: var(--portrait-gap); align-items: start;
+}
+.compact-hud #playerHudProfileIcon { z-index: 0; align-self: start; height: var(--portrait-size); border-radius: 7px; }
+.compact-hud .player-hud-content {
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(15px, auto);
+  gap: 3px; padding: 4px 6px 5px; background: rgba(17, 18, 18, .76);
+  border: 2px solid var(--ui-outline); border-radius: 10px;
+}
+.compact-hud .player-summary { display: block; padding: 0; }
+.compact-hud #playerName {
+  display: block; overflow: visible; white-space: normal; overflow-wrap: anywhere; text-wrap: balance;
+  font: 900 clamp(11px, var(--identity-width) * .066, 14px)/1.2 var(--player-name-font); letter-spacing: 0;
+}
+.compact-hud .player-hud-name-text { overflow: visible; white-space: normal; }
+.compact-hud .player-hud-guest { color: #d3d9d4; font-size: clamp(10px, .78em, 11px); white-space: nowrap; }
+.compact-hud #playerName :is(.player-prestige-badge, .player-gender-icon) { margin-left: 3px; }
+.compact-hud #playerName .player-name-tags { margin-right: 3px; }
+/* Fancy portrait frames extend past the image. Keep the number in its own row. */
+.compact-hud #playerPower {
+  position: absolute; z-index: 1; top: calc(var(--portrait-size) + 3px); left: -3px; width: calc(var(--portrait-size) + 6px);
+  justify-content: center; margin: 0; gap: 2px; pointer-events: none;
+  color: #fff; font: 900 12px/1 var(--font-rounded); letter-spacing: 0; --text-outline-width: 2.5px; white-space: nowrap;
+}
+.compact-hud .power-icon-hud { width: 14px; height: 14px; }
+.compact-hud #playerPower.is-long { font-size: 10px; gap: 1px; letter-spacing: -.015em; }
+.compact-hud #playerPower.is-long .power-icon-hud { width: 12px; }
+.compact-hud #playerPower .power-value { transform-origin: left center; }
+.compact-hud .player-hud-card .bar {
+  max-width: calc(var(--compact-card-width) - var(--portrait-size) - var(--portrait-gap) - 16px);
+  height: auto; padding: 1px 0; border-width: 1px; border-radius: 4px;
+}
+.compact-hud #hpFill { border-radius: 3px; }
+.compact-hud .bar #hpText { font-size: min(11px, 10cqw); letter-spacing: 0; text-align: center; white-space: normal; }
+.compact-hud .bar .hp-shield-text { display: inline-block; white-space: nowrap; }
+.compact-hud #playerHudProfileGear,
+.compact-hud #toolbar > .settings-button .toolbar-label,
+.compact-hud .hud-secondary-controls #leaderboardBtn .toolbar-label { display: none; }
+.compact-hud #toolbar { height: 0; min-height: 0; padding: 0; background: none; box-shadow: none; pointer-events: none; }
+
+/* Same weight, pressed edge and outlined labels as the game's Guilds controls. */
+.compact-hud #toolbar > #guildBtn,
+.compact-hud .hud-secondary-controls #leaderboardBtn,
+.compact-hud #compactMenuButton,
+.compact-hud #compactLinks > button,
+.compact-hud #chatPanel:not(.is-large) #chatSizeToggle {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 6px 3px;
+  width: 46px;
+  height: 46px;
+  min-height: 44px;
+  border: var(--compact-edge);
+  border-radius: 8px;
+  background: var(--compact-button);
+  box-shadow: var(--compact-shadow);
+  color: #fff;
+  font: 900 13px/1.15 var(--font-rounded);
+  -webkit-text-stroke: .14em #000;
+  paint-order: stroke fill;
+  text-shadow: var(--text-shadow);
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.compact-hud #compactMenuButton {
+  display: flex; justify-content: center; align-items: center; gap: 6px;
+  position: fixed; bottom: var(--compact-bottom); right: var(--hud-safe-right);
+  z-index: 8; width: var(--compact-menu-width); font-size: 14px;
+}
+.compact-hud #toolbar > #guildBtn { position: fixed; bottom: var(--compact-bottom); left: calc(var(--hud-safe-left) + 52px); }
+.compact-hud .hud-secondary-controls #leaderboardBtn { flex: none; }
+.compact-hud .hud-secondary-controls > :is(#hudArrowChip, #hudFoodChip) { min-width: 44px; min-height: 44px; }
+.compact-hud .minimap-meta .hud-reminder { display: none; }
+.compact-hud .minimap-meta > #enemyRespawnAdBtn { justify-self: end; min-width: 44px; min-height: 44px; margin: 0; }
+.compact-hud .minimap-meta > #enemyRespawnAdBtn:is([data-state="cooldown"],[data-state="limit"]) { justify-self: stretch; min-height: 0; margin-top: 4px; }
+.compact-hud .map-guide-heading .minimap-players { margin-top: 2px; }
+.compact-hud .setting-row .minimap-version { color: white; min-height: 44px; pointer-events: auto; }
+
+/* Let the last row share its space when Guilds or Rank is pinned outside the menu. */
+.compact-hud #compactMenu {
+  position: fixed; z-index: 10;
+  bottom: calc(var(--compact-bottom) + var(--compact-step));
+  right: var(--hud-safe-right);
+  display: flex; flex-direction: column;
+  width: min(334px, calc(100vw - var(--hud-safe-left) - var(--hud-safe-right)));
+  max-height: calc(100dvh - var(--hud-safe-top) - var(--compact-bottom) - var(--compact-step));
+  padding: 10px; overflow: hidden;
+  border: var(--compact-edge); border-radius: 8px; background: var(--window-surface-green);
+  box-shadow: var(--ui-shadow); pointer-events: auto;
+}
+.compact-hud #compactMenu .window-banner { flex: none; --banner-width: min(224px, 65vw); }
+.compact-hud :is(#compactLinks, #compactTimerList, #compactQuickSettings) {
+  flex: 0 1 auto; min-width: 0; min-height: 0; overflow: hidden auto; overscroll-behavior: contain;
+  pointer-events: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+}
+.compact-hud #compactLinks:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--compact-gap); }
+.compact-hud #compactLinks > button:not([hidden]) {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  flex: 1 1 calc((100% - 2 * var(--compact-gap)) / 3);
+  height: 70px; gap: 4px; min-width: 0; padding-inline: 2px;
+}
+.compact-hud #compactLinks .toolbar-label {
+  font: inherit; letter-spacing: 0; -webkit-text-stroke: inherit; text-shadow: inherit; overflow: visible;
+}
+.compact-hud #compactLinks :is(svg,.toolbar-icon) { width: 30px; height: 30px; flex: none; }
+.compact-hud #compactLinks > button:not(#shopBtn) > .toolbar-icon { filter: grayscale(1); }
+.compact-hud #compactLinks .town-teleport-cooldown { top: 8px; }
+.compact-hud #compactLinks .inventory-notice { left: auto; right: 4px; top: 4px; }
+.compact-hud #compactLinks .equipment-offer-badge { left: 4px; right: auto; border-radius: 6px; }
+.compact-hud #compactLinks #mailboxToggle::after { content: "Mail"; }
+.compact-hud #compactMenuButton[aria-expanded="true"] { border-color: #fff; }
+.compact-hud #compactLinks > button:active:not(:disabled),
+.compact-hud #compactMenuButton:active,
+.compact-hud #chatPanel:not(.is-large) #chatSizeToggle:active {
+  padding-block: 3px 0; box-shadow: var(--button-pressed-shadow); transform: none;
+}
+.compact-hud :is(#compactMenu button, #compactMenuButton):focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.compact-hud .compact-menu-footer {
+  display: flex; justify-content: center; gap: var(--compact-gap); flex: none;
+  padding-top: 8px; margin-top: 8px; border-top: 1px solid var(--guild-line);
+}
+.compact-hud #compactMenuBack { font-size: 13px; margin: 0; }
+.compact-hud #compactLinks :is(#compactTimers, #compactSettings) .toolbar-label {
+  white-space: normal; font-size: 12px; line-height: 1.1; text-wrap: balance;
+}
+/* Each page scrolls between the fixed title and actions. */
+.compact-hud #compactTimerList {
+  max-height: 420px; padding: 0 3px; font: 700 12px/1.3 var(--font-rounded);
+  color: var(--text); text-align: left;
+}
+.compact-hud #compactTimerList section { padding: 8px 0; }
+.compact-hud #compactTimerList section + section { border-top: 1px solid var(--guild-line); }
+.compact-hud #compactTimerList h3 {
+  display: flex; justify-content: space-between; gap: 6px; align-items: center; margin: 0 0 6px;
+  color: #fff; font: 900 14px/1.2 var(--font-rounded); -webkit-text-stroke: .12em #000;
+}
+.compact-hud #compactTimerList h3 span { color: var(--muted); font-size: 11px; }
+.compact-hud #compactTimerList p { margin: 0; color: var(--muted); font: inherit; }
+.compact-hud #compactTimerList:has(.hud-timer-column > :not([hidden],.is-switched-off)) .compact-no-timers { display: none; }
+.compact-hud #compactTimerList .hud-timer-column { position: static; width: 100%; pointer-events: auto; gap: 4px; }
+.compact-hud #compactTimerList .hud-progress-timer {
+  padding: 4px 0; border: 0; box-shadow: none; outline: 0; background: none;
+  text-align: left; font-size: 13px; white-space: normal;
+}
+.compact-hud #compactTimerList .hud-progress-timer:is(.hud-progress-timer-tech,.hud-progress-timer-slot):not([hidden]) {
+  display: flex; justify-content: space-between; gap: 6px; align-items: baseline;
+}
+.compact-hud #compactTimerList .hud-progress-timer strong { color: #fff; white-space: nowrap; }
+.compact-hud #compactTimerList .quest-tracker-list { padding: 0; gap: 7px; }
+.compact-hud #compactTimerList .quest-tracker-item.is-here .quest-tracker-count { color: #fff; }
+.compact-hud #compactTimerList .quest-tracker-bar > span { background: #fff; }
+.compact-hud #compactTimerList .quest-tracker-footer { padding: 4px 0 0; }
+.compact-hud #compactQuickSettings:not([hidden]) {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(44px, auto); gap: var(--compact-gap);
+}
+.compact-hud :is(#compactTimerList, #compactQuickSettings) button,
+.compact-hud #compactAllSettings {
+  width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 4px 2px 7px; touch-action: pan-y;
+  border: var(--compact-edge); border-radius: 7px; background: var(--compact-button);
+  box-shadow: var(--compact-shadow); outline: none; color: #fff; font: 900 12px/1.1 var(--font-rounded);
+  -webkit-text-stroke: .12em #000; paint-order: stroke fill; text-shadow: var(--text-shadow);
+}
+.compact-hud #compactAllSettings { width: min(150px, 44vw); font-size: 13px; }
+.compact-hud #compactQuickSettings button[aria-pressed="true"] { border-color: #fff; }
+.compact-hud #compactQuickSettings button[aria-pressed="mixed"] { border-color: #fff; border-style: dashed; }
+.compact-hud #compactQuickSettings #playerVisibilityToggle {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6px; height: auto;
+}
+.compact-hud #compactQuickSettings #playerVisibilityToggle:not(:disabled) { opacity: 1; }
+.compact-hud #compactQuickSettings #playerVisibilityToggle::after { content: "Players"; }
+.compact-hud #compactQuickSettings #playerVisibilityToggle svg { width: 18px; height: 18px; }
+.compact-hud #compactQuickSettings #playerVisibilityToggle span { position: static; order: 1; color: #fff; }
+.compact-hud #compactQuickSettings #playerVisibilityToggle span:empty { display: none; }
+.compact-hud #compactQuickSettings .player-visibility-countdown:not(:empty)::after { content: "s"; }
+.compact-hud :is(#compactTimerList, #compactQuickSettings) button:active:not(:disabled),
+.compact-hud #compactAllSettings:active { padding-block: 7px 4px; box-shadow: inset 0 2px 0 #0006; }
+.compact-hud #compactTimerList .hud-reminder { order: -1; font-size: 13px; }
+.compact-hud #compactTimerList button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.compact-hud #hud:has(#compactLinks :is(.mailbox-unread-dot,.inventory-notice,.equipment-offer-badge):not([hidden]), .hud-reminder:not([hidden],.is-switched-off)) #compactMenuButton::after,
+.compact-hud #hud:has(.hud-reminder:not([hidden],.is-switched-off)) #compactTimers::after {
+  content: ""; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px;
+  border-radius: 50%; background: #d8323c; border: 1px solid #fff;
+}
+.compact-hud.has-fullscreen-window :is(#compactMenuButton, #compactMenu, .hud-secondary-controls, .minimap-meta, .player-hud-card, .minimap-button),
+.compact-hud #hud.chat-large :is(#compactMenuButton, #compactMenu, .hud-secondary-controls, #toolbar > button) { display: none; }
+
+@media (max-height: 430px) {
+  .compact-hud #compactMenu { width: min(404px, calc(100vw - var(--hud-safe-left) - var(--hud-safe-right))); padding: 6px; --compact-gap: 4px; }
+  .compact-hud #compactMenu .window-banner { --banner-width: 186px; margin-bottom: 4px; }
+  .compact-hud #compactLinks > button:not([hidden]) { height: 46px; flex-direction: row; font-size: 12px; }
+  .compact-hud #compactLinks :is(svg,.toolbar-icon) { width: 22px; height: 22px; }
+  .compact-hud #compactLinks .town-teleport-cooldown { position: relative; inset: auto; transform: none; width: 22px; height: 22px; font-size: 13px; }
+  .compact-hud #compactLinks #townBtn.is-town-cooldown .toolbar-icon { display: none; }
+  .compact-hud #compactLinks .town-teleport-cooldown { order: -1; }
+  .compact-hud .compact-menu-footer { padding-top: 4px; margin-top: 4px; }
+}

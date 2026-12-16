@@ -11,7 +11,7 @@ import { GUILD_EMBLEM_SHEET_SOURCES } from "../../guild-emblems";
 import { DUEL_PLATFORM_ART_SOURCE, DUEL_SPACE_BACKGROUND_SOURCE } from "../../duel";
 import { requiredCanvasContext } from "../dom";
 import { scheduleBackgroundTask, yieldToUser } from "../scheduler";
-import { PORTAL_SWIRL_SOURCE } from "../../portal-presentation";
+import { PORTAL_ARCH_SOURCE } from "../../portal-presentation";
 import { type MapId } from "../../world";
 import { removeGreenPixels } from "./sprite-pixels";
 import { MAP_ASSET_GROUPS, type MapArtAssetGroup } from "./map-asset-groups";
@@ -198,10 +198,9 @@ export function createAssetPreprocessor(onWorldAssetReady: () => void) {
   }
   const bossArt = perBoss((kind) => createBossArt(BOSSES[kind].art));
 
-  const portalArchAsset = createLazyImageAsset("assets/wildstat/stone-portal-arch.webp");
-  const portalSwirlAsset = createLazyImageAsset(PORTAL_SWIRL_SOURCE);
+  const portalArchAsset = createLazyImageAsset(PORTAL_ARCH_SOURCE);
   // Off the Play path: fetched once the page has loaded. A portal is skipped until its arch arrives.
-  const loadPortalArt = () => scheduleBackgroundTask(() => { void portalArchAsset.load(); void portalSwirlAsset.load(); });
+  const loadPortalArt = () => scheduleBackgroundTask(() => { void portalArchAsset.load(); });
   if (document.readyState === "complete") loadPortalArt();
   else window.addEventListener("load", loadPortalArt, { once: true });
 
@@ -310,7 +309,7 @@ export function createAssetPreprocessor(onWorldAssetReady: () => void) {
     if (editedDecor.has("glowMushroom") || mapId === "moonfen" || mapId === "verdant_catacombs") groups.add("packNature");
     mapAssets[mapId] = [...groups].flatMap((group) => assetGroups[group]);
   }
-  const guildCrossingAssets = [duelSpaceAsset, duelPlatformAsset, portalArchAsset, portalSwirlAsset, guildHallAssets[0], ...guildHallAssets.slice(3)];
+  const guildCrossingAssets = [duelSpaceAsset, duelPlatformAsset, portalArchAsset, guildHallAssets[0], ...guildHallAssets.slice(3)];
   /** A map's art: none for Endless, Duel+Portal+Brazier art for Glass Crossing, hall set for every guild's hall. */
   const assetsOf = (mapId: MapId) => isProceduralMap(mapId) ? [] : isGuildCrossingMap(mapId) ? guildCrossingAssets : isGuildHallMap(mapId) ? guildHallAssets : mapAssets[mapId] ?? [];
   function ensureMapAssets(mapId: MapId) {
@@ -346,7 +345,6 @@ export function createAssetPreprocessor(onWorldAssetReady: () => void) {
     duelPlatformArt: duelPlatformAsset.image,
     duelSpaceBackground: duelSpaceAsset.image,
     portalArch: portalArchAsset.image,
-    portalSwirl: portalSwirlAsset.image,
     charredTrees: lavaAssets.slice(6).map((asset) => asset.image),
     soulAtlas: soulAtlasAsset.image,
     townVillageProps: townVillagePropsAsset.image,

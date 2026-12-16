@@ -5,7 +5,7 @@ import { nextWorldRendererSetting, worldRendererSettingLabel } from "./gpu-power
 import { worldSpritesWanted } from "./world-sprites-wanted";
 import { createWebGPUTilePool } from "./webgpu-tile-pool";
 import { createSpriteRecorder, SPRITE_VERTEX_FLOATS, type SpriteBatch, type SpriteSource } from "./sprite-recorder";
-import { setWebGPUSpriteRecording, withGpuPortalVortex } from "./gpu-fx-hint";
+import { setSpriteRecordingBackend, withGpuPortalVortex } from "./gpu-fx-hint";
 import type { StaticWorldLayer, StaticWorldLayerFrame, StaticWorldTileFrame } from "./world-gpu-types";
 import type { WebGPUWorldLayerInstance } from "./webgpu-world-layer";
 
@@ -302,8 +302,8 @@ describe("world renderer selection & fallback chain", () => {
   });
 });
 
-describe("WebGPU procedural portal vortex recording", () => {
-  it("emits a full 0..1 UV quad for portal vortex fillRect even at fractional zoom", () => {
+describe("GPU portal vortex recording", () => {
+  it.each(["webgpu", "webgl"] as const)("emits a full 0..1 portal UV quad at fractional zoom on %s", backend => {
     const recorder = createSpriteRecorder(() => null);
     const fakeCtx = {
       canvas: { width: 1920, height: 1080 },
@@ -333,14 +333,14 @@ describe("WebGPU procedural portal vortex recording", () => {
     } as unknown as CanvasRenderingContext2D;
 
     recorder.begin(fakeCtx, true);
-    setWebGPUSpriteRecording(true);
+    setSpriteRecordingBackend(backend);
     try {
       withGpuPortalVortex(false, 1.5, () => {
         recorder.context.fillStyle = "#5ad4ff";
         recorder.context.fillRect(100.3, 200.7, 92, 118);
       });
     } finally {
-      setWebGPUSpriteRecording(false);
+      setSpriteRecordingBackend(null);
     }
 
     const rec = recorder.finish();

@@ -1,4 +1,4 @@
-import { CAMPAIGN_MAPS, type CampaignMapDefinition } from "./campaign-registry";
+import { CAMPAIGN_MAPS, campaignClaimBit, type CampaignMapDefinition } from "./campaign-registry";
 import { MAX_BASE_ATTACKS_PER_SECOND, QUICK_DRAW_MAX_CAP_RAISE } from "./rules";
 import { MAX_CARD_QUICK_DRAW } from "./cards";
 
@@ -17,13 +17,13 @@ export function challengeAttackInterval(interval: number, challenge: PrestigeCha
 }
 
 /**
- * Each Reflect Only win asks for more: the first the campaign's last boss
- * (map 15), then Endless 1, 2 and 3. Prestige's own requirement plays no part.
+ * Reflect Only requires the final campaign boss, then Endless 1, 2 and 3.
+ * Prestige's own requirement plays no part.
  */
 export function challengeGoal(completed: number, maps: readonly CampaignMapDefinition[] = CAMPAIGN_MAPS) {
   const last = maps[maps.length - 1];
   const endless = Math.max(0, Math.min(PRESTIGE_CHALLENGE_LIMIT - 1, Math.floor(completed)));
-  return { endless, claimBit: 2 ** last.claimIndex,
+  return { endless, claimBit: campaignClaimBit(last),
     label: endless ? `Clear Endless ${endless}` : `Defeat ${last.bossName} (map ${maps.length})` };
 }
 export function challengeGoalMet(completed: number, bossRewardClaims: number, completedEndless: number) {

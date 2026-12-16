@@ -11,6 +11,7 @@ import type { PlayerCombatController } from "../../game/runtime/player-combat-co
 import type { createPlayerInputController } from "../../game/runtime/player-input-controller";
 import type { Camera } from "../../game/runtime/render/camera";
 import type { createResearchController } from "../../game/runtime/research-controller";
+import { soulMultiplierText } from "../../ui/soul-level-hud";
 import { createSoulDimension } from "./soul-dimension";
 import { autoQuestUnlockedFor, createAutoQuestController, type AutoQuestFarm } from "../../game/runtime/auto-farm/auto-quest-controller";
 
@@ -76,7 +77,7 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
     damagePlayer: (damage, enemy) => playerCombat.damagePlayer(damage, enemy),
     message: deps.showMessage, burst: deps.spawnBurst, sendToTown: () => mapController.teleportHome(),
     researchCritMultiplier: deps.research.criticalDamageMultiplier,
-    levelUp: (level, multiplier) => later.showProgressCompletion("Soul Level", `Lv ${level} · Rewards ${multiplier}×`, "✦", "#d9b8ff"),
+    levelUp: (level, multiplier) => later.showProgressCompletion("Soul Level", "Lv " + level + " · " + soulMultiplierText(multiplier) + " Stats", "✦", "#fff"),
     attackCap: coop.attackCap, travel: mapController.travelFromHome, clearInput, fadeToWorld: later.fadeToWorld, camera: deps.camera,
   });
   const guildHall = createGuildHall({

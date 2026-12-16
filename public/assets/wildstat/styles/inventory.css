@@ -1,0 +1,253 @@
+
+  .card.inventory-panel {
+    --inventory-surface: #1e1e1e;
+    --inventory-surface-deep: #111111;
+    --inventory-ink: #f4f3e8;
+    --inventory-muted: #aebcaf;
+    --inventory-line: rgba(255,255,255,.17);
+    --inventory-gold: #e0aa42;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    padding: 0;
+    outline: 0;
+    background: var(--window-surface-brown);
+    color: var(--inventory-ink);
+    color-scheme: dark;
+  }
+  .inventory-panel, .inventory-panel * { -webkit-text-stroke: 0; paint-order: normal; text-shadow: none; }
+
+  .inventory-capacity { margin: 0 auto; color: var(--inventory-muted); font-size: var(--font-readable-min); font-weight: 900; letter-spacing: .04em; text-align: center; white-space: nowrap; }
+
+  .inventory-scroll { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  .inventory-tabs { margin-inline: auto; width: min(100%, 448px); justify-self: center; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; min-height: 50px; padding: 0 max(14px, env(safe-area-inset-right)) 6px max(14px, env(safe-area-inset-left)); border-bottom: 1px solid transparent; background: transparent; }
+  .inventory-tab { position: relative; min-width: 0; height: 44px; min-height: 44px; margin: 0; padding: 0 10px 5px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #aeb9b2; font: 900 var(--font-readable-label)/1 var(--font-rounded); letter-spacing: .04em; }
+  .inventory-tab::after { position: absolute; bottom: 0; left: 15%; right: 15%; height: 3px; border-radius: 2px; background: transparent; content: ""; }
+  .inventory-tab.is-active { background: transparent; color: #fff4d6; box-shadow: none; }
+  .inventory-tab.is-active::after { background: #e8c45f; }
+  .inventory-tab:focus-visible { outline: 2px solid #fff4d6; outline-offset: 1px; }
+
+  .inventory-content { --inventory-grid-gap: 6px; --inventory-slot-size: calc(18.75% - 3.375px); --inventory-slot-row-size: calc(18.75cqi - 3.375px); position: relative; display: grid; grid-template-columns: minmax(0, var(--window-content-max-width)); grid-template-rows: auto auto; align-items: start; align-content: stretch; justify-content: center; gap: 12px; min-height: 0; padding: clamp(12px, 2.3vw, 28px) max(clamp(12px, 2.3vw, 28px), env(safe-area-inset-right)) 0 max(clamp(12px, 2.3vw, 28px), env(safe-area-inset-left)); overflow: visible; }
+
+  .inventory-loadout {
+    position: relative;
+    display: grid;
+    grid-column: 1;
+    grid-row: 1;
+    grid-template-columns: var(--inventory-slot-size) minmax(0, 160px) var(--inventory-slot-size);
+    grid-auto-rows: auto;
+    justify-content: center;
+    gap: var(--inventory-grid-gap);
+    min-height: 0;
+    padding: 7px;
+  }
+
+  .character-loadout-preview {
+    position: relative;
+    isolation: isolate;
+    border: var(--ui-seam);
+    border-radius: 7px;
+    outline: 1px solid var(--ui-outline);
+    outline-offset: -3px;
+    background: #31945b;
+    box-shadow: none;
+  }
+
+  canvas.character-preview-canvas { position: absolute; z-index: 0; inset: 0; display: block; width: 100%; height: 100%; border-radius: 5px; background: #31945b; image-rendering: pixelated; pointer-events: none; }
+
+  .equipment-slot {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-rows: 14px minmax(0, 1fr) 20px;
+    /* One column the full width of the tile. Without it the implicit column is
+       sized to its widest child, so the banner had nothing to stretch to and
+       stopped short of the right edge. */
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
+    gap: 1px;
+    width: 100%;
+    height: auto;
+    min-width: 0;
+    aspect-ratio: 1 / 1;
+    margin: 0;
+    padding: 3px;
+    overflow: hidden;
+    border: 2px solid var(--inventory-line);
+    border-radius: 8px;
+    background: rgba(0,0,0,.18);
+    box-shadow: none;
+    color: var(--inventory-muted);
+    font: 900 7px var(--font-rounded);
+    line-height: 1;
+  }
+
+  .equipment-slot-label { align-self: start; color: #d6dfd7; font-size: var(--font-readable-min); letter-spacing: .03em; pointer-events: none; }
+  .equipment-slot-art { display: grid; min-width: 0; min-height: 0; place-items: center; pointer-events: none; }
+  /* A banner across the foot of the slot, divided from the artwork above it
+     and shaded a little darker, so the level reads as a label on the tile. */
+  /* max-width capped this at the grid area, which is why the negative margins
+     never widened it and the banner stopped short of both edges. */
+  .equipment-slot-name { align-self: stretch; justify-self: stretch; display: grid; place-items: center; margin: 2px -3px -3px; padding: 3px 4px 4px; overflow: hidden; border-top: 1px solid rgba(255,255,255,.28); background: rgba(0,0,0,.46); color: #fff; font: 800 9px/1 Arial, Helvetica, sans-serif; letter-spacing: .04em; text-align: center; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 0 rgba(0,0,0,.7); pointer-events: none; }
+  .equipment-slot-name:empty { display: none; }
+  .equipment-slot.is-filled > .equipment-slot-label { visibility: hidden; }
+  /* The banner already carries the level; a second copy in the corner was the
+     same number twice. */
+  .equipment-slot > .inventory-upgrade-level { display: none; }
+  .equipment-slot-empty { color: #758178; font: 500 18px/1 Arial, sans-serif; }
+  .equipment-slot.is-equipped { color: var(--inventory-ink); }
+  .equipment-slot.is-cosmetic-inherited { cursor: pointer; }
+  .equipment-slot.is-cosmetic-inherited .inventory-item-art { opacity: .42; filter: grayscale(.32); }
+  .equipment-slot.is-cosmetic-hidden { cursor: pointer; }
+  .cosmetic-hidden-icon { position: relative; display: block; width: 28px; height: 20px; }
+  .cosmetic-hidden-icon::before { position: absolute; inset: 4px 5px; border: 2px solid #aeb6b1; border-radius: 70% 12%; content: ""; transform: rotate(45deg); }
+  .cosmetic-hidden-icon::after { position: absolute; top: 9px; left: 0; width: 28px; height: 2px; border-radius: 999px; background: #e49a9f; box-shadow: 0 1px 0 var(--ui-outline); content: ""; transform: rotate(-36deg); }
+  .equipment-slot.is-selected { z-index: 2; border-color: rgba(255,255,255,.7); box-shadow: none; }
+  .equipment-slot.is-equipped-now { animation: inventory-equipped-pop .34s cubic-bezier(.2, .85, .25, 1.35); }
+  .equipment-slot:hover, .equipment-slot:focus-visible { border-color: rgba(255,255,255,.5); outline: 2px solid rgba(255,255,255,.2); outline-offset: 1px; }
+  .equipment-slot:active, .inventory-item:active { transform: scale(.97); }
+
+  .slot-head { grid-column: 1; grid-row: 1; }
+  .slot-chest { grid-column: 1; grid-row: 2; }
+  .slot-feet { grid-column: 3; grid-row: 2; }
+  .slot-right-hand { grid-column: 3; grid-row: 1; }
+
+  .inventory-character-stage { position: relative; z-index: 1; grid-column: 2; grid-row: 1 / span 2; min-width: 0; min-height: 0; overflow: hidden; border: 0; border-radius: 3px; background: transparent; box-shadow: none; pointer-events: none; }
+  .bag-section { position: relative; display: grid; grid-column: 1; grid-row: 2; grid-template-rows: auto auto auto; container-type: inline-size; align-self: stretch; min-width: 0; min-height: 0; margin: 0; padding: 7px; overflow: visible; border: 2px solid transparent; border-radius: 8px; background: transparent; box-shadow: none; }
+  .inventory-section-title { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; color: #f2f4ef; font-size: var(--font-readable-label); font-weight: 900; letter-spacing: .06em; }
+  .inventory-bag-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; margin-bottom: 6px; }
+  .inventory-filters { display: flex; align-items: center; gap: 7px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .inventory-filter, .inventory-equip-best { flex: 0 0 auto; min-width: 0; min-height: 30px; margin: 0; padding: 4px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font: 800 10px/1 var(--font-rounded); white-space: nowrap; }
+  .inventory-filter { color: #aeb9b2; border-bottom: 2px solid transparent; }
+  .inventory-filter[aria-pressed="true"] { color: #fff; border-bottom-color: #e8c45f; }
+  .inventory-equip-best,
+  .inventory-delete-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    border: var(--ui-seam);
+    border-radius: 7px;
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,.35);
+    color: #fff;
+    -webkit-text-stroke: var(--text-outline-width) #000;
+    paint-order: stroke fill;
+    text-shadow: var(--text-shadow);
+  }
+  .inventory-equip-best { padding: 0 8px 2px; background: #468c48; font-weight: 900; }
+  .inventory-equip-best:active { padding: 2px 8px 0; box-shadow: var(--button-pressed-shadow); }
+  /*
+   * Delete mode: the trash button beside Equip best turns it on and then
+   * reads "Delete"; picked bag items take a red highlight, and items the
+   * server will not destroy (starter gear) are dimmed and cannot be picked.
+   */
+  .inventory-delete-controls { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; margin-left: auto; }
+  .inventory-delete-toggle { flex: 0 0 auto; gap: 5px;
+    min-width: 30px; min-height: 30px; margin: 0; padding: 0 6px 2px; background: #a84246; font: 900 10px/1 var(--font-rounded); white-space: nowrap;
+  }
+  .inventory-delete-toggle:active { padding: 2px 6px 0; box-shadow: var(--button-pressed-shadow); }
+  .inventory-delete-toggle:disabled { opacity: .6; }
+  .inventory-delete-toggle svg { flex: none; -webkit-text-stroke: 0; }
+  .inventory-delete-label:empty { display: none; }
+  .inventory-delete-controls.is-active .inventory-delete-toggle { padding: 0 9px 0 7px; }
+  .inventory-delete-cancel {
+    flex: 0 0 auto; min-height: 30px; margin: 0; padding: 4px 2px; border: 0; background: transparent; box-shadow: none;
+    color: var(--muted); font: 800 10px/1 var(--font-rounded); white-space: nowrap; cursor: pointer;
+  }
+  .inventory-delete-cancel:hover { color: #fff; transform: none; }
+  .inventory-filter:focus-visible,
+  .inventory-equip-best:focus-visible,
+  .inventory-delete-toggle:focus-visible,
+  .inventory-delete-cancel:focus-visible { outline: 1px solid #fff; outline-offset: 2px; }
+  .is-delete-mode .inventory-item.is-delete-selected {
+    border-color: #ff5a5a; background: linear-gradient(rgba(214,58,58,.42), rgba(120,24,24,.5));
+    box-shadow: 0 0 0 2px #ff5a5a, 0 0 12px rgba(255,70,70,.45);
+  }
+  .is-delete-mode .inventory-item.is-delete-locked { opacity: .38; cursor: not-allowed; }
+  .inventory-cosmetics-note { flex: 0 0 auto; margin: 2px 8px 8px; color: #b9bdb9; font: 700 12px/1.4 var(--font-rounded); letter-spacing: 0; text-align: center; -webkit-text-stroke: 0; text-shadow: none; }
+  .inventory-items { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-flow: row; grid-auto-rows: max-content; align-content: start; align-items: start; justify-content: center; gap: var(--inventory-grid-gap); min-height: 0; padding-bottom: 0; overflow: visible; overscroll-behavior: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  /* Overlay the values inside the square slot; artwork keeps its original dimensions. */
+  .inventory-item-bonuses { position: absolute; bottom: 5px; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 3px; width: 100%; min-width: 0; height: 12px; pointer-events: none; }
+  .inventory-item-bonuses span { font: 900 10px/12px var(--font-rounded); white-space: nowrap; -webkit-text-stroke: 0; text-shadow: 0 1px 1px #000; }
+  .inventory-item-bonuses [data-stat-kind="damage"] { color: #ff8b77; }
+  .inventory-item-bonuses [data-stat-kind="health"] { color: #72ef58; }
+  .inventory-item-bonuses [data-stat-kind="regen"] { color: var(--stat-regen); }
+  .inventory-items::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  .inventory-items > .inventory-item { height: auto; aspect-ratio: 1 / 1; }
+  @container (max-width: 343px) {
+    .inventory-items { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .inventory-item.is-locked { grid-template-rows: 1fr auto; place-items: center; gap: 2px; border-color: rgba(255,255,255,.12); background: rgba(0,0,0,.18); color: #e9dfe9; }
+  .inventory-item.is-locked:disabled { opacity: .72; }
+  .inventory-slot-lock-symbol { align-self: end; font: 900 22px/1 Arial, sans-serif; filter: grayscale(.2); }
+  .inventory-slot-unlock-cost { display: flex; align-items: center; justify-content: center; gap: 2px; color: #fff; font: 900 var(--font-readable-min)/1 var(--font-rounded); }
+  .inventory-slot-unlock-cost img { display: block; width: 15px; height: 15px; object-fit: contain; }
+  .inventory-item { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; width: 100%; min-width: 0; min-height: 0; aspect-ratio: 1 / 1; margin: 0; padding: 5px; overflow: hidden; border: 2px solid rgba(255,255,255,.15); border-radius: 7px; background: rgba(0,0,0,.18); box-shadow: none; color: var(--inventory-ink); }
+  .inventory-item.is-filter-placeholder { visibility: hidden; pointer-events: none; }
+  .inventory-filter-empty { position: absolute; top: 20px; left: 0; right: 0; margin: 0; text-align: center; color: var(--inventory-muted); font-size: 12px; }
+  .inventory-item.is-empty { border-color: rgba(255,255,255,.09); cursor: default; }
+  .inventory-item.is-filled, .equipment-slot.is-equipped { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .inventory-item.is-filled, .equipment-slot.is-equipped { cursor: pointer; }
+  .inventory-item.is-selected { z-index: 1; border-color: rgba(255,255,255,.7); box-shadow: none; }
+  .inventory-item:hover, .inventory-item:focus-visible { border-color: rgba(255,255,255,.5); outline: 2px solid rgba(255,255,255,.2); outline-offset: 1px; }
+  .inventory-item-art-wrap { display: grid; width: 100%; height: 100%; min-width: 0; min-height: 0; place-items: center; pointer-events: none; }
+  .inventory-item-art { transform: rotate(var(--item-art-rotation, 0deg)); display: block; width: 100%; height: 100%; background-position: center; background-size: contain; background-repeat: no-repeat; image-rendering: pixelated; }
+  .inventory-item-art-wrap .inventory-item-art { width: min(62px, 90%); height: min(58px, 90%); }
+  .inventory-item-art-wrap .boot-pixel-icon { transform: scale(1.35); }
+  .equipment-slot .inventory-item-art { width: var(--equipped-art-width, 34px); height: var(--equipped-art-height, 34px); }
+  /* Galaxy cosmetics: the art masks a drifting sky (painted by galaxy-finish.ts).
+     Over it, the art in grey for its shading (overlay; in colour, the base set's
+     own colours showed through), then its outline as a solid image drawn from
+     the same line rule as the characters (--galaxy-outline), so the line stays
+     black and no sky shows past it. One grid cell stacks them; the sky, the art,
+     the outline and the mask are set inline (galaxyArtStyle in item-presentation.ts).
+     The sky is its own layer (.galaxy-sky) two tiles wider and one taller than
+     the icon, slid by transform: the compositor moves it, where a drifting
+     background-position restyled the page every frame. */
+  .has-galaxy-finish {
+    position: relative;
+    display: grid; grid-template: 1fr / 1fr; isolation: isolate; overflow: hidden;
+    -webkit-mask-position: center; mask-position: center;
+    -webkit-mask-size: contain; mask-size: contain;
+    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+    image-rendering: auto;
+  }
+  .galaxy-sky {
+    position: absolute; z-index: -1; top: -96px; right: 0; bottom: 0; left: -192px;
+    background: var(--galaxy-sky) 0 0 / 96px 96px repeat;
+    pointer-events: none;
+    animation: galaxy-art-drift 40s linear infinite;
+  }
+  .has-galaxy-finish::before, .has-galaxy-finish::after { content: ""; grid-area: 1 / 1; pointer-events: none; }
+  .has-galaxy-finish::before { background: var(--galaxy-art) center / contain no-repeat; filter: grayscale(1); mix-blend-mode: overlay; }
+  .has-galaxy-finish::after { background: var(--galaxy-outline) center / contain no-repeat; }
+  @keyframes galaxy-art-drift { to { transform: translate(192px, 96px); } }
+  @media (prefers-reduced-motion: reduce) { .galaxy-sky { animation: none; } }
+  /* Where a plain image of the item stood, its galaxy span takes the image's place and size. */
+  .item-art-image.has-galaxy-finish { display: grid; }
+  .map-guide-drop-art .item-art-image { width: 50px; height: 50px; }
+  .developer-item-gift .claim-art .item-art-image { width: 96px; height: 96px; margin: 0 auto; }
+  /* The map an item came from. In an equipped slot it takes the corner, where
+     the slot's own name is not; on a loose item it sits centred over the art. */
+  .item-tier-label { position: absolute; top: 5px; left: 5px; right: auto; z-index: 1; color: #fff; font: 800 9px/11px var(--font-rounded); text-align: left; -webkit-text-stroke: 2px #080b08; paint-order: stroke fill; text-shadow: none; pointer-events: none; }
+  .item-tier-label.is-above { left: 50%; right: auto; top: 2px; transform: translateX(-50%); text-align: center; }
+  .item-tier-label.is-grade { color: color-mix(in srgb, var(--grade, #fff) 55%, #fff); white-space: nowrap; }
+  .profile-equipment-slot > .item-tier-label { top: 3px; left: 2px; font-size: 7px; line-height: 9px; }
+  .inventory-upgrade-level { position: absolute; top: 5px; right: 5px; z-index: 2; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #fff; font: 800 9px/11px var(--font-rounded); text-align: center; -webkit-text-stroke: 2px #080b08; paint-order: stroke fill; text-shadow: none; pointer-events: none; }
+  .inventory-item > .inventory-upgrade-level, .slot-upgrades-queue > .inventory-upgrade-level { top: 5px; right: 5px; }
+  .inventory-loadout .equipment-slot-art { width: 100%; height: 100%; place-self: stretch; }
+  .inventory-loadout .equipment-slot .inventory-item-art { width: 96%; height: 96%; max-width: none; max-height: none; margin-top: 5%; }
+  .inventory-item[data-item-id="starter_stone"] .inventory-item-art,
+  .inventory-loadout .equipment-slot[data-item-id="starter_stone"] .inventory-item-art { width: min(30px, 48%); height: min(30px, 48%); }
+
+  /* Equipped slots have no heading. The art gets the full first row. */
+  .inventory-loadout .equipment-slot { grid-template-rows: 12px minmax(0, 1fr); }
+  .inventory-loadout .equipment-slot.is-equipped { grid-template-rows: minmax(0, 1fr); }
+  .inventory-loadout .equipment-slot.is-equipped .equipment-slot-label { display: none; }
+  .item-inspection-metadata { display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 16px; }
+  .item-inspection-metadata > .item-tier-label,
+  .item-inspection-metadata > .inventory-upgrade-level { position: static; font-size: 13px; line-height: 16px; }
+
+
+  .inventory-item-empty-mark { color: #a17932; font: 900 20px/1 Arial, sans-serif; }
+
+  .visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }

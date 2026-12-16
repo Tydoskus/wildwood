@@ -1,0 +1,72 @@
+
+  #topMeta {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+    color: rgba(245,245,233,.58);
+    font-size: 9px;
+    letter-spacing: .05em;
+    pointer-events: none;
+  }
+
+  #latencyStatus[data-quality="good"] { color: #72ef58; }
+  #latencyStatus[data-quality="fair"] { color: var(--gold); }
+  #latencyStatus[data-quality="poor"] { color: #ff8f86; }
+
+  #playerName {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    max-width: none;
+    min-height: 12px;
+    overflow: hidden;
+    color: #fff;
+    font-size: 12.5px;
+    letter-spacing: .05em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Reads after the name and before the gender icon, and is sized the way the
+     power icon beside it is sized: a set size per place rather than an em of
+     whatever text surrounds it, so --prestige-badge-size is overridden at the
+     same selectors the .power-icon rules use. The default is the size the
+     canvas draws over a player's head, PRESTIGE_BADGE_PX in shared/prestige.ts,
+     which is what the overhead power sword uses.
+     Everything else is a ratio of that size, each one measured against what
+     the canvas does:
+       - the digit is 1/1.5625 of the box, because the canvas draws it at .64
+         of the shield;
+       - padding-bottom lifts the digit onto the shield's own centre, which is
+         above the middle of the square because the crest tapers to a point;
+       - the stroke is .3 of the digit, matching the canvas, and far heavier
+         than the .08em the global text rule gives every other glyph;
+       - the shadow goes, because the canvas has none and its downward offset
+         read as the number sitting low on the shield.
+     The name rows are flex with a gap of their own, so the margins pull back
+     against it rather than adding to it. The shield widens with its level. */
+  .player-prestige-badge {
+    display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
+    box-sizing: border-box;
+    white-space: nowrap; overflow-wrap: normal; word-break: normal;
+    width: calc(var(--prestige-badge-size, 16px) * var(--prestige-width-ratio, 1)); height: var(--prestige-badge-size, 16px);
+    padding-bottom: calc(var(--prestige-badge-size, 16px) * .111);
+    margin: 0 calc(var(--prestige-badge-size, 16px) * -.064);
+    font-size: calc(var(--prestige-badge-size, 16px) / 1.5625);
+    font-weight: 900; line-height: 1;
+    color: #fff; letter-spacing: 0; text-shadow: none;
+    -webkit-text-stroke-width: calc(var(--prestige-badge-size, 16px) * .192);
+    background: url("../ui/prestige-shield.svg") center / 100% 100% no-repeat;
+    vertical-align: .05em; pointer-events: none; user-select: none;
+  }
+  .player-gender-icon { display: inline-block; flex: 0 0 auto; width: 1.12em; height: 1.12em; object-fit: contain; vertical-align: -.16em; filter: drop-shadow(0 1px 0 rgba(0,0,0,.45)); pointer-events: none; user-select: none; }
+  .player-hud-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .player-hud-guest { order: 1; }
+
+  .topbar > .card,
+  .player-hud-card {
+    cursor: pointer;
+    pointer-events: auto;
+  }

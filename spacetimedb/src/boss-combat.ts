@@ -179,6 +179,12 @@ export function createCombatReport(deps: CombatReportDeps) {
     let rows: BonusRows | undefined, boostRead: number | undefined, hall: { levels: ReturnType<typeof guildHallLevelsOf> } | undefined;
     const worn = profile.worn;
     const researchRow = () => profile.rows.research;
+    // Validation and XP payout use the same starting level, even on a level-up.
+    let soulRow: ReturnType<typeof ctx.db.playerSoulLevel.identity.find> | undefined;
+    const soulLevelRow = () => {
+      if (soulRow === undefined) soulRow = ctx.db.playerSoulLevel.identity.find(ctx.sender);
+      return soulRow;
+    };
     const bonuses = () => (rows ??= { ...profile.rows, quest: questStandingFor(ctx, ctx.sender) });
     const serverBoost = () => (boostRead ??= serverBoostRewardMultiplier(ctx));
     function load() {
@@ -189,7 +195,7 @@ export function createCombatReport(deps: CombatReportDeps) {
       const stat = statRewardMultiplierFor(ctx, ctx.sender, worn, bonus), boost = serverBoost();
       const statMultiplier = (type: string) => stat(type) * boost;
       // Soul stats add to the run's in every fight; the saved row and the earned rewards stay the run's alone.
-      const soul = soulStatsFor(ctx, ctx.sender, bonus);
+      const soul = soulStatsFor(ctx, ctx.sender, bonus, soulLevelRow);
       const cards = worn;
       const loadout = saved ? damageLoadout(ctx, saved, research, cards, profile.cards, profile.levels) : null;
       const challenge = bonus.challenge;
@@ -326,7 +332,7 @@ export function createCombatReport(deps: CombatReportDeps) {
         return { attackInterval, projectiles: gear.projectiles, reach: gear.reach, dps, reflectDps, reflectTick: REFLECT_ONLY_TICK_SECONDS };
       },
       commit: (reward: EnemyStatReward) => report().earned?.commit(reward),
-      research: researchRow, bonuses, serverBoost,
+      research: researchRow, bonuses, serverBoost, soulLevelRow,
       /** The guild hall's bonus for one part, from the guild the quest standing already read. */
       hallBonus: (part: GuildHallPart) => {
         const guildId = bonuses().quest.guild?.id;

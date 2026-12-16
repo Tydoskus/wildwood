@@ -12,10 +12,11 @@ import {
 } from "../../../../shared/guild-crossing";
 import { guildEmblemCell, guildEmblemFor } from "../../guild-emblems";
 import { guildHallFrame } from "../../guild-hall";
-import { isWebGPUSpriteRecording, withBiomeGradeBoost, withGpuPortalVortex, withoutBiomeGrade } from "../render/gpu-fx-hint";
+import { withBiomeGradeBoost, withoutBiomeGrade } from "../render/gpu-fx-hint";
 import { DEFAULT_SKIN_TONE, drawStartingPlayer, type PlayerAppearanceAssets } from "../../player-appearance";
 import type { Camera } from "../render/camera";
-import { createTintedImageCanvas } from "../render/image-tint";
+import { drawPortalVortex } from "../render/portal-vortex";
+import { drawGlassPane, drawGlassShard, hash01 } from "./guild-crossing-glass";
 import { guildCrossingScene, pickCrossingFallCry } from "./guild-crossing-scene";
 
 const FONT = '900 13px "Arial Rounded MT Bold", "Arial Rounded MT", Arial, sans-serif';
@@ -28,13 +29,11 @@ const STONE_INK = "#13182a";
 const STONE_MID = "#4a5476";
 const STONE_SIDE = "#2c3452";
 const STONE_DEEP = "#1b2138";
-const GLASS_DEPTH = 15;
 
 export type CrossingArtAssets = {
   duelSpaceBackground?: HTMLImageElement;
   duelPlatformArt?: HTMLImageElement;
   portalArch?: HTMLImageElement;
-  portalSwirl?: HTMLImageElement;
   guildHallProps?: HTMLImageElement;
   guildEmblemSheets?: readonly (HTMLImageElement | undefined)[];
   playerAppearanceAssets?: PlayerAppearanceAssets;
@@ -50,12 +49,6 @@ export type CrossingArtAssets = {
 
 function imageReady(image: HTMLImageElement | undefined): image is HTMLImageElement {
   return Boolean(image && image.complete && image.naturalWidth > 0 && image.naturalHeight > 0);
-}
-
-/** Deterministic pseudo-random float in `[0, 1)` for subtle per-slab crystal reflections and shard drift. */
-function hash01(seed: number): number {
-  const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
-  return x - Math.floor(x);
 }
 
 /** Active camera shake offset in world/screen pixels (subtle crackle tremble or punchy shatter impact). */
@@ -169,25 +162,9 @@ function drawGuildBanner(
   ctx.drawImage(sheet, cell.x, cell.y, cell.size, cell.size, x - size / 2, cy - size / 2, size, size);
 }
 
-const tintedCrossingSwirls = new Map<string, HTMLCanvasElement>();
-function tintedCrossingSwirl(swirl: HTMLImageElement, tint: string): HTMLCanvasElement | HTMLImageElement {
-  const key = `${swirl.src}:${tint}`;
-  const cached = tintedCrossingSwirls.get(key);
-  if (cached) return cached;
-  const maxDim = 512;
-  const canvas = createTintedImageCanvas(swirl, Math.min(swirl.naturalWidth, maxDim), Math.min(swirl.naturalHeight, maxDim), tint, true);
-  if (canvas) {
-    tintedCrossingSwirls.set(key, canvas);
-    return canvas;
-  }
-  return swirl;
-}
-
-/** Draws WildStat's real Stone Portal Arch + 60 FPS WebGPU procedural vortex (with tinted 16-frame swirl fallback). */
 function drawWildstatPortal(
   ctx: CanvasRenderingContext2D,
   arch: HTMLImageElement | undefined,
-  swirl: HTMLImageElement | undefined,
   x: number,
   y: number,
   time: number,
@@ -198,63 +175,11 @@ function drawWildstatPortal(
   const archW = Math.round(156 * scale);
   const archH = Math.round(156 * scale);
   const tint = kind === "victory" ? "#ffd24c" : kind === "cleared" ? "#54e88a" : "#5fe3d6";
-  const glowColor = kind === "victory" ? "255, 210, 76" : kind === "cleared" ? "84, 232, 138" : "95, 227, 214";
   const pulse = 0.88 + 0.12 * Math.sin(time * 3.4);
 
   drawSoftContactShadow(ctx, x, y - 4 * scale, archW * 0.40, 12 * scale, 0.20);
 
-  if (isWebGPUSpriteRecording()) {
-    // Match world-renderer.ts: soft ground light spill + procedural 60 FPS WGSL swirling vortex behind the arch.
-    const glowRadius = Math.round(archW * 0.56);
-    const glow = ctx.createRadialGradient(x, y + 6 * scale, 0, x, y + 6 * scale, glowRadius);
-    glow.addColorStop(0, tint);
-    glow.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.save();
-    ctx.globalAlpha = 0.26 * pulse;
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(x, y + 6 * scale, glowRadius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    const vortexW = Math.round(archW * 0.54);
-    const vortexH = Math.round(archH * 0.82);
-    ctx.save();
-    withGpuPortalVortex(false, phase, () => {
-      ctx.fillStyle = tint;
-      ctx.fillRect(x - vortexW / 2, y - vortexH + 2 * scale, vortexW, vortexH);
-    });
-    ctx.restore();
-  } else {
-    const aura = ctx.createRadialGradient(x, y - archH * 0.46, 10, x, y - archH * 0.46, 98 * scale * pulse);
-    aura.addColorStop(0, `rgba(${glowColor}, 0.54)`);
-    aura.addColorStop(0.55, `rgba(${glowColor}, 0.16)`);
-    aura.addColorStop(1, `rgba(${glowColor}, 0)`);
-    ctx.fillStyle = aura;
-    ctx.beginPath(); ctx.arc(x, y - archH * 0.46, 98 * scale * pulse, 0, Math.PI * 2); ctx.fill();
-
-    if (imageReady(swirl)) {
-      const tinted = tintedCrossingSwirl(swirl, tint);
-      const sweep = 0.5 - Math.cos((time / 3) * Math.PI * 2) * 0.5;
-      const frameIndex = Math.round(sweep * 15);
-      const cellW = tinted.width / 4;
-      const cellH = tinted.height / 4;
-      const sw = Math.round(archW * 0.59 * 1.265 * 1.05);
-      const sh = Math.round(archH * 0.75 * 1.265);
-      ctx.drawImage(
-        tinted,
-        (frameIndex % 4) * cellW,
-        Math.floor(frameIndex / 4) * cellH,
-        cellW,
-        cellH,
-        x - sw / 2,
-        y - sh - Math.round(5 * scale),
-        sw,
-        sh,
-      );
-    }
-  }
-
+  drawPortalVortex(ctx, x, y, archW, archH, tint, time, phase, 1, scale, pulse);
   if (imageReady(arch)) {
     withBiomeGradeBoost(0.75, () => {
       ctx.drawImage(arch, x - archW / 2, y - archH, archW, archH);
@@ -278,14 +203,14 @@ function drawCosmicChasm(
   if (imageReady(spaceBg)) {
     const tileW = Math.max(width, spaceBg.naturalWidth * 0.85);
     const tileH = tileW * (spaceBg.naturalHeight / spaceBg.naturalWidth);
-    const startRow = Math.floor((camY * 0.24) / tileH) - 1;
-    const endRow = Math.ceil((camY * 0.24 + height) / tileH) + 1;
-    const startCol = Math.floor((camX * 0.16) / tileW) - 1;
-    const endCol = Math.ceil((camX * 0.16 + width) / tileW) + 1;
-    for (let row = startRow; row <= endRow; row++) {
+    const startRow = Math.floor((camY * 0.24) / tileH);
+    const endRow = Math.ceil((camY * 0.24 + height) / tileH);
+    const startCol = Math.floor((camX * 0.16) / tileW);
+    const endCol = Math.ceil((camX * 0.16 + width) / tileW);
+    for (let row = startRow; row < endRow; row++) {
       const y = row * tileH - camY * 0.24;
       const flipY = (row & 1) !== 0;
-      for (let col = startCol; col <= endCol; col++) {
+      for (let col = startCol; col < endCol; col++) {
         const x = col * tileW - camX * 0.16;
         const flipX = (col & 1) !== 0;
         ctx.save();
@@ -488,7 +413,6 @@ function drawFloatingGlassSlab(
   const x = rect.left - camX;
   const y = rect.top - camY + hover;
   const w = rect.width;
-  const h = rect.height;
   const cx = rect.cx - camX;
   const cy = rect.cy - camY + hover;
 
@@ -504,15 +428,7 @@ function drawFloatingGlassSlab(
       ctx.save();
       ctx.translate(sx, sy);
       ctx.rotate(ang + time * (i % 2 === 0 ? 0.35 : -0.35));
-      ctx.fillStyle = "rgba(176, 232, 255, 0.36)";
-      ctx.strokeStyle = STONE_INK;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(0, -sz);
-      ctx.lineTo(sz * 0.72, sz * 0.4);
-      ctx.lineTo(-sz * 0.56, sz * 0.7);
-      ctx.closePath();
-      ctx.fill(); ctx.stroke();
+      drawGlassShard(ctx, sz);
       ctx.restore();
     }
 
@@ -534,93 +450,19 @@ function drawFloatingGlassSlab(
     ctx.save();
     ctx.translate(cx, cy + 8);
     ctx.scale(1, 0.72);
+    ctx.globalAlpha *= glowAlpha;
     const aura = ctx.createRadialGradient(0, 0, 6, 0, 0, r);
-    aura.addColorStop(0, `rgba(${glowRgb}, ${glowAlpha.toFixed(3)})`);
-    aura.addColorStop(0.42, `rgba(${glowRgb}, ${(glowAlpha * 0.42).toFixed(3)})`);
-    aura.addColorStop(0.76, `rgba(${glowRgb}, ${(glowAlpha * 0.08).toFixed(3)})`);
+    aura.addColorStop(0, `rgba(${glowRgb}, 1)`);
+    aura.addColorStop(0.42, `rgba(${glowRgb}, 0.42)`);
+    aura.addColorStop(0.76, `rgba(${glowRgb}, 0.08)`);
     aura.addColorStop(1, `rgba(${glowRgb}, 0)`);
     ctx.fillStyle = aura;
     ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
-  // 1. Thick 2.5D beveled crystal underside hanging in deep space
-  const frontTop = y + h - 4;
-  const frontGrad = ctx.createLinearGradient(x, frontTop, x, frontTop + GLASS_DEPTH);
-  if (isSafe) {
-    frontGrad.addColorStop(0, isFlashSafe ? "rgba(140, 255, 192, 0.90)" : "rgba(46, 186, 114, 0.84)");
-    frontGrad.addColorStop(1, "rgba(16, 86, 56, 0.95)");
-  } else if (isStepping) {
-    frontGrad.addColorStop(0, "rgba(255, 220, 102, 0.88)");
-    frontGrad.addColorStop(1, "rgba(148, 92, 24, 0.95)");
-  } else if (isFrontier) {
-    frontGrad.addColorStop(0, `rgba(124, 232, 248, ${(0.66 + pulse * 0.16).toFixed(3)})`);
-    frontGrad.addColorStop(1, "rgba(38, 106, 152, 0.92)");
-  } else {
-    frontGrad.addColorStop(0, "rgba(120, 174, 224, 0.50)");
-    frontGrad.addColorStop(1, "rgba(36, 58, 98, 0.84)");
-  }
-  ctx.fillStyle = frontGrad;
-  ctx.beginPath();
-  ctx.roundRect(x, frontTop, w, GLASS_DEPTH + 4, [0, 0, 11, 11]);
-  ctx.fill();
-  ctx.strokeStyle = STONE_INK;
-  ctx.lineWidth = 3.5;
-  ctx.stroke();
-
-  // Vertical crystal refraction highlights along the 3D glass edge
-  ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
-  ctx.fillRect(x + 18 + Math.round(hash01(seed) * 16), frontTop + 3, 14, GLASS_DEPTH - 3);
-  ctx.fillRect(x + w - 44 + Math.round(hash01(seed + 5) * 12), frontTop + 3, 8, GLASS_DEPTH - 3);
-
-  // 2. Main translucent crystal top surface (stars & nebula softly shine right through!)
-  const topGrad = ctx.createLinearGradient(x, y, x + w * 0.65, y + h);
-  if (isSafe) {
-    topGrad.addColorStop(0, isFlashSafe ? "rgba(176, 255, 208, 0.80)" : "rgba(88, 238, 156, 0.52)");
-    topGrad.addColorStop(1, isFlashSafe ? "rgba(92, 238, 148, 0.64)" : "rgba(32, 168, 98, 0.36)");
-  } else if (isStepping) {
-    topGrad.addColorStop(0, "rgba(255, 238, 154, 0.60)");
-    topGrad.addColorStop(1, "rgba(255, 180, 68, 0.36)");
-  } else if (isFrontier) {
-    topGrad.addColorStop(0, `rgba(182, 248, 255, ${(0.38 + pulse * 0.14).toFixed(3)})`);
-    topGrad.addColorStop(1, `rgba(94, 202, 238, ${(0.24 + pulse * 0.10).toFixed(3)})`);
-  } else {
-    topGrad.addColorStop(0, "rgba(168, 214, 252, 0.26)");
-    topGrad.addColorStop(1, "rgba(92, 140, 196, 0.15)");
-  }
-  ctx.fillStyle = topGrad;
-  ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill();
-
-  // 3. Cel-shaded diagonal specular glass reflections + unique per-pane crystal facets
-  ctx.save();
-  ctx.beginPath(); ctx.roundRect(x + 3, y + 3, w - 6, h - 6, 8); ctx.clip();
-  const shift = (hash01(seed + 9) - 0.5) * 28;
-  ctx.fillStyle = isFrontier || isSafe ? "rgba(255, 255, 255, 0.23)" : "rgba(255, 255, 255, 0.12)";
-  ctx.beginPath();
-  ctx.moveTo(x - 14 + shift, y + h * 0.72);
-  ctx.lineTo(x + w * 0.44 + shift, y - 10);
-  ctx.lineTo(x + w * 0.60 + shift, y - 10);
-  ctx.lineTo(x + w * 0.02 + shift, y + h + 10);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "rgba(255, 255, 255, 0.10)";
-  ctx.beginPath();
-  ctx.moveTo(x + w * 0.67 + shift, y - 10);
-  ctx.lineTo(x + w * 0.75 + shift, y - 10);
-  ctx.lineTo(x + w * 0.18 + shift, y + h + 10);
-  ctx.lineTo(x + w * 0.10 + shift, y + h + 10);
-  ctx.closePath();
-  ctx.fill();
-
-  // Subtle unique crystal scratch/gleam per pane
-  ctx.strokeStyle = isSafe ? "rgba(220, 255, 236, 0.24)" : "rgba(225, 245, 255, 0.18)";
-  ctx.lineWidth = 1.5;
-  const sx1 = x + 18 + hash01(seed + 11) * (w - 50);
-  const sy1 = y + 16 + hash01(seed + 12) * (h - 36);
-  ctx.beginPath();
-  ctx.moveTo(sx1, sy1);
-  ctx.lineTo(sx1 + 16, sy1 + (hash01(seed + 13) > 0.5 ? 7 : -7));
-  ctx.stroke();
+  const surface = isSafe ? (isFlashSafe ? "flash" : "safe") : isStepping ? "step" : isFrontier ? "next" : "idle";
+  drawGlassPane(ctx, x, y, seed, surface, pulse);
 
   // Racing spiderweb fracture cracks during the heart-stopping suspense beat!
   if (isStepping) {
@@ -638,22 +480,6 @@ function drawFloatingGlassSlab(
     }
     ctx.stroke();
   }
-  ctx.restore();
-
-  // 4. Luminous inner crystal bevel + clean chunky cel-shaded dark ink border
-  ctx.strokeStyle = isSafe
-    ? (isFlashSafe ? "#d4ffe4" : "rgba(148, 255, 194, 0.88)")
-    : isStepping
-      ? "#ffe57f"
-      : isFrontier
-        ? `rgba(182, 252, 255, ${(0.70 + pulse * 0.28).toFixed(3)})`
-        : "rgba(186, 224, 255, 0.42)";
-  ctx.lineWidth = isFrontier || isSafe ? 3 : 2;
-  ctx.beginPath(); ctx.roundRect(x + 2, y + 2, w - 4, h - 4, 8); ctx.stroke();
-
-  ctx.strokeStyle = STONE_INK;
-  ctx.lineWidth = 3.5;
-  ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.stroke();
   ctx.restore();
 }
 
@@ -699,7 +525,7 @@ export function createGuildCrossingGroundRenderer(options: {
       drawGuildBanner(ctx, assets.guildHallProps, assets.guildEmblemSheets, snap?.guildName ?? "", snap?.guildEmblem, finCx + 146, finCy - 24, 0.68);
       const portalX = GUILD_CROSSING_FINISH_PORTAL.x - camX;
       const portalY = GUILD_CROSSING_FINISH_PORTAL.y + 72 - camY;
-      drawWildstatPortal(ctx, assets.portalArch, assets.portalSwirl, portalX, portalY, time, completed ? "cleared" : "victory", 1.10, GUILD_CROSSING_FINISH_PORTAL.x * 0.01 + GUILD_CROSSING_FINISH_PORTAL.y * 0.01);
+      drawWildstatPortal(ctx, assets.portalArch, portalX, portalY, time, completed ? "cleared" : "victory", 1.10, GUILD_CROSSING_FINISH_PORTAL.x * 0.01 + GUILD_CROSSING_FINISH_PORTAL.y * 0.01);
       drawBrazier(ctx, assets.guildHallProps, finCx - 122, finCy + 72, time, 1.1, 0.82);
       drawBrazier(ctx, assets.guildHallProps, finCx + 122, finCy + 72, time, 3.4, 0.82);
 
@@ -757,7 +583,7 @@ export function createGuildCrossingGroundRenderer(options: {
       if (options.drawExitPortal) {
         const exitX = GUILD_CROSSING_EXIT_PAD.x - camX;
         const exitY = GUILD_CROSSING_EXIT_PAD.y - camY;
-        drawWildstatPortal(ctx, assets.portalArch, assets.portalSwirl, exitX, exitY, time, "return", 136 / 156, GUILD_CROSSING_EXIT_PAD.x * 0.01 + GUILD_CROSSING_EXIT_PAD.y * 0.01);
+        drawWildstatPortal(ctx, assets.portalArch, exitX, exitY, time, "return", 136 / 156, GUILD_CROSSING_EXIT_PAD.x * 0.01 + GUILD_CROSSING_EXIT_PAD.y * 0.01);
         const bob = Math.sin(time * 2.2) * 2;
         ctx.textAlign = "center";
         ctx.textBaseline = "bottom";
@@ -806,28 +632,22 @@ export function createGuildCrossingOverlayRenderer(options: {
   return () => {
     if (!options.active()) return;
     const { ctx, camera } = options;
-    const { width } = options.viewport();
+    const { width, height } = options.viewport();
     const shake = crossingShakeOffset(options.time?.() ?? 0);
     const camX = camera.x + shake.x;
     const camY = camera.y + shake.y;
 
     if (guildCrossingScene.shards.length) {
       ctx.save();
+      const right = width / (camera.zoom || 1) + 24;
+      const bottom = height / (camera.zoom || 1) + 24;
       for (const s of guildCrossingScene.shards) {
+        if (s.x - camX < -24 || s.x - camX > right || s.y - camY < -24 || s.y - camY > bottom) continue;
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, s.life / (s.maxLife * 0.72)));
         ctx.translate(s.x - camX, s.y - camY);
         ctx.rotate(s.rot);
-        ctx.fillStyle = s.color;
-        ctx.strokeStyle = STONE_INK;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, -s.size);
-        ctx.lineTo(s.size * 0.72, s.size * 0.35);
-        ctx.lineTo(-s.size * 0.58, s.size * 0.82);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        drawGlassShard(ctx, s.size, s.color);
         ctx.restore();
       }
       ctx.restore();
@@ -902,7 +722,6 @@ export function createGuildHallCrossingPortalRenderer(options: {
   time: () => number;
   active: () => boolean;
   arch?: () => HTMLImageElement | undefined;
-  swirl?: () => HTMLImageElement | undefined;
 }) {
   return () => {
     if (!options.active()) return;
@@ -911,7 +730,7 @@ export function createGuildHallCrossingPortalRenderer(options: {
     const x = GUILD_HALL_CROSSING_PORTAL.x - camera.x;
     const y = GUILD_HALL_CROSSING_PORTAL.y - camera.y;
     ctx.save();
-    drawWildstatPortal(ctx, options.arch?.(), options.swirl?.(), x, y + 36, t, "return", 0.88, GUILD_HALL_CROSSING_PORTAL.x * 0.01 + GUILD_HALL_CROSSING_PORTAL.y * 0.01);
+    drawWildstatPortal(ctx, options.arch?.(), x, y + 36, t, "return", 0.88, GUILD_HALL_CROSSING_PORTAL.x * 0.01 + GUILD_HALL_CROSSING_PORTAL.y * 0.01);
     const bob = Math.sin(t * 2.2) * 2;
     withoutBiomeGrade(() => {
       ctx.font = FONT;

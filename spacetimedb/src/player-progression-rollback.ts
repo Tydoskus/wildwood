@@ -1,3 +1,4 @@
+import { campaignClaimsThrough } from "../../shared/campaign-registry";
 import { SenderError } from "spacetimedb/server";
 import type { Identity } from "spacetimedb";
 import type { ModuleReducerCtx } from "./index";
@@ -43,7 +44,7 @@ export function rollbackPlayerProgression(ctx: ModuleReducerCtx, args: Progressi
     next[field] = baseline[field]; locked ||= !baseline[field];
   }
   next.bossRewardClaims = typeof baseline.bossRewardClaims === "number" ? baseline.bossRewardClaims : 0;
-  const mapIndex = highestCampaignMap(next), claims = (1 << mapIndex) - 1;
+  const mapIndex = highestCampaignMap(next), claims = campaignClaimsThrough(mapIndex);
   if (baseline.bossRewardClaims !== claims) throw new SenderError("Rollback boss claims must match campaign access.");
   next.bossRewardClaims = claims;
   // Gear never locks behind a map, so the loadout stays as it is.

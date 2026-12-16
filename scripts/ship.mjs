@@ -21,15 +21,16 @@
  * they save, reload onto it and pick Auto Farm back up. A tab otherwise waits
  * for its next version check, and a hidden one never checks.
  *
- * Nothing ships until the checks pass: check:release (it includes the
- * code-health ratchets), both typechecks, the server bindings against a fresh
- * generate, and the unit tests (--quick leaves those to GitHub Actions).
+ * Both release commands use check-client.mjs. This path also checks the
+ * server types and freshly generated bindings before the live preflight.
+ * --quick skips the full unit suite, keeping the build and OTA checks.
  *
  * Nor while the live balance is not the repo's (balanceVerdict): there is one
  * balance, the one in code, and a control changed live in the Balance Lab is
  * copied into the repo (npm run balance:adopt) before anything else ships.
  */
-import { spawn, spawnSync } from "node:child_process";
+import { checkClient } from "./check-client.mjs";
+import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -79,23 +80,6 @@ function run(command, args, { capture = false, allowFailure = false } = {}) {
   return capture ? { ok: result.status === 0, output: `${result.stdout}${result.stderr}`.trim() } : { ok: result.status === 0, output: "" };
 }
 const git = (...args) => run("git", args, { capture: true }).output;
-
-/** Runs commands side by side; prints each one's result as it finishes. */
-async function parallel(tasks) {
-  const results = await Promise.all(tasks.map(([label, command, args]) => new Promise(done => {
-    const child = spawn(command, args, { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
-    let output = "";
-    child.stdout.on("data", chunk => { output += chunk; });
-    child.stderr.on("data", chunk => { output += chunk; });
-    child.on("close", code => {
-      console.log(`  ${code === 0 ? "✓" : "✗"} ${label}`);
-      done({ label, ok: code === 0, output });
-    });
-  })));
-  const failed = results.filter(result => !result.ok);
-  for (const { label, output } of failed) console.error(`\n--- ${label} ---\n${output.trim().split("\n").slice(-25).join("\n")}`);
-  if (failed.length) throw new Error(`Checks failed: ${failed.map(result => result.label).join(", ")}. Nothing was shipped.`);
-}
 
 async function bindingsMatch() {
   const dir = await mkdtemp(join(tmpdir(), "wildstat-bindings-"));
@@ -181,13 +165,7 @@ async function main() {
   const version = JSON.parse(await readFile(resolve(root, "public/version.json"), "utf8")).version;
 
   console.log(`Checking v${version} (${head.slice(0, 8)})...`);
-  await parallel([
-    ["release files", "npm", ["run", "--silent", "check:release"]],
-    ["Android OTA coverage", "node", ["mobile/scripts/ota/watch.mjs", "--preflight"]],
-    ["client typecheck", "npm", ["run", "--silent", "typecheck:coop"]],
-    ["server typecheck", "npm", ["run", "--silent", "typecheck:server"]],
-    ...(quick ? [] : [["unit tests", "npm", ["run", "--silent", "test:unit"]]]),
-  ]);
+  await checkClient({ quick, server: true });
   await bindingsMatch();
   console.log("  ✓ server bindings");
 

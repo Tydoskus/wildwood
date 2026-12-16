@@ -1,4 +1,3 @@
-import { addAttackSpeedRating } from '../../../../shared/stat-rating';
 import { describe, expect, it } from 'vitest';
 import { createGameBootstrap } from '../game-bootstrap';
 import { createEnemyLifecycle } from '../enemies/enemy-lifecycle';
@@ -39,16 +38,15 @@ function setup(extra: Partial<Parameters<typeof createAutoFarmController>[0]> = 
 }
 
 describe('autofarm in the Soul Dimension', () => {
-  it('offers one choice per soul stat the tier has woken, each paying its flat soul reward', () => {
+  it('offers one choice per soul stat the tier has woken, all paying the same Soul XP', () => {
     const s = setup();
     s.soul('damage', 900, 500, 0); s.soul('damage', 950, 520, 0); s.soul('armor', 500, 900, 1); s.soul('critDamage', 100, 500, 2);
     const choices = s.farm.choices();
     expect(choices.map(choice => choice.key).sort()).toEqual(['soul:armor', 'soul:critDamage', 'soul:damage']);
     const damage = choices.find(choice => choice.key === 'soul:damage')!;
-    expect(damage).toMatchObject({ soul: 'damage', total: 2, label: 'Soul Damage', reward: { type: 'damage', amount: 1, flat: true } });
+    expect(damage).toMatchObject({ soul: 'damage', total: 2, label: 'Soul Damage', reward: { type: 'damage', amount: 1, soulXp: true } });
     expect(choices.find(choice => choice.key === 'soul:armor')).toMatchObject({ soul: 'armor', label: 'Soul Armor', reward: { type: 'armor', amount: 1 } });
-    // Crit damage adds no power: priced at nothing.
-    expect(choices.find(choice => choice.key === 'soul:critDamage')!.reward.amount).toBe(0);
+    expect(choices.find(choice => choice.key === 'soul:critDamage')!.reward.amount).toBe(1);
   });
 
   it('farms only the picked soul stat, and combat aims at it alone', () => {
@@ -132,16 +130,15 @@ describe('soul farm groups', () => {
     expect(farmGroupRewardType('stat:regen')).toBe('regen');
   });
 
-  it('prices a soul reward flat: research and prestige never grow it', () => {
+  it('never prices Soul XP as a run stat', () => {
     const base = { maxHp: 1_000, damage: 100, armor: 0, regen: 0, attackRate: 1 };
     const evaluator = createFarmEvaluator({ base: () => base, research: () => null, upgradeLevel: () => 0, rewardMultiplier: () => 10,
       equipment: () => ({ equippedHead: '', equippedChest: '', equippedRightHand: '', equippedLeftHand: '' }) as never,
       minAttackInterval: () => .2, criticalChance: () => 0, criticalMultiplier: () => 1 });
     const now = evaluator.evaluate().power;
-    // Soul health pays ten a kill, flat; the same ten as a run reward grows tenfold.
-    expect(evaluator.evaluate(soulFarmReward('health')).power).toBeCloseTo(now + 10);
+    for (const stat of ["health", "critDamage", "attackSpeed", "damage", "regen", "armor"] as const) {
+      expect(evaluator.evaluate(soulFarmReward(stat)).power).toBe(now);
+    }
     expect(evaluator.evaluate({ type: 'health', amount: 10 }).power).toBeCloseTo(now + 100);
-    expect(evaluator.evaluate(soulFarmReward('critDamage')).power).toBeCloseTo(now);
-    expect(evaluator.evaluate(soulFarmReward('attackSpeed')).stats!.attackRate).toBeCloseTo(addAttackSpeedRating(1, 1, .2));
   });
 });

@@ -1,4 +1,4 @@
-import { SOUL_STAT_DETAILS, soulAdjustedGain, soulEnemyId, type SoulStatId, type SoulStats } from "../../../shared/soul-dimension";
+import { SOUL_STAT_DETAILS, soulScaledReward, soulEnemyId, type SoulStatId, type SoulStats } from "../../../shared/soul-dimension";
 import { addAttackSpeedRating, attackCapInterval, attackIntervalWithGear, cleanRating, type AttackCapArg } from "../../../shared/stat-rating";
 import { compareAutoFarmTargets, farmGroupMatches, type AutoFarmGroup, type AutoFarmPriority } from './auto-farm/auto-farm-priority';
 import { isMeleeWeapon, weaponAttackRange, segmentCircleHit, segmentEllipseHit } from "../weapon-combat";
@@ -602,11 +602,7 @@ export function createPlayerCombatController(options: {
   function applyReward(reward: RuntimeReward, x: number, y: number) {
     // Bounty cards add to the stat gain of their reward's type, as the server pays it.
     const enhanced = { ...reward, amount: reward.amount * researchRewardMultiplier() * cardStatGainFactor(wornCards(), reward.type) };
-    if (enhanced.type !== "speed" && enhanced.type !== "crit") {
-      const stat = enhanced.type === "health" ? "maxHp" : enhanced.type;
-      const points = options.soulInPlay?.()[stat] ?? 0;
-      if (points) enhanced.amount = soulAdjustedGain(stat, stat === "maxHp" ? player.baseMaxHp : player[stat], points, enhanced.amount);
-    }
+    enhanced.amount = soulScaledReward(enhanced.type, enhanced.amount, options.soulInPlay?.());
     switch (enhanced.type) {
       case "damage": player.damage += enhanced.amount; break;
       case "health": addPlayerBaseMaxHealth(player, enhanced.amount, options.healthMultiplierBonus()); break;
@@ -623,29 +619,14 @@ export function createPlayerCombatController(options: {
     saveProgress();
   }
 
-  /** Credit the permanent ledger first. Only the increase in its active bonus affects this run. */
+  /** Core stats change together when the server confirms the level. Only speed
+   * changes the local interval immediately. Crit reads its rating at attack time. */
   function applySoulReward(stat: SoulStatId, x: number, y: number) {
-    let amount = SOUL_STAT_DETAILS[stat].reward * Math.max(1, options.soulRewardMultiplier?.() ?? 1);
-    const before = options.soulInPlay?.();
+    const before = stat === "attackSpeed" ? options.soulInPlay?.().attackSpeed : undefined;
     options.onSoulKill?.(stat);
-    const after = options.soulInPlay?.();
-    if (before && after) {
-      if (stat === "attackSpeed" || stat === "critDamage") {
-        if (after[stat] === before[stat]) amount = 0;
-      } else {
-        const field = stat === "health" ? "maxHp" : stat;
-        amount = soulAdjustedGain(field, field === "maxHp" ? player.baseMaxHp : player[field], before[field], 0, after[field]);
-      }
-    }
-    switch (stat) {
-      case "damage": player.damage += amount; break;
-      case "health": addPlayerBaseMaxHealth(player, amount, options.healthMultiplierBonus()); break;
-      case "armor": player.armor += amount; break;
-      case "regen": player.regen += amount; break;
-      // The soul's attack speed is attacks a second added flat (withSoulStats): a kill adds its 0.001 a second, to the cap.
-      // Its crit damage is the Soul Dimension runtime's to count.
-      case "attackSpeed": player.attackRate = Math.min(player.attackRate, Math.max(attackCapInterval(attackCap()), 1 / (1 / player.attackRate + amount))); break;
-      case "critDamage": break;
+    if (stat === "attackSpeed" && (before === undefined || before !== options.soulInPlay?.().attackSpeed)) {
+      const amount = SOUL_STAT_DETAILS.attackSpeed.reward * Math.max(1, options.soulRewardMultiplier?.() ?? 1);
+      player.attackRate = Math.min(player.attackRate, Math.max(attackCapInterval(attackCap()), 1 / (1 / player.attackRate + amount)));
     }
     spawnBurst(x, y, SOUL_STAT_DETAILS[stat].color, 16, 110);
   }

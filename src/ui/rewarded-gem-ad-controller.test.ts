@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { readGameStyles } from "../../config/vite-game-styles";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRewardedGemAdController } from "./rewarded-gem-ad-controller";
 import { AD_GEM_COOLDOWN_MS, utcDayKey, type AdGemRewardRecord } from "../../shared/ad-gem-reward";
@@ -279,7 +280,7 @@ describe("the 2× respawn boost is gone", () => {
     const html = readFileSync(new URL("../../public/index.html", import.meta.url), "utf8");
     expect(html).not.toMatch(/enemyRespawnBoost|respawn-boost|2[x×] (?:enemy )?respawn/i);
     expect(html).toContain("Watch ad · +10 Gems");
-    const css = readFileSync(new URL("../../public/assets/wildstat/game.css", import.meta.url), "utf8");
+    const { css } = readGameStyles();
     expect(css).not.toContain("respawn-boost");
   });
 });

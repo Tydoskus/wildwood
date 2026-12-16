@@ -1,0 +1,64 @@
+
+  /* Game Elements skinny ribbons: reusable artwork with live, accessible text.
+     Color treatment applies only to the art, leaving title text unaffected. */
+  .window-banner.window-banner {
+    --banner-art: url("../ui/window-banners/ribbon-green.webp");
+    --banner-filter: none;
+    --banner-width: min(300px, 64vw);
+    position: relative;
+    isolation: isolate;
+    container-type: inline-size;
+    display: grid;
+    place-items: center;
+    align-self: start;
+    flex: 0 0 auto;
+    width: var(--banner-width);
+    height: calc(var(--banner-width) * 157 / 1055);
+    min-height: 0;
+    aspect-ratio: 1055 / 157;
+    margin: 0 auto 8px;
+    padding: 0;
+    border: 0;
+    color: #fff;
+    font: 900 22px / 1.05 var(--font-rounded);
+    letter-spacing: .06em;
+    text-align: center;
+    text-transform: none;
+    -webkit-text-stroke: 4px #000;
+    paint-order: stroke fill;
+    text-shadow: none;
+  }
+  .window-banner::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--banner-art) center / 100% 100% no-repeat;
+    filter: var(--banner-filter);
+    pointer-events: none;
+  }
+  .window-banner > span {
+    display: block;
+    max-width: 64%;
+    padding-bottom: 1.5%;
+    font-size: 7.3cqw;
+    white-space: nowrap;
+    -webkit-text-stroke: 4px #000;
+    paint-order: stroke fill;
+    text-shadow: none;
+  }
+  .window-banner.window-banner--gold { --banner-art: url("../ui/window-banners/ribbon-gold.webp"); }
+  .window-banner.window-banner--brown { --banner-art: url("../ui/window-banners/ribbon-orange.webp"); --banner-filter: grayscale(1) sepia(1) saturate(2.3018) hue-rotate(-15.872deg) brightness(0.3548); }
+  .window-banner.window-banner--gray { --banner-filter: grayscale(1) brightness(.85); }
+  .window-banner.window-banner--purple { --banner-filter: hue-rotate(205deg) saturate(.85); }
+  .inventory-panel > .window-banner,
+  .guild-window > .window-banner { margin-top: max(10px, env(safe-area-inset-top)); }
+  .leaderboard-modal > .window-banner { grid-row: 1; }
+
+  .window-banner.window-banner--blue { --banner-filter: hue-rotate(90deg) saturate(.85); }
+
+/* Native Android only: a dismissible prompt, safely above the bottom toolbar. */
+#androidUpdateBanner, #appUpdateReadyBanner { position: fixed; z-index: 100010; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 108px); transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 12px 14px; border: 2px solid #090e13; border-radius: 12px; background: #121b24; box-shadow: 0 4px 16px #0008; color: #fff; font-size: 15px; font-weight: 900; }
+#androidUpdateBanner button, #appUpdateReadyBanner button { min-width: 66px; min-height: 44px; padding: 8px 12px; border: 1px solid #416980; border-radius: 8px; background: #264e68; color: #fff; font: inherit; }
+#androidUpdateBanner .android-update-later { border-color: transparent; background: transparent; box-shadow: none; }
+#androidUpdateBanner button:disabled { opacity: .6; }
