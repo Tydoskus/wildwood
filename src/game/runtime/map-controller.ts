@@ -88,8 +88,8 @@ export function createMapController(options: {
   /** Closes those windows: walking off the portal leaves it, as the server only sends a player on from beside it. */
   closeTravel?: () => void;
   onTravelStarted?: () => void;
-  /** Whether Auto Farm is taking the player through a portal to this map: the arrival guard does not hold it back. */
-  travelWanted?: (destination: string) => boolean;
+  /** Manual movement uses the usual arrival guard. Auto Farm can explicitly enter a portal or stay on this map. */
+  portalIntent?: (destination: string) => "manual" | "advance" | "stay";
   /** The server refused a crossing to this map. */
   onTravelRefused?: (destination: string) => void;
   mapConfig: MapConfig;
@@ -338,7 +338,7 @@ export function createMapController(options: {
     if (mapTransitioning || arrivalPending || portalCutscene.active || portalCooldown > 0 || isDueling()) return;
     if (portalExitGuard) {
       // A reload mid Move On lands the player in the portal, where Auto Farm stood for good waiting for a step out.
-      if (guardHolds(portalExitGuard) && !options.travelWanted?.(portalExitGuard.destination)) return;
+      if (guardHolds(portalExitGuard) && options.portalIntent?.(portalExitGuard.destination) !== "advance") return;
       guardPortal(null);
       if (getCurrentMapId() === "town") options.closeTravel?.();
     }
@@ -346,6 +346,11 @@ export function createMapController(options: {
       playerIsInsidePortal(candidate),
     );
     if (!portal || !portalIsUnlocked(portal)) return;
+    if (options.portalIntent?.(portal.destination) === "stay") {
+      // Stopping the farm while standing on the pad should not trigger a trip either.
+      guardPortal(portal);
+      return;
+    }
     // The Town's portals open a window (the map picker, the Soul Dimension's) that does the travelling.
     if (getCurrentMapId() === "town" && options.openTravel) {
       // The picker chooses the destination. Guarding the pad means standing

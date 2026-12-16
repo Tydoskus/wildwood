@@ -3,8 +3,8 @@ const clips = {
   hit: [.27, 130, .12], impact: [.43, 275, .065], rock: [.24, 145, .1], cast: [.39, 220, .045],
   mine: [.5, 310, .06], chop: [.52, 310, .085], fish: [.44, 450, .05], cook: [.35, 470, .04],
   gem: [.36, 600, .015], equip: [.41, 500, .04], card: [.44, 1800, 0], portal: [.48, 750, .024],
-  "step-stone": [.135, 185, .065], "step-grass": [.145, 185, .08], "step-sand": [.14, 185, .075],
-  "step-water": [.14, 185, .07], "step-snow": [.107, 185, .075],
+  "step-stone": [.082, 185, .065], "step-grass": [.088, 185, .08], "step-sand": [.081, 185, .075],
+  "step-water": [.08, 185, .07], "step-snow": [.062, 185, .075],
   "air-leaves": [.13, 9000, .1], "air-surf": [.14, 9000, .08], "air-fire": [.15, 9000, .09],
   "air-dunes": [.14, 9000, .11], "air-night": [.12, 9000, .075], "air-ice": [.13, 9000, .075],
   "air-cavern": [.15, 9000, .1],
@@ -46,7 +46,13 @@ export function createGameSounds(
     const gain = context.createGain();
     source.buffer = buffer;
     source.playbackRate.value = 1 + (Math.random() * 2 - 1) * pitch;
-    gain.gain.value = level / Math.sqrt(1 + (combat ? fighting : active) * .6);
+    const volume = level / Math.sqrt(1 + (combat ? fighting : active) * .6);
+    if (step) {
+      // Soften the heel strike in each take while keeping the surface texture audible.
+      const now = context.currentTime;
+      gain.gain.setValueAtTime(volume * .3, now);
+      gain.gain.linearRampToValueAtTime(volume, now + .075);
+    } else gain.gain.value = volume;
     source.connect(gain);
     gain.connect(destination);
     let stopAir: (() => void) | undefined;

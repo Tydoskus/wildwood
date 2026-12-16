@@ -78,7 +78,12 @@ export type GuildFighterV5Fields = {
   critMultiplier?: number;
 };
 
+export type GuildFormationCombatVersion = 5 | 6 | 7 | 8;
+export type GuildCombatVersion = 2 | 3 | 4 | GuildFormationCombatVersion;
+
 export type GuildFighter = GuildFighterV5Fields & {
+  /** v8 compares these scores on each strike, including when a fighter switches targets. */
+  truePower?: number;
   identity: string;
   name: string;
   fighter: DuelFighter;

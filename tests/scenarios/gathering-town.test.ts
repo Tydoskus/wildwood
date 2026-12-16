@@ -16,7 +16,8 @@ import { profileSkillRows } from "../../src/ui/profile-skills";
 import { writeMiningLevel } from "../../spacetimedb/src/mining";
 import { clearSpotNear, fillBag, gatherer, GROVE_ENTRY, HILLS_ENTRY, serverGatherer, standingAt } from "./harness/gather";
 import { addOres } from "../../spacetimedb/src/item-refine";
-import { takeGold } from "../../spacetimedb/src/gold";
+import { addGold, takeGold } from "../../spacetimedb/src/gold";
+import { deliverRows } from "./harness/gear";
 import { FISHING_REACH, fishingCatchSeconds, fishingSpotAt, isFishId } from "../../shared/fishing";
 import { targetCameraZoom } from "../../src/game/runtime/render/camera";
 import { BASE_ATTACK_RANGE } from "../../src/game/constants";
@@ -30,6 +31,26 @@ const feetOf = (at: { x: number; y: number }) => ({ x: at.x, y: at.y + TOWN_FEET
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 const nearestTo = <T>(from: { x: number; y: number }, nodes: T[], spot: (node: T) => { x: number; y: number } | null) =>
   [...nodes].sort((a, b) => distance(spot(a)!, from) - distance(spot(b)!, from))[0];
+
+it("shows just the gold earned since the wallet loaded and skips spending and repeated reads", async () => {
+  const world = gameWorld();
+  const ann = await gatherer(world, "Ann", {
+    at: HILLS_ENTRY, before: player => world.setup(ctx => addGold(ctx, player.identity, 700)),
+  });
+  const gains = () => Array.from(ann.tab.element("pickupLog").querySelectorAll(".stat-gain-toast"),
+    line => line.getAttribute("aria-label")).filter(label => label?.startsWith("Gold"));
+  expect(ann.tab.coop.gold()).toBe(700n);
+  expect(gains()).toEqual([]);
+  world.setup(ctx => addGold(ctx, ann.player.identity, 15));
+  deliverRows(ann.tab);
+  expect(gains()).toEqual(["Gold +15"]);
+  world.setup(ctx => takeGold(ctx, ann.player.identity, 25));
+  deliverRows(ann.tab);
+  world.setup(ctx => addGold(ctx, ann.player.identity, 10));
+  deliverRows(ann.tab);
+  deliverRows(ann.tab);
+  expect(gains()).toEqual(["Gold +25"]);
+});
 
 describe("Mining and chopping by hand", () => {
   /** The small copper rock nearest the way in, a short walk from the village. */
@@ -48,6 +69,7 @@ describe("Mining and chopping by hand", () => {
     // Broken here: counted in the bag before the server hears of it.
     expect(ann.tab.coop.ores().copper_ore).toBe(1);
     expect(ann.rocks()).toBe(0);
+    expect(ann.tab.element("pickupLog").querySelector(".stat-gain-toast")?.getAttribute("aria-label")).toBe("Copper Ore +1");
     // Out of the hills: the waiting break goes at once.
     await ann.tab.hold("KeyA", 3_000);
     expect(reports).toHaveLength(1);
@@ -78,6 +100,7 @@ describe("Mining and chopping by hand", () => {
     const start = world.now(), seconds = woodcuttingChopSeconds(pine, 0);
     await ann.tab.play(seconds * 1_000 + 1_000);
     expect(ann.tab.coop.ores().pine_log).toBeGreaterThan(0);
+    expect(ann.tab.element("pickupLog").querySelector(".stat-gain-toast")?.getAttribute("aria-label")).toMatch(/^Pine Log \+\d+$/);
     expect(ann.trees()).toBe(0);
     expect(await ann.tab.until(() => ann.trees() >= 1, 30_000)).toBe(true);
     const [first] = reported(reports, "chops");
@@ -95,6 +118,8 @@ describe("Mining and chopping by hand", () => {
     const seconds = miningBreakSeconds(rich, 0);
     expect(await ann.tab.until(() => ann.rocks() >= 1, seconds * 1_000 + 2_000)).toBe(true);
     expect(ann.ores().starshard).toBeGreaterThanOrEqual(1);
+    const gains = Array.from(ann.tab.element("pickupLog").querySelectorAll(".stat-gain-toast"), line => line.getAttribute("aria-label"));
+    expect(gains.filter(label => label?.startsWith("Starshard"))).toEqual([`Starshard +${ann.ores().starshard}`]);
   });
 
   it("a break the server did not count stands its rock again, and it is mined again once it really stands", async () => {
@@ -210,6 +235,9 @@ describe("Fishing", () => {
     const fish = Object.entries(ann.ores()).filter(([id]) => isFishId(id));
     expect(fish).toHaveLength(1);
     expect(fish[0][1]).toBe(1);
+    const catchLine = ann.tab.element("pickupLog").querySelector(".stat-gain-toast");
+    expect(catchLine?.querySelector(".stat-reward-value")?.textContent).toBe("+1");
+    expect(ann.tab.element("pickupNotices").children).toHaveLength(0);
     expect(ann.tab.coop.ores()[fish[0][0] as OreId]).toBe(1);
     expect(world.db.playerFishing.identity.find(ann.player.identity)?.experience).toBeGreaterThan(0);
     // She fishes on until the spot moves to another site, then stops.

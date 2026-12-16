@@ -3,7 +3,7 @@ import { parseHTML } from "linkedom";
 import { FROST_BOW, MAX_SLOT_UPGRADE_TIER, itemUpgradeStatChanges } from "../../shared/items";
 import { SLOT_UPGRADES_TOUCH_OFFSET_Y, UPGRADE_CANCEL_CONFIRMATION, createSlotUpgradesController, playerTouchesSlotUpgrades, slotUpgradeCanStart, upgradePickerPreview, queueAfterPickerDismiss, upgradesFinishedSinceLastPoll } from "./slot-upgrades-controller";
 import type { ActiveItemUpgrade } from "../wildstat-coop";
-import { createInventoryNotice } from "./inventory-notice";
+import { createProgressCompletionNotices } from "./progress-completion-notices";
 import { createStationLatch } from "./station-reach";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -106,7 +106,7 @@ describe("finished upgrade notification", () => {
     expect(upgradesFinishedSinceLastPoll(new Map(), jobs(job(1, 500)), 600)).toEqual([]);
   });
 
-  it("keeps the inventory red dot when the inventory opens after any queue finishes", () => {
+  it("dismisses a completed upgrade in place and shows the next completed queue independently", () => {
     const names = ["inventory", "queueOne", "queueTwo", "queueThree", "action", "speedUp", "back", "closePicker"];
     const others = ["panel", "prompt", "statGain", "timer", "picker", "pickerItems"];
     const { document } = parseHTML(`<html><body>${names.map((name) => `<button id="${name}"></button>`).join("")}${others.map((name) => `<div id="${name}"></div>`).join("")}</body></html>`);
@@ -122,27 +122,28 @@ describe("finished upgrade notification", () => {
       activeUpgrades: () => active, nowMs: () => now, onUpgradeFinished: finished,
       storage: { getItem: () => null, setItem: vi.fn() },
     } as never);
-    const notice = createInventoryNotice(element("inventory"));
-    const dot = element("inventory").querySelector<HTMLElement>(".inventory-notice")!;
-    notice.set(controller.finishedUpgradeWaiting());
-    expect(dot.hidden).toBe(true);
+    const chip = document.createElement("button");
+    const notices = createProgressCompletionNotices(chip, () => ({ isConnected: () => true }), vi.fn());
+    const poll = () => notices.poll({ updateNotice: vi.fn() }, controller);
+    poll();
+    expect(chip.hidden).toBe(true);
 
     now = 600; active = [second, third];
-    notice.set(controller.finishedUpgradeWaiting());
-    expect(dot.hidden).toBe(false);
+    poll();
+    expect(chip.hidden).toBe(false);
     expect(finished).toHaveBeenCalledWith(first);
 
-    element("inventory").click();
-    notice.set(controller.finishedUpgradeWaiting());
-    expect(dot.hidden).toBe(false);
+    chip.click();
+    poll();
+    expect(chip.hidden).toBe(true);
     now = 800; active = [third];
-    notice.set(controller.finishedUpgradeWaiting());
-    expect(dot.hidden).toBe(false);
+    poll();
+    expect(chip.hidden).toBe(false);
     expect(finished).toHaveBeenCalledWith(second);
     expect(finished).toHaveBeenCalledTimes(2);
     now = 1_000; active = [];
-    notice.set(controller.finishedUpgradeWaiting());
-    expect(dot.hidden).toBe(false);
+    poll();
+    expect(chip.hidden).toBe(false);
     expect(finished).toHaveBeenCalledWith(third);
     expect(finished).toHaveBeenCalledTimes(3);
   });

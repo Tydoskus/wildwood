@@ -4,6 +4,7 @@ import { crystalFixture, server } from "../../tests/helpers/crystal-hollows-fixt
 import { resolveGuildWarFighter, guildWarSetupViewFor } from "./guild-war-roster";
 import { progressOf } from "../../tests/helpers/progress";
 import { effectivePowerForProgress } from "./player-power";
+import { truePower } from "../../shared/true-power";
 
 vi.mock("spacetimedb/server", () => import("../../tests/helpers/spacetime-module"));
 
@@ -36,16 +37,18 @@ describe("guild war build, formation/doctrine, and prestige-safe weekly snapshot
     expect(prePrestige.weaponItem).toBe("starter_bow");
     expect(prePrestige.formation).toBe("backline");
     expect(prePrestige.doctrine).toBe("counter_ranged");
-    expect(prePrestige.fighter.maxHp).toBeGreaterThan(40_000);
+    expect(prePrestige.truePower).toBeGreaterThan(truePower(40_000));
+    expect(prePrestige.fighter.maxHp).toBeLessThanOrEqual(13_000);
     expect(prePrestige.moveSpeed).toBeGreaterThan(0);
 
     // Prestige mid-week: live stats drop to fresh-run defaults.
     f.run(server.prestigeAccount);
     const liveAfterPrestige = effectivePowerForProgress(f.ctx, progressOf(f, f.ctx.sender));
-    expect(liveAfterPrestige).toBeLessThan(prePrestige.fighter.maxHp);
+    expect(truePower(liveAfterPrestige)).toBeLessThan(prePrestige.truePower!);
 
     // The member's weekly war snapshot must NOT be downgraded by Prestiging!
     const postPrestige = resolveGuildWarFighter(f.ctx, f.ctx.sender);
+    expect(postPrestige.truePower).toEqual(prePrestige.truePower);
     expect(postPrestige.fighter.maxHp).toBeCloseTo(prePrestige.fighter.maxHp, 3);
     expect(postPrestige.fighter.damage).toBeCloseTo(prePrestige.fighter.damage, 3);
     expect(postPrestige.weaponItem).toBe("starter_bow");
@@ -62,5 +65,19 @@ describe("guild war build, formation/doctrine, and prestige-safe weekly snapshot
     expect(view.snapshotPower).toBeGreaterThan(view.livePower);
     expect(view.formation).toBe("flank");
     expect(view.doctrine).toBe("focus_backline");
+
+    // A peak saved by the previous server contains raw, already folded fighter stats.
+    const row = f.db.guildWarSetup.identity.find(f.ctx.sender)!;
+    const previous = JSON.parse(row.snapshotJson);
+    delete previous.truePower;
+    previous.fighter = { damage: 1e40, maxHp: 2e40, armor: 1e39, regen: 1e38, attackRate: .6 };
+    const snapshotJson = JSON.stringify(previous);
+    f.patch("guildWarSetup", { snapshotJson, snapshotPower: 4e40 });
+    const legacy = resolveGuildWarFighter(f.ctx, f.ctx.sender);
+    expect(legacy.truePower).toBe(truePower(4e40));
+    expect(legacy.fighter.maxHp).toBeLessThanOrEqual(13_000);
+    expect(legacy.fighter.damage).toBeLessThan(1000);
+    expect(legacy.fighter.attackRate).toBe(.6);
+    expect(f.db.guildWarSetup.identity.find(f.ctx.sender)?.snapshotJson).toBe(snapshotJson);
   });
 });

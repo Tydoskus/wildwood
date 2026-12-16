@@ -78,6 +78,7 @@ export type WorldRenderRuntimeOptions = {
   camera: Camera;
   viewport: () => Viewport;
   minimapBounds?: () => MinimapBounds | null;
+  minimapButton?: HTMLElement;
   devicePixelRatio: () => number;
   drawMapHazards?: () => void;
   currentMapId: () => MapId;
@@ -255,6 +256,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
     camera: options.camera,
     getViewport: () => options.viewport(),
     getMinimapBounds: options.minimapBounds,
+    minimapButton: options.minimapButton,
     minimapVillageGround: () => options.assets.townVillageGround,
     getDevicePixelRatio: options.devicePixelRatio,
     getMapId: options.currentMapId,

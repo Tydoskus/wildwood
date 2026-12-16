@@ -10,7 +10,7 @@ type Presized = { canvas: HTMLCanvasElement; width: number; height: number };
  * Kept up to a pixel budget, a few screens' worth; the least recently drawn go first.
  * Only for tiles drawn at one pixel per world unit times the canvas scale (the world's ground tiles).
  */
-export function createPresizedTiles(screensKept = 5) {
+export function createPresizedTiles(camera: { x: number; y: number }, size: number, screensKept = 5) {
   const kept = new Map<string, Presized>();
   const keys = new WeakMap<TileSource, number>();
   let nextKey = 0, pixels = 0;
@@ -19,19 +19,19 @@ export function createPresizedTiles(screensKept = 5) {
     if (key === undefined) keys.set(source, key = nextKey++);
     return key;
   };
-  return function drawTile(ctx: CanvasRenderingContext2D, source: TileSource, left: number, top: number, width: number, height: number) {
-    if (isCameraZooming()) {
-      ctx.drawImage(source, left, top, width, height);
-      return;
-    }
-    const t = typeof document === "undefined" || typeof ctx.getTransform !== "function" ? null : ctx.getTransform();
-    const x = t ? t.a * left + t.e : 0, y = t ? t.d * top + t.f : 0, w = t ? t.a * width : 0, h = t ? t.d * height : 0;
-    const rx = Math.round(x), ry = Math.round(y), rw = Math.round(w), rh = Math.round(h);
-    const whole = Math.abs(x - rx) < .01 && Math.abs(y - ry) < .01 && Math.abs(w - rw) < .01 && Math.abs(h - rh) < .01;
-    // One copy per tile, at the size a whole tile covers; a tile drawn a pixel wider or narrower (snapping) draws as before.
-    const fits = t !== null && rw === Math.round(t.a * source.width) && rh === Math.round(t.d * source.height);
-    if (!t || t.b || t.c || !whole || !fits || source.width < 64 || rw <= 0 || rh <= 0 || (rw === source.width && rh === source.height)) {
-      ctx.drawImage(source, left, top, width, height);
+  return function drawTile(ctx: CanvasRenderingContext2D, source: TileSource, column: number, row: number, scale: number) {
+    // Project each grid line from its index. Adding a width to a fractional left
+    // edge can round to the opposite pixel from the next tile during a pinch.
+    const left = Math.round((column * size - camera.x) * scale);
+    const right = Math.round(((column + 1) * size - camera.x) * scale);
+    const top = Math.round((row * size - camera.y) * scale);
+    const bottom = Math.round(((row + 1) * size - camera.y) * scale);
+    const rw = right - left, rh = bottom - top;
+    if (rw <= 0 || rh <= 0) return;
+    const fits = rw === Math.round(scale * source.width) && rh === Math.round(scale * source.height);
+    if (isCameraZooming() || !fits || source.width < 64 || (rw === source.width && rh === source.height)
+      || typeof document === "undefined") {
+      drawPixels(ctx, source, left, top, rw, rh);
       return;
     }
     const key = `${sourceKey(source)}|${rw}x${rh}|${ctx.imageSmoothingEnabled ? ctx.imageSmoothingQuality : "off"}`;
@@ -42,7 +42,7 @@ export function createPresizedTiles(screensKept = 5) {
       canvas.width = rw; canvas.height = rh;
       // Ground tiles are painted solid (the ground colour first), so the copy can be opaque: a straight copy to draw.
       const copy = canvas.getContext("2d", { alpha: false });
-      if (!copy) { ctx.drawImage(source, left, top, width, height); return; }
+      if (!copy) return drawPixels(ctx, source, left, top, rw, rh);
       copy.imageSmoothingEnabled = ctx.imageSmoothingEnabled;
       copy.imageSmoothingQuality = ctx.imageSmoothingQuality;
       copy.drawImage(source, 0, 0, rw, rh);
@@ -56,9 +56,15 @@ export function createPresizedTiles(screensKept = 5) {
       kept.delete(oldKey);
       pixels -= old.width * old.height;
     }
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(entry.canvas, rx, ry);
-    ctx.restore();
+    drawPixels(ctx, entry.canvas, left, top, rw, rh);
   };
+}
+
+// Dividing an integer edge by the zoom and applying the camera matrix again
+// can reintroduce subpixel coverage. Copy directly into backing-store pixels.
+function drawPixels(ctx: CanvasRenderingContext2D, image: TileSource, x: number, y: number, width: number, height: number) {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(image, x, y, width, height);
+  ctx.restore();
 }

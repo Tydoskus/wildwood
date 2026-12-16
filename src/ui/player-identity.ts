@@ -1,7 +1,7 @@
 import { appendPlayerNameTags, appendPrestigeBadge } from "../app/player-name-tags";
 import { appendPlayerGenderIcon } from "../game/player-gender-icon";
 import type { PlayerGender } from "../../shared/player-gender";
-import { formatCompactNumber } from "./number-format";
+import { formatPlayerPower } from "../game/power-display";
 import { nameColorHex } from "../../shared/name-colors";
 
 const NAME_COLORS = ["#ffc3dd", "#bce7ff", "#c9f5c2", "#ffe7a8", "#e1c7ff", "#bff3e7", "#ffd1aa", "#d0d9ff"];
@@ -35,7 +35,9 @@ export function appendPlayerIdentity(target: HTMLElement, player: {
   target.append(core);
   if (player.power !== undefined && player.power > 0) {
     const power = doc.createElement("span"); power.className = `player-identity-power${chat ? " chat-power" : " guild-member-power"}`;
-    const amount = formatCompactNumber(player.power); power.setAttribute("aria-label", `Power ${amount}`);
+    const amount = formatPlayerPower(player.power);
+    power.setAttribute("aria-label", `True Power ${amount}`);
+    power.title = "True Power";
     const icon = doc.createElement("img"); icon.className = `power-icon player-identity-power-icon${chat ? " chat-power-icon" : ""}`;
     icon.src = "assets/wildstat/icons/Icon_Battle_Candy_v2.webp"; icon.alt = ""; icon.setAttribute("aria-hidden", "true");
     const value = doc.createElement("span"); value.textContent = amount;

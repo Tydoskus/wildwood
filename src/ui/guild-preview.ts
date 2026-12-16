@@ -1,4 +1,4 @@
-import { formatCompactNumber } from "./number-format";
+import { truePowerScore } from "../../shared/true-power";
 import { renderGuildMemberName } from "./guild-member-name";
 import { createGuildEmblem } from '../game/guild-emblems';
 import { guildMemberPresence } from './guild-presence';
@@ -66,7 +66,7 @@ export function createGuildPreview(options: {
       }
       identity.append(createGuildEmblem(doc, guild.name, "guild-mark", guild.emblem), copy); body.append(identity);
       const power = node('div', '', 'guild-total-power');
-      const amount = formatCompactNumber(guild.members.reduce((total, member) => total + (member.power ?? 0), 0));
+      const amount = String(guild.members.reduce((total, member) => total + truePowerScore(member.power ?? 0), 0));
       power.setAttribute('aria-label', `Guild power: ${amount}`);
       const powerIcon = doc.createElement('img'); powerIcon.className = 'power-icon';
       powerIcon.src = 'assets/wildstat/icons/Icon_Battle_Candy_v2.webp'; powerIcon.alt = '';

@@ -3,7 +3,7 @@ import type spacetimedbType from "./index";
 import type { ModuleReducerCtx } from "./index";
 import type { createGuildService } from "./guild-service";
 import { GUILD_CREATION_MIN_POWER } from "../../shared/guilds";
-import { formatCompactNumber } from "../../shared/compact-number";
+import { truePowerScore } from "../../shared/true-power";
 import { readPlayerProgress } from "./wide-stats";
 import { isDatabaseOwnerIdentity, requireDeveloper } from "./session-guards";
 import { resetGuildDailyBattlesFor } from "./guild-coop";
@@ -19,8 +19,10 @@ export function registerGuildReducers(spacetimedb: typeof spacetimedbType, deps:
 const createGuild = spacetimedb.reducer({ name: t.string() }, (ctx, { name }) => {
   requireGuildPlayer(ctx);
   const progress = readPlayerProgress(ctx, ctx.sender);
+  const required = truePowerScore(GUILD_CREATION_MIN_POWER);
+  // Keep the exact unlock. Scores within a point of the boundary round together.
   if (!progress || effectivePowerForProgress(ctx, progress) < GUILD_CREATION_MIN_POWER) {
-    throw new SenderError(`Reach ${formatCompactNumber(GUILD_CREATION_MIN_POWER)} power to create a guild.`);
+    throw new SenderError(`Reach ${required} True Power to create a guild.`);
   }
   if (!isPublicDisplayNameAllowed(name)) throw new SenderError("Choose a different guild name.");
   guildService.create(ctx, name);

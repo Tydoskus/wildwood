@@ -429,7 +429,10 @@ describe("Guild battles and standings", () => {
 
   it("the standings list the top fifty by points, and refill when a ranked guild disbands", () => {
     const world = scenarioWorld();
-    const bags = foundGuild(world, world.join("Bag"), "Bagz");
+    // A high map level alone no longer guarantees a win against an armed defender.
+    const defender = world.join("Bag");
+    const bags = foundGuild(world, defender, "Bagz");
+    defender.patch("playerProgress", { equippedRightHand: "", equippedLeftHand: "", damage: 0 });
     const founders = Array.from({ length: GUILD_RANKING_LIMIT + 2 }, (_, index) => world.join(`Founder ${index}`));
     founders.forEach((founder, index) => {
       foundGuild(world, founder, `R${String.fromCharCode(65 + Math.floor(index / 26))}${String.fromCharCode(65 + index % 26)}x`);

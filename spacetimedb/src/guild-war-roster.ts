@@ -1,4 +1,5 @@
-import { statWithSoul } from "../../shared/soul-dimension";
+import { competitiveFighter } from "../../shared/competitive-fighter";
+import { truePower } from "../../shared/true-power";
 import type { Identity } from "spacetimedb";
 import { SenderError } from "spacetimedb/server";
 import { activeCardsInPlay, normalizeActiveCards, withinOwned } from "../../shared/active-cards";
@@ -8,7 +9,6 @@ import { isBow, isSkillBow } from "../../shared/bow-skills";
 import { BUILD_SLOTS, buildLabel, parseBuildCards, parseBuildGear } from "../../shared/builds";
 import { bowSkillsWithCards } from "../../shared/card-bounds";
 import { cardChance, cardStatFactors, cardTotals, cardValue } from "../../shared/card-effects";
-import { criticalDamageMultiplier } from "../../shared/critical-damage";
 import { daggerSkillsOf, isSkillDagger } from "../../shared/dagger-skills";
 import { GUILD_MAX_RANGE, guildWeaponRange } from "../../shared/guild-combat";
 import {
@@ -17,10 +17,7 @@ import {
   type GuildMemberWarSummary, type GuildWarSetupView,
 } from "../../shared/guild-war";
 import { guildWeek } from "../../shared/guilds";
-import {
-  bootArmorFactor, bootMoveSpeedFactor, bootSkillChanceFactor,
-  equipmentDamage, equipmentMaxHealth, equipmentRegeneration, hasBootStat, weaponRatings,
-} from "../../shared/items";
+import { bootMoveSpeedFactor, bootSkillChanceFactor, hasBootStat } from "../../shared/items";
 import {
   BLADE_STORM_EXTRA_TICKS, METEOR_SHOWER_EXTRA_FALLS, OVERCHARGE_CHAIN_BONUS,
   RAIN_OF_ARROWS_EXTRA_WAVES, duelMasteryFold, hasTechnique,
@@ -28,8 +25,7 @@ import {
 import { playerPowerForStats } from "../../shared/player-power";
 import { prestigePerkValue, prestigeReflectChance, prestigeSwingMultiplier } from "../../shared/prestige-perks";
 import { effectivePlayerMovementSpeed } from "../../shared/rules";
-import { isSkillStaff, weaponAttackInterval, weaponHitFactor } from "../../shared/staff-skills";
-import { attackIntervalWithGear } from "../../shared/stat-rating";
+import { isSkillStaff } from "../../shared/staff-skills";
 import { WHIRLWIND_TICKS, isSkillSword } from "../../shared/sword-skills";
 import { masteryDamageTaken, rollWithProficiency } from "../../shared/weapon-mastery";
 import { activeCardIdsFor, activeCardSlotsFor } from "./active-cards";
@@ -40,7 +36,6 @@ import { bowSkillRollFor } from "./bow-skills";
 import { buildKey } from "./builds";
 import { cardCount } from "./gear-cards";
 import { oreCount } from "./item-refine";
-import { attackIntervalForProgress } from "./player-speed";
 import { powerStatsFrom } from "./power-stats";
 import { prestigePerkRanks } from "./prestige";
 import {
@@ -48,7 +43,7 @@ import {
   equippedLeftHandForProgress, equippedRightHandForProgress, inventoryForProgress,
   itemLevelFor, leaderboardAppearanceForProgress,
 } from "./progress-helpers";
-import { soulAttackCapFor, soulStatsFor, withSoulStats } from "./soul-dimension";
+import { soulAttackCapFor, soulStatsFor } from "./soul-dimension";
 import { staffSkillRollFor } from "./staff-skills";
 import { swordSkillRollFor } from "./sword-skills";
 import { masteryInPlayFor } from "./weapon-mastery";
@@ -178,40 +173,16 @@ export function computeGuildWarSnapshot(ctx: Ctx, identity: Identity, buildSlot 
   const factors = cardStatFactors(totals);
   const levelOf = (itemId: string) => itemLevelFor(ctx, identity, itemId);
 
-  const weaponLevel = weapon ? levelOf(weapon) : 0;
-  const gearRating = weapon ? weaponRatings(weapon, weaponLevel) : { speed: 0, crit: 0 };
-  const critChance = Math.min(1, (research?.criticalChance ?? 0) * .01 + prestigePerkValue(ranks, "keenEdge") + factors.critChance);
-  const critMultiplier = criticalDamageMultiplier({
-    researchRank: research?.criticalDamage,
-    perks: ranks,
-    soul: soul?.critDamage,
-    rating: readCritRating(ctx, identity) + gearRating.crit,
-    capRank: research?.critCap,
-    card: factors.critDamage,
-  });
-
-  const baseMaxHp = equipmentMaxHealth(
-    statWithSoul(progress.maxHp, soul?.maxHp ?? 0), head, chest, 1 + (research?.vitality ?? 0) * .02,
-    levelOf(head), levelOf(chest),
-  ) * factors.maxHp;
-
-  const baseDamage = equipmentDamage(
-    statWithSoul(progress.damage, soul?.damage ?? 0), weapon, head, chest, 1 + (research?.warcraft ?? 0) * .02,
-    weaponLevel, levelOf(head), levelOf(chest),
-  ) * factors.damage;
-  // Double Strike folds into expected damage; Steady & Ranged Slayer evaluate live per target/tick in v5.
-  const doubleStrike = 1 + cardChance(totals, "doubleStrike") / 100;
-  const expectedHit = baseDamage * (1 + critChance * (critMultiplier - 1)) * prestigeSwingMultiplier(ranks) * doubleStrike * weaponHitFactor(weapon);
-
-  const bootArmor = hasBootStat(feet) ? bootArmorFactor(feet, levelOf(feet)) : 1;
-  const armor = (statWithSoul(progress.armor, soul?.armor ?? 0)) * bootArmor * (1 + (research?.precision ?? 0) * .02) * factors.armor;
-  const regen = equipmentRegeneration(
-    statWithSoul(progress.regen, soul?.regen ?? 0), head, chest, 1 + (research?.regeneration ?? 0) * .02,
-    levelOf(head), levelOf(chest),
-  ) * factors.regen;
-
-  const runInterval = attackIntervalWithGear(attackIntervalForProgress(withSoulStats(virtualProgress, soul, cap)), gearRating.speed, cap);
-  const attackInterval = weapon ? weaponAttackInterval(weapon, runInterval) : 31;
+  const stats = powerStatsFrom({
+    soul, cap, research, perks: ranks, cards: totals, itemLevel: levelOf,
+    critRating: () => readCritRating(ctx, identity),
+  })(virtualProgress);
+  const power = playerPowerForStats(stats);
+  const { rating, fighter: base } = competitiveFighter(stats, weapon, { head, chest });
+  const { maxHp: baseMaxHp, armor, regen, attackRate: attackInterval } = base;
+  const critChance = Math.min(1, stats.critChance ?? 0), critMultiplier = stats.critMultiplier ?? 1;
+  // Steady and Ranged Slayer depend on movement and the target and are applied during the battle.
+  const expectedHit = base.damage * prestigeSwingMultiplier(ranks) * (1 + cardChance(totals, "doubleStrike") / 100);
   const mastery = masteryInPlayFor(ctx, identity, rightHand, weapon);
 
   let fighter = { maxHp: baseMaxHp, damage: 0, armor, regen, attackRate: 31 };
@@ -285,12 +256,8 @@ export function computeGuildWarSnapshot(ctx: Ctx, identity: Identity, buildSlot 
   const range = Math.min(GUILD_MAX_RANGE, guildWeaponRange(weapon, Math.min(GUILD_MAX_RANGE, (progress.attackRange ?? 200) + factors.range)));
   const appearance = leaderboardAppearanceForProgress(ctx, virtualProgress, profile);
 
-  const power = playerPowerForStats(powerStatsFrom({
-    soul, cap, research, perks: ranks, cards: totals, itemLevel: levelOf,
-    critRating: () => readCritRating(ctx, identity),
-  })(virtualProgress));
-
   const snapshot: StoredSnapshot = {
+    truePower: rating,
     name: profile.displayName,
     fighter,
     appearance,
@@ -344,7 +311,12 @@ export function resolveGuildWarFighter(ctx: Ctx, identity: Identity, persistPeak
   if (stored && row.snapshotPower > live.power + 1e-6) {
     // Prestige-safe weekly peak stands, while keeping the player's latest display name, formation, and doctrine.
     const profileName = ctx.db.playerProfile.identity.find(identity)?.displayName ?? stored.name;
-    return { ...stored, name: profileName, formation, doctrine };
+    // Peaks saved before v8 have map-sized stats with Mastery already folded in.
+    // Scale those once for this fight, leaving the saved peak and old reports intact.
+    const fighter = stored.truePower === undefined
+      ? competitiveFighter(stored.fighter, stored.weaponItem ?? "", { savedInterval: stored.fighter.attackRate }).fighter
+      : stored.fighter;
+    return { ...stored, fighter, truePower: truePower(row.snapshotPower), name: profileName, formation, doctrine };
   }
 
   if (persistPeak && ctx.db.guildWarSetup) {

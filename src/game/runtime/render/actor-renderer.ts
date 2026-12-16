@@ -25,8 +25,7 @@ import { itemFinish } from "../../item-presentation";
 import { isWebGPUSpriteRecording, withGpuGalaxyFinish } from "./gpu-fx-hint";
 import type { StaticWorldSpriteFrame } from "./webgl-static-world-layer";
 import { snapWorldRenderCoordinate } from "./render-space";
-import { createTintedImageCanvas } from "./image-tint";
-import { freezeCanvas, freezeEntry, type FrozenImage } from "./frozen-canvas";
+import { cachedEnemyLayerPlan, ENEMY_SPRITE_Y_OFFSET, tintedEnemyLayerImage } from "./enemy-layer-cache";
 import { drawTrainingDummy } from "./training-dummy-art";
 import { boltSprite, drawBolt, staffBoltColor } from "../../staff-look";
 import { createEnemyAnimationSampler } from "../enemies/enemy-animation";
@@ -37,13 +36,7 @@ type DrawShadow = (x: number, y: number, width: number, alpha?: number) => void;
 type PixelCircle = (x: number, y: number, radius: number) => void;
 type OutlinedText = (text: string, x: number, y: number, color: string, strokeWidth?: number) => void;
 type OutlinedSegments = (segments: readonly TextSegment[], x: number, y: number, strokeWidth?: number) => void;
-type EnemyLayerPlanPart =
-  | { kind: "STATIC"; image: FrozenImage; x: number; y: number }
-  | { kind: "AIMED"; layer: LoadedSpriteLayer };
-const ENEMY_SPRITE_Y_OFFSET = -3;
-const enemyLayerPlanCache = new WeakMap<LoadedEnemySprite, EnemyLayerPlanPart[]>();
 const enemyBoundsCache = new WeakMap<LoadedEnemySprite, { top: number; bottom: number; height: number }>();
-const enemyTintedLayerCache = new WeakMap<LoadedSpriteLayer, FrozenImage>();
 const scaledEnemySpriteCache = new WeakMap<LoadedEnemySprite, Map<number, LoadedEnemySprite>>();
 
 /**
@@ -60,71 +53,6 @@ export function scaledEnemySprite(sprite: LoadedEnemySprite, scale: number): Loa
   const scaled = { ...sprite, size: sprite.size * scale };
   sizes.set(scale, scaled);
   return scaled;
-}
-
-function enemyLayerReady(layer: LoadedSpriteLayer) {
-  return layer.image.complete && layer.image.naturalWidth > 0 && layer.image.naturalHeight > 0;
-}
-
-function tintedEnemyLayerImage(layer: LoadedSpriteLayer): CanvasImageSource {
-  if (!layer.tint || typeof document === "undefined") return layer.image;
-  const cached = enemyTintedLayerCache.get(layer);
-  if (cached) return cached;
-  const canvas = createTintedImageCanvas(layer.image, layer.w, layer.h, layer.tint);
-  if (!canvas) return layer.image;
-  enemyTintedLayerCache.set(layer, canvas);
-  freezeEntry(enemyTintedLayerCache, layer, canvas);
-  return canvas;
-}
-
-function cachedEnemyLayerPlan(sprite: LoadedEnemySprite) {
-  const layers = sprite.layers;
-  if (!layers?.length || !layers.every(enemyLayerReady)) return null;
-  const cached = enemyLayerPlanCache.get(sprite);
-  if (cached) return cached;
-  if (typeof document === "undefined") return null;
-
-  const plan: EnemyLayerPlanPart[] = [];
-  let staticLayers: LoadedSpriteLayer[] = [];
-  const flushStaticLayers = () => {
-    if (!staticLayers.length) return true;
-    const left = Math.floor(Math.min(...staticLayers.map((layer) => layer.x)));
-    const top = Math.floor(Math.min(...staticLayers.map((layer) => layer.y + ENEMY_SPRITE_Y_OFFSET)));
-    const right = Math.ceil(Math.max(...staticLayers.map((layer) => layer.x + layer.w)));
-    const bottom = Math.ceil(Math.max(...staticLayers.map((layer) => layer.y + ENEMY_SPRITE_Y_OFFSET + layer.h)));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, right - left);
-    canvas.height = Math.max(1, bottom - top);
-    const context = canvas.getContext("2d");
-    if (!context) return false;
-    context.imageSmoothingEnabled = false;
-    for (const layer of staticLayers) {
-      context.drawImage(
-        tintedEnemyLayerImage(layer),
-        layer.x - left,
-        layer.y + ENEMY_SPRITE_Y_OFFSET - top,
-        layer.w,
-        layer.h,
-      );
-    }
-    const part = { kind: "STATIC" as const, image: canvas as FrozenImage, x: left, y: top };
-    plan.push(part);
-    freezeCanvas(canvas, bitmap => { part.image = bitmap; return true; });
-    staticLayers = [];
-    return true;
-  };
-
-  for (const layer of layers) {
-    if (!layer.aimPivot) {
-      staticLayers.push(layer);
-      continue;
-    }
-    if (!flushStaticLayers()) return null;
-    plan.push({ kind: "AIMED", layer });
-  }
-  if (!flushStaticLayers()) return null;
-  enemyLayerPlanCache.set(sprite, plan);
-  return plan;
 }
 
 export function enemyWeaponAimRotation(
@@ -714,6 +642,7 @@ export function createActorRenderer(options: {
     }
 
     ctx.save();
+    ctx.imageSmoothingEnabled = true;
     ctx.translate(x, y);
     if (deathProgress > 0) {
       ctx.translate(0, deathProgress * 11);
@@ -746,11 +675,11 @@ export function createActorRenderer(options: {
           drawLayeredEnemyPlaceholder(sprite, spriteBounds, base.outline, visibility);
         }
       }
-      const layerPlan = cachedEnemyLayerPlan(sprite);
+      const layerPlan = cachedEnemyLayerPlan(layers, camera.zoom * options.devicePixelRatio() * artScale);
       if (layerPlan) {
         for (const part of layerPlan) {
           if (part.kind === "STATIC") {
-            ctx.drawImage(part.image, part.x, part.y);
+            ctx.drawImage(part.image, part.x, part.y, part.width, part.height);
             continue;
           }
           const layer = part.layer;

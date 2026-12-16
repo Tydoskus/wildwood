@@ -61,6 +61,7 @@ type ExpectedApiKey =
   | "weaponMastery"
   | "weaponMasteryInPlay"
   | "gold"
+  | "setOnGoldGain"
   | "followExchange"
   | "exchangeOffers"
   | "exchangeListings"

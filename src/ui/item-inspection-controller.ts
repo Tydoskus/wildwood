@@ -1,6 +1,7 @@
 import { raiseAboveModals } from "./above-modals";
 import { formatEquipmentStat } from "./equipment-stat-format";
 import { appendItemTierLabel } from "./item-tier-label";
+import { FISHING_TREASURES } from "../../shared/fishing-treasures";
 import { itemArtMarkup, itemHasGalaxyFinish, itemInventoryRotation, itemPresentation } from "../game/item-presentation";
 import {
   itemDefinition,
@@ -20,7 +21,7 @@ import { cardPortrait } from "./card-portrait";
 import { itemSkillDetails } from "./item-skill-details";
 import { armorClassPerkLine, armorClassSetLine } from "../../shared/armor-class-perks";
 import { bootStyleOf, gradeOf, isGradeItemId } from "../../shared/grade-equipment";
-import { BOOT_STYLE_SCHOOL, GEAR_GRADE_NAMES } from "../../shared/gear-grades";
+import { BOOT_STYLE_SCHOOL, GEAR_GRADE_NAMES, GRADE_ITEM_TIER } from "../../shared/gear-grades";
 import { WEAPON_SCHOOL_NAMES } from "../../shared/weapon-mastery";
 import { fillCardEffect } from "./card-effect-line";
 
@@ -235,14 +236,15 @@ export function createItemInspectionController(elements: ItemInspectionElements)
     preview.append(elements.title);
     const metadata = document.createElement("div");
     metadata.className = "item-inspection-metadata";
-    appendItemTierLabel(metadata, item.id);
-    // A graded piece's grade, once, as a card shows its rarity; the title holds the rest of the name.
-    if (isGradeItemId(item.id)) {
+    const rank = gradeOf(item.id);
+    const detail = rank ? { tier: GRADE_ITEM_TIER[rank], rarity: GEAR_GRADE_NAMES[rank] }
+      : FISHING_TREASURES.find(t => t.id === item.id);
+    if (detail) {
       const grade = document.createElement("span");
       grade.className = "item-grade-label";
-      grade.textContent = GEAR_GRADE_NAMES[gradeOf(item.id)!];
+      grade.textContent = `Tier ${detail.tier} · ${detail.rarity}`;
       metadata.append(grade);
-    }
+    } else appendItemTierLabel(metadata, item.id);
     if (metadata.childElementCount) preview.append(metadata);
     preview.append(icon);
 

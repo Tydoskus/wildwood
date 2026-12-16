@@ -1,9 +1,10 @@
 import { renderBooleanSetting } from "./settings";
 
-export type HudReminderKind = "research" | "smith";
-/** The chips: the Tech Tree shows Research Ready, the gear sellers show when the gold buys an upgrade. */
+export type HudReminderKind = "research" | "smith" | "slot";
+/** Work that needs attention, including upgrades already applied by the server. */
 export const HUD_REMINDERS: readonly { kind: HudReminderKind; id: string; text: string; label: string; key: string }[] = [
   { kind: "research", id: "researchReadyHint", text: "Research Ready", label: "Research Ready Hint", key: "wildstat-hud-research-ready-visible" },
+  { kind: "slot", id: "slotUpgradeNotice", text: "Slot Upgrade Complete", label: "Completed Slot Upgrades", key: "wildstat-hud-slot-complete-visible" },
   { kind: "smith", id: "smithBuyNotice", text: "Gear Upgrades In Town", label: "Gear Upgrades Hint", key: "wildstat-hud-smith-upgrades-visible" },
 ];
 
@@ -13,7 +14,7 @@ export function hudReminderMarkup() {
 }
 
 /**
- * Research Ready and gear upgrades as readable chips in the timer column. A tap
+ * Slot completions dismiss in place. A tap on either Town shortcut
  * away from the Town teleports there through the Town button, cooldown and all
  * (Research Ready lands inside the Research building, from the Town too). Each has a Settings switch, on by default.
  */
@@ -33,7 +34,7 @@ export function installHudReminders(options: {
     const chip = doc.getElementById(reminder.id);
     if (!chip) continue;
     if (options.before?.parentElement === options.column) options.before.before(chip); else options.column.append(chip);
-    chip.addEventListener("click", () => {
+    if (reminder.kind !== "slot") chip.addEventListener("click", () => {
       if (reminder.kind === "research" && options.goToResearch?.()) return;
       if (!options.inTown()) options.townButton.click();
     });
@@ -61,7 +62,7 @@ export function installHudReminders(options: {
   const markTown = () => {
     const town = options.inTown();
     for (const reminder of HUD_REMINDERS) {
-      const stays = reminder.kind === "research" && Boolean(options.goToResearch);
+      const stays = reminder.kind === "slot" || (reminder.kind === "research" && Boolean(options.goToResearch));
       doc.getElementById(reminder.id)?.classList.toggle("is-in-town", town && !stays);
     }
   };

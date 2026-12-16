@@ -307,7 +307,7 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
     Object.assign(goalPart(".map-guide-goal-prestige"), { textContent: prestige, hidden: !prestige });
     const recommended = dependencies.power ? recommendedMapPower(mapId) : null;
     Object.assign(goalPart(".map-guide-goal-power"), { hidden: recommended === null,
-      textContent: recommended === null ? "" : `Your Power ${formatCompactNumber(dependencies.power!())} · Recommended ${formatCompactNumber(recommended)}` });
+      textContent: recommended === null ? "" : `Map Power ${formatCompactNumber(dependencies.power!())} · Recommended ${formatCompactNumber(recommended)}` });
     const port = dependencies.travel;
     const button = port ? mapGuideTravelButton(mapId, dependencies.currentMapId(), unlocked(mapId)) : null;
     goalPart(".map-guide-travel").hidden = !button;

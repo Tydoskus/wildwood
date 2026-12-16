@@ -100,21 +100,21 @@ describe("vector-raster-cache MIP zoom independence", () => {
     expect(cache.stats.hits).toBe(30);
   });
 
-  it("keeps total misses tiny across full 50% <-> 150% continuous zoom sweeps", () => {
+  it("keeps total misses tiny across full 50% <-> 175% continuous zoom sweeps", () => {
     const cache = createVectorRasterCache();
-    // Sweep 100% -> 150% -> 50% -> 150% -> 50% (120 frames).
+    // Sweep 100% -> 175% -> 50% -> 175% -> 50% (120 frames at DPR 2).
     const scales: number[] = [];
-    for (let i = 0; i <= 30; i += 1) scales.push(2.0 + (i / 30));
-    for (let i = 1; i <= 30; i += 1) scales.push(3.0 - 2.0 * (i / 30));
-    for (let i = 1; i <= 30; i += 1) scales.push(1.0 + 2.0 * (i / 30));
-    for (let i = 1; i <= 30; i += 1) scales.push(3.0 - 2.0 * (i / 30));
+    for (let i = 0; i <= 30; i += 1) scales.push(2.0 + 1.5 * (i / 30));
+    for (let i = 1; i <= 30; i += 1) scales.push(3.5 - 2.5 * (i / 30));
+    for (let i = 1; i <= 30; i += 1) scales.push(1.0 + 2.5 * (i / 30));
+    for (let i = 1; i <= 30; i += 1) scales.push(3.5 - 2.5 * (i / 30));
 
     for (let i = 0; i < scales.length; i += 1) {
       const result = cache.raster([makeRectOp(scales[i], 300 + i * 0.43, 220 + i * 0.27)], 1920, 1080);
       expect(result && result !== "too-big").toBe(true);
     }
 
-    // Only 2 MIP tiers ever rasterized (2.0 and 3.0) across 121 continuous frames!
+    // Up to three cached raster sizes across the entire sweep.
     expect(cache.stats.misses).toBeLessThanOrEqual(3);
     expect(cache.stats.hits).toBeGreaterThanOrEqual(118);
   });

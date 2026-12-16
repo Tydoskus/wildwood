@@ -232,7 +232,7 @@ describe("guild phase 3: officers, weekly supplies, daily skirmishes, weekly bon
 
     f.run(2, c => f.service.challenge(c, beta));
     const report = f.run(1, c => f.service.snapshot(c)).battles[0];
-    expect("version" in report.result && report.result.version).toBe(7);
+    expect("version" in report.result && report.result.version).toBe(8);
     expect("attackerFormation" in report.result && report.result.attackerFormation).toBe("crescent");
     expect("defenderFormation" in report.result && report.result.defenderFormation).toBe("box");
   });

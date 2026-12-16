@@ -82,7 +82,7 @@ export function installFeedbackControls(doc: Document) {
     ["toolbarHapticsToggle", "Toolbar Haptics", true],
     ["selfProfileTapToggle", "Tap Self to Open Profile", false],
     ["scientificNotationToggle", "Scientific Notation", false],
-    ["statPopupsToggle", "Stat Gain Popups", true],
+    ["statPopupsToggle", "Gain Popups", true],
     ["chatTimestampsToggle", "Chat Timestamps", false],
     ["ownNamePlateToggle", "Show My Name Plate", true],
     ["guildTagsToggle", "Show Guild Tags", false],

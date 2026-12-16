@@ -1,14 +1,15 @@
 /**
  * The player's own camera zoom, on top of the framing the camera picks for
- * the screen and attack range: continuous from 50% out to 150% in, with
- * 100% in the middle. Wheel, trackpad, and pinch gestures zoom smoothly in
+ * the screen and attack range: continuous from 50% out to 175% in, with
+ * 100% by default. Wheel, trackpad, and pinch gestures zoom smoothly in
  * multiplicative (log) space; + / − buttons nudge by 5% increments.
  */
 export const CAMERA_ZOOM_MIN = .5;
-export const CAMERA_ZOOM_MAX = 1.5;
+export const CAMERA_ZOOM_MAX = 1.75;
 export const CAMERA_ZOOM_STEP = .05;
 export const CAMERA_ZOOM_LEVELS: readonly number[] = Object.freeze(
-  Array.from({ length: 21 }, (_, index) => Math.round((CAMERA_ZOOM_MIN + index * CAMERA_ZOOM_STEP) * 100) / 100),
+  Array.from({ length: 1 + Math.round((CAMERA_ZOOM_MAX - CAMERA_ZOOM_MIN) / CAMERA_ZOOM_STEP) },
+    (_, index) => Math.round((CAMERA_ZOOM_MIN + index * CAMERA_ZOOM_STEP) * 100) / 100),
 );
 const STORAGE_KEY = "wildstat.cameraZoomPercent";
 const OLD_STORAGE_KEY = "wildstat.cameraZoomStep";
@@ -55,7 +56,7 @@ export function isCameraZooming() {
   return nowMs() - lastZoomChangeAt < ZOOM_SETTLE_MS;
 }
 
-/** Sets a continuous zoom level in [0.5, 1.5]. */
+/** Sets a continuous zoom level within the camera limits. */
 export function setCameraZoomPreference(value: number, immediate = false) {
   if (!Number.isFinite(value)) return currentZoom;
   const next = roundZoom(value);

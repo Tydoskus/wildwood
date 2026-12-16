@@ -487,7 +487,7 @@ export function createVirtualPlayer(profile: VirtualPlayerProfile, options: {
 
   const mapController = createMapController({
     onTravelStarted: () => autoFarm.travelStarted(),
-    travelWanted: destination => autoFarm.headingTo(destination), onTravelRefused: destination => autoFarm.travelRefused(destination),
+    portalIntent: destination => autoFarm.portalIntent(destination), onTravelRefused: destination => autoFarm.travelRefused(destination),
     markPortalCutsceneSeen: noop,
     mapConfig: mapConfig as never,
     getCurrentMapId: () => currentMapId, setCurrentMapId: setCurrentMap, prepareMapAssets: async () => {},

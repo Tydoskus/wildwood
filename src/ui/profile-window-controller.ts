@@ -120,11 +120,13 @@ export function createProfileWindowController(elements: {
   }
 
   function renderPower(value: string) {
+    const label = document.createElement("span"); label.className = "power-label"; label.textContent = "True Power";
     const number = document.createElement("span"); number.className = "power-value"; number.textContent = value;
     const icon = document.createElement("img"); icon.className = "power-icon";
     icon.src = "assets/wildstat/icons/Icon_Battle_Candy_v2.webp"; icon.alt = ""; icon.setAttribute("aria-hidden", "true");
-    elements.power.setAttribute("aria-label", `Power ${value}`);
-    replaceChildrenIfChanged(elements.power, target => target.append(number, icon));
+    elements.power.setAttribute("aria-label", `True Power ${value}`);
+    elements.power.title = "True Power";
+    replaceChildrenIfChanged(elements.power, target => target.append(label, number, icon));
   }
 
   function drawPreview() {

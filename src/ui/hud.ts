@@ -1,4 +1,5 @@
 import { appendBagTileContents, appendOreTileContents, setTileGrade } from "./bag-item-tile";
+import { itemInspectionTitle } from "./item-inspection-controller";
 import { itemGradeRank } from "../../shared/item-tier";
 import { appendItemTierLabel } from "./item-tier-label";
 import { appendRefineBadge, withRefineStars } from "./refine-badge";
@@ -7,6 +8,7 @@ import { REFINE_ORES, type OreId } from "../../shared/refine";
 import { cosmeticInventoryStacks, bagInventoryStacks, isStarterLook, ITEM_DEFINITIONS, type EquipmentSlot } from "../game/inventory";
 import { itemArtMarkup } from "../game/item-presentation";
 import { formatCompactNumber } from "./number-format";
+import { formatPlayerPower } from "../game/power-display";
 import { appendPlayerGenderIcon } from "../game/player-gender-icon";
 import { PLAYER_GENDER_UNSET, type PlayerGender } from "../../shared/player-gender";
 import { isHiddenCosmeticItem } from "../../shared/equipment-appearance";
@@ -54,6 +56,7 @@ export function renderPlayerHud(
   gender: PlayerGender = PLAYER_GENDER_UNSET,
   identity?: string,
   guest = false,
+  onMap = true,
 ) {
   const hpRatio = Math.max(0, Math.min(1, player.hp / player.maxHp));
   // Slid rather than resized: a transform is moved by the compositor, where a
@@ -90,7 +93,13 @@ export function renderPlayerHud(
       elements.playerName.dataset.renderedName = nameKey;
     }
   }
-  const powerText = formatCompactNumber(power);
+  const powerText = formatPlayerPower(power, onMap);
+  const label = onMap ? "Map Power" : "True Power";
+  if (elements.playerPower.title !== label) {
+    elements.playerPower.title = label;
+    delete elements.playerPower.dataset.powerCounting;
+    delete elements.playerPower.dataset.renderedPower;
+  }
   if (elements.playerPower.dataset.renderedPower !== powerText) {
     elements.playerPower.classList.toggle("is-long", powerText.length > 6);
     // Power climbs with nearly every kill: change the number, keep the icon.
@@ -99,13 +108,14 @@ export function renderPlayerHud(
       const powerIcon = document.createElement("img");
       powerIcon.className = "power-icon power-icon-hud";
       powerIcon.src = "assets/wildstat/icons/Icon_Battle_Candy_v2.webp";
-      powerIcon.alt = "Power";
+      powerIcon.alt = "";
       powerValue = document.createElement("span");
       powerValue.className = "power-value";
       elements.playerPower.replaceChildren(powerValue, powerIcon);
     }
     // An upgrade's count-up (power-jump-effect.ts) owns the number until it lands.
     if (!elements.playerPower.dataset.powerCounting) {
+      elements.playerPower.setAttribute("aria-label", `${label} ${powerText}`);
       powerValue.textContent = powerText;
       elements.playerPower.dataset.renderedPower = powerText;
     }
@@ -415,7 +425,10 @@ export function renderInventoryView(
       // No +N on a loose item: the number belongs to the slot it goes in, and
       // showing it here made every weapon in the bag claim the weapon slot's
       // tier as its own. A refine is the copy's own, so its ★N does show.
-      appendBagTileContents(button, itemId, { refine, tier: level, artRefine: cosmetics ? actions.lookRefine?.(itemId) ?? 0 : refine, plain: cosmetics });
+      appendBagTileContents(button, itemId, {
+        name: itemInspectionTitle(itemId), refine, tier: level,
+        artRefine: cosmetics ? actions.lookRefine?.(itemId) ?? 0 : refine, plain: cosmetics,
+      });
       button.addEventListener("click", () => actions.onInspect(itemId, "BAG", copyId));
     } else {
       button.setAttribute("aria-label", `Empty bag slot ${index + 1}`);

@@ -96,8 +96,15 @@ describe("armor classes in duels", () => {
     expect(plain.frozen).toMatchObject({ challengerWhirlwind: 10, challengerDeflect: 4 });
     expect(magic.frozen.challengerWhirlwind).toBeCloseTo(10.6);
     expect(magic.frozen.challengerDeflect).toBeCloseTo(4.24);
-    expect(magic.duel.challengerDamage).toBeCloseTo(plain.duel.challengerDamage);
+    // A bigger share of the build is now in HP and regen. A class set still
+    // grants its full bonus on the hit at that build's offensive share.
+    expect(magic.duel.challengerMaxHp).toBeGreaterThan(plain.duel.challengerMaxHp);
+    const baseHit = (duel: typeof plain.duel) => {
+      const attack = 1 - (duel.challengerMaxHp - 9000) / 4000 - duel.challengerRegen / 100;
+      return (900 + attack * 400) * duel.challengerAttackRate;
+    };
+    expect(magic.duel.challengerDamage).toBeCloseTo(baseHit(magic.duel));
     expect(set.frozen.challengerWhirlwind).toBeCloseTo(10);
-    expect(set.duel.challengerDamage / plain.duel.challengerDamage).toBeCloseTo(1.05);
+    expect(set.duel.challengerDamage / baseHit(set.duel)).toBeCloseTo(1.05);
   });
 });

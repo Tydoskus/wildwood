@@ -112,7 +112,7 @@ export function readDevPlayerCard(ctx: ReadCtx, identity: any): DevPlayerCard {
     summary: playerSummary(ctx, identity, profile.displayName),
     pastNames,
     prestigeLevel: ctx.db.playerPrestige.identity.find(identity)?.level ?? 0,
-    power: ctx.db.leaderboardEntry.identity.find(identity)?.power ?? 0,
+    power: ctx.db.leaderboardEntry.identity.find(identity)?.powerLevel ?? 0,
     joinedAtMs: joined ? toMs(joined.joinedAt.microsSinceUnixEpoch) : 0,
     strikes: mute?.strikeAtMicros.length ?? 0,
     muteCount: mute?.muteCount ?? 0,

@@ -18,6 +18,7 @@ import {
   type PlayerGender,
 } from "../../../../shared/player-gender";
 import { formatCompactNumber } from "../../../../shared/compact-number";
+import { formatPlayerPower } from "../../power-display";
 import { appendPlayerGenderIcon } from "../../player-gender-icon";
 import type { ChatMessage } from "../../../wildstat-coop";
 import { clamp } from "../../math";
@@ -181,6 +182,7 @@ export function createPlayerIdentityRenderer(options: {
   viewport: () => { width: number; height: number };
   onProfileIconsLoaded: () => void;
   powerIcon: HTMLImageElement;
+  showMapPower?: () => boolean;
   genderIcons: Record<typeof PLAYER_GENDER_MALE | typeof PLAYER_GENDER_FEMALE, HTMLImageElement>;
   isDeveloper: (identity: string | undefined) => boolean;
   isLocallyInvisible: (identity: string | undefined) => boolean;
@@ -434,7 +436,7 @@ export function createPlayerIdentityRenderer(options: {
     const ctx = options.ctx;
     const guest = Boolean(name) && options.isGuest(identity);
     const displayName = guest ? name.replace(/\s*\(guest\)$/i, "") : name;
-    const powerValue = name && power !== null ? formatCompactNumber(power) : "";
+    const powerValue = name && power !== null ? formatPlayerPower(power, options.showMapPower?.()) : "";
     ctx.save();
     ctx.font = PLATE_TEXT_FONT;
     const nameMetrics = displayName ? measurePlateText(displayName, PLATE_TEXT_PX) : null;

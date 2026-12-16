@@ -261,7 +261,7 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     openPlayer: onOpenPlayer, changed: () => { messageActions.close(false); renderedRevision = ""; refresh(); },
   });
   const requestDot = createGuildRequestDot([
-    { find: () => document.getElementById("guildBtn"), className: "inventory-notice" },
+    { find: () => document.getElementById("guildBtn"), className: "guild-request-dot" },
     { find: () => document.getElementById("chatSizeToggle"), className: "guild-request-dot" },
     { find: () => channelPicker.buttonFor("guild"), className: "guild-request-dot" },
     { find: () => guildRequests.requestsTab, className: "guild-request-dot" },

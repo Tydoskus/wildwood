@@ -14,11 +14,13 @@ import { drawHomeCourtyard, drawHomeQuestBoard, drawHomeResearchDesk, drawHomeSt
 import { drawIonRoads } from "./ion-ground";
 import { drawVerdantRoads } from "./verdant-ground";
 import { drawNeonRoads } from "./neon-ground";
+import { createSamuraiGrass } from "./samurai-grass";
 import type { Camera } from "./camera";
 import type { EnemyState, PlayerState } from "../types";
 import type { BossStates } from "../boss/boss-registry";
 import {
-  NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID, type MapId, type WorldDecor, type WorldPath,
+  NEON_BASTION_MAP_ID, VERDANT_CATACOMBS_MAP_ID, ION_CITADEL_MAP_ID, SAMURAI_GARDEN_MAP_ID,
+  type MapId, type WorldDecor, type WorldPath,
 } from "../../world";
 import type { StaticWorldColorQuadFrame, StaticWorldLayer, StaticWorldSpriteFrame, StaticWorldTileFrame } from "./webgl-static-world-layer";
 import type { StaticTileTreeBounds } from "./static-tile-painter";
@@ -51,6 +53,7 @@ export type WorldRendererOptions = {
   camera: Camera;
   getViewport: () => Viewport;
   getMinimapBounds?: () => MinimapBounds | null;
+  minimapButton?: HTMLElement;
   /** The Soul Dimension village's baked ground, shown on its minimap. */
   minimapVillageGround?: () => HTMLImageElement | undefined;
   getDevicePixelRatio: () => number;
@@ -133,9 +136,10 @@ export function createWorldRenderer(options: WorldRendererOptions) {
   const visibleLavaRocks: LavaRockDecor[] = [];
   const gpuWorldSprites: StaticWorldSpriteFrame[] = [];
   let lavaRocksRenderedByGpu = false;
+  let gardenGrass: ReturnType<typeof createSamuraiGrass> | undefined;
   const viewport = () => options.getViewport();
   const visibleSize = () => ({ width: viewport().width / camera.zoom, height: viewport().height / camera.zoom });
-  const drawPresizedTile = createPresizedTiles();
+  const drawPresizedTile = createPresizedTiles(camera, STATIC_TILE_SIZE);
   const snapToWorldPixel = (value: number) => snapWorldRenderCoordinate(value, camera.zoom, options.getDevicePixelRatio());
   const sources = createWorldTileSources(options);
   const { treeSheetFor } = sources;
@@ -201,7 +205,8 @@ export function createWorldRenderer(options: WorldRendererOptions) {
     const preloadTileCount = (preloadRange.endX - preloadRange.startX + 1)
       * (preloadRange.endY - preloadRange.startY + 1);
     tiles.resize(preloadTileCount);
-    const gpuTiles: StaticWorldTileFrame[] = [];
+    const tileScale = camera.zoom * options.getDevicePixelRatio();
+    const gpuTiles: (StaticWorldTileFrame & { tileX: number; tileY: number })[] = [];
     const visibleTileKeys: string[] = [];
     let unpainted = false;
     const useGpu = Boolean(options.staticWorldLayer?.active());
@@ -217,9 +222,9 @@ export function createWorldRenderer(options: WorldRendererOptions) {
         const source = staticTile(tileX, tileY, syncBudget);
         if (source === tiles.placeholder) unpainted = true;
         if (useGpu) {
-          // Exact float tile coordinates let adjacent GPU tiles share identical edges (zero seams,
-          // zero ±1px width jitter, and locked alignment with buildings, shadows, and water).
+          // Both GPU paths project the endpoints in the same continuous space as the props.
           gpuTiles.push({
+            tileX, tileY,
             key,
             source,
             left: tileX * STATIC_TILE_SIZE - camera.x,
@@ -228,11 +233,7 @@ export function createWorldRenderer(options: WorldRendererOptions) {
             height: STATIC_TILE_SIZE,
           });
         } else {
-          const left = snapToWorldPixel(tileX * STATIC_TILE_SIZE - camera.x);
-          const top = snapToWorldPixel(tileY * STATIC_TILE_SIZE - camera.y);
-          const right = snapToWorldPixel((tileX + 1) * STATIC_TILE_SIZE - camera.x);
-          const bottom = snapToWorldPixel((tileY + 1) * STATIC_TILE_SIZE - camera.y);
-          drawPresizedTile(ctx, source, left, top, right - left, bottom - top);
+          drawPresizedTile(ctx, source, tileX, tileY, tileScale);
         }
       }
     }
@@ -268,7 +269,7 @@ export function createWorldRenderer(options: WorldRendererOptions) {
       const rendered = renderGpuWorld(gpuTiles, gpuWorldSprites, colorQuads);
       lavaRocksRenderedByGpu = Boolean(rendered);
       if (!rendered) {
-        for (const tile of gpuTiles) ctx.drawImage(tile.source, tile.left, tile.top, tile.width, tile.height);
+        for (const tile of gpuTiles) drawPresizedTile(ctx, tile.source, tile.tileX, tile.tileY, tileScale);
       }
       trimStaticTiles();
       return Boolean(rendered);
@@ -278,6 +279,7 @@ export function createWorldRenderer(options: WorldRendererOptions) {
   }
 
   function invalidateStaticWorld() {
+    gardenGrass = undefined;
     options.staticWorldLayer?.invalidate();
     tiles.invalidate();
     lavaRockBuckets.clear();
@@ -594,6 +596,10 @@ export function createWorldRenderer(options: WorldRendererOptions) {
   }
 
   function drawDecor() {
+    if (options.getMapId() === SAMURAI_GARDEN_MAP_ID && !options.isArenaScene() && !options.lowPerformance?.()) {
+      gardenGrass ??= createSamuraiGrass(options.paths);
+      gardenGrass(ctx, camera, visibleSize(), options.getGameTime());
+    }
     if (!hasLavaRocks() || lavaRocksRenderedByGpu) return;
     for (const rock of collectVisibleLavaRocks()) drawLavaRock(rock);
   }

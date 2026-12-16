@@ -91,7 +91,7 @@ export function createGamePanels(deps: GamePanelsDeps) {
     settingsPanel: e.settingsPanel, inventoryPanel: e.inventoryPanel, settingsBtn: e.settingsBtn, inventoryBtn: e.inventoryBtn,
   });
 
-  const progressNotices = createProgressCompletionNotices(e.inventoryBtn, () => client, deps.showProgressCompletion);
+  const progressNotices = createProgressCompletionNotices(e.slotUpgradeNotice, () => client, deps.showProgressCompletion);
   const techTree = createTechTreePanel({
     e,
     researchRanks: deps.researchRanks,

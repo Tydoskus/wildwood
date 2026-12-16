@@ -100,24 +100,30 @@ export function formatStatRewardToastAmount(stat: string, value: number) {
   return `+${formatCompactNumber(value)}`;
 }
 
+export function pickupRewardModel(label: string, value: number, amount = formatStatRewardToastAmount("", value)): StatRewardToastModel {
+  return { stat: `pickup:${label.toUpperCase()}`, label, amount, value, capped: false };
+}
+
 export function statRewardToastModel(text: string, attackSpeedCapped = false): StatRewardToastModel | null {
   const match = /^(\+\S+)\s+(.+)$/.exec(text.trim());
   if (!match) return null;
   const stat = match[2].toUpperCase();
   const presentation = STAT_REWARD_PRESENTATION[stat];
   const value = statRewardValue(match[1]);
-  if (!presentation || value === null) return null;
+  if (value === null) return null;
+  // Materials and fish use their display name. Keep their totals independent of stat display mode.
+  if (!presentation) return pickupRewardModel(match[2], value, match[1]);
   const capped = ATTACK_SPEED_STATS.has(stat) && attackSpeedCapped;
   return { stat, amount: capped ? "Capped" : match[1], value: capped ? 0 : value, capped, ...presentation };
 }
 
-export function createStatRewardToast(text: string, color: string, attackSpeedCapped = false) {
+export function createStatRewardToast(reward: StatRewardToastModel | string, color: string, attackSpeedCapped = false) {
   const entry = document.createElement("div");
   entry.className = "pickup";
 
-  const model = statRewardToastModel(text, attackSpeedCapped);
+  const model = typeof reward === "string" ? statRewardToastModel(reward, attackSpeedCapped) : reward;
   if (!model) {
-    entry.textContent = text;
+    entry.textContent = String(reward);
     entry.style.color = color;
     return entry;
   }
@@ -137,29 +143,6 @@ export function createStatRewardToast(text: string, color: string, attackSpeedCa
   amount.textContent = model.amount;
 
   entry.append(label, amount);
-  return entry;
-}
-
-export type CardCopy = { name: string; count: number; color: string; artSource: string };
-/** Another copy of a card already owned: its portrait, name and how many are owned now, in its rarity's colour. */
-export function createCardCopyToast(copy: CardCopy) {
-  const entry = document.createElement("div");
-  entry.className = "pickup stat-reward-toast progress-completion-toast card-copy-toast";
-  entry.style.setProperty("--stat-reward-accent", copy.color);
-  entry.setAttribute("role", "status");
-  const amount = `×${copy.count.toLocaleString("en-US")}`;
-  entry.setAttribute("aria-label", `${copy.name} ${amount}`);
-  const icon = document.createElement("span");
-  icon.className = "stat-reward-icon card-copy-art";
-  icon.setAttribute("aria-hidden", "true");
-  if (copy.artSource) icon.style.backgroundImage = `url(${copy.artSource})`;
-  const label = document.createElement("span");
-  label.className = "stat-reward-label";
-  label.textContent = copy.name;
-  const value = document.createElement("strong");
-  value.className = "stat-reward-value";
-  value.textContent = amount;
-  entry.append(icon, label, value);
   return entry;
 }
 

@@ -47,7 +47,7 @@ const CORNERS = array<vec2<f32>, 6>(
 fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VsOut {
   let tile = u_tiles[ii];
   let corner = CORNERS[vi];
-  let screen = tile.rect.xy + corner * tile.rect.zw;
+  let screen = select(tile.rect.xy, tile.rect.zw, corner > vec2<f32>(0.5));
   let clip = screen / u_frame.resolution * 2.0 - 1.0;
   var out: VsOut;
   out.pos = vec4<f32>(clip.x, -clip.y, 0.0, 1.0);

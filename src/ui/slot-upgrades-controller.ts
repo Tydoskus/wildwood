@@ -118,7 +118,7 @@ export function upgradePickerPreview(upgradeSlot: UpgradeSlot, tier: unknown, eq
 /**
  * Whether the player could start a tier right now: one of their unlocked
  * queues is idle and some slot is below its last tier and not already in a
- * queue. The red dot means "go start the next upgrade", so it needs both.
+ * queue. Only keep the completion reminder while another upgrade can start.
  */
 export function slotUpgradeCanStart(
   active: readonly Pick<ActiveItemUpgrade, "slot" | "itemId">[],
@@ -153,12 +153,12 @@ export function upgradesFinishedSinceLastPoll(
 export function createSlotUpgradesController(elements: SlotUpgradesElements, dependencies: SlotUpgradesDependencies) {
   const nowMs = dependencies.nowMs ?? Date.now;
 
-  // The server grants a finished upgrade and removes it on its own, so there is
-  // no waiting-to-collect state to read. Notice the moment a job that had reached
-  // its completion time disappears, and hold that until the bag is opened.
+  // Upgrades apply automatically. Keep the latest completion with the other tasks
+  // until the player dismisses it or fills the queues.
   const FINISHED_KEY = "wildstat-upgrade-finished";
   const tracked = new Map<SlotUpgradeQueue, ActiveItemUpgrade>();
   let finishedWaiting = false;
+  let completed: { slot: UpgradeSlot; level: number } | undefined;
   let trackedIdentity = "";
   let savedSnapshot = "";
   function snapshotKey() {
@@ -171,26 +171,31 @@ export function createSlotUpgradesController(elements: SlotUpgradesElements, dep
     trackedIdentity = identity;
     tracked.clear();
     finishedWaiting = false;
+    completed = undefined;
     try {
       const raw = dependencies.storage?.getItem(snapshotKey()) ?? "";
-      const saved = JSON.parse(raw) as { waiting?: boolean; jobs?: ActiveItemUpgrade[] };
+      const saved = JSON.parse(raw) as { waiting?: boolean; completed?: { slot: UpgradeSlot; level: number }; jobs?: ActiveItemUpgrade[] };
       finishedWaiting = Boolean(saved.waiting);
+      if (finishedWaiting && saved.completed && isUpgradeSlot(saved.completed.slot) && Number.isInteger(saved.completed.level)) {
+        completed = saved.completed;
+      }
       for (const job of saved.jobs ?? []) {
         if (UPGRADE_QUEUES.includes(job.slot) && isUpgradeSlot(job.itemId)) tracked.set(job.slot, job);
       }
     } catch {
       try { finishedWaiting = dependencies.storage?.getItem(snapshotKey()) === "true"; } catch { /* Storage may be unavailable. */ }
     }
-    savedSnapshot = JSON.stringify({ waiting: finishedWaiting, jobs: [...tracked.values()] });
+    savedSnapshot = JSON.stringify({ waiting: finishedWaiting, completed, jobs: [...tracked.values()] });
   }
   function saveSnapshot() {
-    const snapshot = JSON.stringify({ waiting: finishedWaiting, jobs: [...tracked.values()] });
+    const snapshot = JSON.stringify({ waiting: finishedWaiting, completed, jobs: [...tracked.values()] });
     if (snapshot === savedSnapshot) return;
     savedSnapshot = snapshot;
     try { dependencies.storage?.setItem(snapshotKey(), snapshot); } catch { /* Keep the session value. */ }
   }
-  function rememberFinished(waiting: boolean) {
-    if (waiting === finishedWaiting) return;
+  function rememberFinished(waiting: boolean, itemId?: string, level?: number) {
+    if (!waiting && !finishedWaiting) return;
+    completed = waiting && itemId && isUpgradeSlot(itemId) && level ? { slot: itemId, level } : undefined;
     finishedWaiting = waiting;
     saveSnapshot();
   }
@@ -771,7 +776,7 @@ export function createSlotUpgradesController(elements: SlotUpgradesElements, dep
           dependencies.slotTier(job.itemId) >= job.targetLevel;
         if (confirmed || (!dependencies.localIdentity && nowMs() >= job.completesAtMs && !job.paused)) {
           tracked.delete(queue);
-          rememberFinished(true);
+          rememberFinished(true, job.itemId, job.targetLevel);
           dependencies.onUpgradeFinished?.(job);
         } else if (nowMs() < job.completesAtMs || job.paused) {
           tracked.delete(queue);
@@ -786,12 +791,19 @@ export function createSlotUpgradesController(elements: SlotUpgradesElements, dep
       saveSnapshot();
       return finishedWaiting;
     },
+    finishedUpgradeLabel() {
+      return completed ? `${UPGRADE_SLOT_LABELS[completed.slot]} +${completed.level} complete` : "Slot Upgrade Complete";
+    },
+    dismissFinishedUpgrade() {
+      loadSnapshot();
+      rememberFinished(false);
+    },
     observeUpgradeTier(itemId: string, level: number) {
       loadSnapshot();
       if (!isUpgradeSlot(itemId)) return;
       const job = [...tracked.values()].find((candidate) => candidate.itemId === itemId && candidate.targetLevel <= level);
       if (job) tracked.delete(job.slot);
-      rememberFinished(true);
+      rememberFinished(true, itemId, level);
       dependencies.onUpgradeFinished?.(job ?? {
         slot: 1, itemId, currentLevel: level - 1, targetLevel: level,
         startedAtMs: nowMs(), completesAtMs: nowMs(), paused: false, remainingMs: 0,

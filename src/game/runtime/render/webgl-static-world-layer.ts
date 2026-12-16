@@ -43,7 +43,7 @@ uniform vec4 u_rect;
 varying vec2 v_texture_position;
 
 void main() {
-  vec2 position = u_rect.xy + a_position * u_rect.zw;
+  vec2 position = vec2(a_position.x == 0.0 ? u_rect.x : u_rect.z, a_position.y == 0.0 ? u_rect.y : u_rect.w);
   vec2 clip = position / u_resolution * 2.0 - 1.0;
   gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
   v_texture_position = a_position;
@@ -616,8 +616,9 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
       for (const tile of frame.tiles) {
         const left = tile.left * frame.zoom;
         const top = tile.top * frame.zoom;
-        const width = tile.width * frame.zoom;
-        const height = tile.height * frame.zoom;
+        // Compute both edges before converting to GPU floats, as in the WebGPU tile pool.
+        const right = (tile.left + tile.width) * frame.zoom;
+        const bottom = (tile.top + tile.height) * frame.zoom;
         // Callers may include a preload ring for smooth movement. Keep those
         // sources warm, but do not allocate GPU textures until a tile actually
         // intersects the viewport.
@@ -631,7 +632,7 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
           textures.set(tile.key, rendered);
         }
         gl.bindTexture(gl.TEXTURE_2D, rendered.texture);
-        gl.uniform4f(rect, left, top, width, height);
+        gl.uniform4f(rect, left, top, right, bottom);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       }
       overlay.draw?.(gl, frame);

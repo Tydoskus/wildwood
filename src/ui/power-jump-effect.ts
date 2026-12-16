@@ -1,4 +1,5 @@
-import { formatCompactNumber } from "./number-format";
+import { formatPlayerPower } from "../game/power-display";
+import { truePowerScore } from "../../shared/true-power";
 import type { PowerJump } from "../game/runtime/power-jump";
 
 const COUNT_MS = 900;
@@ -15,11 +16,13 @@ export const powerJumpText = (gain: number) => {
  * An upgrade's moment on the HUD's power: the number counts up to the new figure, glows, and the gain rises above
  * it. renderPlayerHud leaves the number alone while it counts.
  */
-export function playPowerJump(powerEl: HTMLElement, jump: PowerJump) {
+export function playPowerJump(powerEl: HTMLElement, jump: PowerJump, onMap = true) {
+  const points = onMap ? 0 : truePowerScore(jump.to) - truePowerScore(jump.from);
+  if (!onMap && points <= 0) return;
   const value = powerEl.querySelector<HTMLElement>(":scope > .power-value");
   const popup = document.createElement("span");
   popup.className = "power-jump-gain";
-  popup.textContent = powerJumpText(jump.gain);
+  popup.textContent = onMap ? powerJumpText(jump.gain) : `+${points}`;
   popup.setAttribute("aria-hidden", "true");
   popup.addEventListener("animationend", () => popup.remove(), { once: true });
   // Over the page, not in the HUD card, which clips: it rises from under the number up past it.
@@ -39,7 +42,7 @@ export function playPowerJump(powerEl: HTMLElement, jump: PowerJump) {
     if (powerEl.dataset.powerCounting !== run) return;
     started ??= now;
     const t = Math.max(0, Math.min(1, (now - started) / COUNT_MS)), eased = 1 - (1 - t) ** 3;
-    value.textContent = formatCompactNumber(Math.round(jump.from + (jump.to - jump.from) * eased));
+    value.textContent = formatPlayerPower(Math.round(jump.from + (jump.to - jump.from) * eased), onMap);
     if (t < 1) { requestAnimationFrame(step); return; }
     delete powerEl.dataset.powerCounting;
     delete powerEl.dataset.renderedPower;

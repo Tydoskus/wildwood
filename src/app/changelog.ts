@@ -1,4 +1,17 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.925": [
+    "Fighting maps keep your full Map Power. Town, profiles, chat and rankings show True Power. Each 10× increase in Map Power adds 100 True Power.",
+    "Duels and guild battles now scale your build to a common range. Higher True Power boosts your hits by up to 25% against each opponent. Weapon counters, cards and Mastery still matter.",
+    "Wind rolls through the grass in Samurai Garden. Low Performance mode keeps the ground still.",
+    "Zoom in up to 175%. The widest view is still 50%.",
+    "Bag slots show item names. Tap a piece to see its tier and grade.",
+    "Auto Farm now respects Move On and Move At if you touch an already open portal. You can still walk through it yourself.",
+    "Portals have a cleaner sound with a shorter tail. Footsteps are softer on every surface.",
+    "Enemies and bosses look sharper up close. Fixed gaps between tiles while zooming and rounded the end of the road at Endless bosses.",
+    "Fish, ore, logs, Starshards, gold, gem drops, gear and cards join stat gains under your portrait. Repeated pickups add up on one line. Turn them on or off with Gain Popups.",
+    "The minimap stays inside its frame when your screen rotates.",
+    "Finished slot upgrades apply automatically. Dismiss their reminders in Upgrade Tasks. Inventory shows a number only while gear is waiting for review.",
+  ],
   "0.924": [
     "Each Soul level gained now adds 10% to your current damage, HP, armor and regen. Level 1 starts at ×1, Level 2 gives ×1.10 and Level 3 gives ×1.21. Your existing levels use the new bonuses. You keep your Soul level and XP.",
     "From Prestige 12 onward, defeat the Endless boss with the same number. Prestige 108 requires beating Endless 108. You keep every Prestige you've already earned.",
@@ -4339,6 +4352,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.925": "2026-12-15",
   "0.924": "2026-12-15",
   "0.923": "2026-12-15",
   "0.922.29": "2026-12-15",

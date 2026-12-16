@@ -22,6 +22,7 @@ export function createPlayerIdentityRendering(deps: {
   coop: CoopAccess;
   canvasRuntime: ReturnType<typeof createCanvasRuntime>;
   camera: ReturnType<typeof createCamera>;
+  showMapPower: () => boolean;
   /** Redraws the leaderboard once the profile pictures it shows have loaded. */
   onProfileIconsLoaded: () => void;
 }) {
@@ -30,6 +31,7 @@ export function createPlayerIdentityRendering(deps: {
   return createPlayerIdentityRenderer({
     ctx: canvasRuntime.ctx,
     camera: deps.camera,
+    showMapPower: deps.showMapPower,
     viewport: canvasRuntime.viewport,
     onProfileIconsLoaded: deps.onProfileIconsLoaded,
     powerIcon: loadedImage("assets/wildstat/icons/Icon_Battle_Candy_v2.webp"),

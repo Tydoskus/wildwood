@@ -26,57 +26,14 @@ type CanvasRuntime = ReturnType<typeof createCanvasRuntime>;
 type GameBootstrap = ReturnType<typeof createGameBootstrap>;
 type BootstrapAssets = ReturnType<typeof createGameBootstrapAssets>;
 type MapController = ReturnType<typeof createMapController>;
-type MinimapBounds = { left: number; top: number; width: number; height: number };
-
-/**
- * Keeps the minimap button's box in canvas pixels, so the map texture lines up under it.
- * Returns the latest box, or null while the canvas has no size.
- */
-export function watchMinimapBounds(canvas: HTMLCanvasElement, minimapButton: HTMLElement, canvasRuntime: CanvasRuntime) {
-  let cachedBounds: MinimapBounds | null = null;
-  let refreshFrame = 0;
-  const refresh = () => {
-    refreshFrame = 0;
-    const minimap = minimapButton.getBoundingClientRect();
-    const surface = canvas.getBoundingClientRect();
-    if (surface.width <= 0 || surface.height <= 0) {
-      cachedBounds = null;
-      return;
-    }
-    const view = canvasRuntime.renderViewport();
-    const scaleX = view.width / surface.width;
-    const scaleY = view.height / surface.height;
-    // Match the map texture to the button's inner box. The DOM rect includes
-    // the 2px frame, which lets the canvas layer bleed past that frame on
-    // fractional/mobile scaling and makes it appear shifted to the right.
-    cachedBounds = {
-      left: (minimap.left - surface.left + minimapButton.clientLeft) * scaleX,
-      top: (minimap.top - surface.top + minimapButton.clientTop) * scaleY,
-      width: minimapButton.clientWidth * scaleX,
-      height: minimapButton.clientHeight * scaleY,
-    };
-  };
-  const scheduleRefresh = () => {
-    if (refreshFrame) return;
-    refreshFrame = requestAnimationFrame(refresh);
-  };
-  window.addEventListener("resize", scheduleRefresh);
-  window.visualViewport?.addEventListener("resize", scheduleRefresh);
-  if (typeof ResizeObserver !== "undefined") {
-    const observer = new ResizeObserver(scheduleRefresh);
-    observer.observe(canvas);
-    observer.observe(minimapButton);
-  }
-  refresh();
-  return () => cachedBounds;
-}
-
 export type WorldRenderingDeps = {
   coop: CoopAccess;
   canvasRuntime: CanvasRuntime;
   staticWorldLayer: WorldRenderRuntimeOptions["staticWorldLayer"];
   camera: ReturnType<typeof createCamera>;
-  minimapBounds: () => MinimapBounds | null;
+  minimapButton?: HTMLElement;
+  /** Offscreen renders have no HUD frame and can supply canvas coordinates instead. */
+  minimapBounds?: WorldRenderRuntimeOptions["minimapBounds"];
   world: GameBootstrap;
   currentMapId: () => MapId;
   gameTime: () => number;
@@ -114,6 +71,7 @@ export function createWorldRendering(deps: WorldRenderingDeps) {
     staticWorldLayer: deps.staticWorldLayer,
     camera,
     viewport: canvasRuntime.renderViewport,
+    minimapButton: deps.minimapButton,
     minimapBounds: deps.minimapBounds,
     devicePixelRatio: canvasRuntime.dpr,
     currentMapId,

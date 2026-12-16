@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gameWorld, playAs } from "./harness/game";
 import { effectivePlayerPowerStats, unroundedPlayerPower } from "../../shared/player-power";
+import { truePowerScore } from "../../shared/true-power";
 import { PLAYER_SPAWN, PLAYER_SPEED } from "../../shared/rules";
 import { portalUsePoint } from "../../shared/map-gateways";
 import { TOWN_DOORS } from "../../shared/town";
@@ -182,30 +183,30 @@ describe("combat in the booted game", { timeout: 60_000 }, () => {
     expect(acceptedKillReports(tab).map(report => report.mapId)).toContain("beginner_desert");
   });
 
-  it("the profile shows the power the game plays with; switching research off lowers it, and no switch moves during a challenge", async () => {
+  it("research changes Map Power and profile True Power together, and stays locked during a challenge", async () => {
     const world = gameWorld();
     const ann = characterAt(world, "Ann", { x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y });
     ann.patch("playerResearch", { warcraft: 10, vitality: 10 });
     ann.patch("playerProgress", { damage: 50, maxHp: 400 });
     const tab = await playAs(world, "Ann");
-    const shown = () => ({ hud: Number(tab.element("playerPower").textContent), profile: Number(tab.element("playerProfilePower").textContent) });
+    const shown = () => ({ hud: Number(tab.element("playerPower").textContent), profile: Number(tab.element("playerProfilePower").querySelector(".power-value")!.textContent) });
     const powerOf = (research: Record<string, number>) => Math.round(unroundedPlayerPower(effectivePlayerPowerStats(ann.progress()!, research)));
     tab.tap("playerHudProfileIcon");
     await tab.play(500);
-    // The panel, the HUD and the server agree, research included.
-    expect(shown()).toEqual({ hud: powerOf({ warcraft: 10, vitality: 10 }), profile: powerOf({ warcraft: 10, vitality: 10 }) });
-    expect(ann.row("player")!.power).toBe(shown().profile);
+    const mapPower = powerOf({ warcraft: 10, vitality: 10 });
+    expect(shown()).toEqual({ hud: mapPower, profile: truePowerScore(mapPower) });
+    expect(ann.row("player")!.powerLevel).toBe(mapPower);
 
     // Research off: everything shown drops to the bare stats, and the server keeps the choice.
     tab.tap("profileBonusesTab");
     await tab.play(300);
     tapSwitch(tab, "bonusToggle-research");
     await tab.play(1_000);
-    expect(shown()).toEqual({ hud: powerOf({}), profile: powerOf({}) });
+    expect(shown()).toEqual({ hud: powerOf({}), profile: truePowerScore(powerOf({})) });
     expect(ann.row("playerBonusToggle")?.off).toContain("research.warcraft");
     tapSwitch(tab, "bonusToggle-research");
     await tab.play(1_000);
-    expect(shown().profile).toBe(powerOf({ warcraft: 10, vitality: 10 }));
+    expect(shown().profile).toBe(truePowerScore(mapPower));
 
     // In a Reflect Only run the switches hold still.
     startReflectOnly(world, ann, 0);

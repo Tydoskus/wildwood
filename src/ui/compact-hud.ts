@@ -161,7 +161,7 @@ export function installCompactHud(doc: Document) {
   });
   menu.addEventListener("click", event => {
     const button = (event.target as Element).closest("button");
-    if (button && !["compactMenuBack", "compactTimers", "compactSettings", "playerVisibilityToggle"].includes(button.id)) close();
+    if (button && !["compactMenuBack", "compactTimers", "slotUpgradeNotice", "compactSettings", "playerVisibilityToggle"].includes(button.id)) close();
   });
   doc.addEventListener("pointerdown", e => {
     if (!menu.hidden && !menu.contains(e.target as Node) && !trigger.contains(e.target as Node)) close();

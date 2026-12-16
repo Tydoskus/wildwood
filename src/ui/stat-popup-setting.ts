@@ -1,5 +1,5 @@
 /**
- * Whether the stat gain pop-ups show (Settings > Game > Stat Gain Popups).
+ * Whether gains show under the profile (Settings > Game > Gain Popups).
  * Set from the toggle on load and on each change; the HUD asks before each
  * pop-up. Other pick-up messages are unaffected.
  */

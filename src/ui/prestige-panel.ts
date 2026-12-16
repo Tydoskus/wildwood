@@ -1,4 +1,5 @@
-import { formatCompactNumber, formatPercentMultiplier } from './number-format';
+import { formatPercentMultiplier } from './number-format';
+import { formatPlayerPower } from '../game/power-display';
 import { PRESTIGE_PERK_POINTS_PER_LEVEL, PRESTIGE_STAT_GAIN_PER_LEVEL, prestigeCapped, prestigeEndlessRequirement, prestigeRequirementHint, prestigeStatMultiplier } from '../../shared/prestige';
 import { PRESTIGE_PERKS, PRESTIGE_PERK_IDS, prestigePerkCost, prestigePerkEffectLabel, prestigePerkMaxRank, prestigePerkPointsSpent, prestigePerkRank,
   type PrestigePerkId, type PrestigePerkRanks } from '../../shared/prestige-perks';
@@ -266,7 +267,7 @@ export function createPrestigeController(options: {
     options.level.textContent = `PRESTIGE ${level}`;
     options.bonus.textContent = formatPercentMultiplier(Math.round(level * PRESTIGE_STAT_GAIN_PER_LEVEL * 100));
     options.points.textContent = String(row?.perkPoints ?? 0);
-    options.peak.textContent = row?.peakPower ? formatCompactNumber(row.peakPower) : '—';
+    options.peak.textContent = row?.peakPower ? formatPlayerPower(row.peakPower) : '—';
     const keepProgress = prestigePerkRank(options.perks(), 'keepProgress') > 0;
     options.cost.textContent = unlocked()
       ? `${keepProgress ? PRESTIGE_KEEP_COST : PRESTIGE_COST} You would earn ${prestigeRewardLabel(level)}.`

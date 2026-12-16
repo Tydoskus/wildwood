@@ -9,6 +9,7 @@ import { createMapBalanceLoader } from "./game/runtime/map-balance-loader";
 import { createDiamondLookDrawer } from "./game/runtime/diamond-look-preview";
 import { installAccountDeletion } from "./ui/account-deletion-controller";
 import { MAP_IDS as CAMPAIGN_MAP_IDS } from "../shared/rules";
+import { showsMapPower } from "./game/power-display";
 import { weaponAttackRange } from "./game/weapon-combat";
 import { createPlayerVisibilityToggle } from "./ui/player-visibility-toggle";
 import { createFullscreenMovementGate } from "./ui/fullscreen-movement";
@@ -48,7 +49,7 @@ import { createGameSession } from "./app/wiring/game-session-wiring";
 import { createGameActions } from "./ui/game-actions-wiring";
 import { createWorldPlaces } from "./app/wiring/world-places";
 import { createMapAssetLoading } from "./game/runtime/render/map-asset-loading";
-import { createWorldFrameRenderer, createWorldRendering, watchMinimapBounds } from "./game/runtime/render/world-render-wiring";
+import { createWorldFrameRenderer, createWorldRendering } from "./game/runtime/render/world-render-wiring";
 import { createProfileRuntime } from "./ui/profile-runtime";
 import { createGamePanels, createMapGuidePanel } from "./ui/game-panels";
 import { createGiftsAndMail, createHudRuntime } from "./ui/hud-runtime";
@@ -435,8 +436,9 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     later: { soul: () => soulDimension, onboarding: () => onboarding, quests: () => quests },
   });
 
+  const showMapPower = () => showsMapPower(currentMapId, isArenaScene() || isDueling());
   const playerIdentityRenderer = createPlayerIdentityRendering({
-    coop: coopAccess, canvasRuntime, camera, onProfileIconsLoaded: () => { if (leaderboard.isOpen()) leaderboard.render(); },
+    coop: coopAccess, canvasRuntime, camera, showMapPower, onProfileIconsLoaded: () => { if (leaderboard.isOpen()) leaderboard.render(); },
   });
   const { publicPlayerName, renderDomPlayerName, applyProfileIcon, paintProfileIconCanvas, updateSpeechBubbles } = playerIdentityRenderer;
   const playerPower: typeof playerIdentityRenderer.playerPower = () => powerForEquipment(inventory);
@@ -446,7 +448,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     openTravel: portal => isSoulMap(portal.destination) ? soulDimension.openWindow() : travel.open(),
     closeTravel: () => { travel.close(); soulDimension.closeWindow(); },
     onTravelStarted: () => { autoFarm.travelStarted(); playGameSound("portal"); },
-    travelWanted: destination => autoFarm.headingTo(destination),
+    portalIntent: autoFarm.portalIntent,
     onTravelRefused: destination => autoFarm.travelRefused(destination),
     markPortalCutsceneSeen: (cutscene) => coop?.markPortalCutsceneSeen?.(cutscene),
     mapConfig: MAP_CONFIG,
@@ -541,10 +543,9 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
     gameplayBusy: () => mapController.isMapTransitioning() || mapController.isCutsceneActive() || isDueling()
       || gameplayPauseReasons.has("rewarded-ad"),
   });
-  const minimapBounds = watchMinimapBounds(canvas, minimapButton, canvasRuntime);
   const rewardLabelContext = rewardLabelContextFrom({ coop: () => coop, player, soul: soulDimension, critParts: research.criticalDamageParts });
   const worldRenderRuntime = createWorldRendering({
-    coop: coopAccess, canvasRuntime, staticWorldLayer, camera, minimapBounds, world: bootstrap,
+    coop: coopAccess, canvasRuntime, staticWorldLayer, camera, minimapButton, world: bootstrap,
     currentMapId: () => currentMapId, gameTime: () => session.gameTime(), localDeath: () => localPlayerDeath, localCorpses,
     isArenaScene, remoteEnemies: enemySimulation.remoteCombatGhosts, mapController, proceduralBoss, bootstrapAssets,
     stationStatus: {
@@ -675,7 +676,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
   });
 
   const { runtimeHud, rewardedRespawnAd } = createHudRuntime({
-    coop: coopAccess, e: gameElements, player, duelSession, applyProfileIcon, playerPower, playerShield: () => playerCombat?.cardShield(),
+    coop: coopAccess, e: gameElements, player, duelSession, applyProfileIcon, playerPower, showMapPower, playerShield: () => playerCombat?.cardShield(),
     setDeveloperAccess: devPanel.setDeveloperAccess, applyVitalityResearch, techTree, appShell,
     updateProfileDuelButton: profileWindow.updateDuelButton, mapMusic, setGameplayPause, inTown: () => currentMapId === "town", showMessage,
     goToResearch: town.goToResearch, powerJump: powerForEquipment.watchJumps(inventory),

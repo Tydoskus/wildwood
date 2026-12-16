@@ -10,7 +10,7 @@ import type { GuildFormationShape } from "./guild-formations";
 import {
   DEFAULT_GUILD_DOCTRINE, DEFAULT_GUILD_FORMATION,
   type GuildActorState, type GuildAppearance, type GuildBattleLedger, type GuildBattleLedgerEntry,
-  type GuildCombatFrame, type GuildFighter,
+  type GuildCombatFrame, type GuildFighter, type GuildCombatVersion, type GuildFormationCombatVersion,
 } from "./guild-war";
 
 export type { GuildActorState, GuildAppearance, GuildBattleLedger, GuildBattleLedgerEntry, GuildCombatFrame, GuildFighter };
@@ -21,7 +21,8 @@ export type { GuildActorState, GuildAppearance, GuildBattleLedger, GuildBattleLe
  */
 export const GUILD_MAX_RANGE = attackRangeWithResearch(Number.MAX_SAFE_INTEGER) + PRESTIGE_PERK_MAX_RANK * PRESTIGE_PERKS.longShot.perRank;
 
-export const GUILD_COMBAT_VERSION = 7;
+export const GUILD_COMBAT_VERSION = 8;
+const usesFormations = (version: GuildCombatVersion): version is GuildFormationCombatVersion => version >= 5;
 export const GUILD_COMBAT_STEP = .1;
 export const GUILD_COMBAT_LIMIT = 60;
 
@@ -32,7 +33,7 @@ export function guildWeaponRange(item: string | undefined, rangedRange: number) 
 }
 
 export type GuildBattleResult = {
-  version: 2 | 3 | 4 | 5 | 6 | 7;
+  version: GuildCombatVersion;
   attackers: GuildFighter[];
   defenders: GuildFighter[];
   attackerFormation?: GuildFormationShape;
@@ -146,14 +147,14 @@ export function simulateGuildBattle(
   formations?: { attackerFormation?: GuildFormationShape; defenderFormation?: GuildFormationShape },
 ): GuildBattleResult {
   validateTeam(attackers); validateTeam(defenders);
-  if (version >= 5) {
+  if (usesFormations(version)) {
     const arrivals = buildGuildEntrance({
       attackers, defenders, version,
       attackerFormation: formations?.attackerFormation,
       defenderFormation: formations?.defenderFormation,
     }).arrivals.map(entry => entry.start + entry.travel);
     return simulateGuildBattleV5(attackers, defenders, arrivals, onFrame ? { onFrame } : undefined, {
-      version: version >= 7 ? 7 : version >= 6 ? 6 : 5,
+      version,
       attackerFormation: formations?.attackerFormation,
       defenderFormation: formations?.defenderFormation,
     }).result;
@@ -176,10 +177,10 @@ export function simulateGuildBattleWithLedger(
   hooks?: GuildV5TickHooks,
 ): { result: GuildBattleResult; ledger: GuildBattleLedger } {
   validateTeam(battle.attackers); validateTeam(battle.defenders);
-  if (battle.version >= 5) {
+  if (usesFormations(battle.version)) {
     const arrivals = buildGuildEntrance(battle).arrivals.map(entry => entry.start + entry.travel);
     return simulateGuildBattleV5(battle.attackers, battle.defenders, arrivals, hooks, {
-      version: battle.version >= 7 ? 7 : battle.version >= 6 ? 6 : 5,
+      version: battle.version,
       attackerFormation: battle.attackerFormation,
       defenderFormation: battle.defenderFormation,
     });

@@ -107,7 +107,7 @@ describe("Guild battle replays", () => {
     // Uneven teams: everyone once.
     expect(buildGuildReplayEntrance(simulateGuildBattle(team("A", 1), team("B", 20))).arrivals).toHaveLength(21);
     // Combat v7: entire guilds march onto the field together in unison with fixed battle pacing.
-    const v7Battle = simulateGuildBattle(team("A", 20, tough), team("B", 20, tough));
+    const v7Battle = simulateGuildBattle(team("A", 20, tough), team("B", 20, tough), undefined, 7);
     const v7Plan = buildGuildReplayEntrance(v7Battle);
     expect(v7Battle.version).toBe(7);
     expect(v7Plan.arrivals.every(a => a.start === 0 && a.travel === v7Plan.duration)).toBe(true);

@@ -16,22 +16,29 @@ export function setTileGrade(tile: HTMLElement, itemId: string | undefined) {
 }
 
 /**
- * A bag tile's insides: the art, the tier over it, the stat values along the bottom and the ★N.
+ * The bag shows the name. Smaller pickers can keep the tier over the art.
  * `plain` leaves out the tier and stats (cosmetics); `stats: false` leaves out the stats alone.
  */
 export function appendBagTileContents(button: HTMLElement, itemId: string,
-  options: { refine?: number; tier?: number; artRefine?: number; plain?: boolean; stats?: boolean } = {}) {
+  options: { name?: string; refine?: number; tier?: number; artRefine?: number; plain?: boolean; stats?: boolean } = {}) {
   const refine = options.refine ?? 0;
   if (!options.plain) setTileGrade(button, itemId);
+  if (options.name) {
+    button.classList.add("has-item-name");
+    const name = document.createElement("span");
+    name.className = "inventory-item-name";
+    name.textContent = options.name;
+    button.append(name);
+  }
   const art = document.createElement("span");
   art.className = "inventory-item-art-wrap";
   art.innerHTML = itemArtMarkup(itemId, true, options.artRefine ?? refine);
   button.append(art);
   if (!options.plain) {
-    appendItemTierLabel(button, itemId, "above");
+    if (!options.name) appendItemTierLabel(button, itemId, "above");
     if (options.stats !== false) button.append(statValues(itemId, options.tier ?? 0, refine));
   }
-  appendRefineBadge(button, refine);
+  appendRefineBadge(options.name ? art : button, refine);
 }
 
 /** A material stack's insides: its icon, its short name over it as a tier sits over gear, and the count in the corner. */

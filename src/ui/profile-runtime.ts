@@ -8,7 +8,7 @@ import type { createPlayerIdentityRenderer } from "../game/runtime/render/player
 import type { createGameElements } from "./game-elements";
 import type { createInventoryController } from "./inventory-controller";
 import type { createItemInspectionController } from "./item-inspection-controller";
-import { formatCompactNumber } from "./number-format";
+import { formatPlayerPower } from "../game/power-display";
 import { createPlayerSafetyController } from "./player-safety-controller";
 import type { createPrestigeExpansionRuntime } from "./prestige-expansion-runtime";
 import { formatPlayedTime, profileAttackCap, profileInPlay, profilePower, profilePrestigeStatLevel, profilePresenceText, profileSoulInPlay, renderProfileStats } from "./profile";
@@ -128,7 +128,7 @@ export function createProfileRuntime(deps: ProfileRuntimeDeps) {
         own ? client?.weeklyQuests?.()?.bonus ?? 1 : profile.questBonus ?? 1,
         ownSoulInPlay(profile));
     },
-    formatPower: profile => formatCompactNumber(profilePower(profile, ownSoulInPlay(profile))),
+    formatPower: profile => formatPlayerPower(profilePower(profile, ownSoulInPlay(profile))),
     formatPlayedTime,
     profile: identity => client?.playerProfile?.(identity),
     loadProfile: async identity => client?.loadPlayerProfile?.(identity),

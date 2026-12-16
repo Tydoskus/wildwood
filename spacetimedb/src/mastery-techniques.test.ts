@@ -119,7 +119,7 @@ describe("techniques in duels", () => {
     const trained = duel("ion_sword", "starter_bow", { challenger: ["swordplay", 50] }).run();
     expect(trained.duel.challengerAttackRate / plain.duel.challengerAttackRate).toBeCloseTo(1 / (1 + MOMENTUM_MAX));
     expect(trained.duel.challengerRegen - plain.duel.challengerRegen)
-      .toBeCloseTo(BLOODLUST_HEAL_SHARE * 10_000 / trained.duel.challengerAttackRate);
+      .toBeCloseTo(BLOODLUST_HEAL_SHARE * trained.duel.challengerMaxHp / trained.duel.challengerAttackRate);
     // 10% Whirlwind × 1.5 proficiency × 4/3 for the extra tick.
     expect(trained.frozen.challengerWhirlwind).toBeCloseTo(20);
     // The bow can be deflected, so Parry adds to the sword's damage.

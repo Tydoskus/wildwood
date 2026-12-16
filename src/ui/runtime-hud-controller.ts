@@ -1,5 +1,4 @@
 import { applyAvatarFrame } from "../app/avatar-frames";
-import { MIN_ATTACK_INTERVAL } from "../../shared/rules";
 import type { AttackCapArg } from "../../shared/stat-rating";
 import type { PlayerState, RuntimeDuelReplay, RuntimeDuelState } from "../game/runtime/types";
 import { createDuelResultStatRow } from "./duel-result";
@@ -10,18 +9,8 @@ import {
   ITEM_DROP_REVEAL_DURATION_MS,
   type ItemDropRevealDetails,
 } from "./item-drop-reveal";
-import {
-  createProgressCompletionToast,
-  createCardCopyToast,
-  type CardCopy,
-  type ProgressCompletionKind,
-  createStatRewardToast,
-  formatStatRewardToastAmount,
-  statRewardToastModel,
-  attackSpeedReadsCapped,
-} from "./stat-reward-toast";
+import { createPickupLog } from "./pickup-log";
 import type { PlayerGender } from "../../shared/player-gender";
-import { statPopupsEnabled } from "./stat-popup-setting";
 import { setHidden, setText } from "./dom-write";
 import { replaceChildrenIfChanged } from "../game/replace-children-if-changed";
 import { playPowerJump } from "./power-jump-effect";
@@ -70,6 +59,7 @@ type RuntimeHudDependencies = {
   profileIcon: () => number;
   applyProfileIcon: (target: HTMLElement, icon: number, identity?: string) => void;
   playerPower: (player: PlayerState) => number;
+  showMapPower?: () => boolean;
   /** A rise in that power an upgrade made, not kills (power-jump.ts); asked once a HUD update. */
   powerJump?: () => PowerJump | null;
   /** A card shield in play (card-combat.ts), shown on the health bar. */
@@ -84,13 +74,6 @@ type RuntimeHudDependencies = {
   shareDuel: (replayId: bigint) => Promise<{ ok?: boolean; error?: string } | undefined>;
 };
 
-type ActiveStatReward = {
-  entry: HTMLElement;
-  total: number;
-  fadeTimer: number;
-  removeTimer: number;
-};
-
 /** Throttled HUD, temporary notifications, and duel status/result presentation. */
 export function createRuntimeHudController(dependencies: RuntimeHudDependencies) {
   const { elements } = dependencies;
@@ -101,9 +84,7 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
   const itemDropQueue: ItemDropRevealDetails[] = [];
   let itemDropActive = false;
   let itemDropTimer: number | null = null;
-  const activeStatRewards = new Map<string, ActiveStatReward>();
-  let rewardDisplayMode: "total" | "base" = "total";
-  let completionToastId = 0;
+  const pickups = createPickupLog(dependencies);
 
   function showMessage(text: string, color = "#fff") {
     elements.message.textContent = text;
@@ -116,86 +97,6 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
     if (messageClock <= 0) return;
     messageClock -= dt;
     if (messageClock <= 0) elements.message.style.opacity = "0";
-  }
-
-  function refreshStatRewardLifetime(stat: string, reward: ActiveStatReward) {
-    window.clearTimeout(reward.fadeTimer);
-    window.clearTimeout(reward.removeTimer);
-    // Extending the hold must not replay the popup's one-time entrance animation.
-    reward.entry.classList.remove("is-expiring");
-    reward.fadeTimer = window.setTimeout(() => {
-      reward.entry.classList.add("is-expiring");
-    }, 2_100);
-    reward.removeTimer = window.setTimeout(() => {
-      if (activeStatRewards.get(stat) === reward) activeStatRewards.delete(stat);
-      reward.entry.remove();
-    }, 2_400);
-  }
-
-  /** `value` is the amount the text shows, unrounded: a popup summing kills adds it rather than re-reading the rounded text. */
-  function logPickup(text: string, color: string, mode: "total" | "base" = "total", value?: number) {
-    if (mode !== rewardDisplayMode) {
-      for (const [key, reward] of activeStatRewards) {
-        if (key.startsWith("completion:")) continue;
-        window.clearTimeout(reward.fadeTimer);
-        window.clearTimeout(reward.removeTimer);
-        reward.entry.remove();
-        activeStatRewards.delete(key);
-      }
-      rewardDisplayMode = mode;
-    }
-    const attackSpeedCapped = attackSpeedReadsCapped(dependencies.player.attackRate, dependencies.attackCap?.() ?? MIN_ATTACK_INTERVAL);
-    const model = statRewardToastModel(text, attackSpeedCapped);
-    if (model && !model.capped && value !== undefined && Number.isFinite(value)) model.value = value;
-    // A stat reward of nothing is not news, whoever paid it; and none show with stat gain popups off.
-    if (model && !model.capped && !(model.value > 0)) return;
-    // A "+..." text the model cannot read is still a stat gain: it must not slip past the setting as a plain message.
-    if ((model || text.trim().startsWith("+")) && !statPopupsEnabled()) return;
-    const active = model ? activeStatRewards.get(model.stat) : undefined;
-    if (model && active && active.entry.parentElement === elements.pickupLog) {
-      active.total = model.capped ? 0 : active.total + model.value;
-      const amount = model.capped ? model.amount : formatStatRewardToastAmount(model.stat, active.total);
-      active.entry.classList.toggle("is-capped", model.capped);
-      active.entry.querySelector<HTMLElement>(".stat-reward-value")!.textContent = amount;
-      active.entry.setAttribute("aria-label", `${model.label} ${amount}`);
-      refreshStatRewardLifetime(model.stat, active);
-      return;
-    }
-
-    const entry = createStatRewardToast(text, color, attackSpeedCapped);
-    if (!model) {
-      elements.pickupNotices.appendChild(entry);
-      window.setTimeout(() => entry.remove(), 2_400);
-      return;
-    }
-    elements.pickupLog.prepend(entry);
-    const reward = {
-      entry,
-      total: model.value,
-      fadeTimer: 0,
-      removeTimer: 0,
-    };
-    activeStatRewards.set(model.stat, reward);
-    refreshStatRewardLifetime(model.stat, reward);
-  }
-
-  function showProgressCompletion(kind: ProgressCompletionKind, detail: string, icon: string, color: string) {
-    const entry = createProgressCompletionToast(kind, detail, icon, color);
-    elements.pickupNotices.appendChild(entry);
-    const key = `completion:${++completionToastId}`;
-    const reward = { entry, total: 0, fadeTimer: 0, removeTimer: 0 };
-    activeStatRewards.set(key, reward);
-    refreshStatRewardLifetime(key, reward);
-  }
-
-  /** Another copy of a card already owned goes with the other item notices. */
-  function showCardCopy(copy: CardCopy) {
-    const entry = createCardCopyToast(copy);
-    elements.pickupNotices.appendChild(entry);
-    const key = `completion:${++completionToastId}`;
-    const reward = { entry, total: 0, fadeTimer: 0, removeTimer: 0 };
-    activeStatRewards.set(key, reward);
-    refreshStatRewardLifetime(key, reward);
   }
 
   function showNextItemDrop() {
@@ -228,9 +129,9 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
     showNextItemDrop();
   }
 
-  // A gem earned from kills pops the way an item does, then flies toward its balance.
-  // The ad's Gems arrive the same way and only say where they came from.
-  function showGemDrop(amount: number, source = "Earned from enemy kills") {
+  // In-world rewards stack with other gains. Keep the receipt for an explicit ad claim.
+  function showGemDrop(amount: number, source?: string) {
+    if (!source) return pickups.logGain("Gems", amount, "#d999ff");
     showItemDrop({
       artSource: GEM_DROP_ART,
       color: "#7fd7ff",
@@ -274,13 +175,7 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
     document.body.classList.remove("is-dueling");
     messageClock = 0;
     elements.message.style.opacity = "0";
-    for (const reward of activeStatRewards.values()) {
-      window.clearTimeout(reward.fadeTimer);
-      window.clearTimeout(reward.removeTimer);
-    }
-    activeStatRewards.clear();
-    elements.pickupLog.replaceChildren();
-    elements.pickupNotices.replaceChildren();
+    pickups.clear();
     itemDropQueue.length = 0;
     itemDropActive = false;
     if (itemDropTimer !== null) window.clearTimeout(itemDropTimer);
@@ -418,6 +313,7 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
     dependencies.setDeveloperAccess(developer);
     const identity = dependencies.localIdentity();
     const displayName = dependencies.localDisplayName() || "WANDERER";
+    const onMap = dependencies.showMapPower?.() ?? true;
     renderPlayerHud(
       { hpFill: elements.hpFill, hpText: elements.hpText, playerName: elements.playerName, playerPower: elements.playerPower, coopStatus: elements.coopStatus, minimapPlayers: elements.minimapPlayers },
       { hp: dependencies.player.hp, maxHp: dependencies.player.maxHp, shield: dependencies.playerShield?.()?.amount ?? 0 },
@@ -428,10 +324,11 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
       dependencies.playerGender(identity),
       identity,
       dependencies.isGuest(identity),
+      onMap,
     );
     // A duel shows the duel's own stats; its end is no upgrade.
     const jump = dependencies.powerJump?.();
-    if (jump && !document.body.classList.contains("is-dueling")) playPowerJump(elements.playerPower, jump);
+    if (jump && !document.body.classList.contains("is-dueling")) playPowerJump(elements.playerPower, jump, onMap);
     dependencies.refreshAppStatus();
     dependencies.tickTechTree(now);
     return true;
@@ -439,9 +336,9 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
 
   return {
     clearTransientUi,
-    logPickup,
-    showProgressCompletion,
-    showCardCopy,
+    logPickup: pickups.logPickup,
+    showProgressCompletion: pickups.showProgressCompletion,
+    logGain: pickups.logGain,
     showItemDrop,
     showGemDrop,
     setDuelCountdown,

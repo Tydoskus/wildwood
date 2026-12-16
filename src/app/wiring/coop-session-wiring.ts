@@ -5,7 +5,7 @@ import { createAutoEquipFeedback } from "../../ui/auto-equip-feedback";
 import { createEquipmentOfferPrompt } from "../../ui/equipment-offer-prompt";
 import { type createGameRuntimeHud, watchCardDrops } from "../../ui/game-ui-runtime";
 import { itemDropColor } from "../../ui/item-drop-color";
-import { itemStatsWithWeaponSkills } from "../../ui/item-inspection-controller";
+import { itemInspectionTitle, itemStatsWithWeaponSkills } from "../../ui/item-inspection-controller";
 import { createItemUpgradeFeedback } from "../../ui/item-upgrade-feedback";
 import { createOfflineProgressSummary } from "../../ui/offline-progress-summary";
 import { setInventoryItemQuantity } from "../../game/inventory";
@@ -30,7 +30,7 @@ export type CoopSessionWiringDeps = {
   showMessage: (text: string, color?: string) => void;
   windows: Omit<SessionWindows, "coop">;
   leaderboard: { setUnlocked: (unlocked: boolean) => void };
-  runtimeHud: Pick<ReturnType<typeof createGameRuntimeHud>, "showGemDrop" | "showCardCopy" | "showItemDrop">;
+  runtimeHud: Pick<ReturnType<typeof createGameRuntimeHud>, "showGemDrop" | "logGain" | "showItemDrop">;
   slotUpgrades: { observeUpgradeTier: (itemId: string, level: number) => void };
   inTutorial: () => boolean;
   isRunning: () => boolean;
@@ -98,17 +98,25 @@ export function createCoopSessionWiring(deps: CoopSessionWiringDeps) {
   });
 
   if (client?.setOnChange) client.setOnChange(coopSession.onChange);
+  client?.setOnGoldGain?.(amount => {
+    if (deps.isRunning()) runtimeHud.logGain("Gold", Number(amount), "#ffd466");
+  });
   client?.setOnGemDrop?.(({ amount }) => {
     deps.playGameSound?.("gem");
     runtimeHud.showGemDrop(amount);
   });
-  watchCardDrops(client, { onReveal: () => deps.playGameSound?.("card"), duplicate: copy => runtimeHud.showCardCopy(copy) });
+  watchCardDrops(client, {
+    onReveal: () => deps.playGameSound?.("card"),
+    gain: runtimeHud.logGain,
+  });
   // A duplicate of held equipment is not revealed here: it can only upgrade the held weapon's skills.
-  createEquipmentOfferPrompt({ coop: client, inventory, renderInventory, showMessage, ready: deps.isRunning });
+  const gearGain = (itemId: string) => runtimeHud.logGain(itemInspectionTitle(itemId), 1, itemDropColor(itemId));
+  createEquipmentOfferPrompt({ coop: client, inventory, renderInventory, showMessage, ready: deps.isRunning, onKept: gearGain });
   client?.setOnItemDrop?.(({ itemId, alreadyOwned }) => {
     if (alreadyOwned) return;
     if (!setInventoryItemQuantity(inventory, itemId, 1)) return;
     renderInventory();
+    gearGain(itemId);
     const level = client?.itemUpgradeLevel?.(itemId) ?? 0;
     const treasure = FISHING_TREASURES.find(each => each.id === itemId);
     deps.playGameSound?.("equip");

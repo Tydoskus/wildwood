@@ -70,20 +70,22 @@ const TILE_TEXTURE_USAGE = typeof GPUTextureUsage !== "undefined"
   ): { count: number; viewChanged: boolean; view: GPUTextureView | null } {
     frame += 1;
     // Filter visible real tiles; 1x1 ground placeholders match the pass clear color and need no upload.
-    const visible: { tile: StaticWorldTileFrame; left: number; top: number; w: number; h: number }[] = [];
+    const visible: { tile: StaticWorldTileFrame; left: number; top: number; right: number; bottom: number }[] = [];
     let expectedW = 0;
     let expectedH = 0;
     for (const tile of tiles) {
       const left = tile.left * zoom;
       const top = tile.top * zoom;
-      const w = tile.width * zoom;
-      const h = tile.height * zoom;
-      if (left + w <= 0 || top + h <= 0 || left >= width || top >= height) continue;
+      // Store matching endpoints. Adding a separately rounded width in the shader
+      // can put the two sides of a shared edge on opposite sides of a pixel center.
+      const right = (tile.left + tile.width) * zoom;
+      const bottom = (tile.top + tile.height) * zoom;
+      if (right <= 0 || bottom <= 0 || left >= width || top >= height) continue;
       const [sw, sh] = sourceDimensions(tile.source);
       if (sw <= 1 || sh <= 1) continue;
       if (expectedW === 0) { expectedW = sw; expectedH = sh; }
       if (sw !== expectedW || sh !== expectedH) continue;
-      visible.push({ tile, left, top, w, h });
+      visible.push({ tile, left, top, right, bottom });
     }
     if (!visible.length) return { count: 0, viewChanged: false, view };
 
@@ -100,7 +102,7 @@ const TILE_TEXTURE_USAGE = typeof GPUTextureUsage !== "undefined"
 
     let count = 0;
     for (const entry of visible) {
-      const { tile, left, top, w, h } = entry;
+      const { tile, left, top, right, bottom } = entry;
       let slot = slots.get(tile.key);
       if (!slot) {
         let layer = freeLayers.pop();
@@ -138,8 +140,8 @@ const TILE_TEXTURE_USAGE = typeof GPUTextureUsage !== "undefined"
       const base = count * 8;
       outInstances[base] = left;
       outInstances[base + 1] = top;
-      outInstances[base + 2] = w;
-      outInstances[base + 3] = h;
+      outInstances[base + 2] = right;
+      outInstances[base + 3] = bottom;
       outLayers[base + 4] = slot.layer;
       outLayers[base + 5] = 0;
       outLayers[base + 6] = 0;

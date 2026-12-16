@@ -1,3 +1,4 @@
+import { isProceduralMap, proceduralMapCore } from "../../../../shared/procedural-map-core";
 import { isSoulMap } from "../../../../shared/soul-dimension";
 import { SAMURAI_GARDEN_MAP_ID, mapSpawnCamps, type MapId } from "../../world";
 import { isExpansionTerrainStyle, type ExpansionTerrainConfig } from "./expansion-terrain";
@@ -54,6 +55,7 @@ export function createWorldTileSources(options: WorldRendererOptions) {
       tileSize,
       homeCourtyard: mapId === "home_exterior",
       expansionTerrain: expansionTerrainFor(mapId),
+      endlessBoss: isProceduralMap(mapId) ? proceduralMapCore(mapId).boss : undefined,
       colors: mapVisualTheme(mapId),
       paths,
       decor: decor.some(item => item.type === "lavaRock") ? decor.filter(item => item.type !== "lavaRock") : decor,

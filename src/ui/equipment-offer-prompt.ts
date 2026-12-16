@@ -6,6 +6,7 @@ import type { InventoryState } from "../game/inventory";
 import { formatRemaining } from "./format-remaining";
 import { itemDropColor } from "./item-drop-color";
 import { itemInspectionButtonLabel } from "./item-inspection-controller";
+import { statPopupsEnabled } from "./stat-popup-setting";
 
 type Offer = { id: bigint; itemId: string; roll: WeaponSkillRoll; expiresAtMs: number };
 type Result = { ok: boolean; error?: string } | undefined;
@@ -28,6 +29,7 @@ export type EquipmentOfferPromptOptions = {
   /** Kept copies live outside the bag's item list, so the inventory is redrawn when they change. */
   renderInventory: () => void;
   showMessage: (message: string, color?: string) => void;
+  onKept?: (itemId: string) => void;
   /** False while the world is not on screen (loading, sign-in): offers wait without popping up. */
   ready?: () => boolean;
   root?: Document;
@@ -55,7 +57,7 @@ export function betterRollMessage(itemId: string, before: number, after: number)
  * nothing is paused, and focus is only taken when the player opened it. One
  * offer shows at a time, oldest first. Closing it (the corner button or
  * Escape) leaves the offer waiting; the server ignores it when its five
- * minutes are up either way. A red count on the Inventory button and a line
+ * minutes are up either way. A count on the Inventory button and a line
  * in the inventory lead back to whatever is still waiting.
  */
 export function createEquipmentOfferPrompt(options: EquipmentOfferPromptOptions) {
@@ -86,21 +88,20 @@ export function createEquipmentOfferPrompt(options: EquipmentOfferPromptOptions)
   const ignoreButton = part<HTMLButtonElement>(".equipment-offer-ignore");
   doc.body.append(card);
 
-  const badge = doc.createElement("span");
-  badge.className = "equipment-offer-badge";
-  badge.hidden = true;
-  badge.setAttribute("aria-hidden", "true");
-  doc.getElementById("inventoryBtn")?.append(badge);
+  const inventoryButton = doc.getElementById("inventoryBtn");
+  const inventoryLabel = inventoryButton?.getAttribute("aria-label") ?? "Open inventory";
+  const offerCount = doc.createElement("span");
+  offerCount.className = "equipment-offer-count";
+  offerCount.setAttribute("aria-hidden", "true");
+  inventoryButton?.append(offerCount);
+  let lastCount = -1;
 
   const review = doc.createElement("button");
   review.type = "button";
   review.className = "equipment-offer-review";
   review.hidden = true;
-  // At the top of the bag, above its filter row.
-  const bagItems = doc.getElementById("inventoryItems");
-  const bagTop = [...(bagItems?.parentElement?.children ?? [])]
-    .find(child => child.matches(".inventory-filters") || child.querySelector(".inventory-filters")) ?? bagItems;
-  bagTop?.before(review);
+  // Inventory remembers its tab. A pending offer must also be reachable on Cards and Builds.
+  doc.getElementById("inventoryContent")?.before(review);
 
   let showing: bigint | null = null;
   let busy = false;
@@ -162,13 +163,15 @@ export function createEquipmentOfferPrompt(options: EquipmentOfferPromptOptions)
     for (const set of [answered, deferred]) for (const id of set) if (!known.has(id)) set.delete(id);
     const offers = waiting();
     const count = offers.length;
-    // Refreshed every second; the badge sits in the toolbar, which repaints with any text it is handed.
-    const badgeText = count > 9 ? "9+" : String(count);
-    const reviewText = count === 1 ? "1 item waiting · Review" : `${count} items waiting · Review`;
-    badge.hidden = count === 0;
-    if (badge.textContent !== badgeText) badge.textContent = badgeText;
-    review.hidden = count === 0;
-    if (review.textContent !== reviewText) review.textContent = reviewText;
+    if (count !== lastCount) {
+      lastCount = count;
+      const pending = count === 1 ? "1 item waiting" : `${count} items waiting`;
+      offerCount.hidden = review.hidden = count === 0;
+      offerCount.textContent = count ? String(count) : "";
+      offerCount.title = count ? pending : "";
+      review.textContent = count ? `${pending} · Review gear` : "";
+      inventoryButton?.setAttribute("aria-label", count ? `${inventoryLabel}, ${pending} to review` : inventoryLabel);
+    }
     const signature = (options.coop?.equipmentCopies?.() ?? []).map(copy => `${copy.id}:${copy.itemId}`).join(",");
     if (signature !== copiesSignature) {
       copiesSignature = signature;
@@ -190,13 +193,18 @@ export function createEquipmentOfferPrompt(options: EquipmentOfferPromptOptions)
     const id = showing;
     const resolve = options.coop?.resolveEquipmentOffer;
     if (id === null || busy || !resolve) return;
+    const itemId = waiting().find(offer => offer.id === id)?.itemId;
     busy = true;
     refresh();
     const result = await resolve(id, keep);
     busy = false;
     if (result?.ok) {
       answered.add(id);
-      if (keep) options.showMessage("KEPT · ADDED TO YOUR BAG", "#72ef58");
+      if (keep) {
+        const gainsVisible = statPopupsEnabled() && !doc.body.classList.contains("has-fullscreen-window");
+        if (itemId && options.onKept && gainsVisible) options.onKept(itemId);
+        else options.showMessage("KEPT · ADDED TO YOUR BAG", "#72ef58");
+      }
     } else options.showMessage(result?.error ?? "NOT CONNECTED", "#ff9b91");
     refresh();
   }

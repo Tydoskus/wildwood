@@ -6,6 +6,7 @@ import { duelHitMultiplier } from "./duel-combat";
 import { FIRE_ARROW_BURN, PIERCING_ARROW_EXTRA_TARGETS, STAR_ARROW_CRIT_DAMAGE, STEEL_ARROW_DAMAGE } from "./arrows";
 import { itemDefinition } from "./items";
 import { weaponTriangleMultiplier } from "./weapon-triangle";
+import { powerHitFactor } from "./true-power";
 import { marbleBagHit } from "./marble-bag";
 import { BLOODLUST_HEAL_SHARE, CLEAVE_DAMAGE_SHARE, MANA_SHIELD_ABOVE, MANA_SHIELD_REDUCTION, PARRY_RETURN_BONUS } from "./mastery-techniques";
 import { DUEL_REFLECT_SHARE } from "./prestige-perks";
@@ -19,7 +20,7 @@ import {
 import {
   DEFAULT_GUILD_DOCTRINE, DEFAULT_GUILD_FORMATION, GUILD_MOVE_SPEED,
   type GuildActorState, type GuildBattleLedger, type GuildBattleLedgerEntry, type GuildCombatEffectEvent,
-  type GuildCombatFrame, type GuildDoctrine, type GuildFighter, type GuildFormation,
+  type GuildCombatFrame, type GuildDoctrine, type GuildFighter, type GuildFormation, type GuildFormationCombatVersion,
 } from "./guild-war";
 
 const STEP = .1;
@@ -110,7 +111,7 @@ export function guildFormationPositions(team: readonly GuildFighter[], side: 0 |
 }
 
 export type GuildV5Options = {
-  version?: 5 | 6 | 7;
+  version?: GuildFormationCombatVersion;
   attackerFormation?: GuildFormationShape;
   defenderFormation?: GuildFormationShape;
 };
@@ -306,7 +307,7 @@ function selectTargetV6(
 export function simulateGuildBattleV5(
   attackers: GuildFighter[], defenders: GuildFighter[], arrivals: readonly number[] | undefined, hooks?: GuildV5TickHooks, options?: GuildV5Options,
 ) {
-  const version: 5 | 6 | 7 = (options?.version ?? 5) >= 7 ? 7 : (options?.version ?? 5) >= 6 ? 6 : 5;
+  const version = options?.version ?? 5;
   const isV6 = version >= 6;
   const isV7 = version >= 7;
   const attackerFormation = options?.attackerFormation ?? DEFAULT_GUILD_FORMATION_SHAPE;
@@ -373,7 +374,9 @@ export function simulateGuildBattleV5(
     ) => {
       if (baseDamage <= 0 || previous.actors[j].hp <= 0 || !active(j)) return 0;
       const def = fighters[j], defRt = runtime[j], atk = fighters[i], atkRt = runtime[i];
-      const rawDamage = baseDamage * weaponTriangleMultiplier(atk.weaponItem, def.weaponItem);
+      const power = version >= 8 && atk.truePower !== undefined && def.truePower !== undefined
+        ? powerHitFactor(atk.truePower, def.truePower) : 1;
+      const rawDamage = baseDamage * weaponTriangleMultiplier(atk.weaponItem, def.weaponItem) * power;
       const localI = i < split ? i : i - split;
       const localJ = j < split ? j : j - split;
 

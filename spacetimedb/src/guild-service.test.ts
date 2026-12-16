@@ -63,13 +63,14 @@ describe("guild membership and authoritative rosters", () => {
     const powerFor = vi.fn((_ctx, who: Identity) => Number(BigInt(`0x${who.toHexString()}`)) * 1000);
     const service = createGuildService({ fighterFor: () => ({ name: "Test", fighter }), powerFor, prestigeFor: () => 4 });
     const snapshot = f.run(1, ctx => service.snapshot(ctx));
-    expect(snapshot.guild?.totalPower).toBe(6000);
-    expect(snapshot.directory.map(row => row.totalPower)).toEqual([6000, 33000]);
+    // Individually rounded True Power points for 1k, 2k and 3k.
+    expect(snapshot.guild?.totalPower).toBe(300 + 330 + 348);
+    expect(snapshot.directory.map(row => row.totalPower)).toEqual([978, 400 + 404 + 408]);
     expect(powerFor).toHaveBeenCalledTimes(6);
     expect(snapshot.guild?.members[0].prestige).toBe(4);
     expect(f.run(1, ctx => service.preview(ctx, BigInt(snapshot.guild!.id))).members[0].prestige).toBe(4);
     f.run(2, ctx => f.service.leave(ctx));
-    expect(f.run(1, ctx => service.snapshot(ctx)).guild?.totalPower).toBe(4000);
+    expect(f.run(1, ctx => service.snapshot(ctx)).guild?.totalPower).toBe(648);
   });
 
   it("lets the President appoint one Vice President with shared battle access only", () => {
@@ -382,9 +383,9 @@ it('ranks opponents by saved power across page boundaries and reports member pow
     powerFor: (_ctx, who) => Number(BigInt(`0x${who.toHexString()}`)) * 1000 });
   const first = f.run(1, ctx => service.snapshot(ctx, 0n, true, true));
   expect(first.guild?.members[0].power).toBe(1000);
-  expect(first.directory.map(row => row.totalPower)).toEqual(Array.from({ length: 20 }, (_, i) => (25 - i) * 1000));
+  expect(first.directory.map(row => row.totalPower)).toEqual(Array.from({ length: 20 }, (_, i) => Math.round(100 * Math.log10((25 - i) * 1000))));
   const next = f.run(1, ctx => service.snapshot(ctx, BigInt(first.nextPage!), true, true));
-  expect(next.directory.map(row => row.totalPower)).toEqual([5000, 4000, 3000, 2000]);
+  expect(next.directory.map(row => row.totalPower)).toEqual([370, 360, 348, 330]);
   expect(next.nextPage).toBeNull();
 });
 

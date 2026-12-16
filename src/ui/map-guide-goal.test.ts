@@ -82,7 +82,7 @@ describe("the Map Guide window", () => {
     const block = s.q(".map-guide-content > .map-guide-goal");
     expect(block.querySelector("h3")!.textContent).toBe("Next Goal");
     expect(s.q(".map-guide-goal-text").textContent).toBe("Defeat Frostclaw in Intermediate Snowlands to unlock Advanced Lava Wastes");
-    expect(s.q(".map-guide-goal-power").textContent).toMatch(/^Your Power 4\.20m · Recommended \S+$/);
+    expect(s.q(".map-guide-goal-power").textContent).toMatch(/^Map Power 4\.20m · Recommended \S+$/);
     // On the player's own map there is nothing to travel to.
     expect(s.q<HTMLElement>(".map-guide-travel").hidden).toBe(true);
   });

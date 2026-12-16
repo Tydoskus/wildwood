@@ -157,6 +157,7 @@
   .minimap-button {
     right: var(--hud-safe-right);
     width: var(--hud-map-size);
+    overflow: hidden;
     margin: 0;
     padding: 0;
     background: transparent;
@@ -164,6 +165,10 @@
     cursor: pointer;
     -webkit-text-stroke: 0;
     text-shadow: none;
+  }
+  .minimap-button > .minimap-surface {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: block; pointer-events: none; background: transparent; image-rendering: auto;
   }
   .minimap-button:active { transform: none; }
   .minimap-button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }

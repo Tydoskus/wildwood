@@ -1,6 +1,6 @@
 import { guildFormationPositions } from "./guild-combat-v5";
 import { guildShapePositions, type GuildFormationShape } from "./guild-formations";
-import { GUILD_MOVE_SPEED, type GuildFighter } from "./guild-war";
+import { GUILD_MOVE_SPEED, type GuildFighter, type GuildCombatVersion } from "./guild-war";
 
 export { GUILD_MOVE_SPEED };
 
@@ -12,7 +12,7 @@ export const GUILD_V6_MARCH_SECONDS = 1.4;
 export function buildGuildEntrance(battle: {
   attackers: GuildFighter[];
   defenders: GuildFighter[];
-  version?: 2 | 3 | 4 | 5 | 6 | 7;
+  version?: GuildCombatVersion;
   attackerFormation?: GuildFormationShape;
   defenderFormation?: GuildFormationShape;
 }) {

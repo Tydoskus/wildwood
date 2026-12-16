@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ENEMY_BOW_AIM_OFFSET_RADIANS, type LoadedEnemySprite, type LoadedSpriteLayer } from "../../enemies";
 import { drawableEnemyLayers, enemyShadowOffsetY, enemySpriteVerticalBounds, enemyWeaponAimRotation, enemyWeaponLayerRotation } from "./actor-renderer";
+import { cachedEnemyLayerPlan } from "./enemy-layer-cache";
 import { createActorRenderer, rockProjectileSize, scaledEnemySprite } from "./actor-renderer";
 import { ENEMY_SPRITE_LAYOUTS } from "../../enemy-sprite-layouts.mjs";
 import type { EnemyState } from "../types";
@@ -129,6 +130,29 @@ describe("layered enemy rendering", () => {
     expect(big).toMatchObject({ size: 54 * 2.4, layers: sprite.layers });
     expect(scaledEnemySprite(sprite, 2.4)).toBe(big);
     expect(scaledEnemySprite(sprite, 3)).not.toBe(big);
+  });
+
+  it("keeps the same body size and aim pivot when using the full archer layers up close", () => {
+    const layout = ENEMY_SPRITE_LAYOUTS["Glacier Archer"];
+    const layers = layout.layers.map(part => ({ ...part, image: {
+      complete: true, naturalWidth: Math.round(part.w * 2.4), naturalHeight: Math.round(part.h * 2.4),
+    } as HTMLImageElement }));
+    const createElement = vi.fn(() => ({ width: 0, height: 0, getContext: () => ({ drawImage: vi.fn() }) }));
+    vi.stubGlobal("document", { createElement });
+    try {
+      const far = cachedEnemyLayerPlan(layers, .7)!;
+      const near = cachedEnemyLayerPlan(layers, 2)!;
+      const a = far[0], b = near[0];
+      if (a.kind !== "STATIC" || b.kind !== "STATIC") throw new Error("Expected a cached body");
+      expect(b.image.width).toBeGreaterThanOrEqual(100);
+      expect(b.image.height).toBeGreaterThan(a.image.height * 2);
+      expect([b.x, b.y, b.width, b.height]).toEqual([a.x, a.y, a.width, a.height]);
+      expect(near[1]).toEqual(far[1]);
+      for (const zoom of [1.1, 2.26, 3, 5.02]) expect(cachedEnemyLayerPlan(layers, zoom)).toBe(near);
+      expect(cachedEnemyLayerPlan(layers, .96)).toBe(far);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("builds an Endless boss's layer canvas once, not on every frame", () => {

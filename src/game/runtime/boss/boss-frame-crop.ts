@@ -25,8 +25,12 @@ export function drawBossSheetFrame(
 ) {
   const frame = bossSheetFrameGeometry(options);
   if (!frame) return;
+  // Keep the original sheet detail at fractional zoom, matching the animated atlases.
+  const smooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = true;
   ctx.drawImage(
     sheet, frame.sourceX, frame.sourceY, frame.sourceWidth, frame.sourceHeight,
     frame.x, frame.y, frame.width, frame.height,
   );
+  ctx.imageSmoothingEnabled = smooth;
 }

@@ -89,7 +89,7 @@ const afterUpdateGateShell = String.raw`
     </header>
     <div id="profileCharacterPreview" class="profile-character-preview character-loadout-preview" aria-label="Player character and equipped items">
       <canvas id="profileCharacterCanvas" class="profile-character-canvas character-preview-canvas" width="240" height="136" aria-hidden="true"></canvas>
-      <div id="playerProfilePower" aria-label="Power 0"><span class="power-value">0</span><img class="power-icon" src="assets/wildstat/icons/Icon_Battle_Candy_v2.webp" alt="" aria-hidden="true"></div>
+      <div id="playerProfilePower" aria-label="True Power 0"><span class="power-value">0</span><img class="power-icon" src="assets/wildstat/icons/Icon_Battle_Candy_v2.webp" alt="" aria-hidden="true"></div>
       <button id="profileEquippedHeadSlot" class="equipment-slot profile-equipment-slot slot-head" type="button" data-slot="head"><span>HEAD</span></button>
       <button id="profileEquippedChestSlot" class="equipment-slot profile-equipment-slot slot-chest" type="button" data-slot="chest"><span>ARMOR</span></button>
       <div class="profile-character-stage">
@@ -387,7 +387,7 @@ const afterUpdateGateShell = String.raw`
       <dl class="prestige-summary">
         <div><dt>STAT GAIN</dt><dd id="prestigeBonus">—</dd></div>
         <div><dt>PERK POINTS</dt><dd id="prestigePoints">—</dd></div>
-        <div><dt>PEAK POWER</dt><dd id="prestigePeak">—</dd></div>
+        <div><dt>PEAK TRUE POWER</dt><dd id="prestigePeak">—</dd></div>
       </dl>
       <div id="prestigePerks" class="prestige-perks" aria-label="Prestige perks"></div>
       <p id="prestigeCost" class="prestige-cost"></p>

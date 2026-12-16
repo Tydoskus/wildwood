@@ -105,6 +105,43 @@ describe("Auto Farm, the boss and the next map (FARM-03)", () => {
     expect(report.kills).toBeGreaterThan(0);
   });
 
+  it.each([
+    ["tutorial_forest", "beginner_desert"],
+    ["endless_5", "endless_6"],
+  ])("respects Move On on an open portal in %s, including a last-second toggle", async (startMap, destination) => {
+    const sim = simPlayer({ startMap, bossBeaten: true, endlessCompleted: 5, readiness: true,
+      advance: true, base: savedBuild(1e45, 1e46) });
+    const { player, autoFarm, mapController } = sim.parts;
+    await sim.play(.25, { autofarm: true });
+    const farm = autoFarm();
+    expect(farm.state().phase).toBe("portal");
+    const portal = [mapController.activePortal(), mapController.secondaryPortal()].find(p => p?.destination === destination)!;
+    // The character reaches the pad without steering, for example after a knockback.
+    player.x = portal.x;
+    player.y = portal.y - portal.height * .32;
+    farm.setAdvance(false);
+    await sim.play(.1);
+    expect(sim.mapId()).toBe(startMap);
+    expect(farm.moveStatus()).toBe("Off");
+    expect(farm.moveReady()).toBe(false);
+    farm.setAdvance(true);
+    await sim.play(1);
+    expect(sim.mapId()).toBe(destination);
+    expect(sim.report().travels).toHaveLength(1);
+  });
+
+  it("an open portal cannot bypass Move At even after the boss was beaten", async () => {
+    const sim = simPlayer({ bossBeaten: true, advance: true, readiness: true, moveAt: 10, base: savedBuild(30, 1_500) });
+    const { player, mapController } = sim.parts;
+    const portal = mapController.activePortal()!;
+    await sim.play(.25, { autofarm: true });
+    player.x = portal.x;
+    player.y = portal.y - portal.height * .32;
+    await sim.play(1);
+    expect(sim.report().travels).toEqual([]);
+    expect(sim.mapId()).toBe("tutorial_forest");
+  });
+
   it("past a beaten boss, walks into the next map only once ready for its enemies", async () => {
     const weak = simPlayer({ advance: true, readiness: true, bossBeaten: true, base: savedBuild(30, 1_500) });
     let report = await weak.play(90, { autofarm: true });

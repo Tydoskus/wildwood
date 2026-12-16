@@ -170,6 +170,21 @@ describe("WebGPU ground tile array pool", () => {
     return { fakeDevice, copies, createdLayers };
   }
 
+  it("shares exact ground edges at fractional camera positions and zoom", () => {
+    const pool = createWebGPUTilePool(makeFakeDevice().fakeDevice, 4, 4);
+    const source = { width: 640, height: 640 } as HTMLCanvasElement;
+    const floats = new Float32Array(32), uints = new Uint32Array(floats.buffer);
+    for (const zoom of [.337, .817, 1.112, 1.879]) {
+      const tiles = [0, 1, 2, 3].map(i => ({ key: String(i), source,
+        left: (i % 2) * 640 - 301.137, top: Math.floor(i / 2) * 640 - 427.95, width: 640, height: 640 }));
+      expect(pool.sync(tiles, 800, 700, zoom, floats, uints).count).toBe(4);
+      expect(floats[2]).toBe(floats[8]);
+      expect(floats[3]).toBe(floats[17]);
+      expect(floats[10]).toBe(Math.fround((1280 - 301.137) * zoom));
+    }
+    pool.destroy();
+  });
+
   it("retains off-screen tiles in VRAM for zero-upload zoom-out and skips 1x1 placeholders", () => {
     const { fakeDevice, copies, createdLayers } = makeFakeDevice();
     const pool = createWebGPUTilePool(fakeDevice, 32, 16);

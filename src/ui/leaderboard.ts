@@ -7,6 +7,7 @@ import {
 import { fishingLevel } from "../../shared/fishing";
 import { craftLevel } from "../../shared/crafting";
 import { formatCompactNumber } from "./number-format";
+import { formatPlayerPower } from "../game/power-display";
 import type { LeaderboardEntry } from "../wildstat-coop";
 import { appendPlayerGenderIcon } from "../game/player-gender-icon";
 import { formatPlayedTime } from "./profile";
@@ -43,7 +44,7 @@ export function formatCreatedDate(ms: number | undefined) {
 export function leaderboardValueHeading(view: LeaderboardView) {
   const skill = LEADERBOARD_SKILL_VIEWS.find(entry => entry.board === view);
   if (skill) return skill.label;
-  return view === "time" ? "Time Played" : view === "created" ? "Created" : view === "prestige" ? "Prestige" : "Power";
+  return view === "time" ? "Time Played" : view === "created" ? "Created" : view === "prestige" ? "Prestige" : "True Power";
 }
 
 export function sortedLeaderboardEntries(stat: LeaderboardView, entries: LeaderboardEntry[], limit = Infinity) {
@@ -68,7 +69,7 @@ export function leaderboardValueText(stat: LeaderboardView, entry: LeaderboardEn
       ? formatCreatedDate(entry.joinedAt)
     : stat === "prestige"
       ? String(playerPrestigeLevel(entry.identity))
-      : formatCompactNumber(entry[valueKey]);
+      : formatPlayerPower(entry[valueKey]);
 }
 
 /** Visual order is third, first, second so the winner owns the center podium. */

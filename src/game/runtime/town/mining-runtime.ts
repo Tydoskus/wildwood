@@ -37,10 +37,9 @@ export type MiningSource = {
   research?: () => { resourceRespawn?: number; miningSpeed?: number };
 };
 
-/** "+2 More Starshards": what a report gave beyond what the breaks showed. */
-export function moreGatheredText(oreId: OreId, count: number) {
-  const name = REFINE_ORES[oreId].name;
-  return `+${count} More ${count > 1 && !name.endsWith("Ore") ? `${name}s` : name}`;
+/** Use the same label for the initial yield and extra rolls so their amounts combine. */
+export function gatheredText(oreId: OreId, count: number) {
+  return `+${count} ${REFINE_ORES[oreId].name}`;
 }
 const STARSHARD_COLOR = "#f6dcff";
 
@@ -160,7 +159,7 @@ export function createMiningRuntime(deps: {
       if (session !== started || !sameSession(deps.source())) return;
       for (const [oreId, count] of Object.entries(ores)) {
         const color = oreId === "starshard" ? STARSHARD_COLOR : ORE_COLORS[oreId as keyof typeof ORE_COLORS]?.light ?? STARSHARD_COLOR;
-        if (count) deps.logPickup?.(moreGatheredText(oreId as OreId, count), color);
+        if (count) deps.logPickup?.(gatheredText(oreId as OreId, count), color);
       }
     });
   }
@@ -187,8 +186,8 @@ export function createMiningRuntime(deps: {
     deps.burst?.(rock.x, rock.y - 18, "#c7ced3", 14, 120);
     // What it gives before the server's rolls (cards, the pickaxe's bonus): the same rule the bag counts.
     const color = ORE_COLORS[rock.ore].light, gives = boostedYield(miningYield(rock, 1), source.serverBoostMultiplier?.() ?? 1);
-    deps.logPickup?.(`+${gives[rock.ore] ?? 0} ${REFINE_ORES[rock.ore].name}`, color);
-    if (gives.starshard) deps.logPickup?.(`+${gives.starshard} Starshard`, STARSHARD_COLOR);
+    deps.logPickup?.(gatheredText(rock.ore, gives[rock.ore] ?? 0), color);
+    if (gives.starshard) deps.logPickup?.(gatheredText("starshard", gives.starshard), STARSHARD_COLOR);
     deps.burst?.(rock.x, rock.y - 24, color, 12, 95);
   }
 

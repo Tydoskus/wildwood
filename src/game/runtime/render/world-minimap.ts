@@ -48,11 +48,27 @@ export function minimapDrawLayout(viewportWidth: number, bounds?: MinimapBounds 
   };
 }
 
+/** The frame owns placement, even if only its safe-area offset changes after rotation.
+ * The observer controls resolution only. It never needs screen coordinates. */
+export function mountMinimap(button: HTMLElement, surface: HTMLCanvasElement) {
+  surface.className = "minimap-surface";
+  surface.setAttribute("aria-hidden", "true");
+  button.append(surface);
+  let size = button.clientWidth || 118;
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(([entry]) => {
+      const edge = Math.min(entry.contentRect.width, entry.contentRect.height);
+      if (edge > 0) size = edge;
+    }).observe(button);
+  }
+  return () => size;
+}
+
 export function createWorldMinimap(options: WorldRendererOptions) {
   const { ctx, camera } = options;
   const MINIMAP_FRAME_INTERVAL_MS = 125;
-  // Replaced, never resized: Firefox's GPU canvas copied a canvas that had been made smaller hundreds of times slower, for good.
   let minimapCanvas = document.createElement("canvas");
+  const displaySize = options.minimapButton ? mountMinimap(options.minimapButton, minimapCanvas) : null;
   let minimapCtx = minimapCanvas.getContext("2d");
   let minimapCacheKey = "";
   let nextMinimapFrameAt = 0;
@@ -179,12 +195,13 @@ export function createWorldMinimap(options: WorldRendererOptions) {
 
   function renderMinimapFrame(remotePlayers: MapPlayerMarker[], size: number, view: Viewport) {
     if (!minimapCtx) return;
-    markCanvasChanged(minimapCanvas);
+    if (!displaySize) markCanvasChanged(minimapCanvas);
     const dpr = options.getDevicePixelRatio();
     const cacheKey = `${options.getMapId()}:${size}:${dpr}`;
     const pixelSize = Math.round(size * dpr);
     if (minimapCanvas.width !== pixelSize || minimapCanvas.height !== pixelSize) {
-      minimapCanvas = document.createElement("canvas");
+      // Offscreen renders still copy into the world canvas. Replace their source on resize.
+      if (!displaySize) minimapCanvas = document.createElement("canvas");
       minimapCanvas.width = pixelSize;
       minimapCanvas.height = pixelSize;
       minimapCtx = minimapCanvas.getContext("2d");
@@ -193,7 +210,8 @@ export function createWorldMinimap(options: WorldRendererOptions) {
       minimapCtx.setTransform(1, 0, 0, 1, 0, 0);
       minimapCtx.clearRect(0, 0, pixelSize, pixelSize);
     }
-    minimapCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const scale = pixelSize / size;
+    minimapCtx.setTransform(scale, 0, 0, scale, 0, 0);
     minimapCtx.imageSmoothingEnabled = false;
     const draw = minimapCtx;
     draw.save(); minimapRoundedRect(draw, 0, 0, size, size, 4); draw.clip();
@@ -297,20 +315,22 @@ export function createWorldMinimap(options: WorldRendererOptions) {
     return inputs.finish();
   }
 
-  function drawMinimap(remotePlayers: MapPlayerMarker[]) {
-    if (options.getMapId() === "first_steps") return;
+  function drawMinimap(remotePlayers: MapPlayerMarker[] | null) {
+    const hidden = !remotePlayers || options.getMapId() === "first_steps";
+    if (displaySize && minimapCanvas.hidden !== hidden) minimapCanvas.hidden = hidden;
+    if (!remotePlayers || hidden) return;
     const view = options.getViewport();
-    const layout = minimapDrawLayout(view.width, options.getMinimapBounds?.());
-    const { size } = layout;
+    const layout = displaySize ? null : minimapDrawLayout(view.width, options.getMinimapBounds?.());
+    const size = layout?.size ?? displaySize!();
     const cacheKey = `${options.getMapId()}:${size}:${options.getDevicePixelRatio()}`;
     const now = performance.now();
     if (cacheKey !== minimapCacheKey || now >= nextMinimapFrameAt) {
-      // Redrawn, and so uploaded again, only when something on it moved.
+      // Redraw only when something on it moved or its backing resolution changed.
       const moved = minimapMoved(remotePlayers, view);
       if (moved || cacheKey !== minimapCacheKey) renderMinimapFrame(remotePlayers, size, view);
       nextMinimapFrameAt = now + MINIMAP_FRAME_INTERVAL_MS;
     }
-    if (minimapCanvas.width > 0 && minimapCanvas.height > 0) ctx.drawImage(minimapCanvas, layout.x, layout.y, size, size);
+    if (layout && minimapCanvas.width > 0 && minimapCanvas.height > 0) ctx.drawImage(minimapCanvas, layout.x, layout.y, size, size);
   }
 
   return { drawMinimap, invalidateMinimap };

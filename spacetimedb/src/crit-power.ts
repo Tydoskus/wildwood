@@ -11,7 +11,7 @@ import type { SoulStats } from "../../shared/soul-dimension";
 /**
  * A player's crit chance and multiplier in play, for power (critPowerFactor, shared/player-power.ts):
  * research, Keen Edge and cards for the chance; research, Keen Edge, the soul, the run's rating and cards for
- * the multiplier, under the Crit Cap. As duelDamage counts them (duel-runtime.ts).
+ * the multiplier, under the Crit Cap. Duels take the same fields from powerStatsFrom.
  */
 export function critPowerFields(ctx: any, identity: any, rating?: number) {
   return critPowerFrom({ research: researchInPlay(ctx, identity), perks: prestigePerkRanks(ctx, identity), cards: activeCardTotalsFor(ctx, identity),

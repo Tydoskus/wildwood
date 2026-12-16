@@ -1,9 +1,32 @@
 import { describe, expect, it } from "vitest";
+import { createPresizedTiles } from "./presized-tiles";
 import { createWorldTileSources } from "./world-tile-sources";
 import { nextStaticTileLimit, staticTilesToPreload, type WorldRendererOptions } from "./world-renderer";
 
 // What the world looks like (snapping, tiles, the minimap) is checked by the world scene (tools/visual-check).
 describe("building a main-thread map's tiles ahead of the camera", () => {
+  it("meets on a single backing pixel at half-pixel zoom boundaries", () => {
+    const camera = { x: 0, y: 0 };
+    const draw = createPresizedTiles(camera, 640);
+    const image = { width: 640, height: 640 } as HTMLCanvasElement;
+    const rects: number[][] = [];
+    const ctx = {
+      save() {}, restore() {}, setTransform() {},
+      drawImage(_image: unknown, ...rect: number[]) { rects.push(rect); },
+    } as unknown as CanvasRenderingContext2D;
+    for (let i = 0; i < 36; i++) {
+      const scale = (.317 + i * .0536) * 2;
+      camera.x = -(80.5 + i % 12) / scale;
+      camera.y = -(42.5 + i % 17) / scale;
+      rects.length = 0;
+      draw(ctx, image, -1, -1, scale);
+      draw(ctx, image, 0, 0, scale);
+      const [[x, y, width, height], [left, top]] = rects;
+      expect([x + width, y + height]).toEqual([left, top]);
+      expect([left, top, width, height].every(Number.isInteger)).toBe(true);
+    }
+  });
+
   const ring = { startX: 0, startY: 0, endX: 2, endY: 2 };
   it("builds no more than its budget a frame, skipping tiles already built", () => {
     const built = new Set(["0:0", "1:0"]);

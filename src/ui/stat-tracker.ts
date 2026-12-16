@@ -5,7 +5,7 @@ import { createStatTrackerModel, TRACKED_STATS, type TrackedStat, type TrackerBu
 import { setClassName, setHidden, setText } from './dom-write';
 import { installStatTrackerDps } from './stat-tracker-dps';
 
-const LABELS = { power: 'Power', hp: 'Max HP', damage: 'Damage', armor: 'Armor', regen: 'Regen', attackSpeed: 'Atk Speed', critDamage: 'Crit Dmg', kills: 'Kills' };
+const LABELS = { power: 'Map Power', hp: 'Max HP', damage: 'Damage', armor: 'Armor', regen: 'Regen', attackSpeed: 'Atk Speed', critDamage: 'Crit Dmg', kills: 'Kills' };
 const ENABLED_KEY = 'wildstat-native-stat-tracker-enabled';
 const POSITION_KEY = 'wildstat-native-stat-tracker-position';
 const COLLAPSED_KEY = 'wildstat-native-stat-tracker-collapsed';

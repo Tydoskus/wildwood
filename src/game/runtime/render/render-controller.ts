@@ -61,7 +61,7 @@ export function createRenderController(options: {
   drawBossTelegraphs: () => void;
   drawProjectile: (projectile: Projectile | EnemyShot, enemy: boolean) => void;
   drawDepthSortedWorld: (remotePlayers: RemotePlayer[], includePortal: boolean) => void;
-  drawMinimap: (players: MapPlayerMarker[]) => void;
+  drawMinimap: (players: MapPlayerMarker[] | null) => void;
   drawCutscenePortal: () => void;
   drawParticles: (ctx: CanvasRenderingContext2D, camera: Camera) => void;
   drawDamageNumbers: (ctx: CanvasRenderingContext2D, camera: Camera) => void;
@@ -267,6 +267,7 @@ export function createRenderController(options: {
   }
 
   function renderDuelScene(scene: DuelScene) {
+    drawMinimap(null);
     if (!options.duelAssetsReady()) {
       const { width, height } = viewport();
       setRenderedDuelScene(null);
@@ -335,7 +336,7 @@ export function createRenderController(options: {
     const live = liveScene();
     if (isDueling() && live) { renderDuelScene(live); return; }
     setRenderedDuelScene(null);
-    if (fullyInsideWell()) { drawWellInterior(ctx, width, height, options.drawWellPlayer); return; }
+    if (fullyInsideWell()) { drawMinimap(null); drawWellInterior(ctx, width, height, options.drawWellPlayer); return; }
     ctx.save();
     ctx.scale(camera.zoom, camera.zoom);
     const projectileBatch = webGLProjectileBatch();
@@ -366,6 +367,7 @@ export function createRenderController(options: {
       withoutBiomeGrade(() => drawDamageNumbers(ctx, camera));
       ctx.restore();
       if (overWorld) { drawNightMask(); withoutBiomeGrade(() => drawMinimap(mapPlayerMarkers())); }
+      else drawMinimap(null);
       if (cutscene) {
         withoutBiomeGrade(() => {
           ctx.fillStyle = `rgba(0,0,0,${portalBlackoutOpacity()})`;

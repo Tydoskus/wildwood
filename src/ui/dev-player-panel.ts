@@ -1,4 +1,5 @@
 import type { DevPlayerSummary } from "../../shared/dev-review";
+import { formatPlayerPower } from "../game/power-display";
 import { CUSTOM_BAN_MAX_HOURS, CUSTOM_MUTE_MAX_MINUTES, WARNING_MAX_LENGTH, type DevPlayerCard } from "../../shared/dev-console";
 import type { ConfirmPrompt } from "./confirm-dialog";
 import { BAN_CHOICES, MUTE_CHOICES, banConsequence, isAccessDenied, relativeTime, remainingLabel } from "./dev-review-format";
@@ -191,7 +192,7 @@ export function createDevPlayerPanel(container: HTMLElement, dependencies: DevPl
       ["Account", summary.isGuest ? "Guest" : "Signed-in account"],
       ["Status", summary.online ? "Online" : "Offline"],
       ["Prestige", String(card.prestigeLevel)],
-      ["Power", String(card.power)],
+      ["True Power", formatPlayerPower(card.power)],
       ["Joined", card.joinedAtMs ? new Date(card.joinedAtMs).toLocaleDateString() : "—"],
       ["Strikes", `${card.strikes} · ${card.muteCount} mutes so far`],
       ["Reports", `${card.reportsAgainst} against · ${card.reportsFiled} filed`],

@@ -17,6 +17,7 @@ export function createGameElements(skinTones: SkinToneOptions) {
   });
 
   return {
+    slotUpgradeNotice: requiredElement<HTMLButtonElement>("slotUpgradeNotice"),
     mailboxToggle: requiredElement<HTMLButtonElement>("mailboxToggle"),
     playerVisibilityToggle: requiredElement<HTMLButtonElement>("playerVisibilityToggle"),
     profileMoreBtn: requiredElement<HTMLButtonElement>("profileMoreBtn"), playerProfileGuild: requiredElement<HTMLButtonElement>("playerProfileGuild"),

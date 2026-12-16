@@ -23,6 +23,7 @@ export type StaticTileScene = {
   tileSize: number;
   homeCourtyard?: boolean;
   expansionTerrain?: ExpansionTerrainConfig;
+  endlessBoss?: { x: number; y: number };
   colors: StaticTileColors;
   paths: WorldPath[];
   decor: WorldDecor[];
@@ -51,6 +52,39 @@ function decorColor(
   return palette[Math.abs(Math.trunc(index)) % palette.length];
 }
 
+/** Use one world-aligned pattern across turns and the clearing at the end of the road. */
+function paintEndlessRoads(context: TileContext, scene: StaticTileScene, originX: number, originY: number) {
+  const boss = scene.endlessBoss!;
+  const size = scene.tileSize, radius = 156;
+  const overlaps = (x: number, y: number, w: number, h: number) =>
+    x + w > originX && x < originX + size && y + h > originY && y < originY + size;
+  let visible = false;
+  context.beginPath();
+  for (const { x, y, w, h } of scene.paths) {
+    if (!overlaps(x, y, w, h)) continue;
+    context.rect(x - originX, y - originY, w, h);
+    visible = true;
+  }
+  if (overlaps(boss.x - radius, boss.y - radius, radius * 2, radius * 2)) {
+    context.moveTo(boss.x - originX + radius, boss.y - originY);
+    context.arc(boss.x - originX, boss.y - originY, radius, 0, TAU);
+    visible = true;
+  }
+  if (!visible) return;
+  context.fillStyle = scene.colors.path;
+  context.fill();
+  context.save();
+  context.clip();
+  context.fillStyle = scene.colors.pathDetail;
+  for (let row = Math.floor(originY / 18); row * 18 < originY + size; row++) {
+    const y = row * 18 + 7 - originY;
+    const offset = row % 2 ? 4 : 16;
+    const first = Math.floor(originX / 24) * 24 + offset - originX;
+    for (let x = first; x < size; x += 24) context.fillRect(x, y, 2, 2);
+  }
+  context.restore();
+}
+
 function paintGroundAndPaths(context: TileContext, scene: StaticTileScene, tileX: number, tileY: number) {
   const originX = tileX * scene.tileSize;
   const originY = tileY * scene.tileSize;
@@ -65,6 +99,7 @@ function paintGroundAndPaths(context: TileContext, scene: StaticTileScene, tileX
     paintExpansionTerrainTile(context, scene.expansionTerrain, scene.paths, tileX, tileY, scene.tileSize);
     return;
   }
+  if (scene.endlessBoss) return paintEndlessRoads(context, scene, originX, originY);
   for (const path of scene.paths) {
     context.fillStyle = scene.colors.path;
     context.fillRect(path.x - originX, path.y - originY, path.w, path.h);

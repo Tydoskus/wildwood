@@ -5,7 +5,7 @@ import {
 import type { GuildSnapshot, GuildWeeklyBonusId } from "../../shared/guilds";
 import { itemDefinition } from "../../shared/items";
 import { renderGuildSuppliesAndBonus } from "./guild-supplies";
-import { formatCompactNumber } from "./number-format";
+import { formatPlayerPower } from "../game/power-display";
 
 export type GuildWarDraft = {
   buildSlot: number;
@@ -67,7 +67,7 @@ export function renderGuildWarSetup(parent: HTMLElement, options: WarSetupOption
   }
   const headerCopy = el("div", undefined, "guild-row-copy");
   const powerLine = el("div", undefined, "guild-setup-power");
-  powerLine.append(el("span", formatCompactNumber(serverSetup?.snapshotPower ?? selfMember?.power ?? 0)));
+  powerLine.append(el("span", formatPlayerPower(serverSetup?.snapshotPower ?? selfMember?.power ?? 0)));
   const icon = el("img", undefined, "power-icon");
   icon.src = "assets/wildstat/icons/Icon_Battle_Candy_v2.webp";
   icon.alt = "";
@@ -179,7 +179,7 @@ export function renderGuildWarSetup(parent: HTMLElement, options: WarSetupOption
     ];
     copy.append(el("strong", member.name), el("span", subParts.join(" · ")));
     const score = el("div", undefined, "guild-score");
-    score.append(el("strong", formatCompactNumber(ws?.snapshotPower ?? member.power ?? 0)));
+    score.append(el("strong", formatPlayerPower(ws?.snapshotPower ?? member.power ?? 0)));
     if (ws?.usingWeeklyPeak) score.append(el("span", "Peak"));
     row.append(portrait, copy, score);
     list.append(row);

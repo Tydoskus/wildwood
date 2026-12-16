@@ -2,7 +2,7 @@ import {
   WOOD_STANDS, WOOD_TREE_NODES, WOODCUTTING_REACH, WOODCUTTING_RESPAWN_SECONDS, canChopTree, woodcuttingChopSeconds, woodcuttingGain, woodcuttingYield, woodStandHint,
   type WoodTree,
 } from "../../../../shared/woodcutting";
-import { REFINE_ORES, type OreId } from "../../../../shared/refine";
+import type { OreId } from "../../../../shared/refine";
 import { gatherRespawnMs } from "../../../../shared/gather-respawn";
 import { woodcuttingSpeedBonusWithResearch } from "../../../../shared/utility-research";
 import { inTownGrove, TOWN_FEET_OFFSET } from "../../../../shared/town";
@@ -11,7 +11,7 @@ import type { ToolId } from "../../../../shared/tools";
 import { boostedYield } from "../../../../shared/server-boost";
 import { ATTACK_ANIMATION_SECONDS, ATTACK_WINDUP_SECONDS } from "../../attack-timeline";
 import type { PlayerState } from "../types";
-import { REJECTED_COLOR, miningHitAt, miningHits, moreGatheredText } from "./mining-runtime";
+import { REJECTED_COLOR, gatheredText, miningHitAt, miningHits } from "./mining-runtime";
 import { resetWoodcuttingScene, woodcuttingScene } from "./woodcutting-scene";
 import { LOG_COLORS } from "./wood-tree-renderer";
 
@@ -138,7 +138,7 @@ export function createWoodcuttingRuntime(deps: {
     source.setOnWoodcuttingExtra?.(ores => {
       if (session !== started || !sameSession(deps.source())) return;
       for (const [logId, count] of Object.entries(ores)) {
-        if (count) deps.logPickup?.(moreGatheredText(logId as OreId, count), LOG_COLORS[logId as keyof typeof LOG_COLORS]?.face ?? CHIPS);
+        if (count) deps.logPickup?.(gatheredText(logId as OreId, count), LOG_COLORS[logId as keyof typeof LOG_COLORS]?.face ?? CHIPS);
       }
     });
   }
@@ -164,7 +164,7 @@ export function createWoodcuttingRuntime(deps: {
     // What it gives before the hatchet's bonus, which the server rolls.
     const color = LOG_COLORS[tree.log].face;
     const gives = boostedYield(woodcuttingYield(tree), source.serverBoostMultiplier?.() ?? 1);
-    deps.logPickup?.(`+${gives[tree.log] ?? 0} ${REFINE_ORES[tree.log].name}`, color);
+    deps.logPickup?.(gatheredText(tree.log, gives[tree.log] ?? 0), color);
     deps.burst?.(tree.x, tree.y - 30, color, 12, 95);
   }
 

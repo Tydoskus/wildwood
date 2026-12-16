@@ -6,7 +6,7 @@ import { answerConfirm, buttonIn, confirmShown, guildOf, submit, tapNode, typeIn
 import { BAN_CHOICES, MUTE_CHOICES } from "../../src/ui/dev-review-format";
 import { PERMANENT_SUSPENSION_MICROS } from "../../spacetimedb/src/defeat-session";
 import type { ScenarioPlayer, ScenarioWorld } from "./harness/server";
-import { formatCompactNumber } from "../../src/ui/number-format";
+import { truePowerScore } from "../../shared/true-power";
 import { SAMURAI_HAT, WOODEN_SWORD } from "../../shared/items";
 import { isSnapshotProfileIcon, profileIconBackground, profileIconIndex, profileIconsInCategory } from "../../shared/profile-icons";
 
@@ -317,7 +317,8 @@ describe("inspecting another player", () => {
     await tab.play(1_000);
     expect(tab.shown("playerProfile")).toBe(true);
     expect(tab.element("playerProfileName").textContent).toContain(board.displayName);
-    expect(tab.element("playerProfilePower").textContent).toBe(formatCompactNumber(board.powerLevel));
+    expect(tab.element("playerProfilePower").querySelector(".power-label")?.textContent).toBe("True Power");
+    expect(tab.element("playerProfilePower").querySelector(".power-value")?.textContent).toBe(String(truePowerScore(board.powerLevel)));
     expect(tab.element("profileEquippedHeadSlot").dataset.itemId).toBe(SAMURAI_HAT);
     expect(tab.element("profileEquippedRightHandSlot").dataset.itemId).toBe(WOODEN_SWORD);
     expect(tab.coop.activePlayerMap(moss.hex)).toBe(world.db.player.identity.find(moss.identity).mapId);

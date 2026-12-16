@@ -182,7 +182,7 @@ import { playerInventory, playerWideStats, duelWideStats, duelReplayWideStats, p
 import { LEGACY_CLIENT_ERRORS, sameConnection, sessionForContext, requireSession, blockedSession, isSupportedProtocol, requireChatAge, requireSupportedSessionProtocol, requireControllingPlayer, requireControllingPlayerRow, isDeveloperIdentity, isDatabaseOwnerIdentity, isVirtualPlayer, requireDeveloperSession, requireDeveloper, touchPlayerAccessAudit, sameIdentity, hasSpacetimeAuthAccount } from "./session-guards";
 import { defaultPlayerProgress, samePlayerProgressValues, resultIncludesContributor, contributedToLatestPrismshell, forestItemCountForProgress, inventoryForProgress, itemUpgradeLevelFor, itemLevelFor, playerOwnsItem, restoreItemToProgress, equippedHeadForProgress, equippedChestForProgress, equippedFeetForProgress, equippedRightHandForProgress, equippedLeftHandForProgress, equipmentPresentationForProgress, leaderboardAppearanceForProgress, maxHealthForProgress } from "./progress-helpers";
 import { researchForPlayer, assertResearchAvailable, activeResearchIsAvailable, removeResearchCompletionSchedules, completeActiveResearch, ensureResearchCompletionSchedule, reconcileActiveResearch } from "./research-runtime";
-import { ensurePlayerLifetime, finishLifetimeSession, markPlayerBalanceCurrent, playerBalanceProgress, effectivePowerStatsForProgress, effectivePowerForProgress, powerFieldsForProgress, researchedDamage, researchedArmor, researchedRegen } from "./player-power";
+import { ensurePlayerLifetime, finishLifetimeSession, markPlayerBalanceCurrent, playerBalanceProgress, effectivePowerStatsForProgress, effectivePowerForProgress, powerFieldsForProgress } from "./player-power";
 import { completeActiveItemUpgrade, cancelActiveItemUpgrade, reconcileActiveItemUpgrade } from "./item-upgrade-runtime";
 import { ensureGemWallet, applyGemBalanceChange, creditGemsWithoutLedger, currentUtcDayKey, ensureDailyGemBonusState } from "./gem-wallet";
 import { writeProgressAndPresentation } from "./player-power";
@@ -207,8 +207,7 @@ const { combatBoundForReport } = createCombatReport({
 // so this only has to precede the lifecycle factory that borrows finishDuel.
 const { finishDuel, resolveDuel, startDuel, publishDuelReplay } = createDuelRuntime({
   requireControllingPlayer, isSupportedProtocol, sameIdentity, playersBlocked, isVirtualPlayer,
-  insertChatMessage, researchedDamage, researchedArmor, researchedRegen, maxHealthForProgress,
-  attackIntervalForProgress, equippedRightHandForProgress, equippedLeftHandForProgress,
+  insertChatMessage, equippedRightHandForProgress, equippedLeftHandForProgress,
   equipmentPresentationForProgress,
 });
 

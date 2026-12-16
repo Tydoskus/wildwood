@@ -449,12 +449,20 @@ export function createAutoFarmController(options: {
     if (readiness === null || readiness.ready) return { ready: true, line: '' };
     return { ready: false, line: `${label}: ${needsLine(readiness)}` };
   }
+  function tripRefused(destination: string) {
+    return refusedTrip && refusedTrip.from === options.mapId() && refusedTrip.to === destination && now() < refusedTrip.until;
+  }
   /** The next map's portal, once the build is ready for it with Move At's margin. */
   function exitPortal() {
     if (questMode || !advance || options.reflectOnly?.()) return null;
     const portal = options.nextPortal?.();
-    if (portal && refusedTrip && refusedTrip.from === options.mapId() && refusedTrip.to === portal.destination && now() < refusedTrip.until) return null;
+    if (portal && tripRefused(portal.destination)) return null;
     return portal && readyForMap(portal.destination).ready ? portal : null;
+  }
+  /** An open portal can be touched by accident. Only take the trip the farm chose, unless the player steers. */
+  function portalIntent(destination: string): 'manual' | 'advance' | 'stay' {
+    if (!active || manualControl) return 'manual';
+    return phase === 'portal' && travellingTo === destination && exitPortal()?.destination === destination ? 'advance' : 'stay';
   }
   let refusedTrip: { from: string; to: string; until: number } | null = null;
   function travelRefused(destination: string) {
@@ -965,13 +973,16 @@ export function createAutoFarmController(options: {
   const atPower = (power: number) => formatCompactNumber(Math.ceil(power));
   /** Move On's line: going, the power the next map asks, or the boss in the way (its fight, or what it waits for). */
   function moveStatus() {
+    if (!advance) return 'Off';
     if (options.reflectOnly?.()) return 'Off In Reflect Only';
-    if (phase === 'portal') return 'Moving On';
+    if (questMode) return 'Auto Quests';
     if (phase === 'boss') return 'Fighting Boss';
     const portal = options.nextPortal?.();
     if (portal) {
+      if (tripRefused(portal.destination)) return 'Retrying Soon';
       const check = readyForMap(portal.destination);
       if (!check.ready) return check.line;
+      if (phase === 'portal') return 'Moving On';
       if (fightHeldSince !== null && active) return 'Moving On After This Fight';
       return waitsForHealth() && bossBeatenOn !== options.mapId() ? 'Moving On Once Healed' : 'Moving On';
     }
@@ -1008,8 +1019,7 @@ export function createAutoFarmController(options: {
     defeated, refresh,
     // Copies for the window: the kept ones are recounted every frame.
     choices: () => choices().map(choice => ({ ...choice, kinds: [...choice.kinds], reward: { ...choice.reward } })), movement, travelStarted, travelRefused, mine, chop, fish,
-    /** Whether it is walking to the portal for this map now (Move On). */
-    headingTo: (destination: string) => active && phase === 'portal' && travellingTo === destination,
+    portalIntent,
     /** `waiting`: stopped for travel, and starting again on the next map with enemies. The player can still Stop it. */
     state: () => ({ active, waiting: !active && Boolean(pendingResume), selected, selectedLabel, shares: { ...shares }, phase, advance,
       status: active && !recovering && options.paused() ? 'Paused' : status }),

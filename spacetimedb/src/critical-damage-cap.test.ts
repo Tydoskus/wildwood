@@ -6,7 +6,8 @@ import { STARTER_BOW } from "../../shared/items";
 import { SOUL_ARRIVAL, SOUL_MAP_ID, soulTierKillsNeeded, SOUL_TIER_COUNT } from "../../shared/soul-dimension";
 import { createEmptyResearchRanks } from "../../shared/research";
 import { createCombatReport } from "./boss-combat";
-import { createDuelRuntime } from "./duel-runtime";
+import { critPowerFactor } from "../../shared/player-power";
+import { effectivePowerStatsForProgress } from "./player-power";
 import { MODULE_MIGRATION_VERSION } from "./module-migrations";
 import { criticalDamage } from "../../shared/critical-damage";
 import { RATING_MAX, attackIntervalForRating, critDamageForLevels, ratingLevels } from "../../shared/stat-rating";
@@ -49,14 +50,13 @@ it("bounds kills by the capped critical, the run's crit rating and the soul's to
   expect(boundDps(RATING_MAX, 5) / base).toBeCloseTo(10 / 1.05);
 });
 
-it("deals the capped critical in duels, the run's crit rating included", () => {
-  const { duelDamage } = createDuelRuntime({ researchedDamage: (_ctx: any, _identity: any, damage: number) => damage } as any);
+it("counts the capped critical including the run's rating before normalizing duel damage", () => {
   const duel = (critDamage: number, critCap = 0, runRating = 0) => {
     const f = crystalFixture();
     research(f, { criticalChance: 100, critCap });
     soulRow(f, critDamage);
     if (runRating) f.patch("playerProgress", { critRating: runRating });
-    return duelDamage(f.ctx, f.ctx.sender, 10);
+    return 10 * critPowerFactor(effectivePowerStatsForProgress(f.ctx, progressOf(f, f.ctx.sender)));
   };
   expect(duel(0)).toBeCloseTo(10.5);
   expect(duel(0, 0, 100)).toBeCloseTo(10 * critDamageForLevels(1));

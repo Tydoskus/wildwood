@@ -3,7 +3,7 @@ import { itemPresentation } from "../item-presentation";
 import { EXPANSION_HEAD_FRAME } from "../player-head-template";
 import { drawPlayerPowerLabel } from "./player-power-label";
 import { residentImage } from "./render/resident-image";
-import { formatCompactNumber } from "../../../shared/compact-number";
+import { formatPlayerPower } from "../power-display";
 import { canvasRenderPixelRatio } from "./render/render-budget";
 import { equipmentAppearance, type InventoryState } from "../inventory";
 import type { PlayerAppearanceAssets } from "../player-appearance";
@@ -46,10 +46,10 @@ export function createInventoryCharacterPreview(
 
   function draw({ visible, inventory, skinTone, power }: InventoryCharacterPreviewOptions) {
     if (!visible) return;
-    const nextPower = formatCompactNumber(power);
+    const nextPower = formatPlayerPower(power);
     if (nextPower !== renderedPower) {
       renderedPower = nextPower;
-      canvas.setAttribute("aria-label", `Power ${nextPower}`);
+      canvas.setAttribute("aria-label", `True Power ${nextPower}`);
     }
     resize();
     const width = Math.max(1, Math.round(canvas.clientWidth));

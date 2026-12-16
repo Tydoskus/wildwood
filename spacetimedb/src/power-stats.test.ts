@@ -3,15 +3,15 @@ import { crystalFixture, identity, server } from "../../tests/helpers/crystal-ho
 import { setActiveCards } from "../../tests/helpers/active-cards";
 import { createEmptyResearchRanks } from "../../shared/research";
 import { masteryPointsForLevel, type WeaponSchool } from "../../shared/weapon-mastery";
-import { MANA_SHIELD_REDUCTION } from "../../shared/mastery-techniques";
+import { powerHitFactor, truePower } from "../../shared/true-power";
 import { weaponAttackInterval } from "../../shared/staff-skills";
 import { createCombatReport } from "./boss-combat";
-import { createDuelRuntime } from "./duel-runtime";
-import { powerFieldsForProgress, researchedArmor, researchedDamage, researchedRegen } from "./player-power";
+import { computeGuildWarSnapshot } from "./guild-war-roster";
+import { effectivePowerForProgress, powerFieldsForProgress } from "./player-power";
 import { attackIntervalForProgress } from "./player-speed";
 import {
-  equipmentPresentationForProgress, equippedChestForProgress, equippedHeadForProgress, equippedLeftHandForProgress, equippedRightHandForProgress,
-  inventoryForProgress, itemLevelFor, maxHealthForProgress,
+  equippedChestForProgress, equippedHeadForProgress, equippedLeftHandForProgress, equippedRightHandForProgress,
+  inventoryForProgress, itemLevelFor,
 } from "./progress-helpers";
 import { masteryKey } from "./weapon-mastery";
 import { readPlayerProgress } from "./wide-stats";
@@ -45,13 +45,7 @@ describe("power the kill reducer writes", () => {
 });
 
 describe("guild battle fighters", () => {
-  const runtime = createDuelRuntime({
-    requireControllingPlayer: () => null, isSupportedProtocol: () => true, sameIdentity: (a, b) => a.isEqual(b), playersBlocked: () => false,
-    isVirtualPlayer: () => false, insertChatMessage: () => null, researchedDamage, researchedArmor, researchedRegen, maxHealthForProgress,
-    attackIntervalForProgress, equippedRightHandForProgress, equippedLeftHandForProgress, equipmentPresentationForProgress,
-  });
-
-  it("fight with a duel's staff casts, bolt damage and Mastery fold", () => {
+  it("shares a staff build's normalized stats and Mastery with a duel before its matchup", () => {
     const f = crystalFixture(), opponent = identity("b");
     holding(f, "ion_staff");
     f.patch("playerProgress", { damage: 10, maxHp: 10_000, regen: 2, attackRate: 1 });
@@ -60,16 +54,20 @@ describe("guild battle fighters", () => {
     holding(f, "starter_bow", opponent);
     f.seed("playerProfile", { identity: opponent, displayName: "Opponent" });
     f.seed("player", { ...f.db.player.identity.find(f.ctx.sender), identity: opponent });
-    const fighter = runtime.guildFighter(f.ctx, f.ctx.sender, readPlayerProgress(f.ctx, f.ctx.sender));
+    const { snapshot, power } = computeGuildWarSnapshot(f.ctx, f.ctx.sender);
+    const { fighter } = snapshot;
+    expect(snapshot.truePower).toBe(truePower(power));
+    const otherPower = effectivePowerForProgress(f.ctx, readPlayerProgress(f.ctx, opponent));
+    const hitBonus = powerHitFactor(truePower(power), truePower(otherPower));
     f.run(server.requestDuel, { opponent });
     const duel = [...f.db.duel.iter()][0];
-    // Against a plain bow nothing in the duel depends on the opponent, so the fighter is the duel's side.
-    expect(fighter.damage).toBeCloseTo(duel.challengerDamage, 9);
+    expect(duel.combatVersion).toBe(12);
+    expect(fighter.damage * hitBonus).toBeCloseTo(duel.challengerDamage, 9);
     expect(fighter.attackRate).toBeCloseTo(duel.challengerAttackRate, 9);
     expect(fighter.attackRate).toBeCloseTo(weaponAttackInterval("ion_staff", 1), 9);
-    // Mana Shield as the health a knockout has to get through.
-    const shield = .5 + .5 / (1 - MANA_SHIELD_REDUCTION);
-    expect(fighter.maxHp).toBeCloseTo(duel.challengerMaxHp * shield, 6);
-    expect(fighter.regen).toBeCloseTo(duel.challengerRegen * shield, 9);
+    // Guilds trigger Mana Shield live. Duels fold it into the opposing hit.
+    expect(snapshot.skills?.manaShield).toBe(true);
+    expect(fighter.maxHp).toBeCloseTo(duel.challengerMaxHp, 6);
+    expect(fighter.regen).toBeCloseTo(duel.challengerRegen, 9);
   });
 });

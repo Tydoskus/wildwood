@@ -7,7 +7,10 @@
 // call. Membership checks keep going through the duel.byChallenger index.
 // Helpers that still live in index.ts arrive through
 // createDuelRuntime's deps so the moved code reads exactly as it did.
-import { soulAttackCapFor, soulStatsFor, withSoulStats } from "./soul-dimension";
+import { competitiveFighter } from "../../shared/competitive-fighter";
+import { powerHitFactor } from "../../shared/true-power";
+import { powerPartsFor } from "./player-power";
+import { powerStatsFrom } from "./power-stats";
 import { ScheduleAt, Timestamp } from "spacetimedb";
 import { SenderError } from "spacetimedb/server";
 import { insertSnapshotRow, updateSnapshotRow, deleteSnapshotRow } from "./snapshot-row-writes";
@@ -19,23 +22,18 @@ import {
 } from "./presence-runtime";
 import { advanceDuelCombat, duelOutcome, initialDuelCombatState, DUEL_COMBAT_VERSION } from "../../shared/duel-combat";
 import { DUEL_CARDS_VERSION } from "../../shared/duel-cards";
-import { cardChance, cardStatFactors, cardValue } from "../../shared/card-effects";
-import { bootSkillChanceFactor, hasBootStat, itemDefinition, weaponRatings } from "../../shared/items";
-import { attackIntervalWithGear } from "../../shared/stat-rating";
+import { cardChance, cardValue } from "../../shared/card-effects";
+import { bootSkillChanceFactor, hasBootStat, itemDefinition } from "../../shared/items";
 import { activeCardIdsFor, activeCardTotalsFor } from "./active-cards";
 import { duelAnnouncementText } from "../../shared/duel-announcement";
 import { prestigePerkRanks } from "./prestige";
-import { researchInPlay } from "./bonus-toggles";
-import { prestigePerkValue, prestigeReflectChance, prestigeSwingMultiplier } from "../../shared/prestige-perks";
-import { criticalDamageMultiplier } from "../../shared/critical-damage";
+import { prestigeReflectChance, prestigeSwingMultiplier } from "../../shared/prestige-perks";
 import { duelBowSkillFields } from "./bow-skills";
 import { duelSwordSkillFields } from "./sword-skills";
 import { deleteDuelStaffSkills, duelStaffSkillFields, duelStaffSkillRow, insertDuelStaffSkills } from "./staff-skills";
-import { weaponAttackInterval, weaponHitFactor } from "../../shared/staff-skills";
-import { readCritRating, readPlayerProgress } from "./wide-stats";
+import { readPlayerProgress } from "./wide-stats";
 import { masteryInPlayFor } from "./weapon-mastery";
 import { duelSkillsWithProficiency, masteryDamageTaken } from "../../shared/weapon-mastery";
-import type { DuelFighter } from "../../shared/duel-combat";
 import { armorSkillChanceFactor } from "../../shared/armor-class-perks";
 import { equippedChestForProgress, equippedFeetForProgress, equippedHeadForProgress, itemLevelFor } from "./progress-helpers";
 import { duelMasteryFold, duelSkillsWithTechniques } from "../../shared/mastery-techniques";
@@ -103,11 +101,6 @@ export type DuelRuntimeDeps = {
   playersBlocked: (ctx: any, owner: any, target: any) => boolean;
   isVirtualPlayer: (ctx: any, identity: any) => boolean;
   insertChatMessage: (ctx: any, sender: any, senderName: string, message: string, replayId?: bigint) => any;
-  researchedDamage: (ctx: any, identity: any, damage: number) => number;
-  researchedArmor: (ctx: any, identity: any, armor: number) => number;
-  researchedRegen: (ctx: any, identity: any, regen: number) => number;
-  maxHealthForProgress: (ctx: any, identity: any, progress: any) => number;
-  attackIntervalForProgress: (progress: any) => number;
   equippedRightHandForProgress: (progress: any) => string;
   equippedLeftHandForProgress: (progress: any) => string;
   equipmentPresentationForProgress: (ctx: any, progress: any) => any;
@@ -116,71 +109,31 @@ export type DuelRuntimeDeps = {
 export function createDuelRuntime(deps: DuelRuntimeDeps) {
   const {
     requireControllingPlayer, isSupportedProtocol, sameIdentity, playersBlocked, isVirtualPlayer,
-    insertChatMessage, researchedDamage, researchedArmor, researchedRegen, maxHealthForProgress,
-    attackIntervalForProgress, equippedRightHandForProgress, equippedLeftHandForProgress,
+    insertChatMessage, equippedRightHandForProgress, equippedLeftHandForProgress,
     equipmentPresentationForProgress,
   } = deps;
 
-  /** Crit chance and multiplier in a duel: research, Keen Edge, the soul, the rating (the weapon's with it) and cards. */
-  function duelCrit(ctx: any, identity: any, gearRating = 0) {
-    const research = researchInPlay(ctx, identity);
-    const ranks = prestigePerkRanks(ctx, identity);
-    const cards = cardStatFactors(activeCardTotalsFor(ctx, identity));
-    return {
-      chance: Math.min(1, (research?.criticalChance ?? 0) * .01 + prestigePerkValue(ranks, "keenEdge") + cards.critChance),
-      multiplier: criticalDamageMultiplier({ researchRank: research?.criticalDamage, perks: ranks,
-        soul: soulStatsFor(ctx, identity)?.critDamage, rating: readCritRating(ctx, identity) + gearRating, capRank: research?.critCap, card: cards.critDamage }),
-    };
-  }
-
-  function duelDamage(ctx: any, identity: any, damage: number, opponentWeapon = "", gearRating = 0) {
-    const ranks = prestigePerkRanks(ctx, identity);
-    const totals = activeCardTotalsFor(ctx, identity);
-    const baseDamage = researchedDamage(ctx, identity, damage);
-    const crit = duelCrit(ctx, identity, gearRating);
-    // Duel simulation is deterministic and both sides replay it, so random
-    // rolls fold into expected damage. Criticals and Double Strike both do,
-    // and the cards that never change in a duel: Double Strike, Steady (duellists
-    // stand) and Ranged Slayer against a bow (shared/duel-cards.ts plays the rest).
+  /** Freeze the same build as the power display. Only matchup-specific effects go on top. */
+  function duelSide(ctx: any, identity: any, progress: any, opponentWeapon: string) {
+    const rightHand = equippedRightHandForProgress(progress), weapon = rightHand || equippedLeftHandForProgress(progress);
+    const parts = powerPartsFor(ctx, identity);
+    const stats = powerStatsFrom(parts)(progress);
+    const { rating, fighter } = competitiveFighter(stats, weapon, {
+      head: equippedHeadForProgress(progress), chest: equippedChestForProgress(progress),
+    });
+    const totals = parts.cards;
     const cards = (1 + cardChance(totals, "doubleStrike") / 100) * (1 + Math.max(0, cardValue(totals, "steady")) / 100)
       * (itemDefinition(opponentWeapon)?.weapon?.mode === "RANGED" ? 1 + Math.max(0, cardValue(totals, "rangedSlayer")) / 100 : 1);
-    return baseDamage * (1 + crit.chance * (crit.multiplier - 1)) * prestigeSwingMultiplier(ranks) * cards;
-  }
-
-  /**
-   * One side's fighter before the matchup: its health, its averaged hit (a staff's bolt factor in), the weapon's
-   * attack interval (a staff casts slower), armor, regen, crits and the Mastery in play. Duels and guild fights share it.
-   */
-  function duelSide(ctx: any, identity: any, progress: any, opponentWeapon = "") {
-    const rightHand = equippedRightHandForProgress(progress), weapon = rightHand || equippedLeftHandForProgress(progress);
-    // The weapon's attack speed and crit damage rating.
-    const cap = soulAttackCapFor(ctx, identity), gearRating = weapon ? weaponRatings(weapon, itemLevelFor(ctx, identity, weapon)) : { speed: 0, crit: 0 };
-    const runInterval = attackIntervalWithGear(attackIntervalForProgress(withSoulStats(progress, soulStatsFor(ctx, identity), cap)), gearRating.speed, cap);
     return {
-      weapon, mastery: masteryInPlayFor(ctx, identity, rightHand, weapon), crit: duelCrit(ctx, identity, gearRating.crit),
-      maxHp: maxHealthForProgress(ctx, identity, progress),
-      hit: duelDamage(ctx, identity, progress.damage, opponentWeapon, gearRating.crit) * weaponHitFactor(weapon),
-      attackInterval: weapon ? weaponAttackInterval(weapon, runInterval) : Number(DUEL_DURATION_MICROS) / 1_000_000 + 1,
-      armor: researchedArmor(ctx, identity, progress.armor), regen: researchedRegen(ctx, identity, progress.regen),
+      rating, mastery: masteryInPlayFor(ctx, identity, rightHand, weapon),
+      crit: { chance: Math.min(1, stats.critChance ?? 0), multiplier: stats.critMultiplier ?? 1 },
+      maxHp: fighter.maxHp, armor: fighter.armor, regen: fighter.regen, attackInterval: fighter.attackRate,
+      hit: fighter.damage * prestigeSwingMultiplier(parts.perks) * cards,
     };
-  }
-
-  /**
-   * A guild battle fighter: the duel's side with its Mastery folded in. A crowd has no one opponent, so Parry and
-   * Ranged Slayer stay out, and Guard and Mana Shield count as the extra health they make a knockout take.
-   */
-  function guildFighter(ctx: any, identity: any, progress: any): DuelFighter {
-    const side = duelSide(ctx, identity, progress);
-    if (!side.weapon) return { maxHp: side.maxHp, damage: 0, armor: side.armor, regen: side.regen, attackRate: 31 };
-    const fold = duelMasteryFold({ mastery: side.mastery, crit: side.crit, damage: side.hit, attackInterval: side.attackInterval,
-      maxHp: side.maxHp, deflect: 0, opponent: { damage: 0, attackInterval: side.attackInterval, ranged: false } });
-    const taken = masteryDamageTaken(side.mastery) * fold.damageTaken;
-    return { maxHp: side.maxHp / taken, damage: side.hit * fold.damage, armor: side.armor, regen: (side.regen + fold.regen) / taken,
-      attackRate: fold.attackInterval };
   }
 
   /** Iaido's first hit is a full critical: its damage over the averaged hit, at the side's own crits (duelSide). */
-  function duelFirstHit(ctx: any, identity: any, crit: ReturnType<typeof duelCrit>) {
+  function duelFirstHit(ctx: any, identity: any, crit: ReturnType<typeof duelSide>["crit"]) {
     if (cardValue(activeCardTotalsFor(ctx, identity), "iaido") <= 0) return 1;
     return crit.multiplier / (1 + crit.chance * (crit.multiplier - 1));
   }
@@ -373,7 +326,7 @@ export function createDuelRuntime(deps: DuelRuntimeDeps) {
     const inactiveAttackRate = Number(DUEL_DURATION_MICROS) / 1_000_000 + 1;
     const challengerWeapon = equippedRightHandForProgress(challengerProgress) || equippedLeftHandForProgress(challengerProgress);
     const opponentWeapon = equippedRightHandForProgress(opponentProgress) || equippedLeftHandForProgress(opponentProgress);
-    // Each side's fighter (duelSide); a staff's bolts hit a little harder and come slower (shared/staff-skills.ts).
+    // Store the matchup once. Replays and reflected hits read the already adjusted damage.
     const challengerSide = duelSide(ctx, ctx.sender, challengerProgress, opponentWeapon);
     const opponentSide = duelSide(ctx, opponent, opponentProgress, challengerWeapon);
     const challengerMaxHp = challengerSide.maxHp, opponentMaxHp = opponentSide.maxHp;
@@ -392,7 +345,8 @@ export function createDuelRuntime(deps: DuelRuntimeDeps) {
       challengerMastery, opponentMastery);
     const sides = { challenger: ctx.sender, opponent, challengerWeaponItem: challengerWeapon, opponentWeaponItem: opponentWeapon };
     const swordFields = withProficiency(duelSwordSkillFields(ctx, sides));
-    const challengerHit = challengerSide.hit, opponentHit = opponentSide.hit;
+    const challengerHit = challengerSide.hit * powerHitFactor(challengerSide.rating, opponentSide.rating);
+    const opponentHit = opponentSide.hit * powerHitFactor(opponentSide.rating, challengerSide.rating);
     const challengerInterval = challengerSide.attackInterval, opponentInterval = opponentSide.attackInterval;
     const ranged = (weapon: string) => itemDefinition(weapon)?.weapon?.mode === "RANGED";
     const challengerFold = duelMasteryFold({ mastery: challengerMastery, crit: challengerSide.crit, damage: challengerHit,
@@ -488,5 +442,5 @@ export function createDuelRuntime(deps: DuelRuntimeDeps) {
     ensureRealtimeFrameSchedules(ctx);
   }
 
-  return { duelDamage, guildFighter, finishDuel, resolveDuel, startDuel, publishDuelReplay };
+  return { finishDuel, resolveDuel, startDuel, publishDuelReplay };
 }

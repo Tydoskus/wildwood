@@ -726,7 +726,7 @@ describe("weapon skill news", () => {
 });
 
 describe("slot upgrades", () => {
-  it("GEAR-15 slot upgrades start from the bench, extra queues cost the Gems shown, a finished one is flagged, and they outlast prestige", async () => {
+  it("GEAR-15 slot upgrades start from the bench, extra queues cost the Gems shown, a completion can be dismissed in Upgrade Tasks, and they outlast prestige", async () => {
     const world = gameWorld();
     const ann = world.join("Ann");
     standAt(world, ann, { mapId: "town", ...TOWN_BENCH_POSITION });
@@ -765,20 +765,21 @@ describe("slot upgrades", () => {
     const second = world.db.activeItemUpgradeSlotTwo.identity.find(ann.identity)!.itemId;
     expect(second).not.toBe("HAND");
 
-    // The weapon slot's time passes: it finishes on the server and the inventory button is flagged.
+    // A completed job is auto-granted. Its notice belongs with the timers.
     tab.tap("smithBack");
     tab.tap("compactMenuButton");
-    expect(tab.shown("inventoryBtn")).toBe(true);
-    const flagBefore = visible(tab, tab.element("inventoryBtn").querySelector("span[aria-hidden=true]"));
-    expect(flagBefore).toBe(false);
+    tab.tap("compactTimers");
+    expect(tab.shown("slotUpgradeNotice")).toBe(false);
     const job = world.db.activeItemUpgrade.identity.find(ann.identity)!;
     await vi.advanceTimersByTimeAsync(Number(job.completesAt.microsSinceUnixEpoch / 1000n) - Date.now() + 1_000);
     world.runDue();
     deliverRows(tab);
     await playUntil(tab, () => world.db.playerItemUpgrade.key.find(`${ann.hex}:HAND`)?.level === 1, "the weapon slot reaches +1");
-    // The flag is the button's first decorative mark after its icon.
-    const flag = () => tab.element("inventoryBtn").querySelector<HTMLElement>("span[aria-hidden=true]");
-    await playUntil(tab, () => visible(tab, flag()), "the inventory button is flagged");
+    await playUntil(tab, () => tab.shown("slotUpgradeNotice"), "the completed upgrade appears in Upgrade Tasks");
+    tab.tap("slotUpgradeNotice");
+    await tab.play(200);
+    expect(tab.shown("slotUpgradeNotice")).toBe(false);
+    expect(tab.shown("compactTimerList")).toBe(true);
 
     // Prestige keeps the tiers and a job still running.
     session.call("startItemUpgrade", { slot: 1, itemId: "HAND" });

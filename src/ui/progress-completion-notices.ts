@@ -1,7 +1,8 @@
 import { RESEARCH_DEFINITIONS } from "../../shared/research";
 import { isUpgradeSlot, UPGRADE_SLOT_LABELS } from "../../shared/slot-upgrades";
 import type { ActiveItemUpgrade } from "../wildstat-coop";
-import { createInventoryNotice } from "./inventory-notice";
+import { setAttr, setHidden, setText } from "./dom-write";
+import type { createSlotUpgradesController } from "./slot-upgrades-controller";
 import type { ActiveResearch } from "./tech-tree-controller";
 
 type ProgressSession = {
@@ -12,11 +13,17 @@ type ProgressSession = {
 type ShowCompletion = (kind: "Research" | "Slot Upgrade", detail: string, icon: string, color: string) => void;
 
 export function createProgressCompletionNotices(
-  inventoryButton: HTMLElement,
+  upgradeNotice: HTMLElement,
   session: () => ProgressSession | null | undefined,
   showCompletion: ShowCompletion,
 ) {
-  const inventoryNotice = createInventoryNotice(inventoryButton);
+  type Upgrades = Pick<ReturnType<typeof createSlotUpgradesController>,
+    "finishedUpgradeWaiting" | "finishedUpgradeLabel" | "dismissFinishedUpgrade">;
+  let upgrades: Upgrades | undefined;
+  upgradeNotice.addEventListener("click", () => {
+    upgrades?.dismissFinishedUpgrade();
+    setHidden(upgradeNotice, true);
+  });
   return {
     researchHooks: {
       localIdentity: () => session()?.localIdentity?.() ?? "",
@@ -32,10 +39,17 @@ export function createProgressCompletionNotices(
     },
     poll(
       techTree: { updateNotice: () => void },
-      slotUpgrades: { finishedUpgradeWaiting: (connected: boolean) => boolean },
+      slotUpgrades: Upgrades,
     ) {
       techTree.updateNotice();
-      inventoryNotice.set(slotUpgrades.finishedUpgradeWaiting(Boolean(session()?.isConnected?.())));
+      upgrades = slotUpgrades;
+      const waiting = upgrades.finishedUpgradeWaiting(Boolean(session()?.isConnected?.()));
+      if (waiting) {
+        const detail = upgrades.finishedUpgradeLabel();
+        setText(upgradeNotice, detail + "  ×");
+        setAttr(upgradeNotice, "aria-label", "Dismiss " + detail);
+      }
+      setHidden(upgradeNotice, !waiting);
     },
   };
 }

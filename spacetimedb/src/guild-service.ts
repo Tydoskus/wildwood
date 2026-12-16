@@ -7,6 +7,7 @@ import type { Identity } from "spacetimedb";
 import { Range, SenderError } from "spacetimedb/server";
 import type { ModuleReducerCtx } from "./index";
 import type { DuelFighter } from "../../shared/duel-combat";
+import { truePower, truePowerScore } from "../../shared/true-power";
 import {
   GUILD_EMBLEMS, GUILD_MEMBER_LIMIT, GUILD_DAILY_ATTACKS, GUILD_DAY_MICROS,
   GUILD_RANKING_LIMIT, guildDay, guildWeek, normalizeGuildName, resolveGuildBattle,
@@ -291,7 +292,7 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
         identity: ctx.sender,
         opponentId,
         teamFor: (guildId, lineup) => team(ctx, guildId, lineup),
-        powerFor: (identity) => deps.powerFor?.(ctx, identity) ?? 0,
+        powerFor: (identity) => deps.fighterFor(ctx, identity).truePower ?? truePower(deps.powerFor?.(ctx, identity) ?? 0),
         addGuildScore: (guildId, scoreGain) => {
           const row = ctx.db.guild.id.find(guildId);
           if (!row) return;
@@ -476,7 +477,7 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
       const totalPower = (guildId: bigint) => {
         if (!powers.has(guildId)) {
           const lineup = guildId === guild?.id ? roster : members(ctx, guildId);
-          powers.set(guildId, lineup.reduce((sum, row) => sum + memberPower(row.identity), 0));
+          powers.set(guildId, lineup.reduce((sum, row) => sum + truePowerScore(memberPower(row.identity)), 0));
         }
         return powers.get(guildId)!;
       };

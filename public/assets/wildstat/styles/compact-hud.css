@@ -143,8 +143,6 @@
 .compact-hud #compactLinks :is(svg,.toolbar-icon) { width: 30px; height: 30px; flex: none; }
 .compact-hud #compactLinks > button:not(#shopBtn) > .toolbar-icon { filter: grayscale(1); }
 .compact-hud #compactLinks .town-teleport-cooldown { top: 8px; }
-.compact-hud #compactLinks .inventory-notice { left: auto; right: 4px; top: 4px; }
-.compact-hud #compactLinks .equipment-offer-badge { left: 4px; right: auto; border-radius: 6px; }
 .compact-hud #compactLinks #mailboxToggle::after { content: "Mail"; }
 .compact-hud #compactMenuButton[aria-expanded="true"] { border-color: #fff; }
 .compact-hud #compactLinks > button:active:not(:disabled),
@@ -214,7 +212,7 @@
 .compact-hud #compactAllSettings:active { padding-block: 7px 4px; box-shadow: inset 0 2px 0 #0006; }
 .compact-hud #compactTimerList .hud-reminder { order: -1; font-size: 13px; }
 .compact-hud #compactTimerList button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-.compact-hud #hud:has(#compactLinks :is(.mailbox-unread-dot,.inventory-notice,.equipment-offer-badge):not([hidden]), .hud-reminder:not([hidden],.is-switched-off)) #compactMenuButton::after,
+.compact-hud #hud:has(#compactLinks :is(.mailbox-unread-dot,.guild-request-dot,.equipment-offer-count):not([hidden]), .hud-reminder:not([hidden],.is-switched-off)) #compactMenuButton::after,
 .compact-hud #hud:has(.hud-reminder:not([hidden],.is-switched-off)) #compactTimers::after {
   content: ""; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px;
   border-radius: 50%; background: #d8323c; border: 1px solid #fff;
