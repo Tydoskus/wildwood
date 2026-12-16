@@ -4,10 +4,14 @@ export function createProfileLoading(loading: HTMLElement, statGrid: HTMLElement
   return {
     show() {
       statGrid.replaceChildren();
-      for (let column = 0; column < 2; column++) {
+      for (let row = 0; row < 5; row++) {
         const group = loading.ownerDocument.createElement("div");
-        group.className = "profile-stat-column";
-        for (let row = 0; row < 5; row++) group.append(loading.ownerDocument.createElement("div"));
+        group.className = "profile-stat-pair";
+        for (let column = 0; column < 2; column++) {
+          const cell = loading.ownerDocument.createElement("div");
+          cell.className = "profile-stat-summary";
+          group.append(cell);
+        }
         statGrid.append(group);
       }
       const spinner = loading.ownerDocument.createElement("span");

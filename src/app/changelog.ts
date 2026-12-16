@@ -1,4 +1,8 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.931": [
+    "Profile stats fit in two compact columns again. Tap a stat to see the full calculation and how each Unrooted bonus converts to True stats.",
+    "A red dot on Chat marks unread private messages. Open the conversation to clear it. This device remembers unread counts for each character between sessions.",
+  ],
   "0.930": [
     "The Soul Dimension now uses your True stats. Enemies scale with you, with the same XP rewards and target fight times.",
     "After a duel, your health is restored before enemies can attack again.",
@@ -4385,6 +4389,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.931": "2026-12-16",
   "0.930": "2026-12-16",
   "0.929": "2026-12-16",
   "0.928": "2026-12-15",

@@ -183,7 +183,7 @@ export function createChatChannelPicker(
         if (count) {
           const badge = document.createElement("span");
           badge.className = "chat-conversation-unread";
-          badge.textContent = String(count);
+          badge.textContent = formatChatUnreadCount(count);
           row.append(badge);
         }
         row.setAttribute("aria-label", count ? `${person.name}, ${count} unread messages` : person.name);

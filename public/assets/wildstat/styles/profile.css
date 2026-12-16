@@ -231,43 +231,50 @@
   #profileSoulTier .profile-grid dt { color: #a9b0ba; font-size: 13px; letter-spacing: 0; }
   #profileSoulTier .profile-grid dd { margin-top: 3px; font-size: 14px; }
   #profileSoulTier .profile-grid > .is-done dd::before { content: "\2713  "; }
-  .profile-stat-views:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 6px; border-bottom: 1px solid var(--guild-line); }
-  .profile-stat-views .profile-tab { min-height: 36px; padding: 4px; font-size: 12px; }
+  .profile-stat-views:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 3px; border-bottom: 1px solid var(--guild-line); }
+  .profile-stat-views .profile-tab { height: 32px; min-height: 32px; padding: 3px; font-size: var(--font-readable-min); }
   .profile-stat-views .profile-tab.is-active { border-bottom-color: #fff; }
-  .profile-stat-grid { display: grid; grid-template-columns: 1fr; color: #fff; font-size: max(13px, var(--font-readable-min)); font-variant-numeric: tabular-nums; line-height: 1.35; }
-  .profile-stat-column { display: contents; }
-  .profile-stat-column > * { min-height: 40px; min-width: 0; border-bottom: 1px solid var(--guild-line); }
+  .profile-stat-grid { color: #fff; font-size: var(--font-readable-min); font-variant-numeric: tabular-nums; line-height: 1.25; }
+  .profile-stat-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; border-bottom: 1px solid var(--guild-line); }
+  .profile-stat-summary {
+    display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 29px; margin: 0; padding: 2px;
+    border: 0; border-radius: 0; color: #fff; background: transparent; box-shadow: none; font: inherit; text-align: left;
+  }
+  .profile-stat-summary .profile-stat-label { flex: 1; }
   .profile-stat-grid summary { cursor: pointer; list-style: none; }
   .profile-stat-grid summary::-webkit-details-marker { display: none; }
-  .profile-stat-grid summary:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 6px; }
-  .profile-stat-summary { display: flex; align-items: center; gap: 8px; padding: 4px; min-height: 40px; font-size: 1.08em; }
-  .profile-stat-summary .profile-stat-label { flex: 1; }
+  .profile-stat-grid :is(button, summary):focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 6px; }
   .profile-stat-summary::after, .profile-stat-gear > summary .profile-stat-label::after { content: "\25B8"; color: var(--muted); }
-  .profile-stat-gear > summary .profile-stat-label::after { margin-left: 5px; }
-  .profile-stat-row[open] > summary::after, .profile-stat-gear[open] > summary .profile-stat-label::after { content: "\25BE"; color: #fff; }
-  .profile-stat-steps { padding: 0 4px 10px; }
-  .profile-stat-step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(max-content, 25%) .8em minmax(max-content, 27%); gap: 6px; align-items: center; min-height: 28px; }
-  .profile-stat-step .profile-stat-label, .profile-stat-equals, .profile-stat-note { color: var(--muted); }
-  .profile-stat-total, .profile-stat-change, .profile-stat-result { white-space: nowrap; text-align: right; }
-  .profile-stat-gear summary { min-height: 36px; }
-  .profile-stat-gear summary .profile-stat-label, .profile-stat-final .profile-stat-label { color: #fff; }
-  .profile-stat-parts { margin: 0 0 4px 3px; padding-left: 10px; border-left: 2px solid var(--guild-line); }
-  .profile-stat-final { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--guild-line); }
-  .profile-stat-note { margin-top: 6px; }
-  @container profile-stats (min-width: 560px) {
-    .profile-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
-    .profile-stat-column { display: block; }
+  .profile-stat-gear > summary .profile-stat-label::after { margin-left: 3px; }
+  .profile-stat-summary[aria-expanded=true]::after, .profile-stat-gear[open] > summary .profile-stat-label::after { content: "\25BE"; color: #fff; }
+  .profile-stat-steps { grid-column: 1 / -1; order: 1; padding: 2px 3px 6px; border-top: 1px solid var(--guild-line); }
+  .profile-stat-step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(max-content, 25%) .8em minmax(max-content, 25%); gap: 4px; align-items: center; min-height: 22px; }
+  .profile-stat-compare { grid-template-columns: minmax(0, 1fr) minmax(max-content, 19%) 1em minmax(max-content, 17%) .8em minmax(max-content, 22%); }
+  .profile-stat-step .profile-stat-label, .profile-stat-equals, .profile-stat-note, .profile-stat-original, .profile-stat-arrow, .profile-stat-heading { color: var(--muted); }
+  .profile-stat-total, .profile-stat-original, .profile-stat-change, .profile-stat-result { white-space: nowrap; text-align: right; }
+  .profile-stat-gear summary { min-height: 28px; }
+  .profile-stat-heading .profile-stat-label, .profile-stat-gear summary .profile-stat-label, .profile-stat-final .profile-stat-label { color: #fff; }
+  .profile-stat-parts { margin-bottom: 3px; padding-left: 8px; border-left: 2px solid var(--guild-line); }
+  .profile-stat-final { margin-top: 2px; padding-top: 3px; border-top: 1px solid var(--guild-line); }
+  .profile-stat-note { margin-top: 3px; }
+  @container profile-stats (max-width: 300px) {
+    .profile-stat-pair { column-gap: 6px; }
+    .profile-stat-summary, .profile-stat-step { gap: 2px; }
   }
-  .profile-stat-health > summary .profile-stat-label { color: #72ef58; }
-  .profile-stat-regen > summary .profile-stat-label { color: var(--stat-regen); }
-  .profile-stat-damage > summary .profile-stat-label { color: #ff8b77; }
-  .profile-stat-armor > summary .profile-stat-label { color: var(--stat-armor); }
-  .profile-stat-attack > summary .profile-stat-label { color: #ffe05d; }
-  .profile-stat-range > summary .profile-stat-label { color: #74d8ff; }
-  .profile-stat-speed > summary .profile-stat-label { color: #bf9cff; }
-  .profile-stat-stat-gain > summary .profile-stat-label, .profile-stat-critical > summary .profile-stat-label { color: #f3d36b; }
-  .profile-stat-mining > summary .profile-stat-label { color: #e3a46b; }
-  .profile-stat-double-strike > summary .profile-stat-label, .profile-stat-split-shot > summary .profile-stat-label, .profile-stat-riposte > summary .profile-stat-label { color: #f0c674; }
+  @container profile-stats (max-width: 259px) {
+    .profile-stat-pair { grid-template-columns: minmax(0, 1fr); }
+    .profile-stat-steps { order: 0; }
+  }
+  .profile-stat-health > .profile-stat-label { color: #72ef58; }
+  .profile-stat-regen > .profile-stat-label { color: var(--stat-regen); }
+  .profile-stat-damage > .profile-stat-label { color: #ff8b77; }
+  .profile-stat-armor > .profile-stat-label { color: var(--stat-armor); }
+  .profile-stat-attack > .profile-stat-label { color: #ffe05d; }
+  .profile-stat-range > .profile-stat-label { color: #74d8ff; }
+  .profile-stat-speed > .profile-stat-label { color: #bf9cff; }
+  .profile-stat-stat-gain > .profile-stat-label, .profile-stat-critical > .profile-stat-label { color: #f3d36b; }
+  .profile-stat-mining > .profile-stat-label { color: #e3a46b; }
+  .profile-stat-double-strike > .profile-stat-label, .profile-stat-split-shot > .profile-stat-label, .profile-stat-riposte > .profile-stat-label { color: #f0c674; }
   /* Edit Profile (profile-editor.ts): over the profile window, under the picture picker it opens. */
   #profileNameEditor { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; padding: max(5px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left)); background: rgba(0,0,0,.45); }
   .modal.profile-editor-modal { height: min(620px, 100%); padding: 12px 12px 0; }

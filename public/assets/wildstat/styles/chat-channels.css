@@ -85,7 +85,7 @@
 .chat-conversation-preview { color: #aaa; font-size: 12px; font-weight: 400; text-shadow: none; -webkit-text-stroke: 0; }
 #chatPanel.is-large .chat-conversation-row .chat-conversation-portrait { display: block; flex: 0 0 42px; width: 42px; height: 42px; aspect-ratio: 1; }
 .chat-conversation-heading { justify-content: center; font-weight: 700; }
-.chat-conversation-unread { flex-shrink: 0; color: #bce7ff; font-size: 12px; }
+.chat-conversation-unread { flex-shrink: 0; }
 .chat-conversation-row:hover, .chat-conversation-heading:hover { background: rgba(255,255,255,.04); box-shadow: none; }
 .chat-conversations-empty { padding: 16px 8px; color: #aaa; font-size: 13px; }
 .chat-channel-status { padding: 5px 2px 0; color: #d7d2ca; font-size: 11px; line-height: 1.3; }

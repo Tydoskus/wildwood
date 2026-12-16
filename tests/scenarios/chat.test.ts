@@ -42,6 +42,7 @@ describe("chat channels", () => {
     say(moss, "said before you came");
     ann.disconnect();
     const tab = withTextInput(await playAs(world, "Ann"));
+    const privateDot = () => tab.element("chatPanel").querySelector<HTMLElement>(".chat-private-dot")!;
     await tab.play(1_000);
     // What was said before Ann arrived is history, not unread.
     expect(badge(tab)).toBe(0);
@@ -52,9 +53,11 @@ describe("chat channels", () => {
     await tab.play(3_100);
     sayIn(moss, "guild", "guild news");
     await tab.play(3_100);
+    expect(privateDot().hidden).toBe(true);
     sayIn(moss, "dm", "psst, Ann", ann.hex);
     await tab.play(500);
     expect(badge(tab)).toBe(3);
+    expect(privateDot().hidden).toBe(false);
 
     // Opening the chat on World reads World only.
     tab.tap("chatSizeToggle");
@@ -64,6 +67,7 @@ describe("chat channels", () => {
     tab.tap("chatBackBtn");
     await tab.play(300);
     expect(badge(tab)).toBe(2);
+    expect(privateDot().hidden).toBe(false);
 
     // A draft stays with its channel; Guild sends to the guild, never to World.
     tab.tap("chatSizeToggle");
@@ -83,15 +87,19 @@ describe("chat channels", () => {
     // Private opens on the people Ann talks with; Moss's conversation reads and answers privately.
     tapNode(tab, channelTab(tab, PRIVATE));
     await tab.play(300);
+    expect(channelUnread(tab, PRIVATE)).toBe(1);
+    expect(tab.document.querySelector(`.chat-conversation-row[data-identity="${moss.hex}"] .chat-conversation-unread`)?.textContent).toBe("1");
     tapNode(tab, tab.document.querySelector(`[data-identity="${moss.hex}"]`)!);
     await tab.play(300);
     expect(chatText(tab)).toContain("psst, Ann");
+    expect(channelUnread(tab, PRIVATE)).toBe(0);
     await send(tab, "hi Moss");
     expect(rows(world, "socialMessage").some(row => row.sender.isEqual(ann.identity) && row.recipient.isEqual(moss.identity) && row.message === "hi Moss")).toBe(true);
     tab.tap("chatBackBtn");
     tab.tap("chatBackBtn");
     await tab.play(300);
     expect(badge(tab)).toBe(0);
+    expect(privateDot().hidden).toBe(true);
 
     // A message that lands as the tab goes to the background stays unread, even with the chat open.
     // A hidden tab paints nothing, so the message lands just before the phone sleeps, with no paint between.

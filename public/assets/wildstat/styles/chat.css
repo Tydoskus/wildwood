@@ -129,7 +129,10 @@
   .chat-message-report-actions .danger { border-color: #67272b; background: linear-gradient(#c85050, #842f34); color: #fff; }
   .chat-message-report-actions .danger:disabled { opacity: .45; }
 
-  #chatUnreadBadge, .chat-channel-unread { position: absolute; z-index: 2; display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px; background: #d8323c; color: #fff; font: 900 10px/1 var(--chat-font); font-variant-numeric: tabular-nums; letter-spacing: 0; -webkit-text-stroke: 0; text-shadow: none; pointer-events: none; }
+  #chatUnreadBadge, .chat-channel-unread, .chat-conversation-unread { display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px; background: #d8323c; color: #fff; font: 900 10px/1 var(--chat-font); font-variant-numeric: tabular-nums; letter-spacing: 0; -webkit-text-stroke: 0; text-shadow: none; pointer-events: none; }
+  #chatUnreadBadge, .chat-channel-unread { position: absolute; z-index: 2; }
+  .chat-private-dot { position: absolute; z-index: 3; top: 3px; left: 3px; width: 9px; height: 9px; background: #e63d3d; border: 1px solid #fff; border-radius: 50%; box-shadow: 0 1px 0 var(--ui-outline); pointer-events: none; }
+  #chatPanel.is-quick .chat-private-dot { display: none; }
   #chatUnreadBadge { top: 3px; right: calc(100% - 46px); }
   #chatPanel.is-large #chatUnreadBadge { display: none; }
   /* Mini chat: the HUD surface, a little see-through. */

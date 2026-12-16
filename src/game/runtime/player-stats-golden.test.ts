@@ -466,10 +466,26 @@ describe("profile calculations", () => {
       { label: "Cards", value: "×1.06", result: "1.82ud" },
     ]);
     expect(itemStats(chest, { tier: 29, refine: 15 })).toContain(`MAX HEALTH ${raw.sources[2].value}`);
-    expect(rooted.sources[2].value).toBe("×4.1");
+    expect(rooted.sources[2]).toMatchObject({ unrootedValue: "×282.84", value: "×4.1" });
     expect(rooted.sources[2].details?.at(-1)).toMatchObject({ label: "Fourth root", result: "×4.1" });
     expect(raw.sources.at(-1)?.result).toBe(raw.total);
     expect(rooted.sources.at(-1)?.result).toBe(rooted.total);
+  });
+
+  it("shows the bow's inspected multiplier beside its contribution to True Damage", () => {
+    const bow = "eternal_bow", profile = profileOf(fresh);
+    profile.progress = { ...profile.progress, damage: 10_000, equippedRightHand: bow, equippedLeftHand: "",
+      equippedHead: "divine_light_helmet", equippedChest: "eternal_heavy_armor" };
+    profile.itemUpgradeLevels = { HAND: 41, HEAD: 40, CHEST: 29 };
+    profile.itemRefines = { [bow]: 19, divine_light_helmet: 13, eternal_heavy_armor: 15 };
+    const damage = (raw: boolean) => profileStatDisplayRows(profile, formatArmorReduction, fixtureAttackCap(fresh),
+      fresh.research, 0, null, 1, null, raw).find(row => row.kind === "damage")!;
+    const equipment = damage(false).sources.find(step => step.label === "Equipment")!;
+    expect(itemStats(bow, { tier: 41, refine: 19 })).toContain("DAMAGE ×318.98");
+    expect(equipment).toMatchObject({ unrootedValue: "×318.98", value: "×4.23", result: "42.3" });
+    expect(equipment.details?.at(-1)).toMatchObject({ label: "Fourth root", value: "×318.98", result: "×4.23" });
+    expect(damage(true).sources.find(step => step.label === "Equipment")!.value).toBe(equipment.unrootedValue);
+    expect(damage(false).total).toBe(equipment.result);
   });
 
   it("shows a staff's slower casts, a dagger's faster hits and the final critical damage cap", () => {

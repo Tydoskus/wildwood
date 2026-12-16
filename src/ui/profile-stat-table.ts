@@ -4,7 +4,7 @@ import type { ProfileStatDisplayRow, ProfileStatDisplaySource } from "./profile-
 export function renderStatRows(grid: HTMLElement, identity: string, rows: ProfileStatDisplayRow[]) {
   const doc = grid.ownerDocument;
   const expanded = new Set(grid.dataset.identity === identity
-    ? Array.from(grid.querySelectorAll<HTMLDetailsElement>("details[open]"), item => item.dataset.stat)
+    ? Array.from(grid.querySelectorAll<HTMLElement>("details[open], button[aria-expanded=true]"), item => item.dataset.stat)
     : []);
   const element = <Tag extends keyof HTMLElementTagNameMap>(tag: Tag, className: string, text?: string) => {
     const node = doc.createElement(tag);
@@ -12,40 +12,56 @@ export function renderStatRows(grid: HTMLElement, identity: string, rows: Profil
     if (text) node.textContent = text;
     return node;
   };
-  const disclosure = (key: string, className: string, summary: HTMLElement) => {
-    const details = element("details", className);
-    details.dataset.stat = key;
-    details.open = expanded.has(key);
-    details.append(summary);
-    return details;
-  };
-  const line = (step: ProfileStatDisplaySource) => {
+  const line = (step: ProfileStatDisplaySource, compare = false) => {
     const row = element(step.details ? "summary" : "div", "profile-stat-step");
-    row.append(element("span", "profile-stat-label", step.label), element("span", "profile-stat-change", step.value),
-      element("span", "profile-stat-equals", step.value ? "=" : ""), element("span", "profile-stat-result", step.result));
+    row.append(element("span", "profile-stat-label", step.label));
+    if (compare) {
+      row.classList.add("profile-stat-compare");
+      row.append(element("span", "profile-stat-original", step.unrootedValue),
+        element("span", "profile-stat-arrow", step.unrootedValue ? "→" : ""));
+    }
+    row.append(element("span", "profile-stat-change", step.value),
+      element("span", "profile-stat-equals", step.operator ?? (step.value ? "=" : "")), element("span", "profile-stat-result", step.result));
     return row;
   };
-  const columns = [0, 1].map(() => element("div", "profile-stat-column"));
+  const pairs: HTMLElement[] = [];
   for (const [index, stat] of rows.entries()) {
-    const summary = element("summary", "profile-stat-summary");
+    // Keep both summaries in place. Either calculation can use the full row below them.
+    if (index % 2 === 0) pairs.push(element("div", "profile-stat-pair"));
+    const summary = element("button", `profile-stat-summary profile-stat-${stat.kind}`);
+    summary.type = "button";
+    summary.dataset.stat = stat.kind;
     summary.append(element("span", "profile-stat-label", stat.label), element("span", "profile-stat-total", stat.total));
-    const row = disclosure(stat.kind, `profile-stat-row profile-stat-${stat.kind}`, summary);
-    row.style.order = String(index);
     const calculation = element("div", "profile-stat-steps");
-    calculation.append(line({ label: "Base", value: "", result: stat.base }));
+    calculation.id = `profile-steps-${stat.kind}`;
+    summary.setAttribute("aria-controls", calculation.id);
+    const toggle = (open: boolean) => {
+      calculation.hidden = !open;
+      summary.setAttribute("aria-expanded", String(open));
+    };
+    toggle(expanded.has(stat.kind));
+    summary.addEventListener("click", () => toggle(calculation.hidden));
+    const compare = stat.unrootedMultiplier !== undefined && stat.sources.some(step => step.unrootedValue);
+    const heading = line({ label: stat.label, unrootedValue: compare ? "Unrooted" : undefined, value: compare ? "True" : "Change",
+      operator: "", result: "Total" }, compare);
+    heading.classList.add("profile-stat-heading");
+    calculation.append(heading, line({ label: "Base", value: "", result: stat.base }, compare));
     for (const step of stat.sources) {
       if (!step.details) {
-        calculation.append(line(step));
+        calculation.append(line(step, compare));
         continue;
       }
-      const equipment = disclosure(`${stat.kind}-gear`, "profile-stat-gear", line(step));
+      const equipment = element("details", "profile-stat-gear");
+      equipment.dataset.stat = `${stat.kind}-gear`;
+      equipment.open = expanded.has(equipment.dataset.stat);
       const breakdown = element("div", "profile-stat-parts");
-      breakdown.append(...step.details.map(line));
-      equipment.append(breakdown);
+      breakdown.append(...step.details.map(part => line(part)));
+      equipment.append(line(step, compare), breakdown);
       calculation.append(equipment);
     }
     if (stat.multiplier && stat.sources.length > 1) {
-      const total = line({ label: "Total", value: `×${stat.multiplier}`, result: stat.total });
+      const total = line({ label: "Combined", value: `×${stat.multiplier}`,
+        unrootedValue: compare ? `×${stat.unrootedMultiplier}` : undefined, result: stat.total }, compare);
       total.classList.add("profile-stat-final");
       calculation.append(total);
     }
@@ -56,9 +72,8 @@ export function renderStatRows(grid: HTMLElement, identity: string, rows: Profil
       calculation.append(extra);
     }
     if (stat.expandedDetail) calculation.append(element("div", "profile-stat-note", stat.expandedDetail));
-    row.append(calculation);
-    columns[index % columns.length].append(row);
+    pairs[pairs.length - 1].append(summary, calculation);
   }
   grid.dataset.identity = identity;
-  grid.replaceChildren(...columns);
+  grid.replaceChildren(...pairs);
 }

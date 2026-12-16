@@ -176,6 +176,10 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
   unreadBadge.id = "chatUnreadBadge";
   unreadBadge.hidden = true;
   unreadBadge.setAttribute("role", "status");
+  const privateDot = document.createElement("span");
+  privateDot.className = "chat-private-dot";
+  privateDot.hidden = true;
+  privateDot.setAttribute("aria-hidden", "true");
   const drafts = new Map<string, string>();
   const history = createChatHistory<ChatMessage>();
   const scrollIdle = createChatScrollIdle();
@@ -567,7 +571,7 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
         const privateUnread = (rows: ChatMessage[]) => eligibleUnread(rows).filter(message => !(message.replayId > 0n));
         const guildTtlMs = chatMessageDisplayTtlMs("guild");
         unreadCounts = unread.refresh(identity, eligibleUnread(guildRows).filter(message => now - message.sentAtMs < guildTtlMs),
-          new Map(privateRows.map(([person, rows]) => [person, privateUnread(rows)])),
+          new Map(privateRows.filter(([person]) => !coop?.isPlayerBlocked?.(person)).map(([person, rows]) => [person, privateUnread(rows)])),
           readConversation,
           eligibleUnread(worldRows).filter(message => shouldShowGlobalChatMessage(message.senderName)));
       }
@@ -575,7 +579,8 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
       const unreadTotal = counts.world + counts.guild + counts.private;
       setChatText(unreadBadge, formatChatUnreadCount(unreadTotal));
       setChatHidden(unreadBadge, large || unreadTotal === 0);
-      setChatAttribute(unreadBadge, "aria-label", `${unreadTotal} unread messages`);
+      setChatHidden(privateDot, large || !counts.private);
+      setChatAttribute(unreadBadge, "aria-label", `${unreadTotal} unread messages` + (counts.private ? `, ${counts.private} private` : ""));
       const guildName = coop?.social?.currentGuild()?.name ?? "";
       if (pickerInputs.changed([counts, conversations, guildName]) || renderedRevision === "") {
         channelPicker.refresh(conversations, guildName, counts);
@@ -765,7 +770,7 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     elements.panel.insertBefore(channelPicker.root, elements.messages);
     elements.panel.insertBefore(channelPicker.conversations, elements.messages);
     elements.form.append(latestButton);
-    elements.panel.append(unreadBadge);
+    elements.panel.append(unreadBadge, privateDot);
     document.addEventListener("visibilitychange", refresh);
     latestButton.addEventListener("click", () => {
       scrolledUpSeenId = null;
