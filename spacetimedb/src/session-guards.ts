@@ -4,6 +4,7 @@
 // index.ts unchanged; the reducer declarations that call them stay there.
 import type { ModuleReducerCtx } from "./index";
 import { Identity } from "spacetimedb";
+import { activeRelease, isMapRestart, parseReleaseWindow } from "../../shared/release-window";
 import { DEVELOPER_IDENTITY as DEVELOPER_IDENTITY_HEX } from "../../shared/developer-identity";
 import { requireAllowedDefeatSession, defeatRestrictionError } from "./defeat-session";
 import { SenderError } from "spacetimedb/server";
@@ -97,6 +98,13 @@ export function requireControllingPlayerRow(ctx: any) {
   const controller = ctx.db.playerController.identity.find(ctx.sender);
   if (!ctx.connectionId || !controller || !sameConnection(controller.connectionId, ctx.connectionId)) {
     throw new SenderError("Wildstat is active in another tab.");
+  }
+  // Suspend play only during the write batches. Saving and release acknowledgements still work during draining.
+  const restart = ctx.db.powerResetRun?.id.find(2);
+  if (restart && !restart.complete) {
+    const notice = activeRelease(parseReleaseWindow(ctx.db.releaseNotice.id.find(0)?.releaseJson),
+      Number(ctx.timestamp.microsSinceUnixEpoch / 1000n));
+    if (notice?.phase === "updating" && isMapRestart(notice)) throw new SenderError("Returning to Map 1. Try again in a moment.");
   }
   return current;
 }

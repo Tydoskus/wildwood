@@ -1,4 +1,10 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.927": [
+    "Everyone starts on Map 1 with fresh Power and Prestige. Clear bosses again to open the campaign and Endless. Saved challenge runs also start on Map 1.",
+    "You keep gear, cards, skills, research, Souls, currencies and challenge wins. Perks and unspent Prestige points reset.",
+    "A countdown gives you time to finish what you’re doing. Play pauses while the server saves and moves everyone. Old map kills can’t carry over.",
+    "Power labels and numbers now use the same text size on profiles.",
+  ],
   "0.926": [
     "Power and Prestige start over, including perks and unspent points. You keep equipment, cards, skills, research, Souls, currencies, map access and challenge wins.",
     "Beat the Map 15 boss again to earn Prestige 1 and your first perk point. Extra cards stay saved until you unlock their slots again.",
@@ -4358,6 +4364,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.927": "2026-12-15",
   "0.926": "2026-12-15",
   "0.925": "2026-12-15",
   "0.924": "2026-12-15",

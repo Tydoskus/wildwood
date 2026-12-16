@@ -15,11 +15,25 @@ afterEach(() => vi.useRealTimers());
 describe("planned update handoff", () => {
   it("counts down locally without saving or pausing gameplay", () => {
     const f = fixture(); f.controller.tick();
-    expect(f.d.render).toHaveBeenLastCalledWith({ text: "Update in 5:00", blocking: false, urgent: false });
+    expect(f.d.render).toHaveBeenLastCalledWith(expect.objectContaining({ blocking: false, urgent: false, countdown: { clock: "5:00", fraction: 1 } }));
     f.time(291000); f.controller.tick();
-    expect(f.d.render).toHaveBeenLastCalledWith({ text: "Update in 0:10", blocking: false, urgent: true });
+    expect(f.d.render).toHaveBeenLastCalledWith(expect.objectContaining({ blocking: false, urgent: true, countdown: { clock: "0:10", fraction: 10 / 300 } }));
     expect(f.d.drain).not.toHaveBeenCalled(); expect(f.d.pause).not.toHaveBeenCalled();
     expect(f.controller.canReload()).toBe(false);
+  });
+  it("stops at the deadline on wake, waits for permission to flush, and resumes after completion", async () => {
+    const f = fixture();
+    f.controller.tick();
+    f.time(304000);
+    f.controller.tick();
+    expect(f.d.pause).toHaveBeenLastCalledWith(true);
+    expect(f.d.drain).not.toHaveBeenCalled();
+    f.phase("draining"); f.controller.tick(); await settle();
+    expect(f.d.acknowledge).toHaveBeenCalledOnce();
+    f.phase("updating"); f.controller.tick();
+    expect(f.d.pause).toHaveBeenCalledTimes(1);
+    f.phase("complete"); f.controller.tick();
+    expect(f.d.pause).toHaveBeenLastCalledWith(false);
   });
   it("pauses before saving and acknowledges only after the save succeeds", async () => {
     const f = fixture(); f.phase("draining");

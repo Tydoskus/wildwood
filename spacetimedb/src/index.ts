@@ -17,7 +17,8 @@ import { validPatreonRedirect } from "./patreon-url";
 import { isValidProfileIcon } from "../../shared/profile-icons";
 import { releaseNotice, releaseAcknowledgement, writeReleaseWindow, acknowledgeReleaseWindow, announceClientUpdate as announceClientUpdateWindow } from "./release-control";
 import { recordBossGateClear } from "./boss-gates";
-import { playerPrestigeGate, powerResetRun, powerResetBackup, runPowerReset } from "./power-reset";
+import { mapRestartBackup, playerPrestigeGate, powerResetRun, powerResetBackup, registerPowerReset } from "./power-reset";
+import { registerMapRestart, restartQueue } from "./map-restart";
 import { playerMultiplayerPreference, writeMultiplayerPreference } from "./multiplayer-preference";
 import { enemyDefeatBank, enemyDefeatBudget, playerDefeatClock, playerMapDeparture, acceptEnemyDefeats, permittedDefeatMaps, pruneIdleDefeatBudgets, throttleKillReports, type EnemyDefeatBatch, type ThrottledClocks } from "./enemy-defeats";
 import { grantVirtualPlayerConsent, revokeVirtualPlayerConsent } from "./virtual-player-consent";
@@ -1269,6 +1270,7 @@ const startupTelemetryCleanupSchedule = table(
   { scheduledId: t.u64().primaryKey(), scheduledAt: t.scheduleAt() },
 );
 
+const mapRestartSchedule = restartQueue((): any => advanceMapRestart);
 const motionDetailFrameSchedule = table(
   { scheduled: (): any => publishMotionDetailFrames },
   {
@@ -1407,7 +1409,7 @@ const spacetimedb = schema({
   releaseNotice,
   leaderboardRefreshState,
   moduleMigrationState,
-  powerResetRun, powerResetBackup, playerPrestigeGate,
+  powerResetRun, powerResetBackup, playerPrestigeGate, mapRestartBackup, mapRestartSchedule,
   playerLifetime,
   playerNameCooldown,
   playerBalanceVersion,
@@ -3285,11 +3287,8 @@ const prestige = createPrestige({
   refreshPerkEffects: (ctx, player) => refreshPrestigeMovement(ctx, player, updated => syncPlayerMotionIdentity(ctx, playerWithMotion(ctx, updated))),
   recordPrestige: (ctx: any) => { freezeGuildWarSnapshotBeforePrestige(ctx, ctx.sender); recordAnalyticsMilestone(ctx, "prestige"); },
 });
-export const myPrestigeGate = spacetimedb.view(
-  { public: true }, t.option(playerPrestigeGate.rowType),
-  ctx => ctx.db.playerPrestigeGate.identity.find(ctx.sender) ?? undefined,
-);
-export const applyPowerReset = spacetimedb.reducer({ start: t.bool(), limit: t.u32() }, runPowerReset);
+export const { myPrestigeGate, applyPowerReset } = registerPowerReset(spacetimedb);
+export const { scheduleMapRestart, advanceMapRestart } = registerMapRestart(spacetimedb, mapRestartSchedule);
 export const resetPlayerProgress = spacetimedb.reducer({}, resetWholeSave);
 // Bodies live in prestige.ts; this is the schema-facing declaration.
 export const startPrestigeChallenge = spacetimedb.reducer({}, ctx => prestige.changeChallenge(ctx, true));

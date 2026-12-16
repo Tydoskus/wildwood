@@ -181,7 +181,10 @@ export function transitionPlayerMap(
   syncPlayerMapMarker(ctx, nextPlayer, true);
   ensureRealtimeFrameSchedules(ctx);
   // Home, the Town and guild halls have no enemies: nothing reads a pin there, and the old pin still fits on the way back.
-  if (mapId !== HOME_EXTERIOR_MAP_ID && !isTownMap(mapId) && !isGuildHallMap(mapId) && !isGuildCrossingMap(mapId)) pinMapBalance(ctx, mapId);
-  recordAnalyticsMapVisit(ctx, mapId);
+  // A scheduled restart moves other players. Pin their visit, never the scheduler's.
+  if (mapId !== HOME_EXTERIOR_MAP_ID && !isTownMap(mapId) && !isGuildHallMap(mapId) && !isGuildCrossingMap(mapId)) {
+    pinMapBalance({ db: ctx.db, timestamp: ctx.timestamp, sender: current.identity }, mapId);
+  }
+  if (ctx.connectionId) recordAnalyticsMapVisit(ctx, mapId);
   return nextPlayer;
 }

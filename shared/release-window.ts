@@ -10,6 +10,7 @@ export type ReleaseWindow = {
   reload: boolean;
 };
 export const RELEASE_LEASE_MS = 90_000;
+export const isMapRestart = (notice: ReleaseWindow) => notice.id.startsWith("map-reset-");
 export function parseReleaseWindow(value: unknown): ReleaseWindow | null {
   try {
     const r = typeof value === "string" ? JSON.parse(value) : value;

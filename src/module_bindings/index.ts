@@ -182,6 +182,7 @@ import RestoreMapBalanceReducer from "./restore_map_balance_reducer";
 import ResumeSessionReducer from "./resume_session_reducer";
 import SaveBuildReducer from "./save_build_reducer";
 import SavePlayerProgressReducer from "./save_player_progress_reducer";
+import ScheduleMapRestartReducer from "./schedule_map_restart_reducer";
 import SeedTemporaryGuildReducer from "./seed_temporary_guild_reducer";
 import SelectEquipmentCopyReducer from "./select_equipment_copy_reducer";
 import SellCookedFishReducer from "./sell_cooked_fish_reducer";
@@ -2149,6 +2150,7 @@ const reducersSchema = __reducers(
   __reducerSchema("resume_session", ResumeSessionReducer),
   __reducerSchema("save_build", SaveBuildReducer),
   __reducerSchema("save_player_progress", SavePlayerProgressReducer),
+  __reducerSchema("schedule_map_restart", ScheduleMapRestartReducer),
   __reducerSchema("seed_temporary_guild", SeedTemporaryGuildReducer),
   __reducerSchema("select_equipment_copy", SelectEquipmentCopyReducer),
   __reducerSchema("sell_cooked_fish", SellCookedFishReducer),

@@ -336,7 +336,15 @@ export function createRegularEnemyLootQueue(options: {
     engaged() { syncControl(); if (!paused) engagedAtSimulatedSeconds ??= simulatedSecondsNow(); },
     /** Checks whether this page still holds the session; cheap, for a periodic timer. */
     syncControl,
-    reset() { cancelBossRetry(); bossRetryDelay = 2_000; epoch++; inFlight = null; if (owner) { state = empty(); persist(); } },
+    reset() {
+      cancelBossRetry(); bossRetryDelay = 2_000; epoch++; inFlight = null;
+      // Orphaned reports adopted from a closed tab also belong to the old run.
+      for (const orphan of adopted) { try { options.storage.removeItem(orphan.key); } catch {} }
+      adopted = [];
+      lastSealedSimulatedSeconds = simulatedSecondsNow();
+      engagedAtSimulatedSeconds = null;
+      if (owner) { state = empty(); persist(); }
+    },
     clear() { cancelBossRetry(); bossRetryDelay = 2_000; epoch++; owner = ""; state = null; adopted = []; key = ""; inFlight = null; },
   };
 }

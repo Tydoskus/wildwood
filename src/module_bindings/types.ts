@@ -1102,6 +1102,21 @@ export const MapFrameSchedule = __t.object("MapFrameSchedule", {
 });
 export type MapFrameSchedule = __Infer<typeof MapFrameSchedule>;
 
+export const MapRestartBackup = __t.object("MapRestartBackup", {
+  identity: __t.identity(),
+  pending: __t.u8(),
+  beforeJson: __t.string(),
+  savedAt: __t.timestamp(),
+});
+export type MapRestartBackup = __Infer<typeof MapRestartBackup>;
+
+export const MapRestartSchedule = __t.object("MapRestartSchedule", {
+  scheduledId: __t.u64(),
+  scheduledAt: __t.scheduleAt(),
+  releaseId: __t.string(),
+});
+export type MapRestartSchedule = __Infer<typeof MapRestartSchedule>;
+
 export const MiningBreakEntry = __t.object("MiningBreakEntry", {
   nodeId: __t.u32(),
   atMs: __t.u64(),

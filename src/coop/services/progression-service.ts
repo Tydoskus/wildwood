@@ -498,7 +498,8 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
     // A fresh run can arrive from the server while this tab still predicts old kills.
     // Keep unsent equipment choices, but never merge higher stats back over the new run.
     if (localProgress && progress.maxHp <= PLAYER_BASE_HP && progress.damage <= PLAYER_BASE_DAMAGE && !progress.armor
-      && (localProgress.maxHp > progress.maxHp || localProgress.damage > progress.damage
+      && ((localProgress.bossRewardClaims && !progress.bossRewardClaims) || (localProgress.desertUnlocked && !progress.desertUnlocked)
+        || localProgress.maxHp > progress.maxHp || localProgress.damage > progress.damage
         || localProgress.armor > progress.armor || localProgress.regen > progress.regen)) {
       enemyLoot.reset();
       restoredSave = true;

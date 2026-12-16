@@ -1,7 +1,7 @@
-import { activeRelease, type ReleaseWindow } from "../../shared/release-window";
+import { activeRelease, isMapRestart, type ReleaseWindow } from "../../shared/release-window";
 import { isNewerGameVersion } from "../app/version";
 
-type UpdateView = { text: string; blocking: boolean; urgent: boolean };
+type UpdateView = { text: string; blocking: boolean; urgent: boolean; countdown?: { clock: string; fraction: number } };
 export function createScheduledUpdateController(d: {
   now: () => number;
   release: () => ReleaseWindow | null;
@@ -67,16 +67,23 @@ export function createScheduledUpdateController(d: {
       if (!busy) d.render({ text: "", blocking: false, urgent: false });
       return;
     }
+    const restart = isMapRestart(active);
     if (active.phase === "scheduled") {
-      pause(false);
       const seconds = Math.max(0, Math.ceil((active.startsAt - now) / 1000));
-      d.render({ text: seconds ? `Update in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "Update preparing…",
-        blocking: false, urgent: seconds <= 30 });
+      // Freeze at the server deadline, even if the next notice is still in transit.
+      const stopped = seconds === 0 && d.playing();
+      pause(stopped);
+      const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+      const duration = Math.max(1, Math.ceil((active.startsAt - active.updatedAt) / 1000));
+      d.render({ text: seconds ? (restart ? "Map 1 reset in" : "Update in") : "Preparing update…",
+        blocking: stopped, urgent: seconds <= 10,
+        countdown: seconds ? { clock, fraction: Math.min(1, seconds / duration) } : undefined });
       return;
     }
     if (!d.playing()) return;
     pause(true);
-    d.render({ text: active.phase === "draining" && acknowledged !== active.id ? "Saving progress…" : "Updating… You’ll reconnect automatically.", blocking: true, urgent: false });
+    const message = restart ? "Returning everyone to Map 1…" : "Updating… You’ll reconnect automatically.";
+    d.render({ text: active.phase === "draining" && acknowledged !== active.id ? "Saving progress…" : message, blocking: true, urgent: false });
     if (active.phase !== "draining" || acknowledged === active.id || busy || now < retryAt) return;
     busy = true;
     const currentGeneration = generation;
@@ -96,7 +103,10 @@ export function createScheduledUpdateView(screen: { setScheduledUpdate: (text: s
   element.setAttribute("role", "status");
   element.setAttribute("aria-live", "polite");
   const text = documentValue.createElement("span");
-  element.append(text);
+  const clock = documentValue.createElement("time");
+  clock.setAttribute("role", "timer");
+  clock.setAttribute("aria-live", "off");
+  element.append(text, clock);
   documentValue.body.append(element);
   let previous = "";
   return (view: UpdateView) => {
@@ -107,6 +117,9 @@ export function createScheduledUpdateView(screen: { setScheduledUpdate: (text: s
     screen.setScheduledUpdate(view.blocking ? view.text : "");
     element.hidden = !view.text || view.blocking;
     element.classList.toggle("scheduled-update--urgent", view.urgent);
-    text.textContent = view.text;
+    if (text.textContent !== view.text) text.textContent = view.text;
+    clock.hidden = !view.countdown;
+    clock.textContent = view.countdown?.clock ?? "";
+    element.style.setProperty("--time-left", String(view.countdown?.fraction ?? 0));
   };
 }

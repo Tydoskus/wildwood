@@ -199,6 +199,7 @@ export const ERASURE_TARGETS: readonly ErasureTarget[] = [
   { table: "playerPrestige", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "playerPrestigeGate", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "powerResetBackup", columns: ["identity"], pk: "identity", mode: "key" },
+  { table: "mapRestartBackup", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "playerPrestigePerk", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "playerPrestigeExpansionPerk", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "playerPrestigeCardPerk", columns: ["identity"], pk: "identity", mode: "key" },

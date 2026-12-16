@@ -268,6 +268,19 @@ describe("local progression profile snapshots", () => {
 });
 
 describe("server-calculated defeat batches", () => {
+  it("discards old-map predictions even if the saved stats were already at the starting values", async () => {
+    const h = setup();
+    const base = { ...progress(), damage: 3, regen: .2, identity: { toHexString: () => identity } };
+    h.service.tables.upsertProgress({ ...base, desertUnlocked: true, bossRewardClaims: 1 } as never);
+    h.service.recordRegularEnemyDefeat("endless_62", "site:0");
+    h.service.api.saveProgress(saveFrom(base, { damage: 2e22 }));
+    h.service.tables.upsertProgress({ ...base, bossRewardClaims: 0 } as never);
+    expect(h.service.api.savedProgress()?.damage).toBe(3);
+    expect(await h.service.drainEnemyLoot()).toBe(true);
+    expect(h.reportEnemyDefeats).not.toHaveBeenCalled();
+    h.service.dispose();
+  });
+
   it("sends a fresh equipment save as chosen: gear from a map not reached is not stripped", async () => {
     const h = setup(); const base = { ...progress(), equippedRightHand: "" };
     h.service.tables.upsertProgress({ ...base, identity: { toHexString: () => identity } } as never);

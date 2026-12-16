@@ -63,9 +63,8 @@
   .player-profile-guild:disabled { opacity: 1; cursor: default; }
   .player-profile-guild-emblem { flex: 0 0 24px; width: 24px; height: 24px; }
   .player-profile-guild-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #playerProfilePower { position: absolute; z-index: 2; top: 2px; left: 62px; right: 62px; display: flex; align-items: center; justify-content: center; gap: 3px; color: #fff; font: 900 18px/1 var(--player-name-font); white-space: nowrap; -webkit-text-stroke: var(--text-outline-width) #000; paint-order: stroke fill; text-shadow: var(--text-shadow); pointer-events: none; }
+  #playerProfilePower { position: absolute; z-index: 2; top: 2px; left: 62px; right: 62px; display: flex; align-items: center; justify-content: center; gap: 4px; color: #fff; font: 900 12px/1 var(--player-name-font); white-space: nowrap; -webkit-text-stroke: var(--text-outline-width) #000; paint-order: stroke fill; text-shadow: var(--text-shadow); pointer-events: none; }
   #playerProfilePower .power-icon { width: 18px; height: 18px; }
-  #playerProfilePower .power-label { margin-right: 3px; font-size: 12px; }
   #playerProfileName { --prestige-badge-size: 18px; }
   .power-value { color: #fff; }
   .profile-character-preview { --inventory-line: rgba(255,255,255,.17); --inventory-muted: #aebcaf; position: relative; display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; grid-template-rows: repeat(2, 54px); justify-content: center; align-content: center; align-items: stretch; gap: 2px 4px; height: 132px; min-height: 132px; margin: 5px 0 2px; padding: 4px; overflow: visible; }

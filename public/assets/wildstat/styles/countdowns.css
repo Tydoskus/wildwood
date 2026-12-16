@@ -1,14 +1,22 @@
-
-/* Match the ad reward timer; countdowns never take layout space. */
+/* A single notice outside the HUD. Its clock advances locally between server phases. */
 .scheduled-update {
   position: fixed; top: calc(env(safe-area-inset-top, 0px) + clamp(64px, 12vh, 112px)); left: 50%;
   transform: translateX(-50%); z-index: 100000; pointer-events: none;
-  color: #72ef58; font: 900 var(--font-readable-min)/1.2 var(--font-rounded); letter-spacing: .025em;
-  text-align: center; text-shadow: 1px 2px 0 #000; max-width: calc(100% - 24px);
-  font-variant-numeric: tabular-nums;
+  display: flex; align-items: baseline; gap: 7px; max-width: calc(100% - 24px);
+  padding: 7px 12px 9px; border: 1px solid var(--guild-line, #ffffff24); border-radius: 7px; overflow: hidden;
+  background: var(--window-surface-green); color: #fff; font: 900 14px/1.2 var(--font-rounded);
+  -webkit-text-stroke: var(--text-outline-width) #000; paint-order: stroke fill; text-shadow: var(--text-shadow);
 }
-.scheduled-update > span { text-shadow: inherit; }
-
+.scheduled-update[hidden] { display: none; }
+.scheduled-update > time { font-variant-numeric: tabular-nums; min-width: 4ch; text-align: right; }
+.scheduled-update::after {
+  content: ""; position: absolute; inset: auto 0 0; height: 2px; background: currentColor;
+  transform-origin: left; transform: scaleX(var(--time-left, 0));
+}
+.scheduled-update--urgent { border-color: #fff; }
+@media (prefers-reduced-motion: no-preference) {
+  .scheduled-update::after { transition: transform 1s linear; }
+}
 
 .player-visibility-toggle { position: relative; }
 .player-visibility-countdown { position: absolute; right: 0; bottom: 0; font-size: 11px; line-height: 1; color: white; text-shadow: 0 1px 2px #000, 1px 0 2px #000; pointer-events: none; }

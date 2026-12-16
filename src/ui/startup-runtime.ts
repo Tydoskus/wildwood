@@ -128,7 +128,7 @@ export function createStartupCoordination(deps: StartupCoordinationDeps) {
   const client = coop.client;
 
   const scheduledUpdate = createScheduledUpdateController({
-    now: () => Date.now(), release: () => client?.releaseWindow?.() ?? null, version,
+    now: () => client?.serverNowMs?.() ?? Date.now(), release: () => client?.releaseWindow?.() ?? null, version,
     forcedUpdateRequired: () => client?.accountState?.().updating === true,
     playing: () => session.hasStarted(), pause: paused => deps.setGameplayPause("scheduled-update", paused),
     save: deps.saveBeforeUpdate,
@@ -158,6 +158,7 @@ export function createStartupCoordination(deps: StartupCoordinationDeps) {
   });
   window.setInterval(scheduledUpdate.tick, 250);
   document.addEventListener("visibilitychange", scheduledUpdate.tick);
+  window.addEventListener("pageshow", scheduledUpdate.tick);
 
   const coordinator = createStartupCoordinator({
     updateHandoff,
