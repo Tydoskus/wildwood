@@ -10,10 +10,11 @@ import { createEnemyRewardAccumulator, type EnemyStatReward } from "../../shared
 import { attackCapInPlay, standingRowsFor, statRewardMultiplierFor, prestigePerkRanks, type BonusRows } from "./prestige";
 import { WORLD_REFLECT_SHARE, preArmorFactor, prestigePerkValue, prestigeReachMultiplier, prestigeSwingMultiplier } from "../../shared/prestige-perks";
 import { armorDamageReduction } from "../../shared/combat";
+import { rootedStat } from "../../shared/true-power";
 import { attackIntervalWithGear } from "../../shared/stat-rating";
 import { criticalDamageMultiplier } from "../../shared/critical-damage";
 import { cardStatFactors, type CardTotals } from "../../shared/card-effects";
-import { FOOD_BUFF_REPORT_GRACE_MS } from "../../shared/cooking";
+import { FOOD_BUFF_REPORT_GRACE_MS, NO_FOOD_BUFF } from "../../shared/cooking";
 import { activeFoodBuffFactorsFor } from "./crafting";
 import { serverBoostRewardMultiplier } from "./server-boost-tables";
 import { luckInPlay } from "./luck-research";
@@ -260,7 +261,11 @@ export function createCombatReport(deps: CombatReportDeps) {
         ? staffSkillReachMultiplier(rollWithProficiency(rolls.staff, mastery.level, loadout.skillFactor), technique.meteorFalls) : 1;
       // A dagger's Poison deals a strike's damage again and its Backstab crits harder (dagger-skills.ts).
       const daggerDamage = rolls.dagger ? daggerSkillDamageMultiplier(rollWithProficiency(rolls.dagger, mastery.level, loadout.skillFactor)) : 1;
-      const armorReduction = armorFor(statsFor(withSoulStats(saved, soul, minInterval)).armor).reduction;
+      const armor = statsFor(withSoulStats(saved, soul, minInterval)).armor;
+      const reflectReach = (value: number) => {
+        const reduction = armorFor(value).reduction;
+        return prestigeReachMultiplier(ranks, reduction) + cardBound.reflect * WORLD_REFLECT_SHARE * preArmorFactor(reduction);
+      };
       // A nocked arrow, while the bow in hand has some to shoot (arrows.ts).
       const arrow = arrowOffenseBound(isBow(loadout.weapon) ? arrowInPlay(ctx, ctx.sender) : null);
       return { saved, earned, statsFor, armorFor, soul, minInterval, research, ranks, cards, gear: {
@@ -269,12 +274,14 @@ export function createCombatReport(deps: CombatReportDeps) {
         armed,
         projectiles: !armed || itemDefinition(loadout.weapon)?.weapon?.mode === "MELEE" ? 1 : Math.max(1, saved.projectileCount),
         // Reflect returns the hit before armor, so armor raises what it adds.
-        reach: (prestigeReachMultiplier(ranks, armorReduction) + cardBound.reflect * WORLD_REFLECT_SHARE * preArmorFactor(armorReduction))
-          * bowSkillReachMultiplier(bowSkills, technique.stormWaves) * staffReach * cardBound.reach
+        mapReach: reflectReach(armor), soulReach: reflectReach(rootedStat(armor)),
+        reach: bowSkillReachMultiplier(bowSkills, technique.stormWaves) * staffReach * cardBound.reach
           * swordSkillReachMultiplier(swordSkills, technique.whirlwindTicks, technique.cleave) * arrow.reach,
         // A bolt hits a little harder than an arrow, and casts come slower; a dagger's skills add to its strikes.
         weapon: loadout.weapon, weaponDamage: (staff ? STAFF_BOLT_DAMAGE_FACTOR : 1) * daggerDamage,
-        cardDamage: cardBound.damage * arrow.damage,
+        foodDamage: foodBuff.damage, cardDamage: cardBound.damage * arrow.damage,
+        // The grace period belongs to hit validation only. Never publish a temporary meal as permanent power.
+        persistentStats: foodBuff === NO_FOOD_BUFF ? statsFor : undefined,
         // Hunter's Mark, Hex and Volley hit harder; Momentum swings faster; Bloodlust heals each swing.
         techniqueDamage: technique.damage, attackSpeed: technique.attackSpeed, healPerSwing: technique.healPerSwing,
         deflectReturn: technique.deflectReturn,
@@ -293,14 +300,16 @@ export function createCombatReport(deps: CombatReportDeps) {
     const report = () => (loaded ??= load());
     return {
       /** Preview this entry on top of previously accepted rewards. */
-      preview(reward: EnemyStatReward) {
+      preview(reward: EnemyStatReward, soulCombat = false) {
         const { saved, earned, gear, statsFor, armorFor, soul, minInterval } = report();
         if (!saved) return { dps: 0, attackInterval: 1 };
         const progress = withSoulStats(earned!.preview(reward), soul, minInterval);
         if (!gear) return { dps: 0, attackInterval: attackIntervalForProgress(progress), projectiles: 1 };
         const attackInterval = weaponAttackInterval(gear.weapon, attackIntervalWithGear(attackIntervalForProgress(progress), gear.rating.speed, minInterval))
           / gear.attackSpeed;
-        const dps = gear.armed ? gear.loadout.damage(progress.damage) * gear.weaponDamage * gear.critical(progress.critRating) * gear.swing
+        // Souls take the fourth root of the finished stat, before applying crits and individual skill effects.
+        const damage = gear.loadout.damage(progress.damage) * gear.foodDamage;
+        const dps = gear.armed ? (soulCombat ? rootedStat(damage) : damage) * gear.weaponDamage * gear.critical(progress.critRating) * gear.swing
           * gear.cardDamage * gear.techniqueDamage * gear.projectiles / attackInterval : 0;
         // Reflect throws a hit back as it arrived before armor
         // (capped at max health outside Reflect Only). What got through can
@@ -309,6 +318,11 @@ export function createCombatReport(deps: CombatReportDeps) {
         // armor is what got through times preArmorFactor: so that, scaled, is
         // the most Reflect can deal, whatever its bag drew.
         const stats = gear.reflects || gear.deflects ? statsFor!(progress) : null;
+        if (stats && soulCombat) {
+          stats.maxHp = rootedStat(stats.maxHp);
+          stats.armor = rootedStat(stats.armor);
+          stats.regen = rootedStat(stats.regen);
+        }
         // Guard cards let less of a hit through, so a reflected hit is that much bigger than what was lost.
         const reflect = stats ? { maxHp: stats.maxHp, regen: stats.regen, preArmor: armorFor(stats.armor).preArmor * cardGuardFactor(gear.cardTotals) * gear.guardFactor } : null;
         // Damage taken per second that Reflect can answer: regen, a health bar
@@ -329,7 +343,8 @@ export function createCombatReport(deps: CombatReportDeps) {
         }
         // Outside it, Reflect is its own damage on top of the weapon's: a hit
         // as big as max health is no share of a weak bow's kills.
-        return { attackInterval, projectiles: gear.projectiles, reach: gear.reach, dps, reflectDps, reflectTick: REFLECT_ONLY_TICK_SECONDS };
+        const reach = gear.reach * (soulCombat ? gear.soulReach : gear.mapReach);
+        return { attackInterval, projectiles: gear.projectiles, reach, dps, reflectDps, reflectTick: REFLECT_ONLY_TICK_SECONDS };
       },
       commit: (reward: EnemyStatReward) => report().earned?.commit(reward),
       research: researchRow, bonuses, serverBoost, soulLevelRow,
@@ -359,7 +374,7 @@ export function createCombatReport(deps: CombatReportDeps) {
           // Research as it plays: the bound keeps the stored row, so its gear factors serve only while nothing is switched off.
           const inPlay = researchInPlayFor(research, bonuses().off);
           power = powerStatsFrom({ soul, cap: minInterval, research: inPlay, perks: ranks, cards, itemLevel: gear.loadout.levelFor,
-            critRating: () => readCritRating(ctx, ctx.sender) }, inPlay === research ? statsFor : undefined);
+            critRating: () => readCritRating(ctx, ctx.sender) }, inPlay === research ? gear.persistentStats : undefined);
         }
         return powerFieldsFromStats(power(progress));
       },

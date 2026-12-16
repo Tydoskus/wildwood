@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { cardTotals } from "../../../shared/card-effects";
-import { equipmentDamage, itemDefinition } from "../../../shared/items";
+import { equipmentDamage, itemDefinition, itemStats } from "../../../shared/items";
+import type { FoodBuffFactors } from "../../../shared/cooking";
 import { effectivePlayerPowerStats, type PlayerPowerStats } from "../../../shared/player-power";
 import { prestigePerkValue } from "../../../shared/prestige-perks";
 import { playerBaseMovementSpeed } from "../../../shared/rules";
-import { withSoulStats } from "../../../shared/soul-dimension";
+import { soulStatsAtLevel, withSoulStats } from "../../../shared/soul-dimension";
 import { weaponAttackInterval } from "../../../shared/staff-skills";
 import type { Identity } from "spacetimedb";
 import { masteryAttackRange, masteryInPlay, masteryLevel, type WeaponSchool } from "../../../shared/weapon-mastery";
@@ -15,7 +16,8 @@ import { profilePower, profileStatDisplayRows } from "../../ui/profile";
 import { formatArmorReduction } from "../combat";
 import { procChance, skillChanceFactor, weaponAttackRange } from "../../../shared/player-stats";
 import { createFarmEvaluator } from "./auto-farm/auto-farm-build";
-import { applyPlayerMaxHealthMultiplierBonus } from "./player-health";
+import { applyPlayerMaxHealthMultiplierBonus, setSoulCombat } from "./player-health";
+import { rootedStat } from "../../../shared/true-power";
 import { createResearchController } from "./research-controller";
 import { createRewardDisplay } from "./reward-display";
 import { createPlayerStatsRuntime, type PlayerStatsSource } from "./player-stats-runtime";
@@ -57,14 +59,16 @@ const sourceOf = (fixture: StatFixture): PlayerStatsSource => ({
 });
 
 /** The world's numbers, wired as main.ts and player-combat-controller.ts wire them. */
-function worldStats(fixture: StatFixture) {
+function worldStats(fixture: StatFixture, food?: FoodBuffFactors) {
   const player = worldPlayer(fixture), itemLevel = fixtureItemLevel(fixture);
   const worn = cardTotals(fixtureCardIds(fixture));
   const { head, chest, feet, rightHand } = fixture.loadout;
-  const live = createPlayerStatsRuntime({ player, inventory: inventoryOf(fixture), source: () => sourceOf(fixture), soul: () => fixture.soul });
+  const live = createPlayerStatsRuntime({ player, inventory: inventoryOf(fixture),
+    source: () => ({ ...sourceOf(fixture), activeFoodBuffFactors: () => food }), soul: () => fixture.soul });
   const research = createResearchController({
     player, getRanks: () => fixture.research, isDueling: () => false, maxPlayerStat: 1e300, saveProgress: () => {},
     healthMultiplierBonus: live.healthMultiplierBonus, prestigeLevel: () => fixture.prestigeLevel, guildQuestBonus: () => fixture.guildBonus,
+    food: () => food,
     prestigePerks: () => fixture.perks, cards: () => fixtureCardStats(fixture), equippedFeet: () => feet, equippedWeapon: () => rightHand, itemLevel,
   });
   applyPlayerMaxHealthMultiplierBonus(player, live.healthMultiplierBonus());
@@ -106,20 +110,20 @@ function profileOf(fixture: StatFixture): PlayerProfileData {
 /** The profile Stats tab's rows for one's own profile, as main.ts renderStats passes them. */
 function profileRows(fixture: StatFixture) {
   return profileStatDisplayRows(profileOf(fixture), formatArmorReduction, fixtureAttackCap(fixture), fixture.research, fixture.prestigeLevel,
-    fixture.perks, fixture.guildBonus, fixture.soul).map(({ kind, base, multiplier, total, equationTotal, expandedDetail, sources }) =>
-    [kind, `${base} ${multiplier} = ${total}${equationTotal ? ` (${equationTotal})` : ""}${expandedDetail ? ` ${expandedDetail}` : ""}`,
-      sources.map(source => `${source.label} ${source.value}`).join(", ")].join(" | "));
+    fixture.perks, fixture.guildBonus, fixture.soul).map(({ kind, base, multiplier, total, sources }) =>
+    [kind, `Base ${base}`, ...sources.map(step => `${step.label} ${step.value} = ${step.result}`),
+      `Total ${multiplier ? "×" + multiplier + " " : ""}${total}`].join(" | "));
 }
 
 /** Auto-farm's evaluator, fed as main.ts feeds it (createAutoFarmProgress). */
-function farmEvaluator(fixture: StatFixture) {
+function farmEvaluator(fixture: StatFixture, food?: FoodBuffFactors) {
   const player = worldPlayer(fixture), itemLevel = fixtureItemLevel(fixture);
   const research = createResearchController({ player, getRanks: () => fixture.research, isDueling: () => false, maxPlayerStat: 1e300, saveProgress: () => {},
     prestigePerks: () => fixture.perks, cards: () => fixtureCardStats(fixture), equippedWeapon: () => fixture.loadout.rightHand, itemLevel });
   const evaluator = createFarmEvaluator({
     base: () => ({ maxHp: player.baseMaxHp, damage: player.damage, attackRate: player.attackRate, armor: player.armor, regen: player.regen }),
     equipment: () => inventoryOf(fixture), research: () => fixture.research, upgradeLevel: itemLevel, rewardMultiplier: () => 1,
-    cards: () => cardTotals(fixtureCardIds(fixture)),
+    cards: () => cardTotals(fixtureCardIds(fixture)), food: () => food,
     minAttackInterval: () => fixtureAttackCap(fixture), criticalChance: research.criticalChance,
     criticalMultiplier: (extra = 0) => research.criticalDamageMultiplier(fixture.soul?.critDamage ?? 0, (player.critRating ?? 0) + extra),
   });
@@ -152,12 +156,12 @@ function trackerStats(fixture: StatFixture) {
 }
 
 /** The popup a base reward of 1 shows for each stat (reward-display.ts). */
-function rewardPopups(fixture: StatFixture) {
+function rewardPopups(fixture: StatFixture, food?: FoodBuffFactors) {
   const player = worldPlayer(fixture);
   const research = createResearchController({ player, getRanks: () => fixture.research, isDueling: () => false, maxPlayerStat: 1e300, saveProgress: () => {},
     prestigeLevel: () => fixture.prestigeLevel, guildQuestBonus: () => fixture.guildBonus });
   const display = createRewardDisplay(research.rewardMultiplier, () => fixture.research, () => false, () => inventoryOf(fixture), fixtureItemLevel(fixture),
-    () => fixtureCardIds(fixture), () => fixture.soul);
+    () => fixtureCardIds(fixture), () => fixture.soul, () => food);
   return pinAll({ damage: display.totalAmount("damage", 1), health: display.totalAmount("health", 1), armor: display.totalAmount("armor", 1),
     regen: display.totalAmount("regen", 1), speed: display.totalAmount("speed", 1) });
 }
@@ -190,16 +194,16 @@ describe("player stat golden fixtures", () => {
     `);
     expect(profileRows(fixture)).toMatchInlineSnapshot(`
       [
-        "health | 100 1.00 = 100 | ",
-        "damage | 3 1.05 = 3 | Equipment ×1.05",
-        "armor | 0 1.00 = 0 (0% Block) | ",
-        "attack | 0.64/s 1.15 = 0.74/s (0.74/s) 3.00/s Cap | Equipment +15% (Bow)",
-        "range | 250 1.00 = 250 | ",
-        "regen | 0.20/s 1.00 = 0.20/s | ",
-        "speed | 250 1.00 = 250 | ",
-        "stat-gain | 1.00 1.00 = ×1 | ",
-        "critical | 0% 10% = 10% | Equipment +10% (Bow)",
-        "critical-damage | 1.05× 0.00× = 1.05× (1.05×) 5× Cap | ",
+        "health | Base 100 | Total ×1.00 100",
+        "damage | Base 3 | Equipment ×1.05 = 3.15 | Total ×1.05 3.15",
+        "armor | Base 0 | Total ×1.00 0",
+        "attack | Base 0.64/s | Bow ×1.15 = 0.74/s | Total 0.74/s",
+        "range | Base 250 | Total 250",
+        "regen | Base 0.20/s | Total ×1.00 0.20/s",
+        "speed | Base 250 | Total 250",
+        "stat-gain | Base ×1 | Total ×1",
+        "critical | Base 0% | Bow +10% = 10% | Total 10%",
+        "critical-damage | Base 1.05× | Total 1.05×",
       ]
     `);
     expect(profilePower(profileOf(fixture), fixture.soul)).toMatchInlineSnapshot(`105`);
@@ -208,7 +212,7 @@ describe("player stat golden fixtures", () => {
         "armor": 0,
         "attackRate": 1.56,
         "damage": 3.15,
-        "dps": 2.029326923,
+        "dps": 2.333725962,
         "maxHp": 100,
         "power": 105.16575,
         "regen": 0.2,
@@ -256,17 +260,17 @@ describe("player stat golden fixtures", () => {
     `);
     expect(profileRows(fixture)).toMatchInlineSnapshot(`
       [
-        "health | 4,200 6.13 = 25,754 | Tech ×1.16, Equipment ×4.06, Slot Upgrade ×1.3",
-        "damage | 380 10.75 = 4,084 | Tech ×1.2, Equipment ×4.83, Slot Upgrade ×1.38, Refine ×1.25, Class Set ×1.05, Cards ×1.02",
-        "armor | 45 6.67 = 300 (36.9% Block) | Tech ×1.12, Boots ×5.78, Cards ×1.03",
-        "attack | 3.00/s (Max) 1.15 = 3.45/s (3.45/s) 3.00/s Cap | Equipment +1.57/s, Equipment +15% (Bow)",
-        "range | 250 1.10 = 274 | Tech +20 range, Mastery +4 range",
-        "regen | 9.00/s 6.21 = 55.9/s | Tech ×1.1, Equipment ×4.06, Slot Upgrade ×1.24, Refine ×1.12",
-        "speed | 250 1.20 = 301 | Tech +10%, Tech +9 speed, Armor +6%",
-        "stat-gain | 1.10 1.00 = ×1.1 | Tech ×1.1",
-        "critical | 0% 14% = 14% | Tech +4%, Equipment +10% (Bow)",
-        "critical-damage | 1.05× 3.95× = 5.00× (Max) (5.00×) 5× Cap | Tech +0.07×, Equipment +4.89×",
-        "riposte | 0% 1.5% = 1.5% (Reflects 100% of each hit before armor, up to half your max health; no cap in Reflect Only; half in duels) | Cards +1.5%",
+        "health | Base 4,200 | Tech ×1.16 = 4,872 | Equipment ×5.29 = 25,754 | Total ×6.13 25,754",
+        "damage | Base 380 | Tech ×1.2 = 456 | Equipment ×8.36 = 3,814 | Class set ×1.05 = 4,004 | Cards ×1.02 = 4,084 | Total ×10.75 4,084",
+        "armor | Base 45 | Tech ×1.12 = 50.4 | Boots ×5.78 = 292 | Cards ×1.03 = 300 | Total ×6.67 300",
+        "attack | Base 1.43/s | Equipment +1.57/s = 3.00/s | Bow ×1.15 = 3.45/s | Total 3.45/s",
+        "range | Base 250 | Tech +20 = 270 | Mastery +4 = 274 | Total 274",
+        "regen | Base 9.00/s | Tech ×1.1 = 9.90/s | Equipment ×5.65 = 55.9/s | Total ×6.21 55.9/s",
+        "speed | Base 250 | Tech ×1.1 = 275 | Utility +9 = 284 | Armor ×1.06 = 301 | Total 301",
+        "stat-gain | Base ×1 | Tech ×1.1 = ×1.1 | Total ×1.1",
+        "critical | Base 0% | Tech +4% = 4% | Bow +10% = 14% | Total 14%",
+        "critical-damage | Base 1.05× | Run +0.10× = 1.15× | Equipment +4.79× = 5.94× | Tech +0.07× = 6.01× | Cap  = 5.00× | Total 5.00× (Max)",
+        "riposte | Base 0% | Cards +1.5% = 1.5% | Total 1.5%",
       ]
     `);
     expect(profilePower(profileOf(fixture), fixture.soul)).toMatchInlineSnapshot(`57033`);
@@ -275,7 +279,7 @@ describe("player stat golden fixtures", () => {
         "armor": 300.2486256,
         "attackRate": 0.3333333333,
         "damage": 4084.337326,
-        "dps": 19114.69868,
+        "dps": 21981.90349,
         "maxHp": 25754.3664,
         "power": 57033.14472,
         "regen": 55.91025,
@@ -323,19 +327,19 @@ describe("player stat golden fixtures", () => {
     `);
     expect(profileRows(fixture)).toMatchInlineSnapshot(`
       [
-        "health | 2.50m 941.16 = 2.35b | Soul ×1.21, Tech ×2.1, Equipment ×51.19, Slot Upgrade ×3.27, Refine ×2.29, Cards ×0.96",
-        "damage | 180,000 1986.55 = 358m | Soul ×1.21, Tech ×2.2, Equipment ×76.28, Slot Upgrade ×3.37, Refine ×2.49, Class Set ×1.05, Cards ×1.11",
-        "armor | 2,400 2.59 = 6,209 (58.4% Block) | Soul ×1.21, Tech ×2, Cards ×1.07",
-        "attack | 3.40/s (Max) 1.00 = 3.40/s (Max) (3.40/s) 3.40/s Cap | Soul +0.000/s, Equipment +1.18/s",
-        "range | 75 1.84 = 138 | Tech +50 range, Prestige +10 range, Cards +3 range",
-        "regen | 900/s 703.68 = 633k/s | Soul ×1.21, Tech ×1.9, Equipment ×51.19, Slot Upgrade ×3.16, Refine ×1.99, Cards ×0.95",
-        "speed | 250 1.77 = 442 | Tech +50%, Tech +15 speed, Prestige +6%, Cards +0.9%, Boots +25 speed",
-        "stat-gain | 1.40 1.84 = ×2.58 | Tech ×1.4, Prestige ×1.6, Guild ×1.15",
-        "critical | 0% 47% = 47% | Tech +20%, Prestige +25%, Cards +2%",
-        "critical-damage | 1.05× 6.95× = 8.00× (Max) (8.00×) 8× Cap | Tech +0.00×, Prestige +0.00×, Soul +0.09×, Equipment +8.95×",
-        "double-strike | 0% 8% = 8% (Chance a hit lands twice) | Prestige +8%",
-        "split-shot | 0% 8% = 8% (Chance to strike a second enemy) | Prestige +8%",
-        "riposte | 0% 24% = 24% (Reflects 100% of each hit before armor, up to half your max health; no cap in Reflect Only; half in duels) | Prestige +24%",
+        "health | Base 2.50m | Soul ×1.21 = 3.03m | Tech ×2.1 = 6.35m | Equipment ×384.22 = 2.44b | Cards ×0.96 = 2.35b | Total ×941.16 2.35b",
+        "damage | Base 180,000 | Soul ×1.21 = 217,800 | Tech ×2.2 = 479,160 | Equipment ×640.87 = 307m | Class set ×1.05 = 322m | Cards ×1.11 = 358m | Total ×1986.55 358m",
+        "armor | Base 2,400 | Soul ×1.21 = 2,904 | Tech ×2 = 5,808 | Cards ×1.07 = 6,209 | Total ×2.59 6,209",
+        "attack | Base 2.22/s | Equipment +1.18/s = 3.40/s | Total 3.40/s (Max)",
+        "range | Base 75 | Tech +50 = 125 | Prestige +10 = 135 | Cards +3 = 138 | Total 138",
+        "regen | Base 900/s | Soul ×1.21 = 1.09k/s | Tech ×1.9 = 2.07k/s | Equipment ×322.19 = 667k/s | Cards ×0.95 = 633k/s | Total ×703.68 633k/s",
+        "speed | Base 250 | Tech ×1.5 = 375 | Utility +15 = 390 | Prestige +23 = 413 | Cards +4 = 417 | Black Boots +25 = 442 | Total 442",
+        "stat-gain | Base ×1 | Tech ×1.4 = ×1.4 | Prestige ×1.6 = ×2.24 | Guild ×1.15 = ×2.58 | Total ×2.58",
+        "critical | Base 0% | Tech +20% = 20% | Prestige +25% = 45% | Cards +2% = 47% | Total 47%",
+        "critical-damage | Base 1.05× | Run +0.61× = 1.66× | Equipment +8.34× = 10.00× | Soul +0.09× = 10.09× | Cap  = 8.00× | Total 8.00× (Max)",
+        "double-strike | Base 0% | Prestige +8% = 8% | Total 8%",
+        "split-shot | Base 0% | Prestige +8% = 8% | Total 8%",
+        "riposte | Base 0% | Prestige +24% = 24% | Total 24%",
       ]
     `);
     expect(profilePower(profileOf(fixture), fixture.soul)).toMatchInlineSnapshot(`10495660283`);
@@ -434,5 +438,94 @@ describe("every path agrees with the world", () => {
       expect(rowTotal(fixture, "speed"), fixture.name).toBe(Math.round(worldStats(fixture).moveSpeed));
       expect(rowTotal(fixture, "range"), fixture.name).toBe(Math.round(worldStats(fixture).range));
     }
+  });
+});
+
+describe("profile calculations", () => {
+  const [fresh, mid] = STAT_FIXTURES;
+
+  it("uses the inspected armor bonus once and shows how the slot and refine reached it", () => {
+    const chest = "eternal_heavy_armor";
+    const profile = profileOf(fresh);
+    profile.progress = { ...profile.progress, equippedChest: chest, maxHp: 944e30 };
+    profile.itemUpgradeLevels = { CHEST: 29 };
+    profile.itemRefines = { [chest]: 15 };
+    profile.activeCards = { CHEST: ["desert_spider_card"], HAND: [], HEAD: [] };
+    const health = (unrooted: boolean) => profileStatDisplayRows(profile, formatArmorReduction, fixtureAttackCap(fresh),
+      { ...fresh.research, vitality: 20 }, 0, null, 1, soulStatsAtLevel(null, 17), unrooted)[0];
+    const raw = health(true), rooted = health(false);
+    expect(raw).toMatchObject({ base: "944no", multiplier: "1928.70", total: "1.82ud" });
+    expect(raw.sources).toMatchObject([
+      { label: "Soul", value: "×4.59", result: "4.34dc" },
+      { label: "Tech", value: "×1.4", result: "6.07dc" },
+      { label: "Equipment", value: "×282.84", result: "1.72ud", details: [
+        { label: "Base item", result: "×66.24" },
+        { label: "Slot upgrade", result: "×141.92" },
+        { label: "Refine", result: "×282.84" },
+      ] },
+      { label: "Cards", value: "×1.06", result: "1.82ud" },
+    ]);
+    expect(itemStats(chest, { tier: 29, refine: 15 })).toContain(`MAX HEALTH ${raw.sources[2].value}`);
+    expect(rooted.sources[2].value).toBe("×4.1");
+    expect(rooted.sources[2].details?.at(-1)).toMatchObject({ label: "Fourth root", result: "×4.1" });
+    expect(raw.sources.at(-1)?.result).toBe(raw.total);
+    expect(rooted.sources.at(-1)?.result).toBe(rooted.total);
+  });
+
+  it("shows a staff's slower casts, a dagger's faster hits and the final critical damage cap", () => {
+    for (const [weapon, label] of [["ion_staff", "Staff"], ["rare_dagger", "Dagger"]]) {
+      const build = { ...fresh, loadout: { ...fresh.loadout, rightHand: weapon } };
+      const attack = profileStatDisplayRows(profileOf(build), formatArmorReduction, fixtureAttackCap(build)).find(row => row.kind === "attack")!;
+      expect(attack.sources.at(-1)?.label).toBe(label);
+      expect(attack.total).toBe(`${(1 / worldStats(build).weaponInterval).toFixed(2)}/s`);
+    }
+    const crit = profileStatDisplayRows(profileOf(mid), formatArmorReduction, fixtureAttackCap(mid)).find(row => row.kind === "critical-damage")!;
+    expect(crit.sources.at(-1)).toMatchObject({ label: "Cap", result: "5.00×" });
+  });
+
+  it("counts food in live PvE stats, Auto Farm and popups, keeping Power and True stats permanent", () => {
+    const food = { maxHp: 1.25, damage: 1.25, armor: 1.25, regen: 1.25 };
+    const before = worldStats(mid), after = worldStats(mid, food);
+    const farm = farmEvaluator(mid, food).evaluate();
+    const plain = rewardPopups(mid), fed = rewardPopups(mid, food);
+    const rows = (raw: boolean) => profileStatDisplayRows(profileOf(mid), formatArmorReduction, fixtureAttackCap(mid),
+      mid.research, mid.prestigeLevel, mid.perks, mid.guildBonus, mid.soul, raw, { food });
+    for (const field of ["maxHp", "damage", "armor", "regen"] as const) {
+      const kind = field === "maxHp" ? "health" : field;
+      expect(after[field]).toBeCloseTo(before[field] * 1.25, 4);
+      expect(farm.stats![field]).toBeCloseTo(after[field], 4);
+      expect(fed[kind]).toBeCloseTo(plain[kind] * 1.25, 6);
+      const raw = rows(true).find(row => row.kind === kind)!;
+      expect(raw.sources.at(-1)).toMatchObject({ label: "Food", value: "×1.25", result: raw.total });
+      expect(rows(false).find(row => row.kind === kind)!.sources.some(step => step.label === "Food")).toBe(false);
+    }
+    expect(farm.power).toBe(farmEvaluator(mid).evaluate().power);
+  });
+
+  it("converts finished HP, armor and regen once inside Souls and restores their map values on exit", () => {
+    const player = worldPlayer(mid), { feet } = mid.loadout;
+    const runtime = createPlayerStatsRuntime({ player, inventory: inventoryOf(mid), source: () => sourceOf(mid) });
+    const research = createResearchController({ player, getRanks: () => mid.research, isDueling: () => false, maxPlayerStat: 1e300,
+      saveProgress: () => {}, cards: () => fixtureCardStats(mid), equippedFeet: () => feet, itemLevel: fixtureItemLevel(mid) });
+    applyPlayerMaxHealthMultiplierBonus(player, runtime.healthMultiplierBonus());
+    const before = { maxHp: player.maxHp, armor: research.effectiveArmor(), regen: runtime.regenerationPerSecond() };
+    for (const inSouls of [true, true, false, true, false]) {
+      setSoulCombat(player, inSouls, runtime.healthMultiplierBonus);
+      const value = (n: number) => inSouls ? rootedStat(n) : n;
+      expect(player.maxHp).toBe(value(before.maxHp));
+      expect(research.effectiveArmor()).toBe(value(before.armor));
+      expect(runtime.regenerationPerSecond()).toBe(value(before.regen));
+      expect(player.baseMaxHp).toBe(mid.saved.maxHp);
+    }
+  });
+
+  it("adds all-stat and Bounty cards together before multiplying by the server boost", () => {
+    const build = { ...fresh, cards: { HAND: [], HEAD: ["gravebloom_card", "seed_spitter_card"], CHEST: [] }, perks: { helmetCards: 1 } };
+    const gain = profileStatDisplayRows(profileOf(build), formatArmorReduction, fixtureAttackCap(build), fresh.research,
+      0, build.perks, 1, null, true, { serverBoost: 2 }).find(row => row.kind === "stat-gain")!;
+    expect(gain.total).toBe("×2.2");
+    expect(gain.alternatives).toEqual([{ label: "Max Health", total: "×2.27" }]);
+    const farm = farmEvaluator(build);
+    expect(farm.evaluate({ type: "health", amount: 100 }).stats!.maxHp - farm.evaluate().stats!.maxHp).toBeCloseTo(113.6);
   });
 });

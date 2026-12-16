@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { STEEL_ARROW_DAMAGE } from "../../../shared/arrows";
+import { soulEnemyStats, SOUL_SECONDS_TO_KILL } from "../../../shared/soul-dimension";
+import { setSoulCombat } from "./player-health";
+import { rootedStat } from "../../../shared/true-power";
 import { BOW_ATTACK_SPEED_BONUS } from "../../../shared/bow-skills";
 import {
   attackReadyAtWithoutTarget,
@@ -242,6 +245,39 @@ describe("player attack timing", () => {
     };
     expect(fight(.2)).toEqual({ player: 960, mob: 1000 });   // 20 from the hit, 20 from the bounce
     expect(fight(.8)).toEqual({ player: 980, mob: 960 });
+  });
+
+  it("builds Soul fights from True damage before crits with the same time to kill", () => {
+    const fight = createCombatHarness({ currentMapId: () => "soul_dimension", equippedWeapon: () => "starter_bow",
+      researchDamageMultiplier: () => 1.5, researchCriticalChance: () => .5, researchCriticalDamageMultiplier: () => 5 });
+    const { player, controller } = fight;
+    player.damage = 1e24;
+    player.projectileCount = 1;
+    const rawDps = controller.expectedDps();
+    const hit = equipmentDamage(player.damage, "starter_bow", "", "", 1.5);
+    setSoulCombat(player, true, () => 0);
+    const dps = controller.expectedDps();
+    expect(dps).toBeCloseTo(rawDps / hit * rootedStat(hit), 6);
+    const enemy = soulEnemyStats({ dps, maxHp: player.maxHp, armor: 0, regen: 0 });
+    expect(enemy.hp / dps).toBeCloseTo(SOUL_SECONDS_TO_KILL);
+    expect(player.damage).toBe(1e24);
+    setSoulCombat(player, false, () => 0);
+    expect(controller.expectedDps()).toBe(rawDps);
+  });
+
+  it("keeps a Soul enemy's damage proportional even with only a few True HP", () => {
+    const armor = 10;
+    const { player, controller } = createCombatHarness({ currentMapId: () => "soul_dimension", effectiveArmor: () => armor });
+    Object.assign(player, { baseMaxHp: 100, hp: 100, maxHp: 100, hurtClock: 0 });
+    setSoulCombat(player, true, () => 0);
+    const enemy = soulEnemyStats({ dps: 1, maxHp: player.maxHp, armor, regen: 0 });
+    controller.damagePlayer(enemy.damage);
+    expect((player.maxHp - player.hp) * enemy.attackSpeed).toBeCloseTo(player.maxHp / 60, 9);
+    setSoulCombat(player, false, () => 0);
+    player.hurtClock = 0;
+    const before = player.hp;
+    controller.damagePlayer(enemy.damage);
+    expect(before - player.hp).toBe(1);
   });
 
   it("counts Double Strike and Arrow Storm in the full damage a second, and leaves expectedDps as it was", () => {

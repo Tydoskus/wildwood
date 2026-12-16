@@ -13,7 +13,7 @@ import { weaponAttackInterval } from "../../shared/staff-skills";
 function attackSpeedDetail(attackRate: number, cap: AttackCapArg, weapon: unknown) {
   const interval = Math.max(attackRate, attackCapInterval(cap)), fired = weaponAttackInterval(weapon, interval);
   const label = attackSpeedLabel(1 / interval, 1 / attackCapInterval(cap)).replace(" (Max)", " Max");
-  return fired < interval ? `${(1 / fired).toFixed(2)}/s${label.endsWith(" Max") ? " Max" : ""}` : label;
+  return fired !== interval ? `${(1 / fired).toFixed(2)}/s${label.endsWith(" Max") ? " Max" : ""}` : label;
 }
 
 /**
@@ -60,8 +60,9 @@ export function createStatTrackerSource(deps: {
     // The weapon's attack speed is in these stats, as combat fires it.
     const stats = effectivePlayerPowerStats({ ...progress, activeCards: coop.activeCardIds?.() ?? [] }, deps.researchRanks(),
       itemId => coop?.itemLevel?.(itemId) ?? coop?.itemUpgradeLevel?.(itemId) ?? 0, undefined, cap);
+    const offense = { attackRate: stats.attackRate, critChance: deps.criticalChance?.() ?? 0, critMultiplier: crit.multiplier };
     // Attack speed and crit damage read like armor: their number, and what it gives beside it.
-    return { identity, prestigeLevel: coop.prestige?.()?.level ?? 0, values: { power: playerPowerForStats({ ...stats, critChance: deps.criticalChance?.() ?? 0, critMultiplier: crit.multiplier }), hp: stats.maxHp,
+    return { identity, prestigeLevel: coop.prestige?.()?.level ?? 0, values: { power: playerPowerForStats({ ...stats, ...offense }), hp: stats.maxHp,
       damage: stats.damage, armor: stats.armor, regen: stats.regen, attackSpeed: attackSpeedRatingForInterval(stats.attackRate, cap),
       critDamage: crit.rating + crit.soul, kills: deps.kills() },
       details: { attackSpeed: attackSpeedDetail(stats.attackRate, cap, progress.equippedRightHand || progress.equippedLeftHand),
@@ -69,7 +70,7 @@ export function createStatTrackerSource(deps: {
         armor: `${formatArmorReduction(deps.showMapPower?.() === false ? rootedStat(stats.armor) : stats.armor)} Block` },
       // The run the build belongs to, so the tracker starts over when a challenge swaps it.
       build: { run: coop.aggroChallenge?.()?.active ? "aggro" : coop.prestigeChallenge?.()?.active ? "reflect" : "main",
-        basePower: unroundedPlayerPower(base) } };
+        basePower: unroundedPlayerPower(base), earned: base, offense } };
   };
 }
 

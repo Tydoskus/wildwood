@@ -13,10 +13,6 @@
     .player-profile-modal .profile-grid > div { padding: 6px 4px; }
     .player-profile-modal .profile-grid dt { font-size: 7px; }
     .player-profile-modal .profile-grid dd { margin-top: 2px; font-size: 10px; }
-    .player-profile-modal .profile-stat-grid { gap: 0; }
-    .player-profile-modal .profile-stat-column > div { column-gap: 4px; min-height: 26px; padding: 0 4px; }
-    .player-profile-modal .profile-stat-sources { gap: 5px; }
-    .player-profile-modal .profile-stat-grid dt, .player-profile-modal .profile-stat-grid dd { margin: 0; font-size: 9px; }
     .modal.leaderboard-modal { padding: max(9px, env(safe-area-inset-top)) max(9px, env(safe-area-inset-right)) 0 max(9px, env(safe-area-inset-left)); }
     .leaderboard-tabs { margin: 4px 0 3px; }
     .leaderboard-prestige { margin: 5px auto 2px; }
@@ -187,8 +183,6 @@
   .player-profile-challenge,
   .profile-tab,
   .profile-grid dt,
-  .profile-stat-grid dt,
-  .profile-stat-grid dd,
   .leaderboard-podium-name,
   .leaderboard-column-headings,
   .leaderboard-rank,
@@ -210,8 +204,6 @@
   .player-profile-modal .profile-tab,
   .player-profile-modal .profile-grid dt,
   .player-profile-modal .profile-grid dd,
-  .player-profile-modal .profile-stat-grid dt,
-  .player-profile-modal .profile-stat-grid dd,
   .leaderboard-tabs .profile-tab {
     font-size: var(--font-readable-min);
   }

@@ -1,21 +1,28 @@
 import { rootedStat } from "../../shared/true-power";
+import { unroundedPlayerPower, type PlayerPowerStats } from "../../shared/player-power";
 
 export const TRACKED_STATS = ['power', 'hp', 'damage', 'armor', 'regen', 'attackSpeed', 'critDamage', 'kills'] as const;
 export type TrackedStat = typeof TRACKED_STATS[number];
 export type TrackerValues = Record<TrackedStat, number>;
+type RunStats = Pick<PlayerPowerStats, "maxHp" | "damage" | "armor" | "regen">;
 /**
  * Which build the figures belong to. `run` names the run (the main one, or a
  * challenge's); `basePower` is the power of the stats kills raise, before gear
  * and research, which only climbs within one run.
  */
-export type TrackerBuild = { run: string; basePower: number };
+export type TrackerBuild = {
+  run: string;
+  basePower: number;
+  earned?: RunStats;
+  offense?: Pick<PlayerPowerStats, "attackRate" | "critChance" | "critMultiplier">;
+};
 /**
  * `carried`: gains banked from earlier runs of this session, kept when a prestige does not reset it.
  * `runGain`: the most each stat has gained this run, so a prestige that lowers stats before its level
  * row arrives still banks what the run made.
  */
-type Session = { startedAt: number; baseline: TrackerValues; lastKills: number; prestigeLevel: number; run?: string; peakBasePower?: number;
-  carried?: Partial<TrackerValues>; rootedCarried?: Partial<TrackerValues>; runGain?: Partial<TrackerValues> };
+type Session = { startedAt: number; baseline: TrackerValues; startStats?: RunStats; lastKills: number; prestigeLevel: number; run?: string; peakBasePower?: number;
+  carried?: Partial<TrackerValues>; rootedCarried?: Partial<TrackerValues>; runGain?: Partial<TrackerValues>; rootedRunGain?: Partial<TrackerValues> };
 const rootable = new Set<TrackedStat>(["power", "hp", "damage", "armor", "regen"]);
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -41,6 +48,29 @@ function validValues(value: unknown): value is TrackerValues {
 const validBuild = (build: TrackerBuild | undefined) =>
   build && typeof build.run === 'string' && Number.isFinite(build.basePower) && build.basePower >= 0 ? build : undefined;
 
+/**
+ * A weaker loadout can leave Power below its starting value for hours. Price the stats actually
+ * earned since the start with today's multipliers. Sum their Power separately, so a small camp's
+ * gain survives even when adding it to a much larger HP pool would round it away.
+ */
+function earnedGains(start: RunStats | undefined, build: TrackerBuild | undefined, values: TrackerValues): Partial<TrackerValues> {
+  const now = build?.earned;
+  if (!now || !start) return {};
+  const growth = (key: keyof RunStats, effective: number) =>
+    now[key] > start[key] && start[key] >= 0 ? effective * ((now[key] - start[key]) / now[key]) : 0;
+  const hp = growth("maxHp", values.hp), damage = growth("damage", values.damage);
+  const armor = growth("armor", values.armor), regen = growth("regen", values.regen);
+  const power = build.offense ? unroundedPlayerPower({ maxHp: hp, damage, armor, regen, ...build.offense }) : 0;
+  return { hp, damage, armor, regen, power };
+}
+
+/** Factor the difference of fourth powers to keep gains smaller than one digit of the starting Power. */
+function trueGain(base: number, gain: number) {
+  if (!(gain > 0)) return 0;
+  const end = base + gain;
+  return gain / (Math.sqrt(end) + Math.sqrt(base)) / (rootedStat(end) + rootedStat(base));
+}
+
 /** Exact own-character values; elapsed time includes time away, as in tracker v2.8. */
 export function createStatTrackerModel(storage: Store, now = Date.now) {
   let prestigeLevel = 0;
@@ -55,7 +85,7 @@ export function createStatTrackerModel(storage: Store, now = Date.now) {
   function reset() {
     if (!current) return;
     changedRunSince = null;
-    session = { startedAt: now(), baseline: { ...current }, lastKills: current.kills, prestigeLevel,
+    session = { startedAt: now(), baseline: { ...current }, startStats: build?.earned, lastKills: current.kills, prestigeLevel,
       ...(build ? { run: build.run, peakBasePower: build.basePower } : {}) };
     save();
   }
@@ -67,11 +97,11 @@ export function createStatTrackerModel(storage: Store, now = Date.now) {
     for (const stat of TRACKED_STATS) {
       const gain = session.runGain?.[stat] ?? 0;
       const base = session.baseline[stat];
-      if (rootable.has(stat)) rootedCarried[stat] = (rootedCarried[stat] ?? 0) + (rootedStat(base + gain) - rootedStat(base));
+      if (rootable.has(stat)) rootedCarried[stat] = (rootedCarried[stat] ?? 0) + (session.rootedRunGain?.[stat] ?? trueGain(base, gain));
       carried[stat] = (carried[stat] ?? 0) + gain;
     }
     changedRunSince = null;
-    session = { ...session, baseline: { ...current }, carried, rootedCarried, runGain: {},
+    session = { ...session, baseline: { ...current }, startStats: build?.earned, carried, rootedCarried, runGain: {}, rootedRunGain: {},
       ...(build ? { run: build.run, peakBasePower: build.basePower } : {}) };
     save();
   }
@@ -125,21 +155,28 @@ export function createStatTrackerModel(storage: Store, now = Date.now) {
     prestigeLevel = Math.max(prestigeLevel, session!.prestigeLevel ?? 0);
     session!.prestigeLevel = prestigeLevel;
     session!.lastKills = values.kills;
-    const elapsedMs = Math.max(0, now() - session!.startedAt);
+    // Older saved timers have no per-stat starting values. Keep the timer and start measuring growth now.
+    const active = session!;
+    active.startStats ??= build?.earned;
+    const earned = changedRunSince === null ? earnedGains(active.startStats, build, values) : {};
+    const elapsedMs = Math.max(0, now() - active.startedAt);
+    const peak = active.runGain ??= {}, rootedPeak = active.rootedRunGain ??= {};
     return {
       elapsedMs,
       rows: TRACKED_STATS.map(stat => {
-        // Base stats only climb, so a figure below the baseline is a gear swap
-        // rather than progress. Report no gain instead of a loss, which would
-        // otherwise persist for the session and drag the hourly rate negative.
-        const runGain = Math.max(0, values[stat] - session!.baseline[stat]);
-        session!.runGain = { ...session!.runGain, [stat]: Math.max(session!.runGain?.[stat] ?? 0, runGain) };
-        // Keep one raw baseline across portals. A gain is the difference between the two displayed values.
+        // Keep upgrades that raised the total, and count earned stats even in a weaker loadout.
+        const net = values[stat] - active.baseline[stat];
+        const runGain = Math.max(0, net, earned[stat] ?? 0);
+        const start = runGain > net ? Math.max(0, values[stat] - runGain) : active.baseline[stat];
+        const gainInTrueStats = rootable.has(stat) ? trueGain(start, runGain) : 0;
+        if (runGain > (peak[stat] ?? 0)) {
+          peak[stat] = runGain;
+          if (rootable.has(stat)) rootedPeak[stat] = gainInTrueStats;
+        }
         const convert = rooted && rootable.has(stat);
         const value = convert ? rootedStat(values[stat]) : values[stat];
-        const gain = convert ? Math.max(0, value - rootedStat(session!.baseline[stat])) + (session!.rootedCarried?.[stat] ?? 0)
-          : runGain + (session!.carried?.[stat] ?? 0);
-        return { stat, current: value, gain, perHour: elapsedMs >= 1000 ? gain * 3_600_000 / elapsedMs : 0 };
+        const gain = convert ? gainInTrueStats + (active.rootedCarried?.[stat] ?? 0) : runGain + (active.carried?.[stat] ?? 0);
+        return { stat, current: value, gain, perHour: elapsedMs >= 1000 ? gain * (3_600_000 / elapsedMs) : 0 };
       }),
     };
   }

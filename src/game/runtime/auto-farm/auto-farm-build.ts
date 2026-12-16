@@ -1,6 +1,7 @@
 import { soulScaledReward, type SoulStats } from "../../../../shared/soul-dimension";
 import type { ItemLevel } from "../../../../shared/items";
-import type { CardTotals } from "../../../../shared/card-effects";
+import { cardStatGainFactor, type CardTotals } from "../../../../shared/card-effects";
+import { NO_FOOD_BUFF, type FoodBuffFactors } from "../../../../shared/cooking";
 import { critPowerFactor, effectivePlayerPowerStats, unroundedPlayerPower, type PlayerPowerProgress, type PlayerPowerResearch, type PlayerPowerStats } from '../../../../shared/player-power';
 import { addAttackSpeedRating, attackCapInterval, type AttackCapArg } from '../../../../shared/stat-rating';
 import type { FarmEvaluation, FarmReward } from './auto-farm-plan';
@@ -11,7 +12,7 @@ import { mapReadiness } from '../../../../shared/map-readiness';
 import { recordConnectionDiagnostic } from '../../../coop/services/connection-diagnostic-runtime';
 import { bossReadiness } from './boss-readiness';
 import type { MapBalanceSnapshot } from '../../../../shared/map-balance-types';
-import { STAFF_DPS_FACTOR, isStaff, staffSkillBossDamageMultiplier, type StaffSkillRoll } from '../../../../shared/staff-skills';
+import { STAFF_DPS_FACTOR, isStaff, staffSkillBossDamageMultiplier, weaponAttackInterval, weaponHitFactor, type StaffSkillRoll } from '../../../../shared/staff-skills';
 
 /**
  * A staff's damage a second on a camp against a bow of the same tier: its slower casts on one target, with the
@@ -32,6 +33,7 @@ export function createFarmEvaluator(deps: {
   upgradeLevel: (itemId: string) => ItemLevel;
   /** The active cards in play (coop activeCardTotals), as the shown power counts them. */
   cards?: () => CardTotals | null | undefined;
+  food?: () => FoodBuffFactors | null | undefined;
   rewardMultiplier: () => number;
   soul?: () => SoulStats | null;
   /** The attack speed cap (stat-rating.ts AttackCap). */
@@ -41,11 +43,13 @@ export function createFarmEvaluator(deps: {
   criticalMultiplier: (extraRating?: number) => number;
 }) {
   function build(reward?: FarmReward) {
+    const cards = deps.cards?.() ?? undefined;
     // Power counts crits (critPowerFactor), as the power the game shows does.
     const stats: PlayerPowerStats = { ...deps.base(), critChance: deps.criticalChance(), critMultiplier: deps.criticalMultiplier() };
     // Soul XP changes power only when the level arrives.
     if (reward && !reward.soulXp) {
-      const amount = soulScaledReward(reward.type, reward.amount * deps.rewardMultiplier(), deps.soul?.());
+      const gain = cards ? cardStatGainFactor(cards, reward.type) : 1;
+      const amount = soulScaledReward(reward.type, reward.amount * deps.rewardMultiplier() * gain, deps.soul?.());
       // As applyReward does it (player-combat-controller.ts).
       if (reward.type === 'damage') stats.damage += amount;
       else if (reward.type === 'health') stats.maxHp += amount;
@@ -54,14 +58,23 @@ export function createFarmEvaluator(deps: {
       else if (reward.type === 'speed') stats.attackRate = addAttackSpeedRating(stats.attackRate, amount, deps.minAttackInterval());
       else if (reward.type === 'crit') stats.critMultiplier = deps.criticalMultiplier(amount);
     }
-    return effectivePlayerPowerStats({ ...stats, ...deps.equipment() }, deps.research(), deps.upgradeLevel, deps.cards?.() ?? undefined, deps.minAttackInterval());
+    return effectivePlayerPowerStats({ ...stats, ...deps.equipment() }, deps.research(), deps.upgradeLevel, cards, deps.minAttackInterval());
+  }
+  // Readiness and kill times include the active meal. Permanent power stays the same when it expires.
+  function combatStats(stats: PlayerPowerStats) {
+    const food = deps.food?.();
+    if (!food || food === NO_FOOD_BUFF) return stats;
+    return { ...stats, damage: stats.damage * food.damage, maxHp: stats.maxHp * food.maxHp,
+      armor: stats.armor * food.armor, regen: stats.regen * food.regen };
   }
   return {
-    evaluate: (reward?: FarmReward): FarmEvaluation => { const stats = build(reward); return { power: unroundedPlayerPower(stats), stats }; },
+    evaluate: (reward?: FarmReward): FarmEvaluation => { const stats = build(reward); return { power: unroundedPlayerPower(stats), stats: combatStats(stats) }; },
     /** Damage per second against a regular enemy, with crits: for how long a kill takes. */
     dps() {
-      const stats = build();
-      return stats.damage * critPowerFactor(stats) / Math.max(attackCapInterval(deps.minAttackInterval()), stats.attackRate);
+      const stats = combatStats(build()), equipment = deps.equipment();
+      const weapon = equipment.equippedRightHand || equipment.equippedLeftHand;
+      const interval = Math.max(attackCapInterval(deps.minAttackInterval()), stats.attackRate);
+      return stats.damage * critPowerFactor(stats) * weaponHitFactor(weapon) / weaponAttackInterval(weapon, interval);
     },
   };
 }
@@ -97,7 +110,7 @@ export function createAutoFarmProgress(deps: Parameters<typeof createFarmEvaluat
   /** As readiness prices the weapon: a staff's casts are slower, its bursts help on a camp and only Meteor adds on a boss. */
   const readinessStats = (against: 'map' | 'boss') => {
     const stats = liveStats(), equipped = deps.equipment(), weapon = equipped.equippedRightHand || equipped.equippedLeftHand;
-    if (!isStaff(weapon)) return stats;
+    if (!isStaff(weapon)) return { ...stats, attackRate: weaponAttackInterval(weapon, stats.attackRate) };
     const share = against === 'boss' ? STAFF_DPS_FACTOR * staffSkillBossDamageMultiplier(deps.weaponSkills?.()) : STAFF_CAMP_DPS_SHARE;
     return { ...stats, damage: stats.damage * share };
   };

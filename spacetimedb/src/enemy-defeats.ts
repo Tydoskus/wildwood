@@ -413,7 +413,7 @@ export type EnemyDefeatBatch = { streamId: string; sequence: bigint; mapId: stri
  */
 export function acceptEnemyDefeats(ctx: DefeatContext, batch: EnemyDefeatBatch, activeMapIds: string | readonly string[],
   combat: {
-    preview: (reward: EnemyStatReward) => { dps: number; attackInterval: number; projectiles?: number; reach?: number; reflectDps?: number; reflectTick?: number };
+    preview: (reward: EnemyStatReward, soulCombat?: boolean) => { dps: number; attackInterval: number; projectiles?: number; reach?: number; reflectDps?: number; reflectTick?: number };
     commit: (reward: EnemyStatReward) => void;
     /** The active cards, when the caller already read them for this report. */
     wornCards?: () => CardTotals | undefined;
@@ -546,11 +546,13 @@ export function acceptEnemyDefeats(ctx: DefeatContext, batch: EnemyDefeatBatch, 
     // report grants (bounded by the spawn wall above), as the client had
     // them by its last kill; anything less pays a fast-growing farmer at
     // the rate they started the report with.
-    const bound = combat.preview({ ...definition.reward, count: acceptedCount });
+    // Reports can arrive after a portal crossing. Use the fight's map, even if the player has already left.
+    const soulCombat = isSoulMap(batch.mapId);
+    const bound = combat.preview({ ...definition.reward, count: acceptedCount }, soulCombat);
     // A soul enemy is built at its player's strength: its health follows their weapon's damage,
     // as the client builds it (soulEnemyStats). Reflect is not in it: counting it gave a Reflect
     // build's weak soul enemies the health of a strong one, and refused most of their kills.
-    const hp = isSoulMap(batch.mapId) ? soulEnemyBoundHp(bound.dps) : definition.hp;
+    const hp = soulCombat ? soulEnemyBoundHp(bound.dps) : definition.hp;
     // Reflect's own kills add to the weapon's: outside Reflect Only a reflected
     // hit can be as big as max health, so it is no share of the bow's kills.
     const plausibleRate = (plausibleKillsPerSecond(hp, bound.dps, bound.attackInterval, bound.projectiles ?? 1) * (bound.reach ?? 1)

@@ -169,6 +169,27 @@ it('runs pending migrations from the connection path only once', () => {
   expect(balanceEditorState(f.ctx as any).revision).toBe(80);
 });
 
+it('refreshes existing late-map HP rewards at the pinned revision without changing saved HP', () => {
+  const f = crystalFixture();
+  forgetBalanceCaches();
+  f.seed("moduleMigrationState", { id: 0, version: 69 });
+  const settings = defaultBalanceSettings();
+  settings.maps.endless.enemyRewards = 1.5;
+  f.seed("mapBalanceVersion", { revision: 42, settingsJson: JSON.stringify(settings), editor: f.ctx.sender, createdAt: f.ctx.timestamp });
+  const snapshot = resolveMapBalance("endless_150", settings, 42, 2);
+  const expected = snapshot.lanes.Bramble.reward.amount;
+  snapshot.lanes.Bramble.reward.amount /= 10;
+  f.seed("playerMapBalance", { identity: f.ctx.sender, mapId: snapshot.mapId, snapshotJson: JSON.stringify(snapshot) });
+  const saved = progressOf(f).maxHp;
+  f.ctx.connectionId = null;
+  f.run(server.onConnect);
+  const updated = JSON.parse(f.db.playerMapBalance.identity.find(f.ctx.sender).snapshotJson);
+  expect(updated).toMatchObject({ revision: 42, configurationVersion: 2 });
+  expect(updated.lanes.Bramble.reward.amount).toBe(expected);
+  expect(updated.lanes.Cindermaw).toEqual(snapshot.lanes.Cindermaw);
+  expect(progressOf(f).maxHp).toBe(saved);
+});
+
 it('a save never reuses a revision number when the head was moved back', () => {
   const f = crystalFixture();
   forgetBalanceCaches();

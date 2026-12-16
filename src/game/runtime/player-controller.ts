@@ -226,7 +226,7 @@ export function createPlayerController(options: {
     isDuelResultHeld: () => duelResultHeld || duelWasActive,
     resetMovementSync: () => { movementSyncActive = false; },
     finishDuelResult: () => {
-      duelResultHeld = false;
+      if (!duelResultHeld) return;
       setHeldDuelScene(null);
       if (duelReturnState) {
         player.x = duelReturnState.x;
@@ -234,8 +234,10 @@ export function createPlayerController(options: {
         player.facing = duelReturnState.facing ?? player.facing;
       }
       duelReturnState = null;
-      player.hp = player.maxHp;
+      // The duel replaced maxHp with True HP. Restore the map pool using the current gear and bonuses before combat resumes.
+      setPlayerBaseMaxHealth(player, player.baseMaxHp, options.healthMultiplierBonus?.() ?? 0, true);
       player.hurtClock = 0;
+      duelResultHeld = false;
     },
   };
 }

@@ -1,5 +1,6 @@
 import { soulScaledReward, type SoulStats } from "../../../shared/soul-dimension";
 import type { ItemLevel } from "../../../shared/items";
+import type { FoodBuffFactors } from "../../../shared/cooking";
 import type { RewardType } from "../../../shared/enemy-definitions";
 import type { ResearchRanks } from "../../../shared/research";
 import { effectiveRewardAmount } from "../../../shared/reward-display";
@@ -38,13 +39,14 @@ export function createRewardDisplay(
   equipped: () => EquippedStats, upgradeLevel: (itemId: string) => ItemLevel,
   activeCards: () => readonly string[] = () => [],
   soul?: () => SoulStats | null,
+  food?: () => FoodBuffFactors | null | undefined,
 ) {
   const totalAmount = (type: RewardType, amount: number) => {
     const items = equipped();
     const weapon = items.equippedRightHand || items.equippedLeftHand;
     const head = items.equippedHead, chest = items.equippedChest, feet = items.equippedFeet ?? "";
     return effectiveRewardAmount(type, soulScaledReward(type, amount, soul?.()), statGain(), ranks(), {
-      weapon, head, chest, feet,
+      weapon, head, chest, feet, food: food?.(),
       weaponLevel: upgradeLevel(weapon), headLevel: upgradeLevel(head), chestLevel: upgradeLevel(chest), feetLevel: upgradeLevel(feet), activeCards: activeCards(),
     });
   };

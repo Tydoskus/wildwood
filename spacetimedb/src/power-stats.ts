@@ -25,7 +25,7 @@ export function powerStatsFrom(parts: PowerParts, prepared?: (progress: PlayerPo
     const weapon = progress.equippedRightHand || progress.equippedLeftHand || "";
     const rating = (progress.critRating ?? parts.critRating()) + (weapon ? weaponRatings(weapon, parts.itemLevel(weapon)).crit : 0);
     return (prepared ?? preparePlayerPowerStats(progress, parts.research, parts.itemLevel, parts.cards, parts.cap))(
-      { ...withSoulStats(progress, parts.soul, parts.cap), ...crit(rating) });
+      { ...withSoulStats(progress, parts.soul, parts.cap), ...crit(rating, weapon) });
   };
 }
 

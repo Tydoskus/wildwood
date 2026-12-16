@@ -4,6 +4,13 @@
  * tougher; pay grows slower, so each map takes a little longer than the last.
  */
 export const CURVE_STEPS = Object.freeze({ health: 2.15, damage: 2.15, reward: 1.8 });
+/** After the first Prestige map, spread the extra HP over ten maps at a steady ratio.
+ * Endless already starts from the last campaign reward. */
+export const HP_REWARD_RAMP = Object.freeze({ start: 15, end: 25, factor: 10 });
+export function healthRewardFactor(mapNumber: number) {
+  const { start, end, factor } = HP_REWARD_RAMP;
+  return factor ** Math.max(0, Math.min(1, (mapNumber - start) / (end - start)));
+}
 /**
  * Enemy hits from map 2 on stand this far above the Forest's line: players get about 20x tougher from the Forest
  * to the Desert (their first gear and upgrades), so hits on the Forest's line would barely scratch them there.

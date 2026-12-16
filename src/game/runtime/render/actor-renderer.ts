@@ -133,6 +133,7 @@ export type ActorStatus = {
   nameColor: string;
   hp: number;
   maxHp: number;
+  soulCombat?: boolean;
   power: number | null;
   fillColor: string;
 };
@@ -485,6 +486,7 @@ export function createActorRenderer(options: {
       nameColor: "#ffffff",
       hp: player.hp,
       maxHp: player.maxHp,
+      soulCombat: player.soulCombat,
       power,
       fillColor: "#46cf5a",
     });

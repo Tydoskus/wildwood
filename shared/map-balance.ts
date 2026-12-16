@@ -1,5 +1,5 @@
 import { CURVE_BOSS_ATTACKS, CURVE_BOSS_HEALTH, CURVE_FOREST, CURVE_FOREST_ENEMIES, CURVE_ROLES } from './curve-shape';
-import { CURVE_FLOOR, CURVE_HIT_LEVEL, CURVE_STEPS } from './curve-steps';
+import { CURVE_FLOOR, CURVE_HIT_LEVEL, CURVE_STEPS, healthRewardFactor } from './curve-steps';
 import { LEGACY_ENDLESS_ART_COMBAT, LEGACY_ENEMY_REWARDS } from "./legacy-enemy-rewards";
 import { CAMPAIGN_MAPS, CAMPAIGN_ENDPOINT } from "./campaign-registry";
 import { regularMapLoot } from './regular-map-loot';
@@ -117,11 +117,13 @@ export function resolveMapBalance(mapId: string, settings: BalanceSettings, revi
     // Every enemy is its role's multiple of the map's damage camp on the curve; a few Forest enemies have their own
     // (CURVE_FOREST_ENEMIES): a fresh Reflect Only run must be able to kill a Bramble on 100 health.
     const index = CAMPAIGN_MAPS.findIndex(map => map.id === mapId), camp = curveCamp(index);
+    const healthPay = healthRewardFactor(index + 1);
     for (const kind of campaignPopulation(mapId)?.keys() ?? []) {
       const row = AUTHORED_ENEMIES[kind], { reward, ...base } = row;
       const shape = { ...CURVE_ROLES[combatRole(row)], ...(index === 0 ? CURVE_FOREST_ENEMIES[kind] : undefined) };
       result.enemies[kind] = { ...base, hp: curveValue(camp.hp * shape.hp * factors.enemyHealth), damage: curveValue(camp.damage * shape.damage * factors.enemyDamage),
-        speed: row.speed * factors.enemySpeed, reward: { ...reward, amount: curveValue(camp.reward * shape.reward * factors.enemyRewards) } };
+        speed: row.speed * factors.enemySpeed, reward: { ...reward,
+          amount: curveValue(camp.reward * shape.reward * factors.enemyRewards * (reward.type === 'health' ? healthPay : 1)) } };
     }
     const mapNumber = index + 1;
     for (const enemy of Object.values(result.enemies)) {

@@ -8,10 +8,37 @@ import type { claimCoopClient } from "./coop-session-controller";
 import type { createGameBootstrap } from "./game-bootstrap";
 import { LOCAL_REGULAR_ENEMY_TARGET_ID } from "./enemies/enemy-simulation";
 import { createPlayerCombatController } from "./player-combat-controller";
-import type { createResearchController } from "./research-controller";
-import type { createRewardDisplay } from "./reward-display";
+import { MAX_PLAYER_STAT } from "../../../shared/rules";
+import { createResearchController } from "./research-controller";
+import { createRewardDisplay } from "./reward-display";
 import type { EnemyState } from "./types";
 import { playerDps, statTrackerDps } from "./dps-meter";
+
+/** Combat and reward previews read the same live loadout, research, cards and meal. */
+export function createCombatBonuses(deps: Pick<PlayerCombatWiringDeps, "coop" | "world" | "isDueling" | "healthMultiplierBonus"> & {
+  saveProgress: () => void;
+  showBaseRewards: () => boolean;
+  soul: () => SoulStats;
+}) {
+  const { coop, world: { player, inventory } } = deps;
+  const client = coop.client;
+  const food = () => client?.activeFoodBuffFactors?.();
+  const research = createResearchController({
+    player, food, getRanks: () => client?.researchInPlay?.(),
+    prestigeLevel: () => client?.prestigeStatGainInPlay?.() === false ? 0 : coop.prestigeLevel(),
+    guildQuestBonus: () => client?.weeklyQuests?.()?.bonus ?? 1,
+    serverBoost: () => client?.serverBoostMultiplier?.() ?? 1,
+    prestigePerks: () => client?.prestigePerks?.(),
+    cards: () => client?.activeCardStats?.(),
+    equippedFeet: () => inventory.equippedFeet,
+    equippedWeapon: () => inventory.equippedRightHand || inventory.equippedLeftHand,
+    itemLevel: coop.itemLevel, isDueling: deps.isDueling, maxPlayerStat: MAX_PLAYER_STAT,
+    saveProgress: deps.saveProgress, healthMultiplierBonus: deps.healthMultiplierBonus,
+  });
+  const rewardDisplay = createRewardDisplay(research.rewardMultiplier, research.ranks, deps.showBaseRewards,
+    () => inventory, coop.itemLevel, () => client?.activeCardIds?.() ?? [], deps.soul, food);
+  return { research, rewardDisplay };
+}
 
 export type PlayerCombatWiringDeps = {
   coop: CoopAccess;

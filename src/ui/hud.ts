@@ -18,6 +18,7 @@ import { appendPlayerNameTags, appendPrestigeBadge, playerNamePrefix, playerPres
 type PlayerHudState = {
   hp: number;
   maxHp: number;
+  soulCombat?: boolean;
   /** A card shield's health on top (card-combat.ts). */
   shield?: number;
 };
@@ -59,7 +60,7 @@ export function renderPlayerHud(
   inDuel = false,
 ) {
   const shield = Math.max(0, Math.floor(player.shield ?? 0));
-  const view = inDuel ? "duel" : onMap ? "map" : "town";
+  const view = inDuel ? "duel" : player.soulCombat ? "soul" : onMap ? "map" : "town";
   const { ratio: hpRatio, text: hpText, shield: shieldText } = healthPool(player.hp, player.maxHp, shield, view);
   // Slid rather than resized: a transform is moved by the compositor, where a
   // changing width would re-lay out and repaint the HUD on every frame.

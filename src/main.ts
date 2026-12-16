@@ -38,7 +38,7 @@ import { createProgressController } from "./game/runtime/progress-controller";
 import { createCoopAccess } from "./game/runtime/coop-access";
 import { createTownRuntimes } from "./app/wiring/town-runtimes";
 import { createCoopSessionWiring } from "./app/wiring/coop-session-wiring";
-import { createPlayerCombat } from "./game/runtime/player-combat-wiring";
+import { createCombatBonuses, createPlayerCombat } from "./game/runtime/player-combat-wiring";
 import { createAutoFarm } from "./game/runtime/auto-farm/auto-farm-wiring";
 import { createInventoryRuntime } from "./ui/inventory-runtime";
 import { createDisplayedPower } from "./game/runtime/displayed-power";
@@ -70,11 +70,10 @@ import { BOSSES, BOSS_KINDS } from "./game/runtime/boss/boss-registry";
 import { createMapController } from "./game/runtime/map-controller";
 import { createPlayerInputController } from "./game/runtime/player-input-controller";
 import { createAutoFarmPanel } from "./ui/auto-farm-panel";
-import { applyPlayerMaxHealthMultiplierBonus } from "./game/runtime/player-health";
+import { applyPlayerMaxHealthMultiplierBonus, setSoulCombat } from "./game/runtime/player-health";
 import { createRegularEnemyRespawn, REGULAR_ENEMY_RESPAWN_SECONDS } from "./game/runtime/enemies/regular-enemy-respawn";
 import { createRespawnMemory } from "./game/runtime/respawn-memory";
 import { createBossFightMemory } from "./game/runtime/boss/boss-fight-memory";
-import { createResearchController } from "./game/runtime/research-controller";
 import { createWorldGpuLayer } from "./game/runtime/render/world-gpu-layer";
 import { PLAYER_SKIN_TONES, PLAYER_SKIN_TONE_NAMES, warmPlayerAppearanceCache } from "./game/player-appearance";
 import type { DuelScene } from "./game/runtime/types";
@@ -89,10 +88,9 @@ import { createGameElements } from "./ui/game-elements";
 import { bindGameInteractionListeners } from "./ui/game-interaction-bindings";
 import { createDuplicateLoginRuntime, createGameOverlays, createPrestigeUnlockRuntime } from "./ui/game-ui-runtime";
 import { refreshWalletCounters } from "./ui/gold-counter";
-import { createRewardDisplay } from "./game/runtime/reward-display";
 import { onwardCue } from "./game/runtime/onward-cue";
 import { bossPortalCutscenes } from "./game/runtime/boss/boss-portal-cutscenes";
-import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
+import { PLAYER_SPAWN } from "../shared/rules";
 
 (() => {
   "use strict";
@@ -214,6 +212,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
 
   function setCurrentMap(mapId: MapId) {
     currentMapId = mapId;
+    setSoulCombat(player, isSoulMap(mapId), healthMultiplierBonus);
     WORLD.w = mapId === ONBOARDING_MAP_ID ? ONBOARDING_WORLD.width : worldBoundsFor(mapId).width;
     WORLD.h = mapId === ONBOARDING_MAP_ID ? ONBOARDING_WORLD.height : worldBoundsFor(mapId).height;
     void mapAssets.prepare(mapId).catch(() => {});
@@ -388,23 +387,11 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
       pullAggro: enemy => autoFarm.pulls(enemy) || autoFarm.forced(enemy),
     },
   );
-  const research = createResearchController({
-    prestigeLevel: () => coop?.prestigeStatGainInPlay?.() === false ? 0 : coopAccess.prestigeLevel(),
-    guildQuestBonus: () => coop?.weeklyQuests?.()?.bonus ?? 1,
-    serverBoost: () => coop?.serverBoostMultiplier?.() ?? 1,
-    prestigePerks: () => coop?.prestigePerks?.(), cards: () => coop?.activeCardStats?.(), equippedFeet: () => inventory.equippedFeet,
-    equippedWeapon: () => inventory.equippedRightHand || inventory.equippedLeftHand,
-    itemLevel: coopAccess.itemLevel,
-    player,
-    getRanks: () => coop?.researchInPlay?.(),
-    isDueling,
-    maxPlayerStat: MAX_PLAYER_STAT,
-    saveProgress,
-    healthMultiplierBonus,
+  const { research, rewardDisplay } = createCombatBonuses({
+    coop: coopAccess, world: bootstrap, isDueling, saveProgress, healthMultiplierBonus,
+    showBaseRewards: appShell.showBaseStatRewards, soul: () => soulDimension.inPlay(),
   });
   const { ranks: researchRanks, rewardMultiplier: researchRewardMultiplier, applyVitality: applyVitalityResearch } = research;
-  const rewardDisplay = createRewardDisplay(researchRewardMultiplier, researchRanks, appShell.showBaseStatRewards,
-    () => inventory, coopAccess.itemLevel, () => coop?.activeCardIds?.() ?? [], () => soulDimension.inPlay());
   progress = createProgressController({
     player,
     inventory,
@@ -636,6 +623,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
 
   const profile = createProfileRuntime({
     coop: coopAccess, e: gameElements, inventory, isDueling, showMapPower, soulInPlay: () => soulDimension.inPlay(),
+    soulCombat: () => Boolean(player.soulCombat) && !isArenaScene(),
     mapName: mapNameForPresence, powerForEquipment, profileCharacterPreview, inventoryCharacterPreview,
     applyProfileIcon, renderName: renderDomPlayerName, expansionNotice, runPrestige, openIconPicker: openProfileIconPicker,
     chat: () => chatRuntime, guildPanel: () => guildPanel, clearInput: playerInput.clear,

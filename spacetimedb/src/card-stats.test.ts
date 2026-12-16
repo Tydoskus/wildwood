@@ -3,7 +3,6 @@ import { crystalFixture } from "../../tests/helpers/crystal-hollows-fixture";
 import { setActiveCards } from "../../tests/helpers/active-cards";
 import { effectivePowerForProgress, effectivePowerStatsForProgress, researchedArmor, researchedDamage, researchedRegen } from "./player-power";
 import { itemLevelFor, maxHealthForProgress } from "./progress-helpers";
-import { critPowerFields } from "./crit-power";
 import { attackCapInPlay } from "./prestige";
 import { effectiveMovementSpeedForProgress } from "./player-speed";
 import { activeCardTotalsFor } from "./active-cards";
@@ -29,7 +28,7 @@ function wearing() {
   const snapshot = () => ({
     damage: researchedDamage(f.ctx, f.ctx.sender, 100), armor: researchedArmor(f.ctx, f.ctx.sender, 50), regen: researchedRegen(f.ctx, f.ctx.sender, 5),
     health: maxHealthForProgress(f.ctx, f.ctx.sender, progress()), stats: effectivePowerStatsForProgress(f.ctx, progress()),
-    power: effectivePowerForProgress(f.ctx, progress()), crit: critPowerFields(f.ctx, f.ctx.sender), cap: attackCapInPlay(f.ctx, f.ctx.sender),
+    power: effectivePowerForProgress(f.ctx, progress()), cap: attackCapInPlay(f.ctx, f.ctx.sender),
     speed: effectiveMovementSpeedForProgress(f.ctx, progress()),
   });
   return { f, progress, slot, snapshot };
@@ -67,8 +66,9 @@ describe("cards on the server", () => {
     view.slot("starter_bow", ["dune_striker_card", "dune_needle_card"]);
     view.slot("forest_cap", ["striker_card", "tempest_kirin_card"]);
     const after = view.snapshot();
-    expect(after.crit.critChance).toBeCloseTo(before.crit.critChance + .01, 9);
-    expect(after.crit.critMultiplier).toBeCloseTo(before.crit.critMultiplier * 1.06, 9);
+    expect(before.stats.critChance).toBeCloseTo(.10, 9);
+    expect(after.stats.critChance).toBeCloseTo(.11, 9);
+    expect(after.stats.critMultiplier).toBeCloseTo(before.stats.critMultiplier! * 1.06, 9);
     expect(after.cap.raise).toBeCloseTo(before.cap.raise + .25, 9);
     expect(after.speed).toBeCloseTo(before.speed * 1.1, 6);
   });

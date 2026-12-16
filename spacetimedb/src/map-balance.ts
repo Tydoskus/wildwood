@@ -46,8 +46,9 @@ export function forgetBalanceCaches() {
  * Every pinned visit resolved again at its own revision and wire version, for
  * a release that changes what a map holds, so no visit keeps a stale snapshot.
  */
-export function repinMapBalances(ctx: Pick<Context, 'db'>) {
+export function repinMapBalances(ctx: Pick<Context, 'db'>, affected?: (mapId: string) => boolean) {
   for (const row of [...ctx.db.playerMapBalance.iter()] as any[]) {
+    if (affected && !affected(row.mapId)) continue;
     let old: MapBalanceSnapshot;
     try { old = JSON.parse(row.snapshotJson); } catch { continue; }
     const settings = storedSettings(ctx, old.revision) ?? defaultBalanceSettings();

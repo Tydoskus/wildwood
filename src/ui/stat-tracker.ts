@@ -268,9 +268,11 @@ export function installStatTracker(options: {
       const rowCells = cells.get(row.stat)!;
       // Three significant digits throughout keeps every column narrow. Values
       // below one keep their decimals, so regeneration does not read as zero.
-      const format = (value: number) => Math.abs(value) < 1
-        ? value.toLocaleString(undefined, { maximumFractionDigits: 2 })
-        : rooted ? formatScore(value) : formatCompactNumber(value);
+      const format = (value: number) => {
+        if (value > 0 && value < .0001) return value.toExponential(1);
+        if (value < 1) return value.toLocaleString(undefined, { maximumSignificantDigits: 2 });
+        return rooted ? formatScore(value) : formatCompactNumber(value);
+      };
       const detail = snapshot?.details?.[row.stat];
       // The source uses the shared cap labels; retain the effective value instead of the saturated rating.
       const capped = (row.stat === 'attackSpeed' || row.stat === 'critDamage') && detail?.endsWith(' Max');

@@ -1,5 +1,4 @@
-import { armorDamageReduction } from "../../../../shared/combat";
-import { soulEnemyStats, SOUL_SECONDS_TO_KILL, type SoulStrength } from "../../../../shared/soul-dimension";
+import { soulDamageTakenFactor, soulEnemyStats, SOUL_SECONDS_TO_KILL, type SoulStrength } from "../../../../shared/soul-dimension";
 import { ENEMY_TYPES } from "../../enemies";
 import { SOUL_DEFENSE_FORCE_KIND } from "../../soul-world";
 import type { SpawnSite } from "../../world";
@@ -121,8 +120,7 @@ export function createSoulDefenseForce(deps: {
 
   function chargeDamage() {
     const { maxHp, armor } = deps.strength();
-    const reduction = Math.min(.999, armorDamageReduction(Number.isFinite(armor) && armor > 0 ? armor : 0));
-    return (Number.isFinite(maxHp) && maxHp > 0 ? maxHp : 100) * CHARGE_HEALTH_SHARE / (1 - reduction);
+    return (Number.isFinite(maxHp) && maxHp > 0 ? maxHp : 100) * CHARGE_HEALTH_SHARE / soulDamageTakenFactor(armor);
   }
 
   return {

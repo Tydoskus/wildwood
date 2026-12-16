@@ -8,6 +8,8 @@ import type { CardStatFactors } from "../../../shared/card-effects";
 import { bootArmorFactor, type ItemLevel } from "../../../shared/items";
 import { researchStatFactors } from "../../../shared/player-power";
 import { critChanceFor } from "../../../shared/player-stats";
+import { rootedStat } from "../../../shared/true-power";
+import type { FoodBuffFactors } from "../../../shared/cooking";
 import { weaponRatings as weaponRatingsOf } from "../../../shared/items";
 
 export type { ResearchRanks } from "../../../shared/research";
@@ -29,6 +31,7 @@ type ResearchControllerOptions = {
   prestigePerks?: () => Partial<PrestigePerkRanks> | null | undefined;
   /** What the active cards do to stats (card-effects.ts cardStatFactors); none without. */
   cards?: () => CardStatFactors | null | undefined;
+  food?: () => FoodBuffFactors | null | undefined;
   /** The worn boots and an item's slot tier and refine: Warrior Boots raise armor (items.ts bootArmorFactor). */
   equippedFeet?: () => string;
   /** The weapon in hand: a bow adds its own crit chance (bow-skills.ts). */
@@ -52,11 +55,14 @@ export function createResearchController(options: ResearchControllerOptions) {
   return {
     ranks,
     /** Warcraft, and attack cards on top: what weapon damage is multiplied by beyond the gear. */
-    damageMultiplier: () => researchStatFactors(ranks()).damage * (cards()?.damage ?? 1),
+    damageMultiplier: () => researchStatFactors(ranks()).damage * (cards()?.damage ?? 1) * (options.food?.()?.damage ?? 1),
     rewardMultiplier: () => researchStatRewardMultiplier(ranks()) * prestigeStatMultiplier(options.prestigeLevel?.() ?? 0)
       * Math.max(1, options.guildQuestBonus?.() ?? 1) * Math.max(1, options.serverBoost?.() ?? 1),
-    effectiveArmor: () => options.player.armor * bootArmor() * researchStatFactors(ranks()).armor * (cards()?.armor ?? 1),
-    criticalChance: () => critChanceFor(ranks(), options.prestigePerks?.(), cards()?.critChance ?? 0, options.equippedWeapon?.()),
+    effectiveArmor: () => {
+      const armor = options.player.armor * bootArmor() * researchStatFactors(ranks()).armor * (cards()?.armor ?? 1) * (options.food?.()?.armor ?? 1);
+      return options.player.soulCombat ? rootedStat(armor) : armor;
+    },
+    criticalChance: (weapon = options.equippedWeapon?.()) => critChanceFor(ranks(), options.prestigePerks?.(), cards()?.critChance ?? 0, weapon),
     /** Everything critical damage adds up from but the soul's share, and the cap's rank. */
     criticalDamageParts: (): CriticalDamageParts => ({ researchRank: ranks().criticalDamage, perks: options.prestigePerks?.(), capRank: ranks().critCap,
       card: cards()?.critDamage }),

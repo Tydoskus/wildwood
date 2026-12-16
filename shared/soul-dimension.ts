@@ -298,6 +298,11 @@ export const SOUL_ENEMY_HEALTH_SHARE = 1 / 60;
 export const SOUL_ENEMY_REGEN_SHARE = .5;
 
 export type SoulStrength = { dps: number; maxHp: number; armor: number; regen: number };
+/** Use the same fraction to build the attack and resolve it. True HP can be as low as a few points. */
+export function soulDamageTakenFactor(armor: number) {
+  return 1 - armorDamageReduction(armor);
+}
+
 /** A soul enemy built for this player as they are now: a fair fight, never a free kill. */
 export function soulEnemyStats(strength: SoulStrength) {
   const finite = (value: number, fallback: number) => Number.isFinite(value) && value > 0 ? value : fallback;
@@ -305,10 +310,9 @@ export function soulEnemyStats(strength: SoulStrength) {
   const regen = finite(strength.regen, 0), armor = finite(strength.armor, 0);
   const takenPerSecond = maxHp * SOUL_ENEMY_HEALTH_SHARE + regen * SOUL_ENEMY_REGEN_SHARE;
   const perHitAfterArmor = takenPerSecond / SOUL_ENEMY_ATTACKS_PER_SECOND;
-  const reduction = Math.min(.999, armorDamageReduction(armor));
   return {
     hp: Math.max(1, dps * SOUL_SECONDS_TO_KILL),
-    damage: Math.max(1, perHitAfterArmor / (1 - reduction)),
+    damage: perHitAfterArmor / soulDamageTakenFactor(armor),
     attackSpeed: SOUL_ENEMY_ATTACKS_PER_SECOND,
   };
 }

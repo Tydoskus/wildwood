@@ -1,4 +1,4 @@
-import { SOUL_STAT_DETAILS, soulScaledReward, soulEnemyId, type SoulStatId, type SoulStats } from "../../../shared/soul-dimension";
+import { SOUL_STAT_DETAILS, soulDamageTakenFactor, soulScaledReward, soulEnemyId, type SoulStatId, type SoulStats } from "../../../shared/soul-dimension";
 import { addAttackSpeedRating, attackCapInterval, attackIntervalWithGear, cleanRating, type AttackCapArg } from "../../../shared/stat-rating";
 import { compareAutoFarmTargets, farmGroupMatches, type AutoFarmGroup, type AutoFarmPriority } from './auto-farm/auto-farm-priority';
 import { isMeleeWeapon, weaponAttackRange, segmentCircleHit, segmentEllipseHit } from "../weapon-combat";
@@ -40,6 +40,7 @@ import { bowSkillsWithCards } from "../../../shared/card-bounds";
 import { isBow, isSkillBow } from "../../../shared/bow-skills";
 import { ARROW_KINDS, PIERCING_ARROW_EXTRA_TARGETS, arrowHitMultiplier, type ArrowId } from "../../../shared/arrows";
 import { addPlayerBaseMaxHealth, healPlayer } from "./player-health";
+import { rootedStat } from "../../../shared/true-power";
 import {
   absoluteAttackTimestamps,
   attackAnimationClockAt,
@@ -363,10 +364,10 @@ export function createPlayerCombatController(options: {
     return Math.max(0, Math.hypot(dx, dy) - (isMeleeWeapon(options.equippedWeapon()) ? target.r : 0));
   };
   function weaponDamage(critical: boolean) {
-    return equipmentDamage(player.damage, options.equippedWeapon(), options.equippedHead(), options.equippedChest(),
+    const damage = equipmentDamage(player.damage, options.equippedWeapon(), options.equippedHead(), options.equippedChest(),
       researchDamageMultiplier(), options.equippedWeaponUpgradeLevel?.() ?? 0,
-      options.equippedHeadUpgradeLevel?.() ?? 0, options.equippedChestUpgradeLevel?.() ?? 0) *
-      (critical ? researchCriticalDamageMultiplier() : 1);
+      options.equippedHeadUpgradeLevel?.() ?? 0, options.equippedChestUpgradeLevel?.() ?? 0);
+    return (player.soulCombat ? rootedStat(damage) : damage) * (critical ? researchCriticalDamageMultiplier() : 1);
   }
   /** The nearest other enemy a Split Shot could also reach. Bosses stand alone. */
   function splitShotTarget(primary: EnemyState | BossTarget | null) {
@@ -705,6 +706,11 @@ export function createPlayerCombatController(options: {
     }
   }
 
+  function incomingAfterArmor(amount: number) {
+    // Rounding a Soul hit up to one would take a third of a fresh player's True HP.
+    return player.soulCombat ? amount * soulDamageTakenFactor(effectiveArmor()) : damageAfterArmor(amount, effectiveArmor());
+  }
+
   function damagePlayer(amount: number, source?: EnemyState | BossTarget | null) {
     if (isDueling() || player.hurtClock > 0) return false;
     // A dagger's Dodge and the cards' spend the attack and land nothing; guards lower the hit, and a shield takes what armor lets through.
@@ -712,7 +718,7 @@ export function createPlayerCombatController(options: {
     const guarded = cardCombat.incoming(amount, source);
     if (guarded === null) return true;
     // Swordplay's Guard and Mana Shield lower it as the cards do; Reflect still answers the hit as it arrived.
-    const throughArmor = damageAfterArmor(guarded * techniques.damageTaken(), effectiveArmor());
+    const throughArmor = incomingAfterArmor(guarded * techniques.damageTaken());
     const dealt = cardCombat.absorb(throughArmor);
     if (dealt > 0) options.onCombat?.();
     player.hp -= dealt;
@@ -725,7 +731,7 @@ export function createPlayerCombatController(options: {
       const reflected = worldReflectDamage(amount, player.maxHp, options.reflectOnly?.() === true);
       // Some enemies throw a Reflect back: it lands on the player through armor, and does not bounce again.
       if (!source.isBoss && random() < (source.reflectsReflect ?? 0)) {
-        const back = damageAfterArmor(reflected, effectiveArmor());
+        const back = incomingAfterArmor(reflected);
         player.hp -= back;
         spawnDamageNumber(player.x, player.y, back, false, true, false, player);
         spawnBurst(source.x, source.y, "#c9d4ff", 10, 140);

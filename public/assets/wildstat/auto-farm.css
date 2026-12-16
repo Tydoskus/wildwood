@@ -933,8 +933,8 @@ html.text-outline-shadow .inventory-stack-count { text-shadow: 1px 0 0 #080b08, 
 /* The Soul Dimension portal's window: its stats and tier progress, in the travel window's frame. */
 .soul-sheet { --guild-line: #ffffff20; background: var(--window-surface-green); }
 .soul-sheet .soul-body { display: block; font: 800 14px/1.35 var(--font-rounded); font-variant-numeric: tabular-nums; }
-.soul-body section { padding: 11px 0; border-bottom: 1px solid var(--guild-line); }
-.soul-body section:last-of-type { border: 0; }
+.soul-body section:not(.soul-section) { padding: 11px 0; border-bottom: 1px solid var(--guild-line); }
+.soul-body section:not(.soul-section):last-of-type { border-bottom: 0; }
 .soul-body h3, .soul-body p { margin: 0; }
 .soul-body h3 { color: #fff; font-size: 16px; }
 .soul-body p { margin-top: 5px; color: var(--muted); font-size: 13px; }

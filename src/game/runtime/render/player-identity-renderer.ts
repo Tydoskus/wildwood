@@ -376,7 +376,7 @@ export function createPlayerIdentityRenderer(options: {
   }
 
   const drawStatusBar = createPlayerStatusBars();
-  function drawActorStatus({ x, y, headTop = y + BARE_HEAD_TOP, identity, name, gender, nameColor, hp, maxHp, power, fillColor }: ActorStatus) {
+  function drawActorStatus({ x, y, headTop = y + BARE_HEAD_TOP, identity, name, gender, nameColor, hp, maxHp, power, fillColor, soulCombat }: ActorStatus) {
     const ctx = options.ctx;
     // Anchored on the head or helmet in world space, so it clears tall helmets at every camera framing.
     drawScreenSpaceAt(ctx, options.camera.zoom, x, headTop, () => {
@@ -392,7 +392,7 @@ export function createPlayerIdentityRenderer(options: {
       const framePad = PLATE_FRAME_PAD;
       const barY = -OVERHEAD_PLATE_GAP - framePad - barH;
       // Duel plates have no power and already use the arena's own HP pool.
-      const view = power === null ? "duel" : options.showMapPower?.() === false ? "town" : "map";
+      const view = power === null ? "duel" : soulCombat ? "soul" : options.showMapPower?.() === false ? "town" : "map";
       const pool = healthPool(hp, maxHp, 0, view);
       const fillWidth = Math.round(barW * pool.ratio);
       const bar = { x: barX, y: barY, width: barW, height: barH, pad: framePad, radius: options.healthBarRadius, fillWidth, fillColor };

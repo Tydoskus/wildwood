@@ -136,7 +136,7 @@
   .pill-switch:disabled { opacity: .45; cursor: default; }
   .bonus-toggle-item .pill-switch { --pill-w: 46px; --pill-h: 26px; --knob: 20px; }
   @media (prefers-reduced-motion: reduce) { .pill-switch, .pill-switch-knob, .bonus-toggle-caret { transition: none; } }
-  #profileStatsPanel { height: auto; max-height: none; overflow: visible; }
+  #profileStatsPanel { container: profile-stats / inline-size; min-width: 0; height: auto; max-height: none; overflow: visible; }
   .profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
   .profile-grid > div { min-width: 0; padding: 8px; border: 1px solid rgba(255,255,255,.14); border-radius: 7px; background: rgba(0,0,0,.2); }
   #profileInfoPanel .profile-grid > div { background: transparent; border-color: transparent; }
@@ -231,45 +231,43 @@
   #profileSoulTier .profile-grid dt { color: #a9b0ba; font-size: 13px; letter-spacing: 0; }
   #profileSoulTier .profile-grid dd { margin-top: 3px; font-size: 14px; }
   #profileSoulTier .profile-grid > .is-done dd::before { content: "\2713  "; }
-  .profile-stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 0; overflow: hidden; border: 0; border-radius: 6px; background: transparent; font-family: var(--font-mono); }
   .profile-stat-views:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 6px; border-bottom: 1px solid var(--guild-line); }
   .profile-stat-views .profile-tab { min-height: 36px; padding: 4px; font-size: 12px; }
-  .profile-stat-column { display: block; min-width: 0; margin: 0; }
-  .profile-stat-column:first-child { border-right: 0; }
-  .profile-stat-column > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .7fr); grid-template-rows: minmax(20px, auto); column-gap: 6px; align-content: start; align-items: center; min-width: 0; min-height: 20px; padding: 0 8px; border: 0; border-bottom: 0; border-radius: 0; background: transparent; cursor: pointer; }
-  .profile-stat-column > div.is-expanded { background: transparent; }
-  .profile-stat-column > div:hover { background: transparent; }
-  .profile-stat-column > div:focus-visible { z-index: 1; outline: 2px solid rgba(105,229,111,.8); outline-offset: -2px; }
-  .profile-stat-column > div:last-child { border-bottom: 0; }
-  .profile-stat-grid dt { grid-column: 1; grid-row: 1; font-size: 11px; letter-spacing: 0; text-align: right; white-space: normal; overflow-wrap: anywhere; }
-  .profile-stat-grid dd { min-width: 0; margin: 0; color: #fff; font-size: 11px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
-  .profile-stat-summary { grid-column: 2; grid-row: 1; display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
-  /* The same chevron the stat tracker uses, so a row reads as openable. */
-  .profile-stat-summary::after { content: "\25B8"; flex: none; color: var(--muted); font-size: 10px; line-height: 1; }
-  .profile-stat-column > div.is-expanded .profile-stat-summary::after { content: "\25BE"; }
-  .profile-stat-base { grid-column: 1; min-width: 0; text-align: left; }
-  .profile-stat-equation-operator { min-width: 0; color: var(--muted); text-align: center; }
-  .profile-stat-multiply { grid-column: 2; }
-  .profile-stat-multiplier { grid-column: 3; min-width: 0; color: #f2f4ee; text-align: center; }
-  .profile-stat-equals { grid-column: 4; }
-  .profile-stat-total-group { display: block; min-width: 0; }
-  .profile-stat-total { min-width: 0; text-align: left; }
-  .profile-stat-sources { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; padding: 5px 0; border-top: 0; color: #d4ddd5; text-align: center; }
-  .profile-stat-equation { display: flex; flex-wrap: wrap; flex-basis: 100%; justify-content: center; gap: 4px; }
-  .profile-stat-source strong { color: #fff; }
-  .profile-stat-source-operator { color: var(--muted); }
-  .profile-stat-expanded-detail { color: #fff; }
-  .profile-stat-source-empty { color: var(--muted); }
-  .profile-stat-health dt { color: #72ef58; }
-  .profile-stat-regen dt { color: var(--stat-regen); }
-  .profile-stat-damage dt { color: #ff8b77; }
-  .profile-stat-armor dt { color: var(--stat-armor); }
-  .profile-stat-attack dt { color: #ffe05d; }
-  .profile-stat-range dt { color: #74d8ff; }
-  .profile-stat-speed dt { color: #bf9cff; }
-  .profile-stat-stat-gain dt, .profile-stat-critical dt { color: #f3d36b; }
-  .profile-stat-mining dt { color: #e3a46b; }
-  .profile-stat-double-strike dt, .profile-stat-split-shot dt, .profile-stat-riposte dt { color: #f0c674; }
+  .profile-stat-views .profile-tab.is-active { border-bottom-color: #fff; }
+  .profile-stat-grid { display: grid; grid-template-columns: 1fr; color: #fff; font-size: max(13px, var(--font-readable-min)); font-variant-numeric: tabular-nums; line-height: 1.35; }
+  .profile-stat-column { display: contents; }
+  .profile-stat-column > * { min-height: 40px; min-width: 0; border-bottom: 1px solid var(--guild-line); }
+  .profile-stat-grid summary { cursor: pointer; list-style: none; }
+  .profile-stat-grid summary::-webkit-details-marker { display: none; }
+  .profile-stat-grid summary:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 6px; }
+  .profile-stat-summary { display: flex; align-items: center; gap: 8px; padding: 4px; min-height: 40px; font-size: 1.08em; }
+  .profile-stat-summary .profile-stat-label { flex: 1; }
+  .profile-stat-summary::after, .profile-stat-gear > summary .profile-stat-label::after { content: "\25B8"; color: var(--muted); }
+  .profile-stat-gear > summary .profile-stat-label::after { margin-left: 5px; }
+  .profile-stat-row[open] > summary::after, .profile-stat-gear[open] > summary .profile-stat-label::after { content: "\25BE"; color: #fff; }
+  .profile-stat-steps { padding: 0 4px 10px; }
+  .profile-stat-step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(max-content, 25%) .8em minmax(max-content, 27%); gap: 6px; align-items: center; min-height: 28px; }
+  .profile-stat-step .profile-stat-label, .profile-stat-equals, .profile-stat-note { color: var(--muted); }
+  .profile-stat-total, .profile-stat-change, .profile-stat-result { white-space: nowrap; text-align: right; }
+  .profile-stat-gear summary { min-height: 36px; }
+  .profile-stat-gear summary .profile-stat-label, .profile-stat-final .profile-stat-label { color: #fff; }
+  .profile-stat-parts { margin: 0 0 4px 3px; padding-left: 10px; border-left: 2px solid var(--guild-line); }
+  .profile-stat-final { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--guild-line); }
+  .profile-stat-note { margin-top: 6px; }
+  @container profile-stats (min-width: 560px) {
+    .profile-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+    .profile-stat-column { display: block; }
+  }
+  .profile-stat-health > summary .profile-stat-label { color: #72ef58; }
+  .profile-stat-regen > summary .profile-stat-label { color: var(--stat-regen); }
+  .profile-stat-damage > summary .profile-stat-label { color: #ff8b77; }
+  .profile-stat-armor > summary .profile-stat-label { color: var(--stat-armor); }
+  .profile-stat-attack > summary .profile-stat-label { color: #ffe05d; }
+  .profile-stat-range > summary .profile-stat-label { color: #74d8ff; }
+  .profile-stat-speed > summary .profile-stat-label { color: #bf9cff; }
+  .profile-stat-stat-gain > summary .profile-stat-label, .profile-stat-critical > summary .profile-stat-label { color: #f3d36b; }
+  .profile-stat-mining > summary .profile-stat-label { color: #e3a46b; }
+  .profile-stat-double-strike > summary .profile-stat-label, .profile-stat-split-shot > summary .profile-stat-label, .profile-stat-riposte > summary .profile-stat-label { color: #f0c674; }
   /* Edit Profile (profile-editor.ts): over the profile window, under the picture picker it opens. */
   #profileNameEditor { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; padding: max(5px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left)); background: rgba(0,0,0,.45); }
   .modal.profile-editor-modal { height: min(620px, 100%); padding: 12px 12px 0; }

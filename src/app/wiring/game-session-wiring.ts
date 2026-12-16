@@ -113,7 +113,8 @@ export function createGameSession(deps: GameSessionWiringDeps) {
     },
     resolvePortalCollision: mapController.resolvePortalCollision,
     mapMusicSync: deps.syncMapMusic,
-    isDueling: duelSession.isDueling, activeDuel: duelSession.activeDuel,
+    // The duel row can disappear before the replay loads. Keep map combat suspended through the result screen.
+    isDueling: () => duelSession.isDueling() || deps.playerController.isDuelResultHeld(), activeDuel: duelSession.activeDuel,
     syncBoss: () => bossController.forMap(currentMapId())?.sync(),
     cutsceneActive: mapController.isCutsceneActive, updateCutscene: mapController.updatePortalCutscene,
     worldCombatReady: () => !mapController.isMapTransitioning()

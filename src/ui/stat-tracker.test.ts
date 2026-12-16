@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { parseHTML } from 'linkedom';
 import { installStatTracker } from './stat-tracker';
-import { TRACKED_STATS, type TrackerValues } from './stat-tracker-model';
+import { createStatTrackerModel, TRACKED_STATS, type TrackerValues } from './stat-tracker-model';
+import { DEFAULT_ATTACK_INTERVAL } from '../../shared/rules';
 import { attackCapInterval, attackSpeedLabel, critDamageLabel } from '../../shared/stat-rating';
 import { criticalDamage, type CriticalDamageParts } from '../../shared/critical-damage';
 
@@ -112,4 +113,47 @@ it.each([false, true])('updates capped display and restores ratings when caps in
   vi.advanceTimersByTime(1000);
   expect(s.current('attackSpeed')).toBe('5.00/s Max');
   expect(s.current('critDamage')).toBe('11.50× Max');
+});
+
+it('measures earned Power below the original gear baseline without counting a gear swap twice', () => {
+  const store = new Map<string, string>();
+  let time = 0;
+  const open = () => createStatTrackerModel({ getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, () => time);
+  let tracker = open();
+  const sample = (base: number, gear: number, rooted = false) => {
+    const damage = base * gear;
+    return tracker.update("me", { power: damage, damage, hp: 0, armor: 0, regen: 0, attackSpeed: 1, critDamage: 0, kills: base }, 1,
+      { run: "main", basePower: base, earned: { maxHp: 0, damage: base, armor: 0, regen: 0 }, offense: { attackRate: DEFAULT_ATTACK_INTERVAL } }, rooted)!
+      .rows.find(row => row.stat === "power")!;
+  };
+  sample(100, 10);
+  time += 1_800_000;
+  expect(sample(100, 5).gain).toBe(0);
+  expect(sample(110, 5)).toEqual({ stat: "power", current: 550, gain: 50, perHour: 100 });
+  tracker.save();
+  tracker = open();
+  expect(sample(110, 5, true).gain).toBeCloseTo(550 ** .25 - 500 ** .25, 9);
+  expect(sample(110, 10).gain).toBeCloseTo(100);
+  expect(sample(110, 5).gain).toBeCloseTo(50);
+});
+
+it('counts real damage gains even when the HP pool dwarfs them, and scales the rate without overflow', () => {
+  let time = 0;
+  const tracker = createStatTrackerModel({ getItem: () => null, setItem: () => {} }, () => time);
+  const sample = (hp: number, damage: number, rooted = false) => tracker.update("me",
+    { power: hp + damage, hp, damage, armor: 0, regen: 0, attackSpeed: 1, critDamage: 0, kills: 0 }, 0,
+    { run: "main", basePower: hp + damage, earned: { maxHp: hp, damage, armor: 0, regen: 0 }, offense: { attackRate: DEFAULT_ATTACK_INTERVAL } }, rooted)!
+    .rows.find(row => row.stat === "power")!;
+  sample(1e60, 1e20);
+  time += 3_600_000;
+  expect(sample(1e60, 2e20).perHour).toBe(1e20);
+  expect(sample(1e60, 2e20, true).perHour).toBeGreaterThan(0);
+  expect(sample(1e302, 2e20).perHour).toBe(1e302);
+});
+
+it('keeps a small positive hourly gain visible in compact mode', () => {
+  const s = setup({ 'wildstat-stat-tracker-compact': 'true' });
+  s.stats.power += .000001;
+  vi.advanceTimersByTime(1_000);
+  expect(s.panel.querySelector('[data-stat="power"] td:last-child')!.textContent).toBe('+0.0036');
 });

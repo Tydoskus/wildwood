@@ -7,6 +7,7 @@ import type { SoulStats } from "../../../shared/soul-dimension";
 import type { AttackCapArg } from "../../../shared/stat-rating";
 import { computePlayerStats, playerCoreStats, playerMoveSpeed, type PlayerStatInputs } from "../../../shared/player-stats";
 import type { PlayerState } from "./types";
+import { rootedStat } from "../../../shared/true-power";
 
 /** What the stats read from the coop session: the bonuses in play. Offline, all of it is missing. */
 export type PlayerStatsSource = {
@@ -65,7 +66,10 @@ export function createPlayerStatsRuntime(deps: {
       const { gear, research, cards, food } = playerCoreStats(coreInputs()).factors;
       return gear.maxHp * research.maxHp * cards.maxHp * food.maxHp - 1;
     },
-    regenerationPerSecond: () => playerCoreStats(coreInputs()).stats.regen,
+    regenerationPerSecond: () => {
+      const regen = playerCoreStats(coreInputs()).stats.regen;
+      return player.soulCombat ? rootedStat(regen) : regen;
+    },
     moveSpeed,
     /** Move speed over the player's base speed, for callers that scale player.speed. */
     movementMultiplier: () => moveSpeed() / Math.max(1, player.speed),

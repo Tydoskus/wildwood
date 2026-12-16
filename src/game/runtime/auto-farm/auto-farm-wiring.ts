@@ -72,7 +72,7 @@ export function createAutoFarm(deps: AutoFarmWiringDeps) {
     }),
     weaponSkills: () => coop.weaponSkills(equippedWeapon()),
     research: () => later.research().ranks(),
-    upgradeLevel: coop.itemLevel, cards: () => client?.activeCardTotals?.(),
+    upgradeLevel: coop.itemLevel, cards: () => client?.activeCardTotals?.(), food: () => client?.activeFoodBuffFactors?.(),
     rewardMultiplier: () => later.research().rewardMultiplier(), soul: later.soul,
     minAttackInterval: coop.attackCap,
     criticalChance: () => later.research().criticalChance(),

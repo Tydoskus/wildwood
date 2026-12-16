@@ -135,12 +135,12 @@ describe("leaderboard snapshots", () => {
   });
 
   it("starts with a full snapshot after an update, then the cheap one on the timer", async () => {
-    const { refreshLeaderboardIfDue } = await import("./leaderboard-refresh");
+    const { refreshLeaderboardIfDue, LEADERBOARD_REFRESH_VERSION } = await import("./leaderboard-refresh");
     const f = crystalFixture();
     eligible(f, f.ctx.sender, 100);
-    f.seed("leaderboardRefreshState", { id: 1, refreshedAtMicros: 1n, version: 13 });
+    f.seed("leaderboardRefreshState", { id: 1, refreshedAtMicros: 1n, version: LEADERBOARD_REFRESH_VERSION - 1 });
     refreshLeaderboardIfDue(f.ctx);
-    expect(f.db.leaderboardRefreshState.id.find(2)).toMatchObject({ version: 15 });
+    expect(f.db.leaderboardRefreshState.id.find(2)).toMatchObject({ version: LEADERBOARD_REFRESH_VERSION });
     expect(f.db.leaderboardStanding.identity.find(f.ctx.sender)).toBeTruthy();
     f.ctx.timestamp = new Timestamp(f.ctx.timestamp.microsSinceUnixEpoch + 1_000_000_000n);
     refreshLeaderboardIfDue(f.ctx);

@@ -316,7 +316,7 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
     const onMap = dependencies.showMapPower?.() ?? true;
     renderPlayerHud(
       { hpFill: elements.hpFill, hpText: elements.hpText, playerName: elements.playerName, playerPower: elements.playerPower, coopStatus: elements.coopStatus, minimapPlayers: elements.minimapPlayers },
-      { hp: dependencies.player.hp, maxHp: dependencies.player.maxHp, shield: dependencies.playerShield?.()?.amount ?? 0 },
+      { hp: dependencies.player.hp, maxHp: dependencies.player.maxHp, soulCombat: dependencies.player.soulCombat, shield: dependencies.playerShield?.()?.amount ?? 0 },
       displayName,
       playerCount,
       dependencies.playerPower(dependencies.player),

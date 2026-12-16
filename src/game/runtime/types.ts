@@ -20,6 +20,8 @@ export type PlayerState = Circle & {
   hp: number;
   /** Persisted max-health stat before temporary equipment multipliers. */
   baseMaxHp: number;
+  /** The Soul Dimension fights in True stats. The save and baseMaxHp stay in map units. */
+  soulCombat?: boolean;
   maxHp: number;
   damage: number;
   attackRate: number;

@@ -25,7 +25,7 @@ export function createDisplayedPower(deps: {
     const power = equipComparisonPower(
       displayedPlayerPowerProgress({
         ...base,
-        critChance: research.criticalChance(),
+        critChance: research.criticalChance(equipment.equippedRightHand || equipment.equippedLeftHand || ""),
         // The crit rating of the weapon being priced, not the one in hand.
         critMultiplier: research.criticalDamageMultiplier(deps.soulCritDamage(), undefined, equipment.equippedRightHand || equipment.equippedLeftHand),
       }, {

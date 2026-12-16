@@ -27,6 +27,7 @@ export type ProfileRuntimeDeps = {
   inventory: InventoryState;
   isDueling: () => boolean;
   showMapPower: () => boolean;
+  soulCombat: () => boolean;
   soulInPlay: () => SoulStats | null;
   /** The map's name for "Online - <map>", or "" for one this client does not know. */
   mapName: (mapId: string | undefined) => string;
@@ -128,7 +129,11 @@ export function createProfileRuntime(deps: ProfileRuntimeDeps) {
         own ? (client?.prestigeStatGainInPlay?.() === false ? 0 : coop.prestigeLevel()) : profilePrestigeStatLevel(profile),
         own ? client?.prestigePerks?.() : theirs?.perks,
         own ? client?.weeklyQuests?.()?.bonus ?? 1 : profile.questBonus ?? 1,
-        ownSoulInPlay(profile), unrooted);
+        ownSoulInPlay(profile), unrooted, {
+          food: own ? client?.activeFoodBuffFactors?.() : undefined,
+          soulCombat: own && deps.soulCombat(),
+          serverBoost: client?.serverBoostMultiplier?.(),
+        });
     },
     formatPower: (profile, unrooted) => formatPlayerPower(profilePower(profile, ownSoulInPlay(profile)), unrooted),
     formatPlayedTime,

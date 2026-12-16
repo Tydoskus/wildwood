@@ -24,6 +24,31 @@ const train = (f: Fixture, school: WeaponSchool, level: number) =>
   f.seed("playerWeaponMastery", { key: masteryKey(f.ctx.sender, school), identity: f.ctx.sender, school, points: BigInt(masteryPointsForLevel(level)) });
 
 describe("power the kill reducer writes", () => {
+  it("counts a meal for combat and late reports without adding it to saved Power", () => {
+    const f = crystalFixture();
+    holding(f, "starter_bow");
+    f.patch("playerProgress", { damage: 200, maxHp: 500, armor: 40, regen: 10 });
+    const { combatBoundForReport } = createCombatReport({ attackIntervalForProgress, itemUpgradeLevelFor: itemLevelFor, inventoryForProgress,
+      equippedRightHandForProgress, equippedLeftHandForProgress, equippedHeadForProgress, equippedChestForProgress });
+    const report = () => combatBoundForReport(f.ctx as any);
+    const saved = readPlayerProgress(f.ctx, f.ctx.sender);
+    const dps = (bound: ReturnType<typeof report>) => bound.preview({ type: "damage", amount: 0, count: 0 }).dps;
+    const plain = dps(report()), persistent = powerFieldsForProgress(f.ctx, saved);
+    const now = Number(f.ctx.timestamp.microsSinceUnixEpoch / 1000n);
+    f.seed("playerFoodBuff", { identity: f.ctx.sender, fishId: "golden_koi", endsAtMs: now + 30_000 });
+    const fed = report();
+    expect(dps(fed)).toBeCloseTo(plain * 1.25, 6);
+    const soulDps = (bound: ReturnType<typeof report>) => bound.preview({ type: "damage", amount: 0, count: 0 }, true).dps;
+    expect(soulDps(fed)).toBeLessThan(dps(fed));
+    expect(fed.powerFields(saved)).toEqual(persistent);
+    f.patch("playerFoodBuff", { endsAtMs: now - 1 });
+    const late = report();
+    expect(dps(late)).toBeCloseTo(plain * 1.25, 6);
+    expect(late.powerFields(saved)).toEqual(persistent);
+    f.patch("playerFoodBuff", { endsAtMs: now - 60_000 });
+    expect(soulDps(fed) / soulDps(report())).toBeCloseTo(1.25 ** .25, 8);
+  });
+
   it("is powerFieldsForProgress: crits counted and research as it plays", () => {
     const f = crystalFixture();
     holding(f, "starter_bow");

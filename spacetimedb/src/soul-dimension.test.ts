@@ -57,19 +57,28 @@ it("pays a Reflect build's soul kills, whose enemies are built from its weapon d
   // High health, armor and Riposte, next to no weapon damage: the client builds each soul enemy
   // from the weapon (soulEnemyStats), so Reflect kills them almost at once. The bound must size
   // them the same way, or with the combat bank spent it pays only a few of these 100.
-  const run = (riposte: number) => {
+  const run = (riposte: number, maxHp: number, armor: number, departed = false) => {
     const f = soulReady({ kills: 25 });
-    f.patch("playerProgress", { damage: 1, maxHp: 1_000_000, armor: 100_000 });
+    f.patch("playerProgress", { damage: 1, maxHp, armor });
     if (riposte) f.seed("playerPrestigePerk", { identity: f.ctx.sender, riposte });
-    f.patch("player", { mapId: SOUL_MAP_ID, x: SOUL_ARRIVAL.x, y: SOUL_ARRIVAL.y });
+    if (departed) {
+      f.patch("player", { mapId: "town" });
+      f.seed("playerMapDeparture", { identity: f.ctx.sender, mapId: SOUL_MAP_ID, leftAtMicros: f.ctx.timestamp.microsSinceUnixEpoch });
+    } else f.patch("player", { mapId: SOUL_MAP_ID, x: SOUL_ARRIVAL.x, y: SOUL_ARRIVAL.y });
     fillDefeatBudget(f, SOUL_MAP_ID, "soul:damage");
     seedDefeatClock(f, "combat", 0);
     reportKills(f, { streamId: "soul-stream-000001", sequence: 1n, mapId: SOUL_MAP_ID, simulatedMillis: 10_000, enemies: [{ enemy: "soul:damage", count: 100 }] });
     return Number(f.db.playerSoulStats.identity.find(f.ctx.sender)?.kills ?? 0n);
   };
-  expect(run(5)).toBe(100);
+  // Saved stats are Unrooted. Give the specialist 1,000,000 True HP and 100,000 True armor.
+  expect(run(5, 1_000_000 ** 4, 100_000 ** 4)).toBe(100);
   // Without Reflect the same weak weapon is still held to what it could kill.
-  expect(run(0)).toBeLessThan(20);
+  expect(run(0, 1_000_000 ** 4, 100_000 ** 4)).toBeLessThan(20);
+  // One million *saved* HP is only ~32 True HP. A delayed report still uses the fight's stats.
+  const smaller = run(5, 1_000_000, 100_000);
+  expect(smaller).toBeLessThan(100);
+  expect(smaller).toBeGreaterThan(0);
+  expect(run(5, 1_000_000, 100_000, true)).toBe(smaller);
 });
 
 it("combines reports into one XP total", () => {

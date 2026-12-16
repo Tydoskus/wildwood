@@ -1,4 +1,4 @@
-import { CURVE_FLOOR, CURVE_HIT_LEVEL, CURVE_STEPS } from "../../shared/curve-steps";
+import { CURVE_FLOOR, CURVE_HIT_LEVEL, CURVE_STEPS, HP_REWARD_RAMP } from "../../shared/curve-steps";
 import { defaultBalanceSettings } from "../../shared/map-balance";
 
 /**
@@ -8,6 +8,7 @@ import { defaultBalanceSettings } from "../../shared/map-balance";
  */
 export const GAME_BALANCE = Object.freeze({
   revision: 0,
-  key: `curve-${CURVE_STEPS.health}-${CURVE_STEPS.damage}-${CURVE_STEPS.reward}-${CURVE_HIT_LEVEL}-${CURVE_FLOOR.health}-${CURVE_FLOOR.pay}`,
+  key: `curve-${CURVE_STEPS.health}-${CURVE_STEPS.damage}-${CURVE_STEPS.reward}-${CURVE_HIT_LEVEL}-${CURVE_FLOOR.health}-${CURVE_FLOOR.pay}`
+    + `-hp-${HP_REWARD_RAMP.start}-${HP_REWARD_RAMP.end}-${HP_REWARD_RAMP.factor}`,
   settings: defaultBalanceSettings(),
 });

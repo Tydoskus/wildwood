@@ -1,11 +1,20 @@
 import { clamp } from "../math";
 import { createDpsMeter } from "./dps-meter";
+import { rootedStat } from "../../../shared/true-power";
 
 export type PlayerHealthState = {
   hp: number;
   baseMaxHp: number;
   maxHp: number;
+  soulCombat?: boolean;
 };
+
+/** Switch the live health pool at a portal without healing or changing earned stats. */
+export function setSoulCombat(player: PlayerHealthState, active: boolean, bonus: () => number) {
+  if (Boolean(player.soulCombat) === active) return;
+  player.soulCombat = active;
+  applyPlayerMaxHealthMultiplierBonus(player, bonus());
+}
 
 /** A health card's cost can take the bonus below nothing (card-effects.ts), never to none at all. */
 function safeBonus(multiplierBonus: number) {
@@ -16,7 +25,8 @@ function safeBonus(multiplierBonus: number) {
 export function applyPlayerMaxHealthMultiplierBonus(player: PlayerHealthState, multiplierBonus: number, preserveRatio = true) {
   const previousMaxHp = Math.max(1, player.maxHp);
   const hpRatio = clamp(player.hp / previousMaxHp, 0, 1);
-  player.maxHp = Math.max(1, player.baseMaxHp * (1 + safeBonus(multiplierBonus)));
+  const capacity = Math.max(1, player.baseMaxHp * (1 + safeBonus(multiplierBonus)));
+  player.maxHp = player.soulCombat ? rootedStat(capacity) : capacity;
   player.hp = preserveRatio
     ? clamp(player.maxHp * hpRatio, 0, player.maxHp)
     : clamp(player.hp, 0, player.maxHp);

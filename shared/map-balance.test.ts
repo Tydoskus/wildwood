@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { defaultBalanceSettings, resolveMapBalance, validateBalanceSettings, BALANCE_MAPS } from './map-balance';
 import { CAMPAIGN_ENDPOINT, CAMPAIGN_MAPS } from './campaign-registry';
 import { CURVE_BOSS_HEALTH, CURVE_FOREST_ENEMIES, CURVE_ROLES } from './curve-shape';
-import { CURVE_FLOOR, CURVE_HIT_LEVEL, CURVE_STEPS } from './curve-steps';
+import { CURVE_FLOOR, CURVE_HIT_LEVEL, CURVE_STEPS, healthRewardFactor } from './curve-steps';
 import { bossRegenFractionFor } from './boss-regeneration';
 import { enemyDefeatDefinition } from './enemy-defeats';
 import { personalBossDefinition } from './personal-bosses';
@@ -134,7 +134,7 @@ it("keeps map 1's Brambles at 42 health so a fresh Reflect Only run can kill one
 });
 
 // The curve rounds its numbers to 6 significant digits, so its ratios hold to 4 places.
-it('grows every map by the curve steps, each role a fixed multiple of its damage camp', () => {
+it('keeps each role on the map curve with the late HP reward increase', () => {
   const camps = CAMPAIGN_MAPS.map(({ id }) => damageCamp(resolveMapBalance(id, defaultBalanceSettings(), 0)));
   for (let i = 2; i < camps.length; i++) {
     expect(camps[i].hp / camps[i - 1].hp).toBeCloseTo(CURVE_STEPS.health, 4);
@@ -145,14 +145,28 @@ it('grows every map by the curve steps, each role a fixed multiple of its damage
   expect(camps[1].hp / camps[0].hp).toBeCloseTo(CURVE_STEPS.health * CURVE_FLOOR.health, 4);
   expect(camps[1].damage / camps[0].damage).toBeCloseTo(CURVE_STEPS.damage * CURVE_HIT_LEVEL * CURVE_FLOOR.health, 4);
   expect(camps[1].reward.amount / camps[0].reward.amount).toBeCloseTo(CURVE_STEPS.reward / CURVE_FLOOR.pay, 4);
-  for (const { id } of CAMPAIGN_MAPS) {
+  for (const [index, { id }] of CAMPAIGN_MAPS.entries()) {
     const snapshot = resolveMapBalance(id, defaultBalanceSettings(), 0), camp = damageCamp(snapshot);
     for (const [kind, enemy] of Object.entries(snapshot.enemies)) {
       if (id === 'tutorial_forest' && CURVE_FOREST_ENEMIES[kind] || enemy.reward.type === 'speed' || enemy.reward.type === 'crit') continue;
       const role = CURVE_ROLES[`${enemy.elite ? 'elite' : 'regular'}:${enemy.reward.type}`];
       expect(enemy.hp / camp.hp / role.hp, `${id} ${kind}`).toBeCloseTo(1, 4);
       expect(enemy.damage / camp.damage / role.damage, `${id} ${kind}`).toBeCloseTo(1, 4);
-      expect(enemy.reward.amount / camp.reward.amount / role.reward, `${id} ${kind}`).toBeCloseTo(1, 4);
+      const pay = enemy.reward.type === 'health' ? healthRewardFactor(index + 1) : 1;
+      expect(enemy.reward.amount / camp.reward.amount / role.reward / pay, `${id} ${kind}`).toBeCloseTo(1, 4);
     }
+  }
+});
+
+it('ramps HP rewards after map 15 and carries the tenfold bonus into Endless exactly once', () => {
+  expect(healthRewardFactor(1)).toBe(1);
+  expect(healthRewardFactor(15)).toBe(1);
+  expect(healthRewardFactor(20)).toBeCloseTo(Math.sqrt(10), 9);
+  expect(healthRewardFactor(25)).toBe(10);
+  expect(healthRewardFactor(26)).toBe(10);
+  for (const depth of [1, 25, 150, 1000]) {
+    const { lanes } = resolveMapBalance(`endless_${depth}`, defaultBalanceSettings(), 0);
+    expect(lanes.Bramble.reward.type).toBe('health');
+    expect(lanes.Bramble.reward.amount / lanes.Cindermaw.reward.amount / CURVE_ROLES['regular:health'].reward).toBeCloseTo(10, 4);
   }
 });

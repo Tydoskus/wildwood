@@ -3,6 +3,7 @@ import { preparePlayerPowerStats } from "./player-power";
 import { cardStatGainFactor, cardTotals } from "./card-effects";
 import type { ResearchRanks } from "./research";
 import type { ItemLevel } from "./items";
+import type { FoodBuffFactors } from "./cooking";
 
 type RewardEquipment = {
   weapon: string; head: string; chest: string;
@@ -12,6 +13,7 @@ type RewardEquipment = {
   feet?: string; feetLevel?: ItemLevel;
   /** The active cards in play (active-cards.ts). */
   activeCards?: readonly string[];
+  food?: FoodBuffFactors | null;
 };
 
 const ZERO_STATS = { damage: 0, maxHp: 0, attackRate: 1, armor: 0, regen: 0 };
@@ -40,6 +42,6 @@ export function effectiveRewardAmount(
   const levelOf = (itemId: string): ItemLevel => itemId === weapon ? weaponLevel : itemId === head ? headLevel : itemId === chest ? chestLevel
     : itemId === feet ? feetLevel : 0;
   const scale = preparePlayerPowerStats({ ...ZERO_STATS, equippedRightHand: weapon, equippedHead: head, equippedChest: chest, equippedFeet: feet },
-    research, levelOf, cards);
+    research, levelOf, cards, undefined, equipment.food);
   return scale({ ...ZERO_STATS, [field]: amount })[field];
 }

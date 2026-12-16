@@ -16,7 +16,7 @@ export const LEADERBOARD_REFRESH_INTERVAL_MICROS = 900_000_000n;
 /** Every player recomputed, in case something changed one offline without marking them. */
 export const LEADERBOARD_FULL_REFRESH_MICROS = 6n * 3_600_000_000n;
 
-export const LEADERBOARD_REFRESH_VERSION = 15;
+export const LEADERBOARD_REFRESH_VERSION = 16;
 
 /** A version no build uses, so refreshLeaderboardIfDue rebuilds on its next pass. */
 export const LEADERBOARD_REFRESH_QUEUED = 0;

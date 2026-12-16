@@ -5,8 +5,8 @@ export function createProfileLoading(loading: HTMLElement, statGrid: HTMLElement
     show() {
       statGrid.replaceChildren();
       for (let column = 0; column < 2; column++) {
-        const group = loading.ownerDocument.createElement("dl");
-        group.className = "profile-grid profile-stat-column";
+        const group = loading.ownerDocument.createElement("div");
+        group.className = "profile-stat-column";
         for (let row = 0; row < 5; row++) group.append(loading.ownerDocument.createElement("div"));
         statGrid.append(group);
       }

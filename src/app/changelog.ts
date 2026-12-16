@@ -1,4 +1,13 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.930": [
+    "The Soul Dimension now uses your True stats. Enemies scale with you, with the same XP rewards and target fight times.",
+    "After a duel, your health is restored before enemies can attack again.",
+    "Enemies that give Max HP pay more starting on Map 16, reaching 10× on Map 25 and in Endless. Your existing HP stays the same.",
+    "Tap a stat on your profile to see each bonus and the running total. Open Equipment to see how slot upgrades and refining affect your gear.",
+    "Fixed Power per hour showing zero after changing gear or gaining stats alongside a much larger HP pool.",
+    "Bow crit chance now counts toward Power, duels and guild battles. Food bonuses now apply consistently in combat and Auto Farm.",
+    "Restored the Fishing Pond border in Guild Hall upgrades.",
+  ],
   "0.929": [
     "Duels and guild battles use your True HP, damage, armor and regen. The extra Power bonus to hits is gone.",
     "Guild Test Battles use your selected build. Weekly peaks saved with the old combat stats will refresh from your current build.",
@@ -4376,6 +4385,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.930": "2026-12-16",
   "0.929": "2026-12-16",
   "0.928": "2026-12-15",
   "0.927": "2026-12-15",
