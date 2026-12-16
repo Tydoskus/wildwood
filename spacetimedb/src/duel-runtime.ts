@@ -8,7 +8,6 @@
 // Helpers that still live in index.ts arrive through
 // createDuelRuntime's deps so the moved code reads exactly as it did.
 import { competitiveFighter } from "../../shared/competitive-fighter";
-import { powerHitFactor } from "../../shared/true-power";
 import { powerPartsFor } from "./player-power";
 import { powerStatsFrom } from "./power-stats";
 import { ScheduleAt, Timestamp } from "spacetimedb";
@@ -118,14 +117,12 @@ export function createDuelRuntime(deps: DuelRuntimeDeps) {
     const rightHand = equippedRightHandForProgress(progress), weapon = rightHand || equippedLeftHandForProgress(progress);
     const parts = powerPartsFor(ctx, identity);
     const stats = powerStatsFrom(parts)(progress);
-    const { rating, fighter } = competitiveFighter(stats, weapon, {
-      head: equippedHeadForProgress(progress), chest: equippedChestForProgress(progress),
-    });
+    const { fighter } = competitiveFighter(stats, weapon);
     const totals = parts.cards;
     const cards = (1 + cardChance(totals, "doubleStrike") / 100) * (1 + Math.max(0, cardValue(totals, "steady")) / 100)
       * (itemDefinition(opponentWeapon)?.weapon?.mode === "RANGED" ? 1 + Math.max(0, cardValue(totals, "rangedSlayer")) / 100 : 1);
     return {
-      rating, mastery: masteryInPlayFor(ctx, identity, rightHand, weapon),
+      mastery: masteryInPlayFor(ctx, identity, rightHand, weapon),
       crit: { chance: Math.min(1, stats.critChance ?? 0), multiplier: stats.critMultiplier ?? 1 },
       maxHp: fighter.maxHp, armor: fighter.armor, regen: fighter.regen, attackInterval: fighter.attackRate,
       hit: fighter.damage * prestigeSwingMultiplier(parts.perks) * cards,
@@ -345,8 +342,7 @@ export function createDuelRuntime(deps: DuelRuntimeDeps) {
       challengerMastery, opponentMastery);
     const sides = { challenger: ctx.sender, opponent, challengerWeaponItem: challengerWeapon, opponentWeaponItem: opponentWeapon };
     const swordFields = withProficiency(duelSwordSkillFields(ctx, sides));
-    const challengerHit = challengerSide.hit * powerHitFactor(challengerSide.rating, opponentSide.rating);
-    const opponentHit = opponentSide.hit * powerHitFactor(opponentSide.rating, challengerSide.rating);
+    const challengerHit = challengerSide.hit, opponentHit = opponentSide.hit;
     const challengerInterval = challengerSide.attackInterval, opponentInterval = opponentSide.attackInterval;
     const ranged = (weapon: string) => itemDefinition(weapon)?.weapon?.mode === "RANGED";
     const challengerFold = duelMasteryFold({ mastery: challengerMastery, crit: challengerSide.crit, damage: challengerHit,

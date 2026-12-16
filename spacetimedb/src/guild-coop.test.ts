@@ -214,7 +214,7 @@ describe("guild phase 3: officers, weekly supplies, daily skirmishes, weekly bon
     expect(f.run(1, c => guildHallBonusFor(c, id(1), "table"))).toBe(0);
   });
 
-  it("saves guild formation shape for officers and stamps both shapes on v6 battle reports", () => {
+  it("saves guild formation shape for officers and stamps both shapes on battle reports", () => {
     const f = createFixture();
     f.makeGuild(1, "Alph", [2, 3]);
     const beta = f.makeGuild(10, "Beta", [11]);
@@ -232,7 +232,7 @@ describe("guild phase 3: officers, weekly supplies, daily skirmishes, weekly bon
 
     f.run(2, c => f.service.challenge(c, beta));
     const report = f.run(1, c => f.service.snapshot(c)).battles[0];
-    expect("version" in report.result && report.result.version).toBe(9);
+    expect("version" in report.result && report.result.version).toBe(10);
     expect("attackerFormation" in report.result && report.result.attackerFormation).toBe("crescent");
     expect("defenderFormation" in report.result && report.result.defenderFormation).toBe("box");
   });

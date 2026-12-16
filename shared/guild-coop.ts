@@ -152,9 +152,9 @@ export function applyGuildSupplies(fighters: readonly GuildFighter[], totals: Gu
     ...entry,
     fighter: {
       ...entry.fighter,
-      maxHp: Math.max(1, Math.round(entry.fighter.maxHp * (1 + bonus.hpPct))),
-      damage: Math.max(1, Math.round(entry.fighter.damage * (1 + bonus.damagePct))),
-      armor: Math.round(entry.fighter.armor * (1 + bonus.armorPct)),
+      maxHp: entry.fighter.maxHp * (1 + bonus.hpPct),
+      damage: entry.fighter.damage * (1 + bonus.damagePct),
+      armor: entry.fighter.armor * (1 + bonus.armorPct),
     },
   }));
 }

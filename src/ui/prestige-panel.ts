@@ -60,6 +60,8 @@ export function createPrestigeController(options: {
   cost: HTMLElement; status: HTMLElement;
   prestige: () => PrestigeRow | null;
   perks: () => PrestigePerkRanks | null | undefined;
+  /** The active perk can be switched off even when its rank is owned. */
+  keepProgress?: () => boolean;
   spendPerk: (perk: PrestigePerkId) => Promise<PrestigeResult>;
   /** Whether the first Endless map is open: the campaign is complete. */
   unlocked: () => boolean;
@@ -84,6 +86,7 @@ export function createPrestigeController(options: {
   let armed = false, pending = false, respecArmed = false;
 
   const nextLevel = () => (options.prestige()?.level ?? 0) + 1;
+  const keepsProgress = () => options.keepProgress?.() ?? prestigePerkRank(options.perks(), 'keepProgress') > 0;
   const goal = () => options.challenge?.() ? options.challengeGoal?.() ?? null : null;
   const completed = () => options.completed?.() ?? 0;
   const expanded = () => options.expanded?.() ?? false;
@@ -268,9 +271,8 @@ export function createPrestigeController(options: {
     options.bonus.textContent = formatPercentMultiplier(Math.round(level * PRESTIGE_STAT_GAIN_PER_LEVEL * 100));
     options.points.textContent = String(row?.perkPoints ?? 0);
     options.peak.textContent = row?.peakPower ? formatPlayerPower(row.peakPower) : '—';
-    const keepProgress = prestigePerkRank(options.perks(), 'keepProgress') > 0;
     options.cost.textContent = unlocked()
-      ? `${keepProgress ? PRESTIGE_KEEP_COST : PRESTIGE_COST} You would earn ${prestigeRewardLabel(level)}.`
+      ? `${keepsProgress() ? PRESTIGE_KEEP_COST : PRESTIGE_COST} You would earn ${prestigeRewardLabel(level)}.`
       : `Spend the points you have banked. ${hint()}`;
     const challengeGoal = goal();
     if (challengeGoal) options.cost.textContent = `${challengeGoal.name ?? 'Reflect Only'} goal: ${challengeGoal.label}. Then press Prestige to win ${challengeGoal.reward ?? '+0.5 attacks/sec'} and restore your saved run.`;
@@ -324,8 +326,7 @@ export function createPrestigeController(options: {
       armed = true;
       confirmButton.textContent = 'Yes, prestige';
       confirmButton.classList.add('is-armed');
-      const keepProgress = prestigePerkRank(options.perks(), 'keepProgress') > 0;
-      status.textContent = challengeGoal ? `Win ${challengeGoal.name ?? 'Reflect Only'} and restore your saved run.` : keepProgress ? PRESTIGE_KEEP_ARMED_WARNING : PRESTIGE_ARMED_WARNING;
+      status.textContent = challengeGoal ? `Win ${challengeGoal.name ?? 'Reflect Only'} and restore your saved run.` : keepsProgress() ? PRESTIGE_KEEP_ARMED_WARNING : PRESTIGE_ARMED_WARNING;
       render();   // repaints a respec this press disarmed
       return;
     }
@@ -336,9 +337,11 @@ export function createPrestigeController(options: {
     try {
       const outcome = await submitPrestige(options.runPrestige, () => options.prestige()?.level ?? 0);
       if (outcome.ok) {
-        close();
-        // A challenge win announces itself in its own popup, whichever way it was won.
-        if (!completingChallenge) options.showMessage?.(outcome.message);
+        // Only challenge wins hand off to a separate result window. Keep the
+        // current tab, scroll and expanded perks for the next level or point.
+        if (completingChallenge) close();
+        else if (overlay.hidden) options.showMessage?.(outcome.message);
+        else status.textContent = outcome.message;
       } else {
         status.textContent = outcome.error;
       }

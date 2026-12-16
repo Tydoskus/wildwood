@@ -24,8 +24,9 @@ export type DuelFighter = { maxHp: number; damage: number; armor: number; regen:
  * 10: staff skills (Meteor, Chain, Frost Nova).
  * 11: weapon triangle (Bows > Staffs > Swords > Bows, ±15% damage; Daggers neutral).
  */
-// v12 freezes the True Power matchup in the initial fighter stats. Past snapshots stay as recorded.
-export const DUEL_COMBAT_VERSION = 12;
+// v12 baked a rating bonus into hits. v13 freezes the profile's True Stats directly.
+// Replays use the combat inputs already stored with each duel.
+export const DUEL_COMBAT_VERSION = 13;
 export const DUEL_WEAPON_TRIANGLE_VERSION = 11;
 export const DUEL_STAFF_SKILLS_VERSION = 10;
 /** One opponent: Chain comes back off them once at its share, as Ricochet does. */

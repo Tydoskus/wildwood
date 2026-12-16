@@ -116,7 +116,9 @@ describe("prestige panel", () => {
     click(s.pick("confirm"));
     await Promise.resolve(); await Promise.resolve();
     expect(s.runPrestige).toHaveBeenCalledTimes(1);
-    expect(s.pick("overlay").hidden).toBe(true);
+    expect(s.controller.isOpen).toBe(true);
+    click(s.pick("confirm"));
+    expect(s.runPrestige).toHaveBeenCalledTimes(1);
   });
 
   it("disarms when reopened, so a stale press cannot fire", () => {

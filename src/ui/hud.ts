@@ -59,7 +59,8 @@ export function renderPlayerHud(
   inDuel = false,
 ) {
   const shield = Math.max(0, Math.floor(player.shield ?? 0));
-  const { ratio: hpRatio, text: hpText, shield: shieldText } = healthPool(player.hp, player.maxHp, shield, onMap || inDuel);
+  const view = inDuel ? "duel" : onMap ? "map" : "town";
+  const { ratio: hpRatio, text: hpText, shield: shieldText } = healthPool(player.hp, player.maxHp, shield, view);
   // Slid rather than resized: a transform is moved by the compositor, where a
   // changing width would re-lay out and repaint the HUD on every frame.
   const hpShift = `translateX(${((hpRatio - 1) * 100).toFixed(1)}%)`;

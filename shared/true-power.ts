@@ -12,10 +12,10 @@ export function truePowerScore(mapPower: number) {
   return Math.round(power * scale) / scale;
 }
 
-/** Only the bounded hit bonus uses relative distance. Keep v8's damage curve and replay units. */
-export function powerHitFactor(attacker: number, target: number, legacyV8 = false) {
+/** Only for replaying guild reports that used normalized fighters. */
+export function legacyGuildHitFactor(attacker: number, target: number, version: 8 | 9) {
   if (attacker <= target) return 1;
-  const lead = legacyV8 ? attacker - target
+  const lead = version === 8 ? attacker - target
     : 400 * (Math.log10(Math.max(1, attacker)) - Math.log10(Math.max(1, target)));
   return 1 + .25 * lead / (300 + lead);
 }

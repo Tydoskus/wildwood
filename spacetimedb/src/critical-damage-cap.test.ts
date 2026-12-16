@@ -50,7 +50,7 @@ it("bounds kills by the capped critical, the run's crit rating and the soul's to
   expect(boundDps(RATING_MAX, 5) / base).toBeCloseTo(10 / 1.05);
 });
 
-it("counts the capped critical including the run's rating before normalizing duel damage", () => {
+it("applies the capped critical including the run's rating to True Damage", () => {
   const duel = (critDamage: number, critCap = 0, runRating = 0) => {
     const f = crystalFixture();
     research(f, { criticalChance: 100, critCap });

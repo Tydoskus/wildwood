@@ -392,7 +392,8 @@ export function createPlayerIdentityRenderer(options: {
       const framePad = PLATE_FRAME_PAD;
       const barY = -OVERHEAD_PLATE_GAP - framePad - barH;
       // Duel plates have no power and already use the arena's own HP pool.
-      const pool = healthPool(hp, maxHp, 0, power === null || (options.showMapPower?.() ?? true));
+      const view = power === null ? "duel" : options.showMapPower?.() === false ? "town" : "map";
+      const pool = healthPool(hp, maxHp, 0, view);
       const fillWidth = Math.round(barW * pool.ratio);
       const bar = { x: barX, y: barY, width: barW, height: barH, pad: framePad, radius: options.healthBarRadius, fillWidth, fillColor };
       // Copied from a bar drawn once per look (player-status-bar.ts), else drawn here.

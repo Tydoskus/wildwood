@@ -46,6 +46,7 @@ export type GuildFighterSkills = {
   whirlwind?: number;
   deflect?: number;
   shockwave?: number;
+  guard?: number;
   // Staff skills (%)
   meteor?: number;
   chain?: number;
@@ -78,11 +79,11 @@ export type GuildFighterV5Fields = {
   critMultiplier?: number;
 };
 
-export type GuildFormationCombatVersion = 5 | 6 | 7 | 8 | 9;
+export type GuildFormationCombatVersion = 5 | 6 | 7 | 8 | 9 | 10;
 export type GuildCombatVersion = 2 | 3 | 4 | GuildFormationCombatVersion;
 
 export type GuildFighter = GuildFighterV5Fields & {
-  /** v8 stores old point scores. From v9 onward this is the unrounded fourth root. */
+  /** For matchmaking. Only v8 and v9 reports use the rating to adjust hits. */
   truePower?: number;
   identity: string;
   name: string;
@@ -143,6 +144,8 @@ export type GuildMemberWarSummary = {
   usingWeeklyPeak: boolean;
   weaponItem?: string;
   snapshotLabel?: string;
+  /** Formation tests use the selected build, including a valid weekly peak. */
+  preview?: Pick<GuildFighter, "fighter" | "skills" | "moveSpeed" | "range">;
 };
 
 /** Caller's War Setup details included in GuildSnapshot.guild.warSetup. */

@@ -1,4 +1,4 @@
-import { competitiveFighter } from "../../shared/competitive-fighter";
+import { competitiveFighter, rootedFighterStats } from "../../shared/competitive-fighter";
 import { truePower } from "../../shared/true-power";
 import type { Identity } from "spacetimedb";
 import { SenderError } from "spacetimedb/server";
@@ -153,7 +153,7 @@ function compactSkills(raw: GuildFighterSkills): GuildFighterSkills | undefined 
 }
 
 /**
- * Computes a complete v5 guild fighter snapshot and its effective power for the
+ * Computes a guild fighter snapshot and its effective power for the
  * chosen build slot (-1 = Live Loadout, 0..9 = Saved Build).
  */
 export function computeGuildWarSnapshot(ctx: Ctx, identity: Identity, buildSlot = LIVE_BUILD_SLOT): { snapshot: StoredSnapshot; power: number; label: string } {
@@ -178,38 +178,29 @@ export function computeGuildWarSnapshot(ctx: Ctx, identity: Identity, buildSlot 
     critRating: () => readCritRating(ctx, identity),
   })(virtualProgress);
   const power = playerPowerForStats(stats);
-  const { rating, fighter: base } = competitiveFighter(stats, weapon, { head, chest });
-  const { maxHp: baseMaxHp, armor, regen, attackRate: attackInterval } = base;
+  const { rating, fighter } = competitiveFighter(stats, weapon);
   const critChance = Math.min(1, stats.critChance ?? 0), critMultiplier = stats.critMultiplier ?? 1;
   // Steady and Ranged Slayer depend on movement and the target and are applied during the battle.
-  const expectedHit = base.damage * prestigeSwingMultiplier(ranks) * (1 + cardChance(totals, "doubleStrike") / 100);
   const mastery = masteryInPlayFor(ctx, identity, rightHand, weapon);
 
-  let fighter = { maxHp: baseMaxHp, damage: 0, armor, regen, attackRate: 31 };
   if (weapon) {
+    const expectedHit = fighter.damage * prestigeSwingMultiplier(ranks) * (1 + cardChance(totals, "doubleStrike") / 100);
     const fold = duelMasteryFold({
       mastery,
       crit: { chance: critChance, multiplier: critMultiplier },
       damage: expectedHit,
-      attackInterval,
-      maxHp: baseMaxHp,
+      attackInterval: fighter.attackRate,
+      maxHp: fighter.maxHp,
       deflect: 0,
-      opponent: { damage: 0, attackInterval, ranged: false },
+      opponent: { damage: 0, attackInterval: fighter.attackRate, ranged: false },
     });
-    // Swordplay Guard folds cleanly into effective durability; Bloodlust & Mana Shield run live in v5.
-    const guardTaken = masteryDamageTaken(mastery);
-    fighter = {
-      maxHp: baseMaxHp / guardTaken,
-      damage: expectedHit * fold.damage,
-      armor,
-      regen: regen / guardTaken,
-      attackRate: fold.attackInterval,
-    };
+    fighter.damage = expectedHit * fold.damage;
+    fighter.attackRate = fold.attackInterval;
   }
 
   // Weapon skills with Skill Proficiency, Magic armor, Mystic Boots, and Mastery technique scaling.
   const skillGear = armorSkillChanceFactor(head, chest) * (hasBootStat(feet) ? bootSkillChanceFactor(feet, levelOf(feet)) : 1);
-  const skillsRaw: GuildFighterSkills = {};
+  const skillsRaw: GuildFighterSkills = { guard: (1 - masteryDamageTaken(mastery)) * 100 };
   if (isSkillBow(weapon)) {
     const rolled = rollWithProficiency(bowSkillsWithCards(bowSkillRollFor(ctx, identity, weapon), totals), mastery.level, skillGear);
     const stormScale = hasTechnique(mastery, "rainOfArrows") ? 1 + RAIN_OF_ARROWS_EXTRA_WAVES : 1;
@@ -275,12 +266,21 @@ export function computeGuildWarSnapshot(ctx: Ctx, identity: Identity, buildSlot 
   return { snapshot, power, label };
 }
 
+function encodeSnapshot(snapshot: StoredSnapshot) {
+  return JSON.stringify({ ...snapshot, statScale: "rooted" });
+}
+
 function parseStoredSnapshot(json: string): StoredSnapshot | null {
   if (!json) return null;
   try {
-    const parsed = JSON.parse(json) as StoredSnapshot;
-    if (!parsed || typeof parsed !== "object" || !parsed.fighter || parsed.fighter.maxHp <= 0) return null;
-    return parsed;
+    const { statScale, ...snapshot } = JSON.parse(json) as StoredSnapshot & { statScale?: string };
+    if (!snapshot.fighter || snapshot.fighter.maxHp <= 0) return null;
+    if (statScale === "rooted") return snapshot;
+    // v8/v9 saved only the normalized fighter. The original stats cannot be
+    // recovered from its rating, so rebuild from the selected loadout instead.
+    if (snapshot.truePower !== undefined) return null;
+    // Earlier peaks stored map stats with the weapon and Mastery already applied.
+    return { ...snapshot, fighter: rootedFighterStats(snapshot.fighter) };
   } catch {
     return null;
   }
@@ -295,7 +295,7 @@ function writeSetupRow(ctx: Ctx, row: {
 }
 
 /**
- * Resolves a guild member's battle-ready v5 fighter, automatically preserving their
+ * Resolves a guild member's fighter, automatically preserving their
  * Prestige-safe weekly peak snapshot if their live power is currently lower this week.
  */
 export function resolveGuildWarFighter(ctx: Ctx, identity: Identity, persistPeak = false): Omit<GuildFighter, "identity"> {
@@ -311,12 +311,7 @@ export function resolveGuildWarFighter(ctx: Ctx, identity: Identity, persistPeak
   if (stored && row.snapshotPower > live.power + 1e-6) {
     // Prestige-safe weekly peak stands, while keeping the player's latest display name, formation, and doctrine.
     const profileName = ctx.db.playerProfile.identity.find(identity)?.displayName ?? stored.name;
-    // Peaks saved before v8 have map-sized stats with Mastery already folded in.
-    // Scale those once for this fight, leaving the saved peak and old reports intact.
-    const fighter = stored.truePower === undefined
-      ? competitiveFighter(stored.fighter, stored.weaponItem ?? "", { savedInterval: stored.fighter.attackRate }).fighter
-      : stored.fighter;
-    return { ...stored, fighter, truePower: truePower(row.snapshotPower), name: profileName, formation, doctrine };
+    return { ...stored, truePower: truePower(row.snapshotPower), name: profileName, formation, doctrine };
   }
 
   if (persistPeak && ctx.db.guildWarSetup) {
@@ -327,7 +322,7 @@ export function resolveGuildWarFighter(ctx: Ctx, identity: Identity, persistPeak
       doctrine,
       snapshotWeek: week,
       snapshotPower: live.power,
-      snapshotJson: JSON.stringify(live.snapshot),
+      snapshotJson: encodeSnapshot(live.snapshot),
       snapshotLabel: live.label,
       updatedAt: nowMicros(ctx),
     });
@@ -349,7 +344,7 @@ export function freezeGuildWarSnapshotBeforePrestige(ctx: Ctx, identity: Identit
     const formation: GuildFormation = row && isGuildFormation(row.formation) ? row.formation : DEFAULT_GUILD_FORMATION;
     const doctrine: GuildDoctrine = row && isGuildDoctrine(row.doctrine) ? row.doctrine : DEFAULT_GUILD_DOCTRINE;
     const live = computeGuildWarSnapshot(ctx, identity, buildSlot);
-    if (row && row.snapshotWeek === week && row.snapshotPower >= live.power) return;
+    if (row && row.snapshotWeek === week && row.snapshotPower >= live.power && parseStoredSnapshot(row.snapshotJson)) return;
     writeSetupRow(ctx, {
       identity,
       buildSlot,
@@ -357,7 +352,7 @@ export function freezeGuildWarSnapshotBeforePrestige(ctx: Ctx, identity: Identit
       doctrine,
       snapshotWeek: week,
       snapshotPower: live.power,
-      snapshotJson: JSON.stringify(live.snapshot),
+      snapshotJson: encodeSnapshot(live.snapshot),
       snapshotLabel: live.label,
       updatedAt: nowMicros(ctx),
     });
@@ -396,7 +391,7 @@ export function setGuildWarSetupFor(ctx: Ctx, identity: Identity, args: { buildS
     doctrine,
     snapshotWeek: week,
     snapshotPower: keepPeak ? existing.snapshotPower : live.power,
-    snapshotJson: keepPeak ? existing.snapshotJson : JSON.stringify(live.snapshot),
+    snapshotJson: keepPeak ? existing.snapshotJson : encodeSnapshot(live.snapshot),
     snapshotLabel: keepPeak ? existing.snapshotLabel : live.label,
     updatedAt: nowMicros(ctx),
   });
@@ -412,13 +407,15 @@ export function memberWarSummaryFor(ctx: Ctx, identity: Identity): GuildMemberWa
   const live = computeGuildWarSnapshot(ctx, identity, buildSlot);
   const stored = row && row.snapshotWeek === week ? parseStoredSnapshot(row.snapshotJson) : null;
   const usingWeeklyPeak = Boolean(stored && row.snapshotPower > live.power + 1e-6);
+  const selected = usingWeeklyPeak && stored ? stored : live.snapshot;
   return {
     buildSlot,
     formation,
     doctrine,
     snapshotPower: usingWeeklyPeak ? row.snapshotPower : live.power,
     usingWeeklyPeak,
-    weaponItem: usingWeeklyPeak ? stored?.weaponItem : live.snapshot.weaponItem,
+    weaponItem: selected.weaponItem,
+    preview: { fighter: selected.fighter, skills: selected.skills, moveSpeed: selected.moveSpeed, range: selected.range },
     snapshotLabel: usingWeeklyPeak ? (row.snapshotLabel || live.label) : live.label,
   };
 }

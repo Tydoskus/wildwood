@@ -112,7 +112,8 @@ export function createPrestigePanel(d: Record<string, any>) {
     closeButton: e.closePrestigeBtn, confirmButton: e.prestigeConfirmBtn, level: e.prestigeLevel, bonus: e.prestigeBonus,
     points: e.prestigePoints, peak: e.prestigePeak, cost: e.prestigeCost, status: e.prestigeStatus,
     perkList: e.prestigePerks, prestige: d.prestige, unlocked: d.unlocked, completed: d.completed, runPrestige: d.runPrestige,
-    perks: d.perks, spendPerk: d.spendPerk, respec: d.respec, expanded: d.expanded, expansionCountdown: d.expansionCountdown, challenge: d.challenge,
+    perks: d.perks, keepProgress: d.keepProgress, spendPerk: d.spendPerk, respec: d.respec, expanded: d.expanded,
+    expansionCountdown: d.expansionCountdown, challenge: d.challenge,
     // Each of these once went missing here, and the window quietly ran without it.
     challengeGoal: d.challengeGoal, challengesWon: d.challengesWon,
     showMessage: d.showMessage, beforeOpen: d.beforeOpen });
@@ -137,6 +138,7 @@ export function createPrestigeUnlockRuntime(d: Record<string, any>) {
     runTiming: () => coop?.runTiming?.() ?? null,
     campaignComplete: () => Boolean(coop?.prestigeCampaignComplete?.((coop?.prestige?.()?.level ?? 0) + 1)),
     completedEndless: () => coop?.proceduralCompleted?.() ?? 0,
+    keepProgress: () => (coop?.prestigePerks?.()?.keepProgress ?? 0) > 0,
     expanded: d.expanded,
     runPrestige: d.runPrestige,
     showMessage: d.showMessage,

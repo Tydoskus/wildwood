@@ -16,7 +16,9 @@ it("shows unrestricted power in PvE only, even when a duel overlays a map", () =
   expect(formatPlayerPower(3.125e53)).toBe("23.6t");
 });
 
-it("uses the same fraction for the health bar, text and shield in both views", () => {
-  expect(healthPool(5000, 10000, 2500, false)).toEqual({ ratio: .5, text: "5 / 10", shield: " +2.5" });
-  expect(healthPool(5000, 10000, 2500, true)).toEqual({ ratio: .5, text: "5.00k / 10.0k", shield: " +2.50k" });
+it("shows the same True HP in Town and a duel without rounding small builds up", () => {
+  expect(healthPool(5000, 10000, 2500, "town")).toEqual({ ratio: .5, text: "5 / 10", shield: " +2.5" });
+  expect(healthPool(5000, 10000, 2500, "map")).toEqual({ ratio: .5, text: "5.00k / 10.0k", shield: " +2.50k" });
+  expect(healthPool(1.58, 3.16, 0, "duel")).toEqual(healthPool(50, 100, 0, "town"));
+  expect(healthPool(8e6, 8e6, 0, "duel")).toEqual(healthPool(8e6 ** 4, 8e6 ** 4, 0, "town"));
 });

@@ -82,11 +82,9 @@ describe("graded boots in duels", () => {
     expect(plain.frozen).toMatchObject({ challengerWhirlwind: 10, challengerDeflect: 4 });
     expect(mystic.frozen.challengerWhirlwind).toBeCloseTo(10 * (1 + BOOT_SKILL_CHANCE_PERCENT.rare / 100));
     expect(mystic.duel.challengerArmor).toBeCloseTo(plain.duel.challengerArmor);
-    // The boot multiplier applies to the armor contribution before the four shares are normalized.
-    const share = (armor: number) => (armor - 25) / 300;
-    const base = share(plain.duel.challengerArmor);
-    const raised = base * (1 + GRADE_BONUS_PERCENT.rare / 100) ** .25;
-    expect(share(warrior.duel.challengerArmor)).toBeCloseTo(raised / (1 - base + raised), 8);
+    expect(plain.duel.challengerArmor).toBeCloseTo(100 ** .25, 8);
+    expect(warrior.duel.challengerArmor).toBeCloseTo((100 * (1 + GRADE_BONUS_PERCENT.rare / 100)) ** .25, 8);
+    expect(warrior.duel.challengerMaxHp).toBe(plain.duel.challengerMaxHp);
     expect(warrior.frozen.challengerWhirlwind).toBeCloseTo(10);
   });
 });

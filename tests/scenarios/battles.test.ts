@@ -197,6 +197,22 @@ describe("Duels", () => {
     return { duel, finishing };
   }
 
+  it("takes 8M True HP into a duel and its replay, even against a much smaller build", () => {
+    const world = scenarioWorld();
+    const { ann, bob } = duellists(world, { maxHp: 8_000_000 ** 4, armor: 50_000 ** 4, regen: 125 ** 4 });
+    ann.call("requestDuel", { opponent: bob.identity });
+    const { duel } = fightToTheEnd(world, ann);
+    expect(duel.challengerMaxHp).toBeCloseTo(8_000_000, 0);
+    expect(duel.challengerHp).toBe(duel.challengerMaxHp);
+    expect(duel.challengerArmor).toBeCloseTo(50_000, 1);
+    expect(duel.challengerRegen).toBeCloseTo(125, 3);
+    expect(duel.opponentMaxHp).toBeCloseTo(10);
+    expect(duel.challengerDamage).toBeCloseTo(duel.opponentDamage);
+    const replay = world.db.duelReplay.id.find(duel.id);
+    expect(replay.challengerMaxHp).toBe(duel.challengerMaxHp);
+    expect(replay.opponentMaxHp).toBe(duel.opponentMaxHp);
+  });
+
   it("a duel freezes each side's weapon, rolls and cards at the challenge, plays out as the replay predicts, and keeps them for the replay", () => {
     for (const weapon of ["starter_bow", "wooden_sword"]) {
       const world = scenarioWorld();

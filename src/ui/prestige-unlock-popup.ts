@@ -1,6 +1,9 @@
 import { setPrestigeBadgeLevel } from "./prestige-badge";
 import { prestigeCapped, prestigeEndlessRequirement, prestigeRequirementHint } from "../../shared/prestige";
-import { PRESTIGE_ARMED_WARNING, PRESTIGE_COST, prestigeRewardLabel, submitPrestige, type PrestigeResult } from "./prestige-panel";
+import {
+  PRESTIGE_ARMED_WARNING, PRESTIGE_COST, PRESTIGE_KEEP_ARMED_WARNING, PRESTIGE_KEEP_COST,
+  prestigeRewardLabel, submitPrestige, type PrestigeResult,
+} from "./prestige-panel";
 import { setHidden } from "./dom-write";
 import { screenIsBusy } from "./gameplay-windows";
 
@@ -55,6 +58,7 @@ export type PrestigeUnlockPopupDependencies = {
   runTiming: () => { prestige: number; startPlayedMs: number } | null;
   campaignComplete: () => boolean;
   completedEndless: () => number;
+  keepProgress?: () => boolean;
   expanded?: () => boolean;
   /** The prestige panel's own reducer call. */
   runPrestige: () => Promise<PrestigeResult>;
@@ -113,7 +117,7 @@ export function createPrestigeUnlockPopup(dependencies: PrestigeUnlockPopupDepen
   const laterButton = overlay.querySelector<HTMLButtonElement>(".prestige-unlock-later-button")!;
 
   let open = false, preview = false, armed = false, pending = false;
-  let openedAt = 0, armedAt = 0;
+  let openedAt = 0, armedAt = 0, acceptInputAt = 0;
   /** The level waiting to be announced and when it first became due, so the boss's own moment lands first. */
   let due: { identity: string; start: number; level: number; since: number } | null = null;
 
@@ -147,14 +151,17 @@ export function createPrestigeUnlockPopup(dependencies: PrestigeUnlockPopupDepen
     setPrestigeBadgeLevel(badge, level);
     title.textContent = `Prestige ${level}`;
     reward.textContent = `You would earn ${prestigeRewardLabel(level - 1)}.`;
-    cost.textContent = PRESTIGE_COST;
+    cost.textContent = dependencies.keepProgress?.() ? PRESTIGE_KEEP_COST : PRESTIGE_COST;
     status.textContent = "";
     confirmButton.disabled = laterButton.disabled = false;
-    open = true;
     openedAt = now();
-    overlay.hidden = false;
-    // The way out, not the reset, holds focus: a stray Enter only closes it.
-    laterButton.focus?.();
+    // Protect against stray taps only when the popup first interrupts play.
+    if (!open) {
+      open = true;
+      acceptInputAt = openedAt + INPUT_GRACE_MS;
+      overlay.hidden = false;
+      laterButton.focus?.();
+    }
   }
 
   function close() {
@@ -164,22 +171,14 @@ export function createPrestigeUnlockPopup(dependencies: PrestigeUnlockPopupDepen
     disarm();
   }
 
-  /**
-   * Safe to call on every HUD tick. The unlock reaches this client as the
-   * boss's reward rows update over the subscription, so this polls for the
-   * reading that first meets the requirement and then waits for the screen to
-   * be free before opening, once.
-   */
-  function poll() {
-    // The game runs on behind it, so it does not wait forever for an answer.
-    if (open) { if (!pending && now() - openedAt >= AUTO_CLOSE_MS) close(); return; }
+  function nextUnlock() {
     const identity = dependencies.identity();
-    if (!identity || !dependencies.ready()) { due = null; return; }
+    if (!identity || !dependencies.ready()) return null;
     const current = Math.max(0, Math.floor(dependencies.level()));
     // A restart can unlock the very same prestige again. Wait for the run
     // timer and level to agree after a reconnect before trusting either one.
     const run = dependencies.runTiming();
-    if (!run || run.prestige !== current) { due = null; return; }
+    if (!run || run.prestige !== current) return null;
     const start = run.startPlayedMs;
     const level = prestigeLevelToAnnounce({
       level: current,
@@ -188,7 +187,21 @@ export function createPrestigeUnlockPopup(dependencies: PrestigeUnlockPopupDepen
       announced: announced(identity, start),
       expanded: dependencies.expanded?.(),
     });
-    if (!level) { due = null; return; }
+    return level ? { identity, start, level } : null;
+  }
+
+  /** Settle the boss rewards before interrupting gameplay with the first unlock. */
+  function poll() {
+    if (open) { if (!pending && now() - openedAt >= AUTO_CLOSE_MS) close(); return; }
+    const next = nextUnlock();
+    if (!next) { due = null; return; }
+    const { identity, start, level } = next;
+    // Back from a panel already showing this level should return to the game.
+    if (root.getElementById("prestigeOverlay")?.hidden === false) {
+      markAnnounced(identity, start, level);
+      due = null;
+      return;
+    }
     if (due?.identity !== identity || due.start !== start || due.level !== level) due = { identity, start, level, since: now() };
     if (now() - due.since < settleMs) return;
     if (dependencies.blocked?.() || screenIsBusy(root, overlay)) return;
@@ -198,12 +211,11 @@ export function createPrestigeUnlockPopup(dependencies: PrestigeUnlockPopupDepen
   }
 
   confirmButton.addEventListener("click", async () => {
-    if (!open || pending || now() - openedAt < INPUT_GRACE_MS) return;
-    // The same gate the panel enforces: only the campaign, the one this client
-    // can be certain of. The server owns the Endless count and says what is missing.
-    if (!preview && !dependencies.campaignComplete()) {
-      status.textContent = prestigeRequirementHint(false, dependencies.completedEndless(), dependencies.level() + 1);
-      return;
+    if (!open || pending || now() < acceptInputAt) return;
+    if (!preview) {
+      const hint = prestigeRequirementHint(dependencies.campaignComplete(), dependencies.completedEndless(),
+        dependencies.level() + 1, undefined, dependencies.expanded?.());
+      if (hint) { disarm(); status.textContent = hint; return; }
     }
     // Losing every map unlock deserves a second press, not a single tap.
     if (!armed) {
@@ -211,7 +223,7 @@ export function createPrestigeUnlockPopup(dependencies: PrestigeUnlockPopupDepen
       armedAt = now();
       confirmButton.textContent = "Yes, prestige";
       confirmButton.classList.add("is-armed");
-      status.textContent = PRESTIGE_ARMED_WARNING;
+      status.textContent = dependencies.keepProgress?.() ? PRESTIGE_KEEP_ARMED_WARNING : PRESTIGE_ARMED_WARNING;
       return;
     }
     if (now() - armedAt < CONFIRM_GAP_MS) return;
@@ -223,18 +235,23 @@ export function createPrestigeUnlockPopup(dependencies: PrestigeUnlockPopupDepen
     pending = true; disarm();
     confirmButton.disabled = laterButton.disabled = true;
     status.textContent = "Prestiging…";
+    const identity = dependencies.identity(), confirmedLevel = dependencies.level() + 1;
     const outcome = await submitPrestige(dependencies.runPrestige, dependencies.level);
     pending = false;
     confirmButton.disabled = laterButton.disabled = false;
     if (outcome.ok) {
-      close();
+      const next = nextUnlock();
+      if (next && next.identity === identity && next.level === confirmedLevel + 1) {
+        show(next.level, false);
+        markAnnounced(identity, next.start, next.level);
+      } else close();
       dependencies.showMessage?.(outcome.message);
     } else {
       status.textContent = outcome.error;
     }
   });
   laterButton.addEventListener("click", () => {
-    if (now() - openedAt < INPUT_GRACE_MS) return;
+    if (now() < acceptInputAt) return;
     close();
   });
   overlay.addEventListener("keydown", event => {

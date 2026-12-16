@@ -21,15 +21,15 @@ export function formatScore(score: number) {
   return score < 100 ? String(Number(score.toFixed(score < 10 ? 2 : 1))) : formatCompactNumber(score);
 }
 
-/** Scale the pool once. A half-full bar must also read half-full in its label. */
-export function healthPool(hp: number, maxHp: number, shield: number, unrooted: boolean) {
+/** Town receives map HP. Duels already carry True HP, including fractional values. */
+export function healthPool(hp: number, maxHp: number, shield: number, view: "map" | "town" | "duel") {
   const ratio = maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;
-  if (unrooted) return {
+  if (view === "map") return {
     ratio,
     text: `${formatCompactNumber(Math.max(0, Math.ceil(hp)))} / ${formatCompactNumber(Math.ceil(maxHp))}`,
     shield: shield > 0 ? ` +${formatCompactNumber(shield)}` : "",
   };
-  const capacity = rootedStat(maxHp);
+  const capacity = view === "duel" ? maxHp : rootedStat(maxHp);
   return {
     ratio,
     text: `${formatScore(capacity * ratio)} / ${formatScore(capacity)}`,

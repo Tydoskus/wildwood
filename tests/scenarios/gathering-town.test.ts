@@ -10,6 +10,8 @@ import { WOOD_TREE_NODES, woodcuttingChopSeconds } from "../../shared/woodcuttin
 import { miningStandSpot } from "../../src/game/runtime/auto-farm/auto-mine";
 import { choppingStandSpot } from "../../src/game/runtime/auto-farm/auto-chop";
 import { gameWorld, playAs, type GameTab } from "./harness/game";
+import { pressKey, tapSelector } from "./harness/farm";
+import { farmer, strong } from "./harness/farmer";
 import { foundGuild, guildWindow } from "./harness/guild";
 import { press } from "./harness/gear";
 import { profileSkillRows } from "../../src/ui/profile-skills";
@@ -21,7 +23,7 @@ import { deliverRows } from "./harness/gear";
 import { FISHING_REACH, fishingCatchSeconds, fishingSpotAt, isFishId } from "../../shared/fishing";
 import { targetCameraZoom } from "../../src/game/runtime/render/camera";
 import { BASE_ATTACK_RANGE } from "../../src/game/constants";
-import { SCENARIO_START_MS } from "./harness/server";
+import { SCENARIO_START_MS, type ScenarioPlayer } from "./harness/server";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -332,6 +334,10 @@ describe("Skills", () => {
 describe("The Quest Board and Research in Town", () => {
   const tracker = (tab: GameTab) => tab.document.querySelector<HTMLElement>(".quest-tracker");
   const tracking = (tab: GameTab) => Boolean(tracker(tab) && !tracker(tab)!.hidden);
+  const inResearch = (player: ScenarioPlayer) => {
+    const row = player.row("player");
+    return row?.mapId === "town" && townRoomAt(row.x, row.y)?.index === TOWN_RESEARCH_POSITION.door;
+  };
 
   it("unlocks quests on arrival in Town without opening the board and keeps them on another device", async () => {
     const world = gameWorld();
@@ -359,18 +365,49 @@ describe("The Quest Board and Research in Town", () => {
     expect(await atBoard.until(() => !!atBoard.document.querySelector<HTMLDialogElement>(".quest-sheet")?.open, 5_000)).toBe(true);
   });
 
-  it("tapping Research Ready away from the Town lands inside the Research building, and Fight goes back", async () => {
+  it("Research Ready lands inside the building and Fight returns to the regular Auto Farm", async () => {
     const world = gameWorld();
-    const bob = await gatherer(world, "Bob", { at: { x: TOWN_ARRIVAL.x, y: TOWN_ARRIVAL.y },
-      before: player => player.patch("player", { mapId: TUTORIAL_FOREST_MAP_ID, x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y }) });
-    await bob.tab.play(2_000);
+    const bob = await farmer(world, "Bob", strong);
+    pressKey(bob.tab, "KeyF");
+    expect(await bob.tab.until(bob.farming, 10_000)).toBe(true);
     bob.tab.tap("researchReadyHint");
-    const inResearch = () => {
-      const row = world.db.player.identity.find(bob.player.identity);
-      return row?.mapId === "town" && townRoomAt(row.x, row.y)?.index === TOWN_RESEARCH_POSITION.door;
-    };
-    expect(await bob.tab.until(inResearch, 10_000)).toBe(true);
+    await bob.tab.play(8_000);
+    expect(inResearch(bob.player)).toBe(true);
     expect(world.db.homeReturnLocation.identity.find(bob.player.identity)?.mapId).toBe(TUTORIAL_FOREST_MAP_ID);
+    bob.tab.tap("townBtn");
+    expect(await bob.tab.until(bob.farming, 10_000)).toBe(true);
+    expect(bob.player.row("player")?.mapId).toBe(TUTORIAL_FOREST_MAP_ID);
+  });
+
+  it("a manual trip to Research overrides Auto Quests until the player starts it again", async () => {
+    const world = gameWorld();
+    const ann = world.join("Ann");
+    ann.call("markQuestBoardSeen", {});
+    ann.call("refreshDailyQuests", {});
+    ann.patch("playerProgress", { desertUnlocked: true, maxHp: 5_000 });
+    world.setup(ctx => {
+      ctx.db.playerPrestige.insert({ identity: ann.identity, level: 5, perkPoints: 0, peakPower: 1_000, prestigedAt: ctx.timestamp });
+      ctx.db.playerPrestigeQuestPerk.insert({ identity: ann.identity, questReduction: 5 });
+    });
+    ann.disconnect();
+    const tab = await playAs(world, "Ann");
+    const farming = () => Boolean(ann.row("playerAutoFarmPuppet"));
+    expect(await tab.until(() => tracking(tab), 5_000)).toBe(true);
+    tapSelector(tab, ".quest-tracker-auto");
+    expect(await tab.until(farming, 10_000)).toBe(true);
+    tab.tap("researchReadyHint");
+    await tab.play(8_000);
+    expect(inResearch(ann)).toBe(true);
+    expect(farming()).toBe(false);
+    // The teleport lands at the door. Walk up to the desk, then leave its window.
+    await tab.hold("KeyW", 1_500);
+    expect(tab.shown("techTreeOverlay")).toBe(true);
+    tab.tap("closeTechTreeBtn");
+    await tab.play(3_000);
+    expect(inResearch(ann)).toBe(true);
+    tapSelector(tab, ".quest-tracker-auto");
+    expect(await tab.until(farming, 10_000)).toBe(true);
+    expect(ann.row("player")?.mapId).toBe(TUTORIAL_FOREST_MAP_ID);
   });
 });
 

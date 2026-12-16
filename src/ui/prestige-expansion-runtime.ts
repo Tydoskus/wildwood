@@ -53,6 +53,7 @@ export function createPrestigeExpansionRuntime(d: {
     createPanel(options: Record<string, any>) {
       const panel = createPrestigePanel({ ...options,
         prestige: () => coop?.prestige?.() ?? null, expanded: () => true,
+        keepProgress: () => (coop?.prestigePerks?.()?.keepProgress ?? 0) > 0,
         perks: () => coop?.storedPrestigePerks?.() ?? coop?.prestigePerks?.(), spendPerk: (perk: string) => coop?.spendPrestigePerkPoint?.(perk),
         unlocked: () => Boolean(coop?.prestigeCampaignComplete?.((coop?.prestige?.()?.level ?? 0) + 1)),
         completed: () => coop?.proceduralCompleted?.() ?? 0,

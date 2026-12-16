@@ -132,6 +132,12 @@ export function createAutoQuestController(deps: {
     return start();
   }
 
+  /** A player-chosen trip takes priority. Our own trips set travelPending
+   * before entering the same teleport or portal code. */
+  function travelStarted() {
+    if (!travelPending) stop("Auto Quests stopped");
+  }
+
   function update(dt: number) {
     if (!active) return;
     if (!deps.unlocked()) {
@@ -187,6 +193,7 @@ export function createAutoQuestController(deps: {
     start,
     stop: (reason?: string) => stop(reason),
     toggle,
+    travelStarted,
     isActive: () => active,
     unlocked: deps.unlocked,
     update,

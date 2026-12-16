@@ -74,12 +74,12 @@ describe("guild league ranks, matchmaking, and rewards", () => {
     const roster: GuildFighter[] = [{
       identity: "a",
       name: "Ari",
-      fighter: { maxHp: 1000, damage: 200, armor: 50, regen: 10, attackRate: 1 },
+      fighter: { maxHp: 3.16, damage: 1.5, armor: 50, regen: 10, attackRate: 1 },
     }];
-    expect(applyGuildRally(roster, false)[0].fighter.maxHp).toBe(1000);
+    expect(applyGuildRally(roster, false)[0].fighter.maxHp).toBe(3.16);
     const rallied = applyGuildRally(roster, true)[0].fighter;
-    expect(rallied.maxHp).toBe(Math.round(1000 * (1 + GUILD_RALLY_BONUS)));
-    expect(rallied.damage).toBe(Math.round(200 * (1 + GUILD_RALLY_BONUS)));
+    expect(rallied.maxHp).toBeCloseTo(3.16 * (1 + GUILD_RALLY_BONUS), 8);
+    expect(rallied.damage).toBeCloseTo(1.5 * (1 + GUILD_RALLY_BONUS), 8);
     expect(rallied.armor).toBe(50);
   });
 });

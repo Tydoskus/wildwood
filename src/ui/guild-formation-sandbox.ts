@@ -6,7 +6,6 @@ import {
 } from "../../shared/guild-formations";
 import type { GuildFighter, GuildReport, GuildSnapshot } from "../../shared/guilds";
 import { itemDefinition } from "../../shared/items";
-import { truePower } from "../../shared/true-power";
 
 export type FormationSandboxState = {
   myShape: GuildFormationShape;
@@ -49,8 +48,18 @@ const DEMO_TEMPLATES: readonly { name: string; weapon: string; hp: number; dmg: 
 ];
 
 function fighterFromMember(member: NonNullable<GuildSnapshot["guild"]>["members"][number], sidePrefix: string): GuildFighter {
-  const rating = truePower(member.warSetup?.snapshotPower ?? member.power ?? 1000);
-  const weapon = member.warSetup?.weaponItem || "wooden_sword";
+  const weapon = member.warSetup?.weaponItem ?? "wooden_sword";
+  const base = {
+    identity: `${sidePrefix}:${member.identity}`,
+    name: member.name,
+    weaponItem: weapon,
+    formation: member.warSetup?.formation,
+    doctrine: member.warSetup?.doctrine,
+    appearance: { rightHandItem: weapon },
+  };
+  if (member.warSetup?.preview) return { ...base, ...member.warSetup.preview };
+
+  // Older servers sent only the weapon and formation.
   const def = itemDefinition(weapon)?.weapon;
   const isRanged = def?.mode === "RANGED";
   const isDagger = def?.dagger === true;
@@ -61,15 +70,9 @@ function fighterFromMember(member: NonNullable<GuildSnapshot["guild"]>["members"
   const range = isRanged ? 215 : 75;
   const moveSpeed = isDagger ? 235 : isRanged ? 180 : 165;
   return {
-    identity: `${sidePrefix}:${member.identity}`,
-    truePower: rating,
-    name: member.name,
-    weaponItem: weapon,
-    formation: member.warSetup?.formation ?? "midline",
-    doctrine: member.warSetup?.doctrine ?? "hold",
+    ...base,
     range,
     moveSpeed,
-    appearance: { rightHandItem: weapon },
     fighter: { maxHp, damage, armor, regen: Math.round(maxHp * 0.005), attackRate },
     skills: isDagger
       ? { backstab: 24, poison: 20, dodge: 14 }

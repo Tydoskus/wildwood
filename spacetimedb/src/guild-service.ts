@@ -202,7 +202,9 @@ export function createGuildService(deps: { fighterFor(ctx: Ctx, identity: Identi
     if (!roster.length) fail("Both guilds need members to battle.");
     if (roster.some(member => member.eligibleAt > now(ctx))) fail("A member is not yet eligible for guild battles.");
     return roster.map(member => {
-      const snapshot = deps.fighterFor(ctx, member.identity, true);
+      // Keep matchmaking ratings out of new reports, including on clients that
+      // still apply the old hit bonus whenever both ratings are present.
+      const { truePower: _rating, ...snapshot } = deps.fighterFor(ctx, member.identity, true);
       validateFighter(snapshot.fighter);
       return { ...snapshot, identity: key(member.identity) };
     });

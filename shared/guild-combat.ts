@@ -21,7 +21,7 @@ export type { GuildActorState, GuildAppearance, GuildBattleLedger, GuildBattleLe
  */
 export const GUILD_MAX_RANGE = attackRangeWithResearch(Number.MAX_SAFE_INTEGER) + PRESTIGE_PERK_MAX_RANK * PRESTIGE_PERKS.longShot.perRank;
 
-export const GUILD_COMBAT_VERSION = 9;
+export const GUILD_COMBAT_VERSION = 10;
 const usesFormations = (version: GuildCombatVersion): version is GuildFormationCombatVersion => version >= 5;
 export const GUILD_COMBAT_STEP = .1;
 export const GUILD_COMBAT_LIMIT = 60;

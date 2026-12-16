@@ -46,6 +46,9 @@ describe("shared/guild-coop", () => {
     expect(boosted.fighter.maxHp).toBe(1060);
     expect(boosted.fighter.damage).toBe(206);
     expect(boosted.fighter.armor).toBe(106);
+    const unarmed = { ...base, fighter: { ...base.fighter, maxHp: 3.16, damage: 0 } };
+    const [defended] = applyGuildSupplies([unarmed], { food: 0, ore: 0, wood: 100 });
+    expect(defended.fighter).toMatchObject({ maxHp: 3.16, damage: 0, armor: 106 });
   });
 
   it("picks skirmish squads anchored on the challenger and matched in power for defenders", () => {

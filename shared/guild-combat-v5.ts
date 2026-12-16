@@ -6,7 +6,7 @@ import { duelHitMultiplier } from "./duel-combat";
 import { FIRE_ARROW_BURN, PIERCING_ARROW_EXTRA_TARGETS, STAR_ARROW_CRIT_DAMAGE, STEEL_ARROW_DAMAGE } from "./arrows";
 import { itemDefinition } from "./items";
 import { weaponTriangleMultiplier } from "./weapon-triangle";
-import { powerHitFactor } from "./true-power";
+import { legacyGuildHitFactor } from "./true-power";
 import { marbleBagHit } from "./marble-bag";
 import { BLOODLUST_HEAL_SHARE, CLEAVE_DAMAGE_SHARE, MANA_SHIELD_ABOVE, MANA_SHIELD_REDUCTION, PARRY_RETURN_BONUS } from "./mastery-techniques";
 import { DUEL_REFLECT_SHARE } from "./prestige-perks";
@@ -315,6 +315,14 @@ export function simulateGuildBattleV5(
   const fighters = [...attackers, ...defenders];
   const split = attackers.length;
   const runtime = makeRuntime(fighters);
+  // Apply Guard before crediting hits, healing from them, or showing a damage number.
+  function afterGuard(target: number, amount: number) {
+    const guard = fighters[target].skills?.guard;
+    if (version < 10 || !guard) return amount;
+    const blocked = amount * guard / 100;
+    runtime[target].mitigated += blocked;
+    return amount - blocked;
+  }
   const seedHash = String(battleSeedHash(fighters));
   let frame = initialGuildCombatV5(attackers, defenders, options);
   hooks?.onFrame?.(frame);
@@ -356,7 +364,7 @@ export function simulateGuildBattleV5(
         const dot = rt.dots[kind];
         if (!dot) continue;
         const span = Math.max(0, Math.min(time, dot.until) - previous.time);
-        const dealt = dot.dps * span;
+        const dealt = afterGuard(i, dot.dps * span);
         if (dealt > 0) {
           damageDelta[i] += dealt;
           lastSource[i] = dot.source;
@@ -374,8 +382,8 @@ export function simulateGuildBattleV5(
     ) => {
       if (baseDamage <= 0 || previous.actors[j].hp <= 0 || !active(j)) return 0;
       const def = fighters[j], defRt = runtime[j], atk = fighters[i], atkRt = runtime[i];
-      const power = version >= 8 && atk.truePower !== undefined && def.truePower !== undefined
-        ? powerHitFactor(atk.truePower, def.truePower, version === 8) : 1;
+      const power = (version === 8 || version === 9) && atk.truePower !== undefined && def.truePower !== undefined
+        ? legacyGuildHitFactor(atk.truePower, def.truePower, version) : 1;
       const rawDamage = baseDamage * weaponTriangleMultiplier(atk.weaponItem, def.weaponItem) * power;
       const localI = i < split ? i : i - split;
       const localJ = j < split ? j : j - split;
@@ -387,7 +395,7 @@ export function simulateGuildBattleV5(
           defRt.mitigated += rawDamage;
           const returnMult = def.skills?.parry ? 1 + PARRY_RETURN_BONUS : 1;
           const returnedRaw = Math.min(rawDamage * returnMult, def.fighter.maxHp);
-          const returned = damageAfterArmor(returnedRaw, atk.fighter.armor);
+          const returned = afterGuard(i, damageAfterArmor(returnedRaw, atk.fighter.armor));
           damageDelta[i] += returned;
           lastSource[i] = j;
           defRt.reflected += returned;
@@ -414,7 +422,7 @@ export function simulateGuildBattleV5(
       defRt.mitigated += Math.max(0, rawDamage - afterArmor);
 
       // Mana Shield (Sorcery mastery: -5% damage while above 50% HP).
-      let left = afterArmor;
+      let left = afterGuard(j, afterArmor);
       if (def.skills?.manaShield && previous.actors[j].hp > def.fighter.maxHp * MANA_SHIELD_ABOVE) {
         const reduced = left * MANA_SHIELD_REDUCTION;
         left -= reduced;
@@ -478,7 +486,7 @@ export function simulateGuildBattleV5(
         const draw = defRt.reflectDraws++;
         const reflected = marbleBagHit(chance, draw, (bag, slot) => regularEnemySeededUnit("guild-v5-reflect", seedHash, String(localJ), bag, slot));
         if (reflected) {
-          const thrown = Math.min(rawDamage * DUEL_REFLECT_SHARE, def.fighter.maxHp);
+          const thrown = afterGuard(i, Math.min(rawDamage * DUEL_REFLECT_SHARE, def.fighter.maxHp));
           damageDelta[i] += thrown;
           lastSource[i] = j;
           defRt.reflected += thrown;

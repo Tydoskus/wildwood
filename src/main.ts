@@ -446,7 +446,11 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
   const mapController = createMapController({
     openTravel: portal => isSoulMap(portal.destination) ? soulDimension.openWindow() : travel.open(),
     closeTravel: () => { travel.close(); soulDimension.closeWindow(); },
-    onTravelStarted: () => { autoFarm.travelStarted(); playGameSound("portal"); },
+    onTravelStarted: () => {
+      autoQuest.travelStarted();
+      autoFarm.travelStarted();
+      playGameSound("portal");
+    },
     portalIntent: autoFarm.portalIntent,
     onTravelRefused: destination => autoFarm.travelRefused(destination),
     markPortalCutsceneSeen: (cutscene) => coop?.markPortalCutsceneSeen?.(cutscene),

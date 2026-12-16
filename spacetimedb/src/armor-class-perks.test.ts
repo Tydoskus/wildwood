@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { crystalFixture, identity, server } from "../../tests/helpers/crystal-hollows-fixture";
 import { gradeItemId } from "../../shared/grade-equipment";
+import { equipmentDamageFactor } from "../../shared/items";
 import type { ArmorClass } from "../../shared/gear-grades";
 import { PLAYER_SPEED } from "../../shared/rules";
 import { staffSkillReachMultiplier } from "../../shared/staff-skills";
@@ -96,15 +97,11 @@ describe("armor classes in duels", () => {
     expect(plain.frozen).toMatchObject({ challengerWhirlwind: 10, challengerDeflect: 4 });
     expect(magic.frozen.challengerWhirlwind).toBeCloseTo(10.6);
     expect(magic.frozen.challengerDeflect).toBeCloseTo(4.24);
-    // A bigger share of the build is now in HP and regen. A class set still
-    // grants its full bonus on the hit at that build's offensive share.
+    // The class set is in the same finished damage shown on the profile.
     expect(magic.duel.challengerMaxHp).toBeGreaterThan(plain.duel.challengerMaxHp);
-    const baseHit = (duel: typeof plain.duel) => {
-      const attack = 1 - (duel.challengerMaxHp - 9000) / 4000 - duel.challengerRegen / 100;
-      return (900 + attack * 400) * duel.challengerAttackRate;
-    };
-    expect(magic.duel.challengerDamage).toBeCloseTo(baseHit(magic.duel));
+    const hit = (kind: ArmorClass) => (10 * equipmentDamageFactor("ion_sword", helmet(kind), armor(kind))) ** .25;
+    expect(magic.duel.challengerDamage).toBeCloseTo(hit("magic"), 8);
     expect(set.frozen.challengerWhirlwind).toBeCloseTo(10);
-    expect(set.duel.challengerDamage / baseHit(set.duel)).toBeCloseTo(1.05);
+    expect(set.duel.challengerDamage).toBeCloseTo(hit("medium"), 8);
   });
 });

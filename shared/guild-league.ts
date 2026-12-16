@@ -56,8 +56,8 @@ export function applyGuildRally(fighters: GuildFighter[], active: boolean): Guil
     ...entry,
     fighter: {
       ...entry.fighter,
-      maxHp: Math.max(1, Math.round(entry.fighter.maxHp * scale)),
-      damage: Math.max(1, Math.round(entry.fighter.damage * scale)),
+      maxHp: entry.fighter.maxHp * scale,
+      damage: entry.fighter.damage * scale,
     },
   }));
 }

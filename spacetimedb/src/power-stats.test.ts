@@ -3,11 +3,11 @@ import { crystalFixture, identity, server } from "../../tests/helpers/crystal-ho
 import { setActiveCards } from "../../tests/helpers/active-cards";
 import { createEmptyResearchRanks } from "../../shared/research";
 import { masteryPointsForLevel, type WeaponSchool } from "../../shared/weapon-mastery";
-import { powerHitFactor, truePower } from "../../shared/true-power";
+import { truePower } from "../../shared/true-power";
 import { weaponAttackInterval } from "../../shared/staff-skills";
 import { createCombatReport } from "./boss-combat";
 import { computeGuildWarSnapshot } from "./guild-war-roster";
-import { effectivePowerForProgress, powerFieldsForProgress } from "./player-power";
+import { powerFieldsForProgress } from "./player-power";
 import { attackIntervalForProgress } from "./player-speed";
 import {
   equippedChestForProgress, equippedHeadForProgress, equippedLeftHandForProgress, equippedRightHandForProgress,
@@ -45,10 +45,10 @@ describe("power the kill reducer writes", () => {
 });
 
 describe("guild battle fighters", () => {
-  it("shares a staff build's normalized stats and Mastery with a duel before its matchup", () => {
+  it("takes the same True Stats and staff Mastery into a guild fight and a duel", () => {
     const f = crystalFixture(), opponent = identity("b");
     holding(f, "ion_staff");
-    f.patch("playerProgress", { damage: 10, maxHp: 10_000, regen: 2, attackRate: 1 });
+    f.patch("playerProgress", { damage: 10, maxHp: 8_000_000 ** 4, regen: 2, attackRate: 1 });
     train(f, "sorcery", 40);
     f.progress(opponent, { damage: 10, maxHp: 10_000 });
     holding(f, "starter_bow", opponent);
@@ -57,17 +57,27 @@ describe("guild battle fighters", () => {
     const { snapshot, power } = computeGuildWarSnapshot(f.ctx, f.ctx.sender);
     const { fighter } = snapshot;
     expect(snapshot.truePower).toBe(truePower(power));
-    const otherPower = effectivePowerForProgress(f.ctx, readPlayerProgress(f.ctx, opponent));
-    const hitBonus = powerHitFactor(truePower(power), truePower(otherPower));
+    expect(fighter.maxHp).toBeCloseTo(8_000_000, 0);
     f.run(server.requestDuel, { opponent });
     const duel = [...f.db.duel.iter()][0];
-    expect(duel.combatVersion).toBe(12);
-    expect(fighter.damage * hitBonus).toBeCloseTo(duel.challengerDamage, 9);
+    expect(duel.combatVersion).toBe(13);
+    expect(fighter.damage).toBeCloseTo(duel.challengerDamage, 9);
     expect(fighter.attackRate).toBeCloseTo(duel.challengerAttackRate, 9);
     expect(fighter.attackRate).toBeCloseTo(weaponAttackInterval("ion_staff", 1), 9);
     // Guilds trigger Mana Shield live. Duels fold it into the opposing hit.
     expect(snapshot.skills?.manaShield).toBe(true);
     expect(fighter.maxHp).toBeCloseTo(duel.challengerMaxHp, 6);
     expect(fighter.regen).toBeCloseTo(duel.challengerRegen, 9);
+  });
+
+  it("keeps Swordplay Guard as mitigation without inflating guild HP or regen", () => {
+    const f = crystalFixture();
+    holding(f, "ion_sword");
+    f.patch("playerProgress", { maxHp: 10_000, regen: 16 });
+    train(f, "swordplay", 50);
+    const { snapshot } = computeGuildWarSnapshot(f.ctx, f.ctx.sender);
+    expect(snapshot.fighter.maxHp).toBe(10);
+    expect(snapshot.fighter.regen).toBe(2);
+    expect(snapshot.skills?.guard).toBe(10);
   });
 });

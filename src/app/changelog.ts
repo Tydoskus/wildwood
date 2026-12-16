@@ -1,4 +1,10 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.929": [
+    "Duels and guild battles use your True HP, damage, armor and regen. The extra Power bonus to hits is gone.",
+    "Guild Test Battles use your selected build. Weekly peaks saved with the old combat stats will refresh from your current build.",
+    "Earned several Prestiges? Confirm each one in the same window. The Prestige panel stays open to spend points.",
+    "Traveling manually stops Auto Quests, so you can visit Research without getting pulled back into combat.",
+  ],
   "0.928": [
     "Tap Skip during a portal cutscene to skip just that scene or all future ones. Turn them back on in Quick Settings.",
     "Portal cutscenes wait while you type or use a window. Tapping Send with an empty mini chat closes the box.",
@@ -4370,6 +4376,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.929": "2026-12-16",
   "0.928": "2026-12-15",
   "0.927": "2026-12-15",
   "0.926": "2026-12-15",

@@ -257,6 +257,51 @@ describe("combat in the booted game", { timeout: 60_000 }, () => {
     expect(tab.coop.prestigeCampaignComplete(1)).toBe(true);
   });
 
+  it("chains earned levels in the unlock popup and the Prestige panel, one confirmation at a time", async () => {
+    const world = gameWorld();
+    const ann = characterAt(world, "Ann", PLAYER_SPAWN);
+    ann.patch("playerProgress", { bossRewardClaims: campaignClaimsThrough(25) });
+    world.setup(ctx => {
+      const identity = ann.identity;
+      ctx.db.playerPrestige.insert({ identity, level: 10, perkPoints: 0, peakPower: 0, prestigedAt: ctx.timestamp });
+      ctx.db.playerPrestigeUtilityPerk.insert({ identity, keepProgress: 1 });
+      ctx.db.proceduralProgress.insert(world.storage.row("proceduralProgress", { identity, completed: 14 }));
+      const timing = ctx.db.playerRunTiming.identity.find(identity);
+      if (timing) ctx.db.playerRunTiming.identity.update({ ...timing, prestige: 10 });
+    });
+    const tab = await playAs(world, "Ann");
+    expect(await tab.until(() => tab.shown("prestigeUnlock"), 5_000)).toBe(true);
+    await tab.play(800);
+    const popup = tab.element("prestigeUnlock");
+    const confirm = popup.querySelector<HTMLButtonElement>(".prestige-unlock-confirm")!;
+    for (const level of [11, 12]) {
+      confirm.click();
+      await tab.play(500);
+      expect(ann.row("playerPrestige")?.level).toBe(level - 1);
+      confirm.click();
+      await tab.play(300);
+      expect(ann.row("playerPrestige")?.level).toBe(level);
+      expect(tab.shown("prestigeUnlock")).toBe(true);
+    }
+    popup.querySelector<HTMLButtonElement>(".prestige-unlock-later-button")!.click();
+    expect(tab.shown("prestigeUnlock")).toBe(false);
+    tab.tap("playerHudProfileIcon");
+    await tab.play(300);
+    tab.tap("prestigeBtn");
+    for (const level of [13, 14]) {
+      tab.tap("prestigeConfirmBtn");
+      await tab.play(100);
+      expect(ann.row("playerPrestige")?.level).toBe(level - 1);
+      tab.tap("prestigeConfirmBtn");
+      await tab.play(300);
+      expect(ann.row("playerPrestige")).toMatchObject({ level, perkPoints: level - 10 });
+      expect(tab.shown("prestigeOverlay")).toBe(true);
+    }
+    expect((tab.element("prestigeConfirmBtn") as HTMLButtonElement).disabled).toBe(true);
+    tab.tap("closePrestigeBtn");
+    expect(tab.shown("prestigeOverlay")).toBe(false);
+  });
+
   it("kills still queued when she prestiges are paid to the run that made them, and none is sent after to be refused", async () => {
     const world = gameWorld();
     const camp = campSites("beginner_desert", "Sunbaked Burrow");

@@ -3,6 +3,7 @@ import { drawBolt, staffBoltColor } from "../game/staff-look";
 import { GUILD_MOVE_SPEED } from "../../shared/guild-entrance";
 import { createGuildReplayLabels } from "./guild-replay-labels";
 import { formatCompactNumber } from "./number-format";
+import { formatScore } from "../game/power-display";
 import { WORLD_HEALTH_BAR_HEIGHT } from "../game/runtime/game-settings";
 import { healthBarTextY } from "../game/runtime/render/health-bar-layout";
 import { canvasRenderPixelRatio } from "../game/runtime/render/render-budget";
@@ -240,7 +241,7 @@ export function createGuildBattlefieldRenderer(
       target.fillStyle = "#000"; target.fillRect(barX, barY, barW, barH);
       target.fillStyle = "#19d64b"; target.fillRect(barX, barY, fill, barH);
       target.fillStyle = "rgba(255,255,255,.25)"; target.fillRect(barX, barY, fill, 1);
-      const health = `${formatCompactNumber(Math.ceil(actor.hp))} / ${formatCompactNumber(Math.ceil(fighter.fighter.maxHp))}`;
+      const health = `${formatScore(actor.hp)} / ${formatScore(fighter.fighter.maxHp)}`;
       labels.draw(target, `hp:${i}`, health, actor.x, healthBarTextY(barY, barH), barW - 2, 10, 2, ratio);
       if (showNames) {
         labels.draw(target, `name:${i}`, fighter.name, actor.x, barY - 10, nameMaxW, 11, 3, ratio);
