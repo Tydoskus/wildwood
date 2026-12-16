@@ -85,7 +85,9 @@ describe("combat in the booted game", { timeout: 60_000 }, () => {
       const again = await tab.reload();
       expect(await again.until(again.playing, 20_000)).toBe(true);
       expect(again.element("portalCutscenesToggle").getAttribute("aria-pressed")).toBe("false");
-      again.tap("portalCutscenesToggle");
+      again.tap("compactMenuButton");
+      again.tap("compactSettings");
+      again.element("compactQuickSettings").querySelector<HTMLButtonElement>('[data-setting="portalCutscenesToggle"]')!.click();
       expect(again.element("portalCutscenesToggle").getAttribute("aria-pressed")).toBe("true");
     }
   });

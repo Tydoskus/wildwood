@@ -10,8 +10,9 @@ function shown(element: Element) {
 /** Unlike a typing indicator, the composer stays open while a draft sits idle. */
 export function chatOrFullscreenOpen(root: Document) {
   return root.documentElement.classList.contains("has-fullscreen-window")
+    || root.getElementById("compactMenu")?.hidden === false
     || Boolean(root.getElementById("chatPanel")?.matches(".is-quick, .is-large"))
-    || Boolean(root.activeElement?.matches("input, textarea, [contenteditable=true]"));
+    || Boolean(root.activeElement?.matches('textarea, input:not([type]), input[type="text"], [contenteditable="true"]'));
 }
 
 /** Unsolicited popups and portal scenes wait until gameplay has the screen. */

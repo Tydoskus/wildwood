@@ -200,7 +200,7 @@
 .compact-hud #compactQuickSettings button[aria-pressed="true"] { border-color: #fff; }
 .compact-hud #compactQuickSettings button[aria-pressed="mixed"] { border-color: #fff; border-style: dashed; }
 .compact-hud #compactQuickSettings #playerVisibilityToggle {
-  grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6px; height: auto;
+  grid-column: span 2; display: flex; align-items: center; justify-content: center; gap: 6px; height: auto;
 }
 .compact-hud #compactQuickSettings #playerVisibilityToggle:not(:disabled) { opacity: 1; }
 .compact-hud #compactQuickSettings #playerVisibilityToggle::after { content: "Players"; }
