@@ -17,6 +17,7 @@ import { validPatreonRedirect } from "./patreon-url";
 import { isValidProfileIcon } from "../../shared/profile-icons";
 import { releaseNotice, releaseAcknowledgement, writeReleaseWindow, acknowledgeReleaseWindow, announceClientUpdate as announceClientUpdateWindow } from "./release-control";
 import { recordBossGateClear } from "./boss-gates";
+import { playerPrestigeGate, powerResetRun, powerResetBackup, runPowerReset } from "./power-reset";
 import { playerMultiplayerPreference, writeMultiplayerPreference } from "./multiplayer-preference";
 import { enemyDefeatBank, enemyDefeatBudget, playerDefeatClock, playerMapDeparture, acceptEnemyDefeats, permittedDefeatMaps, pruneIdleDefeatBudgets, throttleKillReports, type EnemyDefeatBatch, type ThrottledClocks } from "./enemy-defeats";
 import { grantVirtualPlayerConsent, revokeVirtualPlayerConsent } from "./virtual-player-consent";
@@ -1406,6 +1407,7 @@ const spacetimedb = schema({
   releaseNotice,
   leaderboardRefreshState,
   moduleMigrationState,
+  powerResetRun, powerResetBackup, playerPrestigeGate,
   playerLifetime,
   playerNameCooldown,
   playerBalanceVersion,
@@ -1470,6 +1472,7 @@ export const ownMotionIdentityRow = spacetimedb.clientVisibilityFilter.sql("SELE
 export const visibleMapMarkerRows = spacetimedb.clientVisibilityFilter.sql("SELECT * FROM player_map_marker WHERE is_visible = true");
 export const ownMapMarkerRow = spacetimedb.clientVisibilityFilter.sql("SELECT * FROM player_map_marker WHERE identity = :sender");
 export const ownDailyQuestRow = spacetimedb.clientVisibilityFilter.sql("SELECT * FROM player_daily_quest WHERE identity = :sender");
+export const ownPrestigeGate = spacetimedb.clientVisibilityFilter.sql("SELECT * FROM player_prestige_gate WHERE identity = :sender");
 export const ownItemDropRows = spacetimedb.clientVisibilityFilter.sql("SELECT * FROM player_item_drop WHERE identity = :sender");
 // A shared duel message is between its two players: no one else may read who sent what to whom.
 export const sentDuelMessages = spacetimedb.clientVisibilityFilter.sql("SELECT * FROM social_duel_message WHERE sender = :sender");
@@ -3283,13 +3286,8 @@ const prestige = createPrestige({
   refreshPerkEffects: (ctx, player) => refreshPrestigeMovement(ctx, player, updated => syncPlayerMotionIdentity(ctx, playerWithMotion(ctx, updated))),
   recordPrestige: (ctx: any) => { freezeGuildWarSnapshotBeforePrestige(ctx, ctx.sender); recordAnalyticsMilestone(ctx, "prestige"); },
 });
-export const resetPlayerProgress = spacetimedb.reducer({}, (ctx) => {
-  const activePlayer = requireControllingPlayer(ctx);
-  if (activeDuelFor(ctx, ctx.sender)) throw new SenderError("Finish your duel before resetting progress.");
-  // In a challenge the main run is set aside, and dropping out brings it back over a reset of the challenge run.
-  if (ctx.db.playerPrestigeChallenge.identity.find(ctx.sender)?.active || ctx.db.playerAggroChallenge.identity.find(ctx.sender)?.active) throw new SenderError("Drop out of the challenge before resetting your save.");
-  resetWholeSave(ctx, activePlayer);
-});
+export const applyPowerReset = spacetimedb.reducer({ start: t.bool(), limit: t.u32() }, runPowerReset);
+export const resetPlayerProgress = spacetimedb.reducer({}, resetWholeSave);
 // Bodies live in prestige.ts; this is the schema-facing declaration.
 export const startPrestigeChallenge = spacetimedb.reducer({}, ctx => prestige.changeChallenge(ctx, true));
 export const abandonPrestigeChallenge = spacetimedb.reducer({}, ctx => prestige.changeChallenge(ctx, false));

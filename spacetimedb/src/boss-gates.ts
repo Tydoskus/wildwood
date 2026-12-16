@@ -5,6 +5,8 @@ import { readPlayerProgress } from "./wide-stats";
 import { updateSnapshotRow } from "./snapshot-row-writes";
 import type { GameReducerContext } from "./index";
 import { recordRunBossClear } from "./run-timing";
+import { prestigeCampaignTarget } from "../../shared/prestige";
+import { challengeActive } from "./prestige-challenge";
 
 /** The caller has checked the owning session, report sequence and current map.
  * Local boss combat reports a gate clear, never a stat, loot or currency reward.
@@ -25,6 +27,11 @@ export function recordBossGateClear(ctx: GameReducerContext, mapId: string) {
   if (index < 0) return null;
   const progress = readPlayerProgress(ctx, ctx.sender);
   if (!progress) return null;
+  // A repeat after the reset can qualify the main run without repaying any first-clear rewards.
+  if (mapId === prestigeCampaignTarget(1).id && ctx.db.playerPrestigeGate.identity.find(ctx.sender) && !challengeActive(ctx, ctx.sender)) {
+    ctx.db.playerPrestigeGate.identity.delete(ctx.sender);
+    recordRunBossClear(ctx, ctx.sender, mapId);
+  }
   const claims = recordCampaignClaim(progress.bossRewardClaims, CAMPAIGN_MAPS[index]);
   const unlock = CAMPAIGN_MAPS[index + 1]?.unlockField;
   const legacyUnlock = (CAMPAIGN_UNLOCK_FIELDS as readonly string[]).includes(unlock) ? unlock : null;

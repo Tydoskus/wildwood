@@ -26,6 +26,7 @@ export type ProfileRuntimeDeps = {
   e: ReturnType<typeof createGameElements>;
   inventory: InventoryState;
   isDueling: () => boolean;
+  showMapPower: () => boolean;
   soulInPlay: () => SoulStats | null;
   /** The map's name for "Online - <map>", or "" for one this client does not know. */
   mapName: (mapId: string | undefined) => string;
@@ -117,7 +118,8 @@ export function createProfileRuntime(deps: ProfileRuntimeDeps) {
     skinTone: coop.skinTone, setSkinTone: async value => client?.setSkinTone?.(value),
     playerGender: coop.playerGender, setGender: async value => client?.setGender?.(value), openIconPicker: deps.openIconPicker,
     nameColor: identity => client?.nameColor?.(identity) ?? 0, setNameColor: async value => client?.setNameColor?.(value),
-    renderStats: (profile, element) => {
+    showMapPower: deps.showMapPower,
+    renderStats: (profile, element, unrooted) => {
       // Your own profile shows the stats in play now; anyone else's, theirs in play as the server counts them.
       const own = coop.isLocal(profile.identity), theirs = own ? null : profileInPlay(profile);
       return renderProfileStats(profile, element, formatArmorReduction,
@@ -126,9 +128,9 @@ export function createProfileRuntime(deps: ProfileRuntimeDeps) {
         own ? (client?.prestigeStatGainInPlay?.() === false ? 0 : coop.prestigeLevel()) : profilePrestigeStatLevel(profile),
         own ? client?.prestigePerks?.() : theirs?.perks,
         own ? client?.weeklyQuests?.()?.bonus ?? 1 : profile.questBonus ?? 1,
-        ownSoulInPlay(profile));
+        ownSoulInPlay(profile), unrooted);
     },
-    formatPower: profile => formatPlayerPower(profilePower(profile, ownSoulInPlay(profile))),
+    formatPower: (profile, unrooted) => formatPlayerPower(profilePower(profile, ownSoulInPlay(profile)), unrooted),
     formatPlayedTime,
     profile: identity => client?.playerProfile?.(identity),
     loadProfile: async identity => client?.loadPlayerProfile?.(identity),

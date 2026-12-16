@@ -16,6 +16,7 @@ import AcknowledgeReleaseReducer from "../acknowledge_release_reducer";
 import ActivateCardReducer from "../activate_card_reducer";
 import AnnounceClientUpdateReducer from "../announce_client_update_reducer";
 import ApplyBuildCardsReducer from "../apply_build_cards_reducer";
+import ApplyPowerResetReducer from "../apply_power_reset_reducer";
 import BeginAccountLinkReducer from "../begin_account_link_reducer";
 import BeginAdventureReducer from "../begin_adventure_reducer";
 import BeginCookingReducer from "../begin_cooking_reducer";
@@ -234,6 +235,7 @@ export type AcknowledgeReleaseParams = __Infer<typeof AcknowledgeReleaseReducer>
 export type ActivateCardParams = __Infer<typeof ActivateCardReducer>;
 export type AnnounceClientUpdateParams = __Infer<typeof AnnounceClientUpdateReducer>;
 export type ApplyBuildCardsParams = __Infer<typeof ApplyBuildCardsReducer>;
+export type ApplyPowerResetParams = __Infer<typeof ApplyPowerResetReducer>;
 export type BeginAccountLinkParams = __Infer<typeof BeginAccountLinkReducer>;
 export type BeginAdventureParams = __Infer<typeof BeginAdventureReducer>;
 export type BeginCookingParams = __Infer<typeof BeginCookingReducer>;

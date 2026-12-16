@@ -1,15 +1,21 @@
-/** A tenfold gain on fighting maps always adds 100 True Power, at any point in progression. */
-export function truePower(mapPower: number) {
-  return Number.isFinite(mapPower) && mapPower > 1 ? 100 * Math.log10(mapPower) : 0;
+/** Every 16× increase in a finished map stat doubles its value outside the map. */
+export function rootedStat(value: number) {
+  return Number.isFinite(value) && value > 0 ? Math.sqrt(Math.sqrt(value)) : 0;
 }
 
-/** Whole points for identity labels and guild totals. Don't abbreviate 1,247 as 1.2k. */
+export const truePower = rootedStat;
+
+/** Keep small improvements visible before the first hundred points. */
 export function truePowerScore(mapPower: number) {
-  return Math.round(truePower(mapPower));
+  const power = truePower(mapPower);
+  const scale = power < 10 ? 100 : power < 100 ? 10 : 1;
+  return Math.round(power * scale) / scale;
 }
 
-/** Compare unrounded scores. A 300 point lead earns half of the maximum 25% hit bonus. */
-export function powerHitFactor(attacker: number, target: number) {
-  const lead = Math.max(0, attacker - target);
+/** Only the bounded hit bonus uses relative distance. Keep v8's damage curve and replay units. */
+export function powerHitFactor(attacker: number, target: number, legacyV8 = false) {
+  if (attacker <= target) return 1;
+  const lead = legacyV8 ? attacker - target
+    : 400 * (Math.log10(Math.max(1, attacker)) - Math.log10(Math.max(1, target)));
   return 1 + .25 * lead / (300 + lead);
 }

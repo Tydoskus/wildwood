@@ -3,6 +3,7 @@ import { renderGuildBattles, type GuildBattleState } from "./guild-battles";
 import { renderGuildQuests } from "./guild-quests";
 import { renderGuildMemberName } from "./guild-member-name";
 import { truePowerScore } from "../../shared/true-power";
+import { formatScore } from "../game/power-display";
 import { guildMemberPresence } from './guild-presence';
 import { createGuildBattleReplay, type GuildReplayAssets } from "./guild-battle-replay";
 import { markGuildCardPackReveal } from "./card-drop-feedback";
@@ -211,7 +212,7 @@ export function createGuildPanel(options: Options) {
       if (challenge) {
         const title = item.querySelector("strong")!;
         title.classList.add("guild-opponent-heading");
-        const amount = entry.totalPower === undefined ? "—" : String(entry.totalPower);
+        const amount = entry.totalPower === undefined ? "—" : formatScore(entry.totalPower);
         const power = element("span", amount, "guild-opponent-power");
         power.setAttribute("aria-label", `Guild power: ${amount}`);
         const icon = element("img", undefined, "power-icon");
@@ -374,7 +375,7 @@ export function createGuildPanel(options: Options) {
       }); body.append(picker);
     }
     const power = element("div", undefined, "guild-total-power");
-    const amount = own.totalPower === undefined ? "—" : String(own.totalPower);
+    const amount = own.totalPower === undefined ? "—" : formatScore(own.totalPower);
     power.setAttribute("aria-label", `Guild power: ${amount}`);
     const icon = element("img", undefined, "power-icon");
     icon.src = "assets/wildstat/icons/Icon_Battle_Candy_v2.webp";

@@ -633,7 +633,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
   }
 
   const profile = createProfileRuntime({
-    coop: coopAccess, e: gameElements, inventory, isDueling, soulInPlay: () => soulDimension.inPlay(),
+    coop: coopAccess, e: gameElements, inventory, isDueling, showMapPower, soulInPlay: () => soulDimension.inPlay(),
     mapName: mapNameForPresence, powerForEquipment, profileCharacterPreview, inventoryCharacterPreview,
     applyProfileIcon, renderName: renderDomPlayerName, expansionNotice, runPrestige, openIconPicker: openProfileIconPicker,
     chat: () => chatRuntime, guildPanel: () => guildPanel, clearInput: playerInput.clear,
@@ -728,7 +728,7 @@ import { MAX_PLAYER_STAT, PLAYER_SPAWN } from "../shared/rules";
   installGraphicsReport({
     canvas: () => canvas, snapshot: performanceMonitor.snapshot, playing: () => session.isRunning(), fullRate: () => session.fullFrameRate(),
   });
-  installPlayerStatTracker({ coop: () => coop, player, inventory,
+  installPlayerStatTracker({ coop: () => coop, player, inventory, showMapPower,
     hasStarted: session.hasStarted, isLoadedFor: progress.isLoadedFor, inTutorial, researchRanks, kills: () => totalKills,
     displayedProgress: displayedPlayerPowerProgress, attackCap: coopAccess.attackCap,
     critParts: () => ({ ...research.criticalDamageParts(), soul: soulDimension.critDamage(),

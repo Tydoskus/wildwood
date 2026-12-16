@@ -1,3 +1,4 @@
+import { hasPrestiged } from "../../shared/prestige";
 import { table, t, SenderError } from "spacetimedb/server";
 import type spacetimedbType from "./index";
 import { AGGRO_CHALLENGE_LIMIT } from "../../shared/aggro-challenge";
@@ -82,7 +83,7 @@ function writeRow(ctx: any, row: { identity: any; active: boolean; completed: nu
 export function startAggroChallenge(ctx: any, deps: AggroDeps) {
   const player = deps.requireControllingPlayer(ctx);
   if (deps.activeDuelFor(ctx, ctx.sender)) throw new SenderError("Finish your duel before starting a challenge.");
-  if (!(ctx.db.playerPrestige.identity.find(ctx.sender)?.level > 0)) throw new SenderError("Prestige once before starting a challenge.");
+  if (!hasPrestiged(ctx.db.playerPrestige.identity.find(ctx.sender))) throw new SenderError("Prestige once before starting a challenge.");
   const row = ctx.db.playerAggroChallenge.identity.find(ctx.sender);
   if (row?.active) throw new SenderError("An Aggro run is already under way.");
   if ((row?.completed ?? 0) >= AGGRO_CHALLENGE_LIMIT) throw new SenderError("Every Aggro challenge is complete.");

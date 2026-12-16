@@ -1,11 +1,11 @@
 import { formatPercentMultiplier } from './number-format';
 import { formatPlayerPower } from '../game/power-display';
-import { PRESTIGE_PERK_POINTS_PER_LEVEL, PRESTIGE_STAT_GAIN_PER_LEVEL, prestigeCapped, prestigeEndlessRequirement, prestigeRequirementHint, prestigeStatMultiplier } from '../../shared/prestige';
+import { hasPrestiged, PRESTIGE_PERK_POINTS_PER_LEVEL, PRESTIGE_STAT_GAIN_PER_LEVEL, prestigeCapped, prestigeEndlessRequirement, prestigeRequirementHint, prestigeStatMultiplier } from '../../shared/prestige';
 import { PRESTIGE_PERKS, PRESTIGE_PERK_IDS, prestigePerkCost, prestigePerkEffectLabel, prestigePerkMaxRank, prestigePerkPointsSpent, prestigePerkRank,
   type PrestigePerkId, type PrestigePerkRanks } from '../../shared/prestige-perks';
 import { PRESTIGE_EXPANSION_PERK_IDS } from '../../shared/prestige-expansion';
 
-export type PrestigeRow = { level: number; perkPoints: number; peakPower: number };
+export type PrestigeRow = { level: number; perkPoints: number; peakPower: number; prestigedAtMs?: number };
 export type PrestigeResult = { ok: boolean; error?: string } | boolean | undefined;
 
 const LOCKED_HINT = 'Defeat Aegis Prime to unlock Prestige.';
@@ -96,7 +96,7 @@ export function createPrestigeController(options: {
   // or has a point banked, can always open it; only the reset stays gated.
   const canOpen = () => {
     const row = options.prestige();
-    return unlocked() || (row?.level ?? 0) > 0 || (row?.perkPoints ?? 0) > 0;
+    return unlocked() || hasPrestiged(row) || (row?.perkPoints ?? 0) > 0;
   };
 
   function disarm() {

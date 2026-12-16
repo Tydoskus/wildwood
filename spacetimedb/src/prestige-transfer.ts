@@ -5,6 +5,11 @@ import { writePrestigePerkRanks } from "./prestige";
 
 /** Move permanent prestige credit when a guest save is claimed by an account. */
 export function mergeLinkedPrestige(ctx: any, guest: any, account: any) {
+  const gate = ctx.db.playerPrestigeGate;
+  if (gate?.identity.find(guest)) {
+    if (!gate.identity.find(account)) gate.insert({ identity: account });
+    gate.identity.delete(guest);
+  }
   mergePrestigeChallenges(ctx, guest, account);
   mergeAggroChallenges(ctx, guest, account);
   // The free respec belongs to the account: the guest's use of it goes with the guest.

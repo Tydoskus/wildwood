@@ -2359,6 +2359,11 @@ export const PlayerPrestigeExpansionPerk = __t.object("PlayerPrestigeExpansionPe
 });
 export type PlayerPrestigeExpansionPerk = __Infer<typeof PlayerPrestigeExpansionPerk>;
 
+export const PlayerPrestigeGate = __t.object("PlayerPrestigeGate", {
+  identity: __t.identity(),
+});
+export type PlayerPrestigeGate = __Infer<typeof PlayerPrestigeGate>;
+
 export const PlayerPrestigePerk = __t.object("PlayerPrestigePerk", {
   identity: __t.identity(),
   keenEdge: __t.u32(),
@@ -2728,6 +2733,23 @@ export const PlayerWornStaffSkill = __t.object("PlayerWornStaffSkill", {
   frostNova: __t.f32(),
 });
 export type PlayerWornStaffSkill = __Infer<typeof PlayerWornStaffSkill>;
+
+export const PowerResetBackup = __t.object("PowerResetBackup", {
+  identity: __t.identity(),
+  pending: __t.u8(),
+  beforeJson: __t.string(),
+  savedAt: __t.timestamp(),
+});
+export type PowerResetBackup = __Infer<typeof PowerResetBackup>;
+
+export const PowerResetRun = __t.object("PowerResetRun", {
+  id: __t.u8(),
+  startedAt: __t.timestamp(),
+  planned: __t.u32(),
+  applied: __t.u32(),
+  complete: __t.bool(),
+});
+export type PowerResetRun = __Infer<typeof PowerResetRun>;
 
 export const PresenceChatCooldown = __t.object("PresenceChatCooldown", {
   identity: __t.identity(),

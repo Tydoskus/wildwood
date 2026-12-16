@@ -1,4 +1,10 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.926": [
+    "Power and Prestige start over, including perks and unspent points. You keep equipment, cards, skills, research, Souls, currencies, map access and challenge wins.",
+    "Beat the Map 15 boss again to earn Prestige 1 and your first perk point. Extra cards stay saved until you unlock their slots again.",
+    "True Power, HP, damage, armor and regen now use the fourth root. Every 16× increase doubles the number you see in Town and on profiles.",
+    "On fighting maps, open your profile and choose Unrooted stats to see your full values. Duels and guild battles use rooted builds and keep the 25% power bonus limit.",
+  ],
   "0.925": [
     "Fighting maps keep your full Map Power. Town, profiles, chat and rankings show True Power. Each 10× increase in Map Power adds 100 True Power.",
     "Duels and guild battles now scale your build to a common range. Higher True Power boosts your hits by up to 25% against each opponent. Weapon counters, cards and Mastery still matter.",
@@ -4352,6 +4358,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.926": "2026-12-15",
   "0.925": "2026-12-15",
   "0.924": "2026-12-15",
   "0.923": "2026-12-15",

@@ -1,13 +1,16 @@
 // Resetting a character: the progress reset shared by the reset button and
 // prestige, a fresh run, respawning with given progress, the death frame, and
 // moving a player between maps. Moved out of index.ts unchanged.
+import { SenderError } from "spacetimedb/server";
+import { requireControllingPlayer } from "./session-guards";
+import { activeDuelFor } from "./duel-runtime";
 import { boundedMapPopulation, requestLeaderboardRefresh } from "./leaderboard-refresh";
 import { playerZone, persistWorldLocation, syncPlayerMotion, syncPlayerMotionIdentity, syncPlayerMapMarker, ensureRealtimeFrameSchedules } from "./presence-runtime";
 import { clearProceduralProgress, endlessReturnFallback } from "./procedural-maps";
 import { readPlayerProgress } from "./wide-stats";
 import { defaultPlayerProgress, inventoryForProgress, inventoryWithBetaHelmet, equipmentPresentationForProgress } from "./progress-helpers";
 import { challengeAttackInterval } from "../../shared/prestige-challenge";
-import { reflectRewardsInPlay } from "./prestige-challenge";
+import { challengeActive, reflectRewardsInPlay } from "./prestige-challenge";
 import { savedAttackRange, effectiveMovementSpeedForProgress } from "./player-speed";
 import { autoEquip, ensurePlayerLifetime, powerFieldsForProgress } from "./player-power";
 import { SUPERIOR_GOLDEN_HELMET } from "../../shared/items";
@@ -99,6 +102,7 @@ export function resetProgressToDefaults(ctx: any, activePlayer: any, keep: { res
  * challenge wins included, as its "Everything resets" warning says. Gems, purchases, cosmetics and mail stay.
  */
 const RESET_SAVE_TABLES = [
+  "playerPrestigeGate",
   "playerPrestige", "playerPrestigePerk", "playerPrestigeExpansionPerk", "playerPrestigeCardPerk", "playerPrestigeUtilityPerk", "playerPrestigeQuestPerk", "playerPrestigeBonusPerk", "playerFreeRespec",
   "playerPrestigeChallenge", "prestigeChallengeBackup", "prestigeChallengeRun", "playerPrestigeChallengeParked",
   "playerAggroChallenge", "aggroChallengeRun", "playerAggroChallengeParked",
@@ -106,7 +110,11 @@ const RESET_SAVE_TABLES = [
 ] as const;
 
 /** Reset Save: the account's progression first, so the fresh run starts with none of its bonuses, then the run. */
-export function resetWholeSave(ctx: any, activePlayer: any) {
+export function resetWholeSave(ctx: any) {
+  const activePlayer = requireControllingPlayer(ctx);
+  if (activeDuelFor(ctx, ctx.sender)) throw new SenderError("Finish your duel before resetting progress.");
+  // Leaving a challenge would otherwise bring back the main run over the reset.
+  if (challengeActive(ctx, ctx.sender)) throw new SenderError("Drop out of the challenge before resetting your save.");
   forfeitExchange(ctx, ctx.sender);
   for (const table of RESET_SAVE_TABLES) {
     const handle = ctx.db[table];

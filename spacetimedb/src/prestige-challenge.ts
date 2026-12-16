@@ -1,3 +1,4 @@
+import { hasPrestiged } from "../../shared/prestige";
 import { table, t, SenderError } from "spacetimedb/server";
 import { CHALLENGE_ABSOLUTE_MIN_INTERVAL, PRESTIGE_CHALLENGE_LIMIT, challengeGoalMet } from "../../shared/prestige-challenge";
 import { bonusOffFor } from "./bonus-toggles";
@@ -31,7 +32,7 @@ export const challengeActive = (ctx: any, identity: any) => Boolean(ctx.db.playe
 export function setPrestigeChallenge(ctx: any, active: boolean, player: any) {
   const row = ctx.db.playerPrestigeChallenge.identity.find(ctx.sender);
   if (active) {
-    if (!(ctx.db.playerPrestige.identity.find(ctx.sender)?.level > 0)) throw new SenderError("Prestige once before starting a challenge.");
+    if (!hasPrestiged(ctx.db.playerPrestige.identity.find(ctx.sender))) throw new SenderError("Prestige once before starting a challenge.");
     if (row?.active) throw new SenderError("A prestige challenge is already active.");
     if ((row?.completed ?? 0) >= PRESTIGE_CHALLENGE_LIMIT) throw new SenderError("All four prestige challenges are complete.");
   } else if (!row?.active) throw new SenderError("No prestige challenge is active.");

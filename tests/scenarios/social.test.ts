@@ -319,6 +319,8 @@ describe("inspecting another player", () => {
     expect(tab.element("playerProfileName").textContent).toContain(board.displayName);
     expect(tab.element("playerProfilePower").querySelector(".power-label")?.textContent).toBe("True Power");
     expect(tab.element("playerProfilePower").querySelector(".power-value")?.textContent).toBe(String(truePowerScore(board.powerLevel)));
+    expect(tab.element("profileStatViews").hidden).toBe(true);
+    expect(tab.element("profileStatGrid").querySelector(".profile-stat-health .profile-stat-total")?.textContent).toBe(String(truePowerScore(board.maxHp)));
     expect(tab.element("profileEquippedHeadSlot").dataset.itemId).toBe(SAMURAI_HAT);
     expect(tab.element("profileEquippedRightHandSlot").dataset.itemId).toBe(WOODEN_SWORD);
     expect(tab.coop.activePlayerMap(moss.hex)).toBe(world.db.player.identity.find(moss.identity).mapId);

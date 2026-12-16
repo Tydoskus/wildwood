@@ -1,3 +1,4 @@
+import { hasPrestiged } from "../../shared/prestige";
 import { table, t, SenderError } from "spacetimedb/server";
 import type { default as spacetimedbType } from "./index";
 import { isDeveloperIdentity } from "../../shared/developer-identity";
@@ -72,7 +73,7 @@ export function soulDimensionOpenFor(ctx: any, identity: any) {
   return soulDimensionAccess({
     open: soulDimensionOpen(ctx),
     developer: isDeveloperIdentity(identityHex(identity)),
-    prestigeLevel: ctx.db.playerPrestige.identity.find(identity)?.level ?? 0,
+    prestigeLevel: hasPrestiged(ctx.db.playerPrestige.identity.find(identity)) ? 1 : 0,
   }) === "open";
 }
 

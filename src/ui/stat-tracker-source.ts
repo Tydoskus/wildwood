@@ -2,6 +2,7 @@ import type { ItemLevel } from "../../shared/items";
 import { hasApprovedGameSession } from "../coop/startup-state-machine";
 import { effectivePlayerPowerStats, playerPowerForStats, unroundedPlayerPower } from "../../shared/player-power";
 import { installStatTracker } from "./stat-tracker";
+import { rootedStat } from "../../shared/true-power";
 import type { TrackerBuild, TrackerValues } from "./stat-tracker-model";
 import { attackCapInterval, attackSpeedLabel, attackSpeedRatingForInterval, critDamageLabel, type AttackCapArg } from "../../shared/stat-rating";
 import { criticalDamage, type CriticalDamageParts } from "../../shared/critical-damage";
@@ -35,6 +36,7 @@ export function createStatTrackerSource(deps: {
   hasStarted: () => boolean;
   isLoadedFor: (identity: string) => boolean;
   inTutorial: () => boolean;
+  showMapPower?: () => boolean;
   player: { baseMaxHp: number; damage: number; attackRate: number; armor: number; regen: number };
   inventory: unknown;
   displayedProgress: (stats: any, inventory: any) => Parameters<typeof effectivePlayerPowerStats>[0];
@@ -64,8 +66,7 @@ export function createStatTrackerSource(deps: {
       critDamage: crit.rating + crit.soul, kills: deps.kills() },
       details: { attackSpeed: attackSpeedDetail(stats.attackRate, cap, progress.equippedRightHand || progress.equippedLeftHand),
         critDamage: critDamageLabel(crit.multiplier, crit.cap).replace(" (Max)", " Max"),
-        // Armor's block, as the profile shows it: the same armor combat uses.
-        armor: `${formatArmorReduction(stats.armor)} Block` },
+        armor: `${formatArmorReduction(deps.showMapPower?.() === false ? rootedStat(stats.armor) : stats.armor)} Block` },
       // The run the build belongs to, so the tracker starts over when a challenge swaps it.
       build: { run: coop.aggroChallenge?.()?.active ? "aggro" : coop.prestigeChallenge?.()?.active ? "reflect" : "main",
         basePower: unroundedPlayerPower(base) } };
@@ -73,5 +74,5 @@ export function createStatTrackerSource(deps: {
 }
 
 export function installPlayerStatTracker(deps: Parameters<typeof createStatTrackerSource>[0]) {
-  installStatTracker({ storage: localStorage, read: createStatTrackerSource(deps) });
+  installStatTracker({ storage: localStorage, read: createStatTrackerSource(deps), showMapPower: deps.showMapPower });
 }

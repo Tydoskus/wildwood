@@ -1,4 +1,4 @@
-import { formatPlayerPower } from "../game/power-display";
+import { formatPlayerPower, formatScore } from "../game/power-display";
 import { truePowerScore } from "../../shared/true-power";
 import type { PowerJump } from "../game/runtime/power-jump";
 
@@ -22,7 +22,7 @@ export function playPowerJump(powerEl: HTMLElement, jump: PowerJump, onMap = tru
   const value = powerEl.querySelector<HTMLElement>(":scope > .power-value");
   const popup = document.createElement("span");
   popup.className = "power-jump-gain";
-  popup.textContent = onMap ? powerJumpText(jump.gain) : `+${points}`;
+  popup.textContent = onMap ? powerJumpText(jump.gain) : `+${formatScore(points)}`;
   popup.setAttribute("aria-hidden", "true");
   popup.addEventListener("animationend", () => popup.remove(), { once: true });
   // Over the page, not in the HUD card, which clips: it rises from under the number up past it.

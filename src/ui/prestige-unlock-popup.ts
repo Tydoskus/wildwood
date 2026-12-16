@@ -4,7 +4,7 @@ import { PRESTIGE_ARMED_WARNING, PRESTIGE_COST, prestigeRewardLabel, submitPrest
 import { setHidden } from "./dom-write";
 
 /** Per identity: the highest prestige level this browser has announced, or seen the account reach. */
-export const PRESTIGE_UNLOCK_ANNOUNCED_KEY = "wildstat.prestigeUnlockAnnounced";
+export const PRESTIGE_UNLOCK_ANNOUNCED_KEY = "wildstat.prestigeUnlockAnnounced.926";
 export const prestigeUnlockStorageKey = (identity: string) => `${PRESTIGE_UNLOCK_ANNOUNCED_KEY}:${identity}`;
 
 /** Anything that owns the screen. The popup waits for all of it to clear. */

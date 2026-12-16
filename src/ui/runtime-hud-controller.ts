@@ -325,6 +325,7 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
       identity,
       dependencies.isGuest(identity),
       onMap,
+      document.body.classList.contains("is-dueling"),
     );
     // A duel shows the duel's own stats; its end is no upgrade.
     const jump = dependencies.powerJump?.();

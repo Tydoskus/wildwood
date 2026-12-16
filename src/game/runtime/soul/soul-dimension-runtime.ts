@@ -1,3 +1,4 @@
+import { hasPrestiged } from "../../../../shared/prestige";
 import { soulInPlayFor } from "../../../../shared/bonus-toggles";
 import {
   soulStatsAtLevel, cleanSoulStats, EMPTY_REWARD_KILLS, isSoulMap, soulDimensionAccess, soulEnemyStats, soulTier,
@@ -22,7 +23,7 @@ const PENDING_SOUL_KILL_MS = 15_000;
 export type SoulDimensionSource = {
   localIdentity?: () => string | undefined;
   research?: () => { soulGain?: number } | null | undefined;
-  prestige?: () => { level: number } | null;
+  prestige?: () => { level: number; prestigedAtMs?: number } | null;
   soulStats?: () => SoulStats | null;
   soulLevel?: () => SoulLevel | null;
   rewardKills?: () => RewardKillCounts;
@@ -172,7 +173,7 @@ export function createSoulDimensionRuntime(deps: {
     return soulDimensionAccess({
       open: Boolean(coop?.soulDimensionOpen?.()),
       developer: isDeveloperIdentity(coop?.localIdentity?.() ?? ""),
-      prestigeLevel: coop?.prestige?.()?.level ?? 0,
+      prestigeLevel: hasPrestiged(coop?.prestige?.()) ? 1 : 0,
     });
   }
 

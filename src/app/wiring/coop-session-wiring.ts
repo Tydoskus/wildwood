@@ -1,3 +1,4 @@
+import { hasPrestiged } from "../../../shared/prestige";
 import { FISHING_TREASURES } from "../../../shared/fishing-treasures";
 import { leaderboardEligible } from "../../../shared/leaderboard-window";
 import { itemDisplayName } from "../../../shared/items";
@@ -57,7 +58,7 @@ export function createCoopSessionWiring(deps: CoopSessionWiringDeps) {
     refreshGemCounter: deps.refreshGemCounter,
     refreshGiftsAndMail: deps.refreshGiftsAndMail,
     refreshWindows: createSessionWindowRefresh({ coop: client, ...deps.windows }),
-    refreshLeaderboard: () => deps.leaderboard.setUnlocked(leaderboardEligible(coop.savedProgress()?.desertUnlocked, client?.prestige?.()?.level)),
+    refreshLeaderboard: () => deps.leaderboard.setUnlocked(leaderboardEligible(coop.savedProgress()?.desertUnlocked, hasPrestiged(client?.prestige?.()) ? 1 : 0)),
     refreshDevPanel: deps.refreshDevPanel,
     loadProgress: deps.loadProgress,
     observedSessionGeneration: () => observedSessionGeneration,

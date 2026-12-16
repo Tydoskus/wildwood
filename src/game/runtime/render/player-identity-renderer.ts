@@ -17,8 +17,7 @@ import {
   PLAYER_GENDER_MALE,
   type PlayerGender,
 } from "../../../../shared/player-gender";
-import { formatCompactNumber } from "../../../../shared/compact-number";
-import { formatPlayerPower } from "../../power-display";
+import { formatPlayerPower, healthPool } from "../../power-display";
 import { appendPlayerGenderIcon } from "../../player-gender-icon";
 import type { ChatMessage } from "../../../wildstat-coop";
 import { clamp } from "../../math";
@@ -392,7 +391,9 @@ export function createPlayerIdentityRenderer(options: {
       // outline alone made the whole bar look twice the size.
       const framePad = PLATE_FRAME_PAD;
       const barY = -OVERHEAD_PLATE_GAP - framePad - barH;
-      const fillWidth = Math.round(barW * clamp(hp / maxHp, 0, 1));
+      // Duel plates have no power and already use the arena's own HP pool.
+      const pool = healthPool(hp, maxHp, 0, power === null || (options.showMapPower?.() ?? true));
+      const fillWidth = Math.round(barW * pool.ratio);
       const bar = { x: barX, y: barY, width: barW, height: barH, pad: framePad, radius: options.healthBarRadius, fillWidth, fillColor };
       // Copied from a bar drawn once per look (player-status-bar.ts), else drawn here.
       if (!drawStatusBar(ctx, bar)) paintPlayerStatusBar(ctx, bar);
@@ -400,7 +401,7 @@ export function createPlayerIdentityRenderer(options: {
       ctx.font = PLATE_TEXT_FONT;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      options.outlinedText(`${formatCompactNumber(Math.max(0, Math.ceil(hp)))} / ${formatCompactNumber(Math.ceil(maxHp))}`, centerX, healthBarTextY(barY, barH), "#ffffff", HEALTH_TEXT_STROKE);
+      options.outlinedText(pool.text, centerX, healthBarTextY(barY, barH), "#ffffff", HEALTH_TEXT_STROKE);
       ctx.restore();
       paintPlayerIdentity(identity, name, power, centerX, barY - framePad, nameColor, gender);
     });

@@ -8,6 +8,11 @@ import { PRESTIGE_LEGACY_CAP } from "./prestige-expansion";
  * next prestige is earned from the forest up rather than from the last map.
  */
 export const PRESTIGE_STAT_GAIN_PER_LEVEL = .1;
+
+/** A past prestige keeps feature access across the power reset. Never use this for rewards or badges. */
+export function hasPrestiged(row?: { level: number; prestigedAtMs?: number; prestigedAt?: { microsSinceUnixEpoch: bigint } } | null) {
+  return !!row && (row.level > 0 || (row.prestigedAtMs ?? 0) > 0 || (row.prestigedAt?.microsSinceUnixEpoch ?? 0n) > 0n);
+}
 /** One perk point per level, so a rerun plays differently and not merely faster. */
 export const PRESTIGE_PERK_POINTS_PER_LEVEL = 1;
 /**

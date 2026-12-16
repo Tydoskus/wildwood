@@ -233,6 +233,8 @@
   #profileSoulTier .profile-grid dd { margin-top: 3px; font-size: 14px; }
   #profileSoulTier .profile-grid > .is-done dd::before { content: "\2713  "; }
   .profile-stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 0; overflow: hidden; border: 0; border-radius: 6px; background: transparent; font-family: var(--font-mono); }
+  .profile-stat-views:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 6px; border-bottom: 1px solid var(--guild-line); }
+  .profile-stat-views .profile-tab { min-height: 36px; padding: 4px; font-size: 12px; }
   .profile-stat-column { display: block; min-width: 0; margin: 0; }
   .profile-stat-column:first-child { border-right: 0; }
   .profile-stat-column > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .7fr); grid-template-rows: minmax(20px, auto); column-gap: 6px; align-content: start; align-items: center; min-width: 0; min-height: 20px; padding: 0 8px; border: 0; border-bottom: 0; border-radius: 0; background: transparent; cursor: pointer; }

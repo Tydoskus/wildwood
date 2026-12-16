@@ -1,3 +1,4 @@
+import { hasPrestiged } from "../../shared/prestige";
 // Leaderboard snapshot. A full snapshot recomputes every player; the regular
 // one recomputes only players who could have changed (online now, or marked in
 // leaderboard_dirty) and sorts everyone else from their standing row. The
@@ -39,8 +40,9 @@ function rankPlayer(ctx: any, progress: any) {
   if (!progress || ctx.db.virtualPlayer.identity.find(progress.identity)) return null;
   // First runs join after the Dragon; a prestige level retains that credit
   // when the reset clears the current run's Desert access.
-  const prestigeLevel = ctx.db.playerPrestige.identity.find(progress.identity)?.level ?? 0;
-  if (!leaderboardEligible(progress.desertUnlocked, prestigeLevel)) return null;
+  const prestige = ctx.db.playerPrestige.identity.find(progress.identity);
+  const prestigeLevel = prestige?.level ?? 0;
+  if (!leaderboardEligible(progress.desertUnlocked, prestigeLevel) && !hasPrestiged(prestige)) return null;
   const profile = ctx.db.playerProfile.identity.find(progress.identity);
   if (!profile) return null;
   const current = ctx.db.leaderboardEntry.identity.find(progress.identity);

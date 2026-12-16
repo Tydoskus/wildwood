@@ -1097,6 +1097,9 @@
       "fleetFoot:u32",
       "quickDraw:u32"
     ],
+    "player_prestige_gate": [
+      "identity:identity"
+    ],
     "player_prestige_perk": [
       "identity:identity",
       "keenEdge:u32",

@@ -375,7 +375,7 @@ export function simulateGuildBattleV5(
       if (baseDamage <= 0 || previous.actors[j].hp <= 0 || !active(j)) return 0;
       const def = fighters[j], defRt = runtime[j], atk = fighters[i], atkRt = runtime[i];
       const power = version >= 8 && atk.truePower !== undefined && def.truePower !== undefined
-        ? powerHitFactor(atk.truePower, def.truePower) : 1;
+        ? powerHitFactor(atk.truePower, def.truePower, version === 8) : 1;
       const rawDamage = baseDamage * weaponTriangleMultiplier(atk.weaponItem, def.weaponItem) * power;
       const localI = i < split ? i : i - split;
       const localJ = j < split ? j : j - split;

@@ -65,7 +65,9 @@ export function createProfileWindowController(elements: {
   renderCharacter: (identity: string, progress: (Profile["progress"] & { itemRefines?: Readonly<Record<string, number>>; cosmeticRefines?: Readonly<Record<string, number>> }) | null, visible: boolean) => void; skinTone: (identity?: string) => number; setSkinTone: (value: number) => Promise<{ ok?: boolean; error?: string } | undefined>;
   playerGender: (identity?: string) => PlayerGender; setGender: (value: PlayerGender) => Promise<{ ok?: boolean; error?: string } | undefined>;
   nameColor: (identity?: string) => number; setNameColor: (value: number) => Promise<{ ok?: boolean; error?: string } | undefined>; openIconPicker: () => void;
-  renderStats: (profile: Profile, element: HTMLElement) => void; formatPower: (profile: Profile) => string; formatPlayedTime: (seconds: number) => string;
+  showMapPower?: () => boolean;
+  renderStats: (profile: Profile, element: HTMLElement, unrooted: boolean) => void;
+  formatPower: (profile: Profile, unrooted: boolean) => string; formatPlayedTime: (seconds: number) => string;
   profile: (identity: string) => Profile | null | undefined; loadProfile: (identity: string) => Promise<Profile | null | undefined>; releaseProfile: () => void;
   isDueling: () => boolean; duelCooldownMs: () => number; requestDuel: (identity: string) => Promise<{ ok?: boolean; error?: string } | undefined>;
   getNameChangeStatus: () => Promise<NameChangeStatus | undefined>;
@@ -86,6 +88,27 @@ export function createProfileWindowController(elements: {
 }) {
   let identity = "";
   let profileData: Profile | null = null;
+  let unrooted = false;
+  const views = elements.window.querySelector<HTMLElement>("#profileStatViews");
+  const trueView = views?.querySelector<HTMLButtonElement>("#profileTrueStats");
+  const mapView = views?.querySelector<HTMLButtonElement>("#profileUnrootedStats");
+  const canViewMapStats = () => identity === api.localIdentity() && Boolean(api.showMapPower?.());
+  function showStats(useMapStats: boolean) {
+    const available = canViewMapStats();
+    unrooted = available && useMapStats;
+    if (views) views.hidden = !available;
+    for (const button of [trueView, mapView]) {
+      if (!button) continue;
+      const selected = (button === mapView) === unrooted;
+      button.classList.toggle("is-active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    }
+    if (!profileData || profileData.identity !== identity) return;
+    renderPower(api.formatPower(profileData, unrooted));
+    api.renderStats(profileData, elements.statGrid, unrooted);
+  }
+  trueView?.addEventListener("click", () => showStats(false));
+  mapView?.addEventListener("click", () => showStats(true));
   const loading = createProfileLoading(elements.loading, elements.statGrid);
   const actionsMenu = createProfileActionsMenu({ ...api, openPrivateChat: (target, name) => { close(); api.openPrivateChat(target, name); } });
   let guildShown: string | null = null;
@@ -120,12 +143,12 @@ export function createProfileWindowController(elements: {
   }
 
   function renderPower(value: string) {
-    const label = document.createElement("span"); label.className = "power-label"; label.textContent = "True Power";
+    const label = document.createElement("span"); label.className = "power-label"; label.textContent = unrooted ? "Unrooted Power" : "True Power";
     const number = document.createElement("span"); number.className = "power-value"; number.textContent = value;
     const icon = document.createElement("img"); icon.className = "power-icon";
     icon.src = "assets/wildstat/icons/Icon_Battle_Candy_v2.webp"; icon.alt = ""; icon.setAttribute("aria-hidden", "true");
-    elements.power.setAttribute("aria-label", `True Power ${value}`);
-    elements.power.title = "True Power";
+    elements.power.setAttribute("aria-label", `${label.textContent} ${value}`);
+    elements.power.title = label.textContent;
     replaceChildrenIfChanged(elements.power, target => target.append(label, number, icon));
   }
 
@@ -192,7 +215,11 @@ export function createProfileWindowController(elements: {
     if (elements.more.hidden !== own) elements.more.hidden = own;
     api.onOwnProfile?.(own);
     if (!elements.window.hidden) syncGuild();
-    if (!elements.window.hidden && own) bonuses?.render();
+    if (!elements.window.hidden && own) {
+      bonuses?.render();
+      const hideViews = !canViewMapStats();
+      if (views && views.hidden !== hideViews) showStats(false);
+    }
     if (editor.isOpen()) editor.render();
     if (elements.duel.hidden || elements.window.hidden) return;
     if (elements.duel.title !== DUEL_BUTTON_TITLE) elements.duel.title = DUEL_BUTTON_TITLE;
@@ -224,7 +251,7 @@ export function createProfileWindowController(elements: {
     if (elements.settings) elements.settings.hidden = !own;
     renderEquipment(profile);
     updatePreview(profile.identity, own);
-    renderPower(api.formatPower(profile));
+    showStats(unrooted);
     elements.duel.hidden = own; elements.duel.dataset.identity = own ? "" : profile.identity; updateDuelButton();
     const lifetime = profile.lifetime;
     const hearts = elements.window.querySelector<HTMLElement>("#playerProfileHearts");
@@ -239,7 +266,6 @@ export function createProfileWindowController(elements: {
     elements.prestige.textContent = `${prestigeLevel} (${formatPercentMultiplier(Math.round(prestigeLevel * PRESTIGE_STAT_GAIN_PER_LEVEL * 100))} stat gain)`;
     if (elements.skillsPanel) renderProfileSkills(elements.skillsPanel, profileSkillRows(profile, own ? { mastery: api.weaponMastery?.(), crafts: api.craftExperience?.(), fishing: api.fishingExperience?.() } : undefined), { ownerName: own ? undefined : profile.name });
     if (elements.soulTier) renderProfileSoulTier(elements.soulTier, own ? api.rewardKills?.() ?? {} : undefined);
-    api.renderStats(profile, elements.statGrid);
     loading.hide();
     showBonusesTab(own);
     for (const [, button, panel] of tabs()) panel.hidden = !button.classList.contains("is-active");
@@ -247,6 +273,8 @@ export function createProfileWindowController(elements: {
 
   async function open(nextIdentity: string, fallbackName = "PLAYER") {
     if (!nextIdentity) return;
+    unrooted = false;
+    if (views) views.hidden = true;
     if (identity && identity !== nextIdentity) closeProfileSkillGuide();
     const scroll = elements.window.querySelector<HTMLElement>(".player-profile-scroll");
     if (scroll) scroll.scrollTop = 0;

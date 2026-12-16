@@ -124,6 +124,10 @@ const afterUpdateGateShell = String.raw`
         <section id="profileSoulTier" class="profile-soul-tier" hidden></section>
       </section>
       <section id="profileStatsPanel" class="profile-panel" role="tabpanel" aria-labelledby="profileStatsTab">
+        <div id="profileStatViews" class="profile-stat-views" role="group" aria-label="Stat view" hidden>
+          <button id="profileTrueStats" class="profile-tab is-active" type="button" aria-pressed="true">True stats</button>
+          <button id="profileUnrootedStats" class="profile-tab" type="button" aria-pressed="false">Unrooted stats</button>
+        </div>
         <div id="profileStatGrid" class="profile-stat-grid"></div>
       </section>
       <section id="profileSkillsPanel" class="profile-panel profile-skills-panel" role="tabpanel" aria-labelledby="profileSkillsTab" hidden></section>

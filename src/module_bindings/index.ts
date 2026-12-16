@@ -44,6 +44,7 @@ import AcknowledgeReleaseReducer from "./acknowledge_release_reducer";
 import ActivateCardReducer from "./activate_card_reducer";
 import AnnounceClientUpdateReducer from "./announce_client_update_reducer";
 import ApplyBuildCardsReducer from "./apply_build_cards_reducer";
+import ApplyPowerResetReducer from "./apply_power_reset_reducer";
 import BeginAccountLinkReducer from "./begin_account_link_reducer";
 import BeginAdventureReducer from "./begin_adventure_reducer";
 import BeginCookingReducer from "./begin_cooking_reducer";
@@ -432,6 +433,7 @@ import PlayerPrestigeCardPerkRow from "./player_prestige_card_perk_table";
 import PlayerPrestigeChallengeRow from "./player_prestige_challenge_table";
 import PlayerPrestigeChallengeParkedRow from "./player_prestige_challenge_parked_table";
 import PlayerPrestigeExpansionPerkRow from "./player_prestige_expansion_perk_table";
+import PlayerPrestigeGateRow from "./player_prestige_gate_table";
 import PlayerPrestigePerkRow from "./player_prestige_perk_table";
 import PlayerPrestigeQuestPerkRow from "./player_prestige_quest_perk_table";
 import PlayerPrestigeUtilityPerkRow from "./player_prestige_utility_perk_table";
@@ -1167,6 +1169,17 @@ const tablesSchema = __schema({
       { name: 'player_prestige_expansion_perk_identity_key', constraint: 'unique', columns: ['identity'] },
     ],
   }, PlayerPrestigeExpansionPerkRow),
+  playerPrestigeGate: __table({
+    name: 'player_prestige_gate',
+    indexes: [
+      { accessor: 'identity', name: 'player_prestige_gate_identity_idx_btree', algorithm: 'btree', columns: [
+        'identity',
+      ] },
+    ],
+    constraints: [
+      { name: 'player_prestige_gate_identity_key', constraint: 'unique', columns: ['identity'] },
+    ],
+  }, PlayerPrestigeGateRow),
   playerPrestigePerk: __table({
     name: 'player_prestige_perk',
     indexes: [
@@ -2002,6 +2015,7 @@ const reducersSchema = __reducers(
   __reducerSchema("activate_card", ActivateCardReducer),
   __reducerSchema("announce_client_update", AnnounceClientUpdateReducer),
   __reducerSchema("apply_build_cards", ApplyBuildCardsReducer),
+  __reducerSchema("apply_power_reset", ApplyPowerResetReducer),
   __reducerSchema("begin_account_link", BeginAccountLinkReducer),
   __reducerSchema("begin_adventure", BeginAdventureReducer),
   __reducerSchema("begin_cooking", BeginCookingReducer),

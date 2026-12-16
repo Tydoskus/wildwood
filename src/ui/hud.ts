@@ -7,8 +7,7 @@ import { ORE_ORDER, oreKindsHeld, type OreCounts } from "../../shared/ore-bag";
 import { REFINE_ORES, type OreId } from "../../shared/refine";
 import { cosmeticInventoryStacks, bagInventoryStacks, isStarterLook, ITEM_DEFINITIONS, type EquipmentSlot } from "../game/inventory";
 import { itemArtMarkup } from "../game/item-presentation";
-import { formatCompactNumber } from "./number-format";
-import { formatPlayerPower } from "../game/power-display";
+import { formatPlayerPower, healthPool } from "../game/power-display";
 import { appendPlayerGenderIcon } from "../game/player-gender-icon";
 import { PLAYER_GENDER_UNSET, type PlayerGender } from "../../shared/player-gender";
 import { isHiddenCosmeticItem } from "../../shared/equipment-appearance";
@@ -57,15 +56,14 @@ export function renderPlayerHud(
   identity?: string,
   guest = false,
   onMap = true,
+  inDuel = false,
 ) {
-  const hpRatio = Math.max(0, Math.min(1, player.hp / player.maxHp));
+  const shield = Math.max(0, Math.floor(player.shield ?? 0));
+  const { ratio: hpRatio, text: hpText, shield: shieldText } = healthPool(player.hp, player.maxHp, shield, onMap || inDuel);
   // Slid rather than resized: a transform is moved by the compositor, where a
   // changing width would re-lay out and repaint the HUD on every frame.
   const hpShift = `translateX(${((hpRatio - 1) * 100).toFixed(1)}%)`;
   if (elements.hpFill.style.transform !== hpShift) elements.hpFill.style.transform = hpShift;
-  const hpText = `${formatCompactNumber(Math.max(0, Math.ceil(player.hp)))} / ${formatCompactNumber(Math.ceil(player.maxHp))}`;
-  const shield = Math.max(0, Math.floor(player.shield ?? 0));
-  const shieldText = shield > 0 ? ` +${formatCompactNumber(shield)}` : "";
   if (elements.hpText.textContent !== hpText + shieldText) {
     elements.hpText.textContent = hpText;
     if (shieldText) elements.hpText.append(Object.assign(document.createElement("span"), { className: "hp-shield-text", textContent: shieldText }));
@@ -94,7 +92,7 @@ export function renderPlayerHud(
     }
   }
   const powerText = formatPlayerPower(power, onMap);
-  const label = onMap ? "Map Power" : "True Power";
+  const label = onMap ? "Unrooted Power" : "True Power";
   if (elements.playerPower.title !== label) {
     elements.playerPower.title = label;
     delete elements.playerPower.dataset.powerCounting;

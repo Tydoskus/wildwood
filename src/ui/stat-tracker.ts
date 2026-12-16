@@ -1,11 +1,12 @@
 import { formatCompactNumber } from './number-format';
+import { formatScore } from '../game/power-display';
 import { installMovableHudCard } from './movable-hud-card';
 import { renderBooleanSetting } from './settings';
 import { createStatTrackerModel, TRACKED_STATS, type TrackedStat, type TrackerBuild, type TrackerValues } from './stat-tracker-model';
 import { setClassName, setHidden, setText } from './dom-write';
 import { installStatTrackerDps } from './stat-tracker-dps';
 
-const LABELS = { power: 'Map Power', hp: 'Max HP', damage: 'Damage', armor: 'Armor', regen: 'Regen', attackSpeed: 'Atk Speed', critDamage: 'Crit Dmg', kills: 'Kills' };
+const LABELS = { power: 'Power', hp: 'Max HP', damage: 'Damage', armor: 'Armor', regen: 'Regen', attackSpeed: 'Atk Speed', critDamage: 'Crit Dmg', kills: 'Kills' };
 const ENABLED_KEY = 'wildstat-native-stat-tracker-enabled';
 const POSITION_KEY = 'wildstat-native-stat-tracker-position';
 const COLLAPSED_KEY = 'wildstat-native-stat-tracker-collapsed';
@@ -41,6 +42,7 @@ export function trackerOpacityStyle(percent: number) {
 }
 
 export function installStatTracker(options: {
+  showMapPower?: () => boolean;
   read: () => { identity: string; prestigeLevel?: number; values: TrackerValues; build?: TrackerBuild; details?: Partial<Record<keyof TrackerValues, string>> } | null;
   storage: Pick<Storage, 'getItem' | 'setItem'>;
 }) {
@@ -251,7 +253,8 @@ export function installStatTracker(options: {
   function refresh() {
     const snapshot = options.read();
     // Keep session tracking independent of visibility; hiding does not reset it.
-    const result = snapshot ? model.update(snapshot.identity, snapshot.values, snapshot.prestigeLevel, snapshot.build) : null;
+    const rooted = options.showMapPower?.() === false;
+    const result = snapshot ? model.update(snapshot.identity, snapshot.values, snapshot.prestigeLevel, snapshot.build, rooted) : null;
     const wasHidden = panel.hidden;
     setHidden(panel, !enabled || !result);
     if (panel.hidden && !settings.hidden) showSettings(false);
@@ -267,7 +270,7 @@ export function installStatTracker(options: {
       // below one keep their decimals, so regeneration does not read as zero.
       const format = (value: number) => Math.abs(value) < 1
         ? value.toLocaleString(undefined, { maximumFractionDigits: 2 })
-        : formatCompactNumber(value);
+        : rooted ? formatScore(value) : formatCompactNumber(value);
       const detail = snapshot?.details?.[row.stat];
       // The source uses the shared cap labels; retain the effective value instead of the saturated rating.
       const capped = (row.stat === 'attackSpeed' || row.stat === 'critDamage') && detail?.endsWith(' Max');

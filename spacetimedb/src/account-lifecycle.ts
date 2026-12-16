@@ -146,6 +146,7 @@ const PLAYER_STATE_TABLES: ReadonlySet<string> = new Set([
   "playerCosmeticRefine", "playerClientHost",
   "playerDailyQuest", "playerEndlessRebaseBackup", "playerFreeRespec",
   "playerOfflinePreference", "playerPrestige", "playerPrestigeChallenge",
+  "playerPrestigeGate", "powerResetBackup",
   "playerPrestigeChallengeParked", "playerPrestigeExpansionPerk", "playerPrestigeCardPerk", "playerPrestigeUtilityPerk", "playerPrestigeQuestPerk", "playerPrestigeBonusPerk", "playerPrestigePerk", "playerQuestWeekTotal",
   "presenceChatCooldown", "prestigeChallengeBackup", "prestigeChallengeRun",
   "proceduralContribution", "proceduralInstanceContribution", "proceduralProgress",
@@ -221,6 +222,9 @@ export function createAccountLifecycle(deps: AccountLifecycleDeps) {
       throw new SenderError(LEGACY_CLIENT_ERRORS.existingAccountProgress);
     }
 
+    if (ctx.db.powerResetBackup.identity.find(link.guest)?.pending || ctx.db.powerResetBackup.identity.find(ctx.sender)?.pending) {
+      throw new SenderError("Power reset in progress. Try linking again in a minute.");
+    }
     const guestProgress: Progress | null = readPlayerProgress(ctx, link.guest);
     if (!guestProgress) throw new SenderError("Guest save unavailable. Return to guest mode and try again.");
     const guestCutscenes = ensureCutsceneHistory(ctx, link.guest);

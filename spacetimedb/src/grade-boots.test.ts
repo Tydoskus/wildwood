@@ -85,7 +85,7 @@ describe("graded boots in duels", () => {
     // The boot multiplier applies to the armor contribution before the four shares are normalized.
     const share = (armor: number) => (armor - 25) / 300;
     const base = share(plain.duel.challengerArmor);
-    const raised = base * (1 + GRADE_BONUS_PERCENT.rare / 100);
+    const raised = base * (1 + GRADE_BONUS_PERCENT.rare / 100) ** .25;
     expect(share(warrior.duel.challengerArmor)).toBeCloseTo(raised / (1 - base + raised), 8);
     expect(warrior.frozen.challengerWhirlwind).toBeCloseTo(10);
   });

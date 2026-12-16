@@ -290,6 +290,14 @@ describe("The stat tracker's session (FARM-12)", () => {
     return { open: () => createStatTrackerModel(storage, () => time), wait: (ms: number) => { time += ms; } };
   }
 
+  it("changes units at a portal without granting a gain or losing the unrooted baseline", () => {
+    const tracker = browser().open();
+    tracker.update("ann", { ...stats, damage: 16 });
+    const next = { ...stats, damage: 81, kills: 55 };
+    expect(gains(tracker.update("ann", next, 0, undefined, true))).toMatchObject({ damage: 1, kills: 5 });
+    expect(gains(tracker.update("ann", next))).toMatchObject({ damage: 65, kills: 5 });
+  });
+
   it("an hour's gains survive a reload, and a gear swap never reads as a loss", async () => {
     const tab = browser();
     let tracker = tab.open();

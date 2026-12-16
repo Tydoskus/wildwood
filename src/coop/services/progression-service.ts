@@ -1,5 +1,5 @@
 import type { PrestigeChallenge } from "../../../shared/prestige-challenge";
-import { TUTORIAL_FOREST_MAP_ID } from "../../../shared/rules";
+import { PLAYER_BASE_DAMAGE, PLAYER_BASE_HP, TUTORIAL_FOREST_MAP_ID } from "../../../shared/rules";
 import { prestigeBonusesOff, type AggroChallenge } from "../../../shared/aggro-challenge";
 import { parseBonusOff, perksInPlayFor, prestigeStatGainOn, reflectRewardsOn, researchInPlayFor, serializeBonusOff } from "../../../shared/bonus-toggles";
 import { playerAttackCap } from "../../../shared/prestige-perks";
@@ -494,6 +494,14 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
     if (identity !== dependencies.localIdentity()) {
       if (identity === dependencies.activeProfileIdentity()) dependencies.notify();
       return;
+    }
+    // A fresh run can arrive from the server while this tab still predicts old kills.
+    // Keep unsent equipment choices, but never merge higher stats back over the new run.
+    if (localProgress && progress.maxHp <= PLAYER_BASE_HP && progress.damage <= PLAYER_BASE_DAMAGE && !progress.armor
+      && (localProgress.maxHp > progress.maxHp || localProgress.damage > progress.damage
+        || localProgress.armor > progress.armor || localProgress.regen > progress.regen)) {
+      enemyLoot.reset();
+      restoredSave = true;
     }
     // Gear the server put on by itself (auto equip, prestige) is taken into the
     // queued save and the bag here, before anything saves the old loadout back.

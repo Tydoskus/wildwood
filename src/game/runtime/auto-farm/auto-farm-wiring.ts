@@ -1,3 +1,4 @@
+import { hasPrestiged } from "../../../../shared/prestige";
 import type { SoulStats } from "../../../../shared/soul-dimension";
 import { leaderboardEligible } from "../../../../shared/leaderboard-window";
 import { createAutoFarmResumeStore } from "../../../app/auto-farm-resume";
@@ -52,7 +53,7 @@ export function createAutoFarm(deps: AutoFarmWiringDeps) {
 
   // Dragon credit unlocks autofarm, as does any prestige (which resets that credit but proves the Dragon fell),
   // so autofarm never depends on the current boss's health or respawn state.
-  const farmUnlocked = () => leaderboardEligible(coop.savedProgress()?.desertUnlocked, client?.prestige?.()?.level);
+  const farmUnlocked = () => leaderboardEligible(coop.savedProgress()?.desertUnlocked, hasPrestiged(client?.prestige?.()) ? 1 : 0);
   const farmUnavailable = () => {
     if (!farmUnlocked()) return "Defeat the Dragon to unlock autofarm";
     // A duel pauses the farm (below); its health, 0 for the loser until the result closes, is the duel's.

@@ -1,3 +1,5 @@
+import { rootedStat } from "../../shared/true-power";
+
 export const TRACKED_STATS = ['power', 'hp', 'damage', 'armor', 'regen', 'attackSpeed', 'critDamage', 'kills'] as const;
 export type TrackedStat = typeof TRACKED_STATS[number];
 export type TrackerValues = Record<TrackedStat, number>;
@@ -13,7 +15,8 @@ export type TrackerBuild = { run: string; basePower: number };
  * row arrives still banks what the run made.
  */
 type Session = { startedAt: number; baseline: TrackerValues; lastKills: number; prestigeLevel: number; run?: string; peakBasePower?: number;
-  carried?: Partial<TrackerValues>; runGain?: Partial<TrackerValues> };
+  carried?: Partial<TrackerValues>; rootedCarried?: Partial<TrackerValues>; runGain?: Partial<TrackerValues> };
+const rootable = new Set<TrackedStat>(["power", "hp", "damage", "armor", "regen"]);
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 /**
@@ -60,9 +63,15 @@ export function createStatTrackerModel(storage: Store, now = Date.now) {
   function carryOver() {
     if (!current || !session) return;
     const carried = { ...session.carried };
-    for (const stat of TRACKED_STATS) carried[stat] = (carried[stat] ?? 0) + (session.runGain?.[stat] ?? 0);
+    const rootedCarried = { ...session.rootedCarried };
+    for (const stat of TRACKED_STATS) {
+      const gain = session.runGain?.[stat] ?? 0;
+      const base = session.baseline[stat];
+      if (rootable.has(stat)) rootedCarried[stat] = (rootedCarried[stat] ?? 0) + (rootedStat(base + gain) - rootedStat(base));
+      carried[stat] = (carried[stat] ?? 0) + gain;
+    }
     changedRunSince = null;
-    session = { ...session, baseline: { ...current }, carried, runGain: {},
+    session = { ...session, baseline: { ...current }, carried, rootedCarried, runGain: {},
       ...(build ? { run: build.run, peakBasePower: build.basePower } : {}) };
     save();
   }
@@ -72,7 +81,7 @@ export function createStatTrackerModel(storage: Store, now = Date.now) {
     if (session.run !== undefined && session.run !== build.run) return true;
     return session.peakBasePower !== undefined && build.basePower < session.peakBasePower * (1 - RUN_POWER_FALL);
   }
-  function update(nextIdentity: string, values: TrackerValues, nextPrestigeLevel = 0, nextBuild?: TrackerBuild) {
+  function update(nextIdentity: string, values: TrackerValues, nextPrestigeLevel = 0, nextBuild?: TrackerBuild, rooted = false) {
     if (!nextIdentity || !validValues(values)) return null;
     if (identity !== nextIdentity) {
       save();
@@ -125,8 +134,12 @@ export function createStatTrackerModel(storage: Store, now = Date.now) {
         // otherwise persist for the session and drag the hourly rate negative.
         const runGain = Math.max(0, values[stat] - session!.baseline[stat]);
         session!.runGain = { ...session!.runGain, [stat]: Math.max(session!.runGain?.[stat] ?? 0, runGain) };
-        const gain = runGain + (session!.carried?.[stat] ?? 0);
-        return { stat, current: values[stat], gain, perHour: elapsedMs >= 1000 ? gain * 3_600_000 / elapsedMs : 0 };
+        // Keep one raw baseline across portals. A gain is the difference between the two displayed values.
+        const convert = rooted && rootable.has(stat);
+        const value = convert ? rootedStat(values[stat]) : values[stat];
+        const gain = convert ? Math.max(0, value - rootedStat(session!.baseline[stat])) + (session!.rootedCarried?.[stat] ?? 0)
+          : runGain + (session!.carried?.[stat] ?? 0);
+        return { stat, current: value, gain, perHour: elapsedMs >= 1000 ? gain * 3_600_000 / elapsedMs : 0 };
       }),
     };
   }

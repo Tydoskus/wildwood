@@ -1,3 +1,5 @@
+import { rootedStat } from "../../shared/true-power";
+import { formatScore } from "../game/power-display";
 import type { PlayerProfileData, PlayerResearch } from "../wildstat-coop";
 import { createEmptyResearchRanks } from "../../shared/research";
 import { PRESTIGE_PERKS, type PrestigePerkRanks } from "../../shared/prestige-perks";
@@ -134,12 +136,17 @@ export function profileStatDisplayRows(
   perks: Partial<PrestigePerkRanks> | null | undefined = profile.prestigePerks,
   guildBonus = 1,
   soulStats: Partial<SoulStats> | null = null,
+  unrooted = true,
 ) {
   // Use the boosted values in combat and show the multiplier separately in each equation.
   const soul = cleanSoulStats(soulStats);
   const progress = withSoulStats(profile.progress, soul, attackCap);
   const ranks = research ?? profile.research ?? createEmptyResearchRanks();
   const statValue = (value: number) => Math.abs(value) >= 1_000_000 ? formatCompactNumber(value) : Math.round(value).toLocaleString();
+  // Apply the same root to each factor in the expanded calculation: ⁴√(a × b) = ⁴√a × ⁴√b.
+  const scale = (value: number) => unrooted ? value : rootedStat(value);
+  const coreValue = (value: number) => unrooted ? statValue(value) : formatScore(rootedStat(value));
+  const factorText = (factor: number) => formatMultiplierChange(scale(factor));
   const inPlay = profileInPlay(profile);
   // Long Shot cards and Archery's range on top of the saved range, as the world adds them (progress-controller.ts addedRange).
   const masteryNow = masteryInPlayAtLevels(inPlay.mastery, progress.equippedRightHand, progress.equippedRightHand || progress.equippedLeftHand);
@@ -156,22 +163,22 @@ export function profileStatDisplayRows(
   const from = stats.sources;
   // A card source: what the active cards multiply a stat by, a cost included (×0.96).
   const cardSource = (factor: number): ProfileStatDisplaySource[] =>
-    Math.round((factor - 1) * 10000) ? [{ label: "Cards", value: formatMultiplierChange(factor) }] : [];
+    Math.round((factor - 1) * 10000) ? [{ label: "Cards", value: factorText(factor) }] : [];
   const multiplierValue = (value: number) => value >= 1_000_000 ? formatCompactNumber(value) : value.toFixed(2);
   const soulFactor = (extra: number): ProfileStatDisplaySource[] => extra > 0
-    ? [{ label: "Soul", value: formatMultiplier(extra + 1) }] : [];
+    ? [{ label: "Soul", value: factorText(extra + 1) }] : [];
   const multiplierSources = (researchPercent?: number, gear?: { equipment: number; slotUpgrade: number; refine: number }): ProfileStatDisplaySource[] => {
     const sources: ProfileStatDisplaySource[] = [];
-    if (researchPercent) sources.push({ label: "Tech", value: formatPercentMultiplier(researchPercent) });
+    if (researchPercent) sources.push({ label: "Tech", value: factorText(1 + researchPercent / 100) });
     if (!gear) return sources;
     // The gear parts add up to one factor; each line is the step its part takes it, so the lines multiply to the row.
     const bare = 1 + gear.equipment, tiered = bare + gear.slotUpgrade, refined = tiered + gear.refine;
-    if (gear.equipment > 0) sources.push({ label: "Equipment", value: formatMultiplierChange(bare) });
+    if (gear.equipment > 0) sources.push({ label: "Equipment", value: factorText(bare) });
     // What the bench has paid for, listed on its own so a slot upgrade's
     // effect shows apart from Equipment.
-    if (gear.slotUpgrade > 0) sources.push({ label: "Slot Upgrade", value: formatMultiplierChange(tiered / bare) });
+    if (gear.slotUpgrade > 0) sources.push({ label: "Slot Upgrade", value: factorText(tiered / bare) });
     // What the Smith's refines added on top, the same way.
-    if (gear.refine > 0) sources.push({ label: "Refine", value: formatMultiplierChange(refined / tiered) });
+    if (gear.refine > 0) sources.push({ label: "Refine", value: factorText(refined / tiered) });
     return sources;
   };
   const minAttackInterval = stats.capInterval, baseAttackInterval = stats.attackInterval;
@@ -188,30 +195,30 @@ export function profileStatDisplayRows(
     factor !== 1 ? [{ label: "Armor" as const, value: `${factor > 1 ? "+" : ""}${Math.round((factor - 1) * 1000) / 10}%` }] : [];
   const bootsSource = (factor: number) => factor !== 1 ? [{ label: "Boots" as const, value: `+${Math.round((factor - 1) * 1000) / 10}%` }] : [];
   // Warrior Boots multiply armor, so their line reads as one.
-  const armorBootsSource = (factor: number) => factor !== 1 ? [{ label: "Boots" as const, value: formatMultiplierChange(factor) }] : [];
+  const armorBootsSource = (factor: number) => factor !== 1 ? [{ label: "Boots" as const, value: factorText(factor) }] : [];
   const rows: ProfileStatDisplayRow[] = [
     {
       kind: "health", label: "Max Hp:",
       // Saved health is the base: Vitality multiplies it live, it is not baked in.
-      base: statValue(profile.progress.maxHp),
+      base: coreValue(profile.progress.maxHp),
       equationOperator: "×",
-      multiplier: multiplierValue(stats.multipliers.maxHp * (1 + soul.maxHp)),
-      total: statValue(stats.maxHp),
+      multiplier: multiplierValue(scale(stats.multipliers.maxHp * (1 + soul.maxHp))),
+      total: coreValue(stats.maxHp),
       sources: [...soulFactor(soul.maxHp), ...multiplierSources(from.maxHp.techPercent, from.maxHp), ...cardSource(from.maxHp.cards)],
     },
     {
-      kind: "damage", label: "Damage:", base: statValue(profile.progress.damage),
+      kind: "damage", label: "Damage:", base: coreValue(profile.progress.damage),
       equationOperator: "×",
-      multiplier: multiplierValue(stats.multipliers.damage * (1 + soul.damage)), total: statValue(stats.damage),
+      multiplier: multiplierValue(scale(stats.multipliers.damage * (1 + soul.damage))), total: coreValue(stats.damage),
       sources: [...soulFactor(soul.damage), ...multiplierSources(from.damage.techPercent, from.damage),
-        ...(from.damage.classSet > 1 ? [{ label: "Class Set" as const, value: formatMultiplier(from.damage.classSet) }] : []), ...cardSource(from.damage.cards)],
+        ...(from.damage.classSet > 1 ? [{ label: "Class Set" as const, value: factorText(from.damage.classSet) }] : []), ...cardSource(from.damage.cards)],
     },
     {
-      kind: "armor", label: "Armor:", base: statValue(profile.progress.armor),
+      kind: "armor", label: "Armor:", base: coreValue(profile.progress.armor),
       equationOperator: "×",
-      multiplier: multiplierValue(stats.multipliers.armor * (1 + soul.armor)),
-      expandedDetail: `(${armorReduction(stats.armor)} Block)`,
-      total: statValue(stats.armor),
+      multiplier: multiplierValue(scale(stats.multipliers.armor * (1 + soul.armor))),
+      expandedDetail: `(${armorReduction(scale(stats.armor))} Block)`,
+      total: coreValue(stats.armor),
       sources: [...soulFactor(soul.armor), ...multiplierSources(from.armor.techPercent), ...armorBootsSource(from.armor.boots), ...cardSource(from.armor.cards)],
     },
     {
@@ -239,9 +246,9 @@ export function profileStatDisplayRows(
     },
     {
       kind: "regen", label: "Regen:",
-      base: `${formatRate(profile.progress.regen)}/s`,
+      base: `${formatRate(scale(profile.progress.regen))}/s`,
       equationOperator: "×",
-      multiplier: multiplierValue(stats.multipliers.regen * (1 + soul.regen)), total: `${formatRate(stats.regenPerSecond)}/s`,
+      multiplier: multiplierValue(scale(stats.multipliers.regen * (1 + soul.regen))), total: `${formatRate(scale(stats.regenPerSecond))}/s`,
       sources: [...soulFactor(soul.regen), ...multiplierSources(from.regen.techPercent, from.regen),
         ...cardSource(from.regen.cards)],
     },
@@ -338,8 +345,9 @@ export function renderProfileStats(
   perks: Partial<PrestigePerkRanks> | null | undefined = profile.prestigePerks,
   guildBonus = 1,
   soulStats: Partial<SoulStats> | null = null,
+  unrooted = false,
 ) {
-  const stats = profileStatDisplayRows(profile, armorReduction, attackCap, research, prestigeLevel, perks, guildBonus, soulStats);
+  const stats = profileStatDisplayRows(profile, armorReduction, attackCap, research, prestigeLevel, perks, guildBonus, soulStats, unrooted);
   const expandedKinds = statGrid.dataset.identity === profile.identity
     ? new Set([...statGrid.querySelectorAll<HTMLElement>('[aria-expanded="true"]')].map((row) => row.dataset.stat))
     : new Set<string>();

@@ -1,3 +1,4 @@
+import { hasPrestiged } from "../../shared/prestige";
 import { createPrestigePanel } from "./game-ui-runtime";
 import { createPrestigeChallengePanel, installPrestigeTabs } from "./prestige-challenge-panel";
 import { createPrestigeRunsTab } from "./prestige-runs-tab";
@@ -69,14 +70,14 @@ export function createPrestigeExpansionRuntime(d: {
         timing: () => coop?.runTiming?.() ?? null, history: () => coop?.runHistory?.() ?? [] });
       challengePanel = createPrestigeChallengePanel({ container: doc.getElementById("prestigeChallengeTab")!,
         state: () => coop?.prestigeChallenge?.() ?? { active: false, completed: 0 },
-        locked: () => (coop?.prestige?.()?.level ?? 0) < 1 ? "Prestige once to unlock"
+        locked: () => !hasPrestiged(coop?.prestige?.()) ? "Prestige once to unlock"
           : coop?.aggroChallenge?.()?.active ? "Finish Aggro first" : null,
         start: () => both(options.runPrestige(coop?.startPrestigeChallenge)),
         abandon: () => both(options.runPrestige(coop?.abandonPrestigeChallenge)),
       });
       aggroPanel = createAggroChallengePanel({ container: doc.getElementById("prestigeChallengeTab")!,
         state: () => coop?.aggroChallenge?.() ?? { active: false, completed: 0 },
-        locked: () => (coop?.prestige?.()?.level ?? 0) < 1 ? "Prestige once to unlock"
+        locked: () => !hasPrestiged(coop?.prestige?.()) ? "Prestige once to unlock"
           : coop?.prestigeChallenge?.()?.active ? "Finish Reflect Only first" : null,
         goal: () => aggroGoal().label,
         picks: () => readAggroPicks(coop?.localIdentity?.()),

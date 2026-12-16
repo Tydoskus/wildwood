@@ -197,6 +197,16 @@ describe("combat in the booted game", { timeout: 60_000 }, () => {
     expect(shown()).toEqual({ hud: mapPower, profile: truePowerScore(mapPower) });
     expect(ann.row("player")!.powerLevel).toBe(mapPower);
 
+    expect(tab.element("profileStatViews").hidden).toBe(false);
+    const maxHp = () => tab.element("profileStatGrid").querySelector(".profile-stat-health .profile-stat-total")!.textContent;
+    const rootedHp = maxHp();
+    tab.tap("profileUnrootedStats");
+    expect(shown()).toEqual({ hud: mapPower, profile: mapPower });
+    expect(maxHp()).toBe("480");
+    tab.tap("profileTrueStats");
+    expect(maxHp()).toBe(rootedHp);
+    expect(rootedHp).toBe("4.68");
+
     // Research off: everything shown drops to the bare stats, and the server keeps the choice.
     tab.tap("profileBonusesTab");
     await tab.play(300);
