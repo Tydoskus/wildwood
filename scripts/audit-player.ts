@@ -11,7 +11,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { DEFEAT_BUDGET_WINDOW_SECONDS, enemyDefeatDefinition, mapEnemyPopulation } from "../shared/enemy-defeats";
-import { CAMPAIGN_MAPS } from "../shared/campaign-registry";
+import { CAMPAIGN_MAPS, endlessStageNumber } from "../shared/campaign-registry";
 import { ENEMY_TYPES } from "../shared/enemy-definitions";
 import { proceduralMapId } from "../shared/procedural-map-core";
 import { CARDS, type CardSlot } from "../shared/cards";
@@ -194,14 +194,14 @@ function audit(target: string) {
   console.log(`joined ${joined ? stamp(joined).slice(0, 10) : "?"} · played ${(playedSeconds / 3600).toFixed(1)}h · ${kills.toLocaleString()} lifetime kills`
     + (playedSeconds > 0 ? ` (${(kills / playedSeconds).toFixed(2)}/s while playing)` : ""));
   console.log(`prestige ${bound.level} · this run began ${bound.started ? stamp(bound.started) : "?"} UTC, ${hours(bound.runSeconds)} ago`
-    + ` · ${bossCount}/${CAMPAIGN_MAPS.length} campaign bosses · Endless cleared ${bound.cleared}`);
+    + ` · ${bossCount}/${CAMPAIGN_MAPS.length} campaign bosses · ${bound.cleared} Endless bosses cleared`);
 
   const { gain } = bound;
   console.log(`\nBest case used for the bound`);
   console.log(`  kill speed  ${bound.killsPerSecond.toFixed(2)}/s  (${mapEnemyPopulation(CAMPAIGN_MAPS[0].id)} enemies back every ${bound.respawn.toFixed(2)}s, the spawn limit)`);
   console.log(`  stat gain   research ${gain.research.toFixed(2)}x · prestige ${gain.prestige.toFixed(2)}x · quests ${gain.quests.toFixed(2)}x · Server Boost ${gain.boost}x`
     + ` · cards up to ${cardGainCeiling("damage").toFixed(2)}x`);
-  console.log(`  every kill  the most valuable enemy up to ${bound.endlessLevel ? `Endless ${bound.endlessLevel}` : "the end of the campaign"}`);
+  console.log(`  every kill  the most valuable enemy up to ${bound.endlessLevel ? `Endless ${endlessStageNumber(bound.endlessLevel)}` : "the end of the campaign"}`);
 
   console.log(`\nCould this run have earned its stats?`);
   console.log(`  ${"stat".padEnd(8)}${"held".padStart(10)}${"best/kill".padStart(11)}${"kills".padStart(10)}${"time".padStart(10)}${"of run".padStart(9)}`);

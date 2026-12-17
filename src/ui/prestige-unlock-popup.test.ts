@@ -44,18 +44,18 @@ function setup(options: {
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
 describe("which prestige level is due", () => {
-  it("requires the same numbered clear after the campaign", () => {
+  it("requires one additional clear per prestige after the campaign", () => {
     expect(prestigeLevelToAnnounce({ level: 0, campaignComplete: false, completedEndless: 0, announced: 0 })).toBe(0);
     expect(prestigeLevelToAnnounce({ level: 0, campaignComplete: true, completedEndless: 0, announced: 0 })).toBe(1);
     expect(prestigeLevelToAnnounce({ level: 11, campaignComplete: true, completedEndless: 0, announced: 11 })).toBe(0);
-    expect(prestigeLevelToAnnounce({ level: 11, campaignComplete: true, completedEndless: 12, announced: 11 })).toBe(12);
-    expect(prestigeLevelToAnnounce({ level: 13, campaignComplete: true, completedEndless: 14, announced: 13 })).toBe(14);
+    expect(prestigeLevelToAnnounce({ level: 11, campaignComplete: true, completedEndless: 1, announced: 11 })).toBe(12);
+    expect(prestigeLevelToAnnounce({ level: 13, campaignComplete: true, completedEndless: 3, announced: 13 })).toBe(14);
   });
 
-  it("announces Prestige 108 on clearing Endless 108, including for returning players", () => {
+  it("announces Prestige 108 on clearing Endless 122, including for returning players", () => {
     const state = { level: 107, expanded: true, campaignComplete: true, announced: 107 };
-    for (const completedEndless of [97, 98, 107]) expect(prestigeLevelToAnnounce({ ...state, completedEndless })).toBe(0);
-    expect(prestigeLevelToAnnounce({ ...state, completedEndless: 108 })).toBe(108);
+    for (const completedEndless of [0, 95, 96]) expect(prestigeLevelToAnnounce({ ...state, completedEndless })).toBe(0);
+    for (const completedEndless of [97, 98, 108]) expect(prestigeLevelToAnnounce({ ...state, completedEndless })).toBe(108);
   });
 
   it("never names a level already announced", () => {
@@ -162,7 +162,7 @@ describe("prestige unlock popup", () => {
 
   it("does not mistake a reconnect's missing prestige row for level 0", () => {
     const storage = memoryStorage();
-    // A prestige-13 account with the campaign done but not yet Endless 14.
+    // A prestige-13 account with the campaign done but not yet Endless 28.
     const s = setup({ level: 13, endless: 1, storage });
     s.settle();
     expect(s.popup.isOpen()).toBe(false);
@@ -214,7 +214,7 @@ describe("prestige unlock popup", () => {
     const s = setup({ level: 11, endless: 0, storage: memoryStorage({ [prestigeUnlockStorageKey(IDENTITY)]: "0:11" }) });
     s.settle();
     expect(s.popup.isOpen()).toBe(false);
-    s.state.endless = 12;
+    s.state.endless = 1;
     s.settle();
     expect(s.pick("#prestigeUnlockTitle").textContent).toBe("Prestige 12");
     expect(s.pick(".prestige-unlock-reward").textContent).toBe("You would earn ×2.2 stat gain (now ×2.1) and 1 perk point.");
@@ -250,7 +250,7 @@ describe("prestiging from the unlock popup", () => {
   });
 
   it("keeps the window open and says why when the server refuses", async () => {
-    const s = setup({ run: async () => ({ ok: false, error: "Clear the Endless 1 boss to prestige." }) });
+    const s = setup({ run: async () => ({ ok: false, error: "Clear the Endless 26 boss to prestige." }) });
     s.settle();
     s.tick(1_000);
     const confirm = s.pick(".prestige-unlock-confirm");
@@ -259,7 +259,7 @@ describe("prestiging from the unlock popup", () => {
     confirm.click();
     await flush();
     expect(s.popup.isOpen()).toBe(true);
-    expect(s.pick(".prestige-status").textContent).toBe("Clear the Endless 1 boss to prestige.");
+    expect(s.pick(".prestige-status").textContent).toBe("Clear the Endless 26 boss to prestige.");
     expect(confirm.textContent).toBe("Prestige now");
     expect(confirm.disabled).toBe(false);
   });

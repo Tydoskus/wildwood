@@ -7,7 +7,7 @@ import { challengeGoal, challengeGoalMet } from "../../shared/prestige-challenge
 import { SenderError } from "spacetimedb/server";
 import { researchStatRewardMultiplier } from "../../shared/research";
 import { playerPowerForStats } from "../../shared/player-power";
-import { PRESTIGE_CAP_HINT, PRESTIGE_PERK_POINTS_PER_LEVEL, prestigeCapped, prestigeCampaignTarget, prestigeCampaignComplete, prestigeEndlessRequirement, prestigeStatMultiplier, prestigeUnlocked } from "../../shared/prestige";
+import { PRESTIGE_CAP_HINT, PRESTIGE_PERK_POINTS_PER_LEVEL, prestigeCapped, prestigeCampaignTarget, prestigeCampaignComplete, prestigeRequiredMap, prestigeStatMultiplier, prestigeUnlocked } from "../../shared/prestige";
 import { PRESTIGE_PERK_IDS, isPrestigePerkId, playerAttackCap, prestigeFortuneGatherBonus, prestigeFortuneGoldBonus, prestigePerkCost, prestigePerkMaxRank, prestigePerkPointsSpent, prestigePerkRank, prestigePerkValue, prestigeScholarSpeedBonus, prestigeTirelessGatherSpeed, prestigeTirelessWindowSeconds, type PrestigePerkRanks } from "../../shared/prestige-perks";
 import { readPlayerProgress } from "./wide-stats";
 import { activeCardTotalsFor } from "./active-cards";
@@ -223,8 +223,8 @@ export function createPrestige(deps: PrestigeDeps) {
       throw new SenderError(`Defeat ${prestigeCampaignTarget(1).bossName} again to unlock Prestige.`);
     }
     if (!progress || !prestigeUnlocked(progress.bossRewardClaims, completedEndless, nextLevel, undefined, expanded)) {
-      throw new SenderError(progress && prestigeCampaignComplete(progress.bossRewardClaims, nextLevel) && prestigeEndlessRequirement(nextLevel) > 0
-        ? `Clear Endless ${prestigeEndlessRequirement(nextLevel)} before prestiging.`
+      throw new SenderError(progress && prestigeCampaignComplete(progress.bossRewardClaims, nextLevel)
+        ? `Clear Endless ${prestigeRequiredMap(nextLevel)} before prestiging.`
         : `Defeat ${prestigeCampaignTarget(nextLevel).bossName} before prestiging.`);
     }
     // The peak is kept for the player to see what they traded away; it only

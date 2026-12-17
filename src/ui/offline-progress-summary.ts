@@ -1,13 +1,14 @@
-import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
+import { CAMPAIGN_MAPS, endlessStageNumber } from "../../shared/campaign-registry";
 import { MAP_DISPLAY_NAMES, numberedMapName } from "../../shared/rules";
-import { isProceduralMap, proceduralMapNumber } from "../../shared/procedural-maps";
+import { proceduralMapNumber } from "../../shared/procedural-maps";
 import type { OfflineActivity, OfflineProgressSummary } from "../coop/services/offline-progress-watch";
 import { REFINE_ORES } from "../../shared/refine";
 import { formatCompactNumber } from "./number-format";
 import { mapGoldFactor, offlineGold } from "../../shared/gold";
 
 export function offlineMapName(mapId: string) {
-  if (isProceduralMap(mapId)) return `Endless ${proceduralMapNumber(mapId)}`;
+  const index = proceduralMapNumber(mapId);
+  if (index) return `Endless ${endlessStageNumber(index)}`;
   if (mapId === "town") return "Town";
   const name = MAP_DISPLAY_NAMES[mapId as keyof typeof MAP_DISPLAY_NAMES];
   return name ? numberedMapName(mapId, name) : mapId;
@@ -234,7 +235,7 @@ export function createOfflineProgressSummary(dependencies: {
     const endless = dependencies.endless?.();
     const farm = proceduralMapNumber(summary.mapId);
     const step = !endless?.completed || !summary.mapId || summary.blocked ? ""
-      : farm ? (farm < endless.completed ? `Cleared ${endless.completed} · Farming ${farm}.` : "")
+      : farm ? (farm < endless.completed ? `Cleared ${endlessStageNumber(endless.completed)} · Farming ${endlessStageNumber(farm)}.` : "")
       : endless.unlocked ? "No Endless stage was safe to farm."
         : `Defeat ${CAMPAIGN_MAPS[CAMPAIGN_MAPS.length - 1].bossName} to reopen Endless.`;
     note.textContent = [step, "Gathering runs at half speed."].filter(Boolean).join(" ");

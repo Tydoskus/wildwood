@@ -1,4 +1,5 @@
 import {
+  endlessBossName,
   generateMap,
   generatedBossStats,
   isProceduralMap,
@@ -128,7 +129,7 @@ export function createProceduralBossController(options: {
         id: -1,
         ...map.boss,
         type: kind,
-        campName: `Warden - ${map.number}`,
+        campName: endlessBossName(mapId),
         leashRange: 900,
         alive: false,
         respawnAt: 0,

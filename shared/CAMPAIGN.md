@@ -6,10 +6,12 @@ supports 32 campaign claims. Endless itself has no fixed map count.
 
 The registry drives map names, campaign access, balance entries, default portal
 links, final campaign baseline, Endless entry, and prestige requirements.
-With 15 campaign maps, Endless 1 is stage 16; with 16 maps it is stage 17.
-Prestige 1 always requires stage 15, prestige 2 stage 16, and so on.
+Stage numbers continue across the boundary. With 25 campaign maps, players see
+`endless_1` as Endless 26. Prestige 1 requires Map 15, Prestige 11 requires Map 25,
+and Prestige 12 requires beating the first Endless boss. Each subsequent Prestige
+requires one more boss. Use `endlessStageNumber` for display and `endlessIndexForStage`
+for travel and clear requirements. Keep procedural IDs, generation and saves relative.
 New map settings default to neutral multipliers when loading older balance data.
-Existing Endless saves remain relative Endless progress, not absolute map numbers.
 
 A new map still needs authored terrain/spawn camps and its boss encounter/art
 integration in the game. Add its map identifier to the game's MapId type while

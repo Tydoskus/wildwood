@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CURVE_STEPS } from "./curve-steps";
 import { MAX_PLAYER_STAT } from "./rules";
+import { nextMapAfter, onwardCueText } from "./onward";
+import { runSplitName } from "./run-timing";
 import {
   generateMap,
   generatedBossStats,
@@ -13,6 +15,15 @@ import {
 } from "./procedural-maps";
 
 describe("procedural campaign definitions", () => {
+  it("continues the campaign numbers across portals, Onward and run history without moving saves", () => {
+    expect(nextMapAfter(PROCEDURAL_ENTRY_MAP)).toBe("endless_1");
+    const first = generateMap("endless_1");
+    expect(first).toMatchObject({ name: "Endless - 26", number: 1 });
+    expect(first.portals[1].destination).toBe("endless_2");
+    expect(onwardCueText("endless_2")).toBe("Warden II Card: On To Endless 27");
+    expect(runSplitName("endless_108")).toBe("Endless 133");
+  });
+
   it("accepts canonical IDs only and rejects unsafe numbers", () => {
     for (const id of [
       "endless_0",

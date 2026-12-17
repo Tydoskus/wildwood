@@ -26,15 +26,16 @@ describe("the Map Guide's Next Goal", () => {
 
   it("asks for the last boss to open Endless, with Prestige's requirement once the campaign is open", () => {
     const goal = mapGuideNextGoal(opened(MAP_IDS.length), mapName, progress(0, false, 0), true);
-    expect(goal.goal).toBe("Defeat Voidweaver in Eclipse Vault to unlock Endless");
+    expect(goal.goal).toBe("Defeat Voidweaver in Eclipse Vault to unlock Endless 26");
     expect(goal.prestige).toBe("Defeat Aegis Prime to unlock Prestige");
   });
 
   it("names the next Endless stage, and what the next Prestige needs", () => {
-    const goal = mapGuideNextGoal(opened(MAP_IDS.length, 4), mapName, progress(12, true, 3), true);
-    expect(goal.goal).toBe("Defeat the Endless 4 boss to unlock Endless 5");
-    expect(goal.prestige).toBe("Clear the Endless 13 boss to prestige");
-    expect(mapGuideNextGoal(opened(MAP_IDS.length, 14), mapName, progress(12, true, 13), true).prestige).toBe("Prestige is ready in your Profile");
+    const goal = mapGuideNextGoal(opened(MAP_IDS.length, 1), mapName, progress(11, true, 0), true);
+    expect(goal.goal).toBe("Defeat the Endless 26 boss to unlock Endless 27");
+    expect(goal.prestige).toBe("Clear the Endless 26 boss to prestige");
+    expect(mapGuideNextGoal(opened(MAP_IDS.length, 4), mapName).goal).toBe("Defeat the Endless 29 boss to unlock Endless 30");
+    expect(mapGuideNextGoal(opened(MAP_IDS.length, 2), mapName, progress(11, true, 1), true).prestige).toBe("Prestige is ready in your Profile");
   });
 });
 

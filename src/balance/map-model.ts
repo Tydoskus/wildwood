@@ -1,5 +1,6 @@
 import { defaultBalanceSettings, resolveMapBalance } from "../../shared/map-balance";
 import type { BalanceSettings, MapBalanceSnapshot } from "../../shared/map-balance-types";
+import { endlessStageNumber } from "../../shared/campaign-registry";
 import { endlessSiteLane, generateMap, generatedBossStats, isProceduralMap, proceduralMapId, proceduralMapNumber, type ProceduralMapId } from "../../shared/procedural-maps";
 import type { BalanceSimulationConfig } from "./simulator";
 import { campaignMapTargetSeconds } from "../../shared/campaign-pacing";
@@ -42,7 +43,7 @@ export function balanceMapIds(endlessMaps = 0): BalanceMapId[] {
 
 export function balanceMapName(id: BalanceMapId) {
   const number = proceduralMapNumber(id);
-  return number === null ? MAP_DISPLAY_NAMES[id] : `Endless ${number}`;
+  return number === null ? MAP_DISPLAY_NAMES[id] : `Endless ${endlessStageNumber(number)}`;
 }
 
 export function bossReadinessTargetSeconds(
@@ -83,7 +84,7 @@ export function createMapDefinitions(endlessMaps = 0, settings: BalanceSettings 
     const boss = generatedBossStats(generated);
     maps.push({
       id, name: balanceMapName(id), arrival: generated.arrival,
-      boss: { kind: "aegisPrime", name: `Endless ${generated.number} Warden`, hp: boss.hp, strongestHit: boss.damage, ...generated.boss, rewards: [] },
+      boss: { kind: "aegisPrime", name: `${balanceMapName(id)} Warden`, hp: boss.hp, strongestHit: boss.damage, ...generated.boss, rewards: [] },
     });
   }
   return maps.map(map => resolveSimulationMap(map, settings));

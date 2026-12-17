@@ -1,4 +1,4 @@
-import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
+import { CAMPAIGN_MAPS, endlessIndexForStage, endlessStageNumber } from "../../shared/campaign-registry";
 import { MAP_IDS, MAP_DISPLAY_NAMES } from "../../shared/rules";
 import { campaignMapUnlocked, type CampaignAccess } from "../../shared/equipment-access";
 import { isProceduralMap, proceduralMapId, proceduralMapNumber } from "../../shared/procedural-maps";
@@ -8,6 +8,12 @@ import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonMod
 /** Each campaign map's boss, in MAP_IDS order. Beating one opens the next map. */
 export const CAMPAIGN_BOSSES = CAMPAIGN_MAPS.map(({ bossName }, index) => index < 2 ? `the ${bossName}` : bossName);
 const ENDLESS = "endless";
+const FIRST_ENDLESS_STAGE = endlessStageNumber(1);
+
+function endlessRange(highest: number) {
+  return highest === 1 ? `Stage ${FIRST_ENDLESS_STAGE} unlocked`
+    : `Stages ${FIRST_ENDLESS_STAGE}–${endlessStageNumber(highest)} unlocked`;
+}
 const FAILED = "Travel unavailable. Try again.";
 
 /** Only what the picker reads from the coop session. */
@@ -87,7 +93,7 @@ export function createTravelController(deps: {
     for (const row of list.querySelectorAll<HTMLButtonElement>("[data-map]")) {
       row.setAttribute("aria-pressed", String(row.dataset.map === selected));
     }
-    if (endlessInput) endlessInput.value = String(endlessStage);
+    if (endlessInput) endlessInput.value = String(endlessStageNumber(endlessStage));
     for (const step of list.querySelectorAll<HTMLButtonElement>("[data-step]")) {
       const next = endlessStage + Number(step.dataset.step);
       step.disabled = next < 1 || next > endlessHighest;
@@ -130,7 +136,7 @@ export function createTravelController(deps: {
       } else {
         row.dataset.map = entry.key;
         const here = entry.key === departedKey;
-        note.textContent = entry.key === hall ? "Your guild's hall" : entry.key === ENDLESS ? `Stages 1–${endlessHighest} unlocked${here ? " · Where you left" : ""}` : here ? "Where you left" : `Zone ${entry.mark}`;
+        note.textContent = entry.key === hall ? "Your guild's hall" : entry.key === ENDLESS ? `${endlessRange(endlessHighest)}${here ? " · Where you left" : ""}` : here ? "Where you left" : `Zone ${entry.mark}`;
         row.classList.toggle("is-departure", here);
         row.addEventListener("click", () => choose(entry.key));
       }
@@ -138,14 +144,14 @@ export function createTravelController(deps: {
       const wrap = document.createElement("div");
       wrap.className = "travel-endless";
       wrap.innerHTML = `<button type="button" class="travel-step" data-step="-1" aria-label="Previous Endless stage">−</button>`
-        + `<input class="travel-stage" type="number" min="1" step="1" inputmode="numeric" aria-label="Endless stage">`
+        + `<input class="travel-stage" type="number" min="${FIRST_ENDLESS_STAGE}" step="1" inputmode="numeric" aria-label="Endless stage">`
         + `<button type="button" class="travel-step" data-step="1" aria-label="Next Endless stage">+</button>`;
       endlessInput = wrap.querySelector("input")!;
-      endlessInput.max = String(endlessHighest);
+      endlessInput.max = String(endlessStageNumber(endlessHighest));
       for (const step of wrap.querySelectorAll<HTMLButtonElement>("[data-step]")) {
         step.addEventListener("click", () => setStage(endlessStage + Number(step.dataset.step)));
       }
-      endlessInput.addEventListener("change", () => setStage(Number(endlessInput!.value)));
+      endlessInput.addEventListener("change", () => setStage(endlessIndexForStage(Number(endlessInput!.value))));
       endlessInput.addEventListener("focus", () => choose(ENDLESS));
       wrap.prepend(row);
       list.append(wrap);

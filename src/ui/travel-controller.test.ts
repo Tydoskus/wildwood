@@ -116,18 +116,32 @@ it("shows Endless as locked behind Voidweaver once every campaign map is open", 
   expect(s.document.querySelector(".travel-stage")).toBeNull();
 });
 
+it("opens directly on stage 26 after the last campaign boss and travels to the first saved map", async () => {
+  const s = setup(campaignDone, { unlocked: true, completed: 0 });
+  s.picker.open();
+  expect(s.document.querySelector('[data-map="endless"]')!.textContent).toContain("Stage 26 unlocked");
+  expect(s.document.querySelector<HTMLInputElement>(".travel-stage")!.value).toBe("26");
+  expect(s.document.querySelector<HTMLButtonElement>('[data-step="-1"]')!.disabled).toBe(true);
+  expect(s.document.querySelector<HTMLButtonElement>('[data-step="1"]')!.disabled).toBe(true);
+  s.click(".travel-go");
+  await vi.waitFor(() => expect(s.travel).toHaveBeenCalledWith("endless_1"));
+});
+
 it("travels to the highest Endless stage by default and steps to lower ones", async () => {
   const s = setup(campaignDone, { unlocked: true, completed: 4 });
   s.picker.open();
   expect(s.selected()).toBe("endless");
   const stage = s.document.querySelector<HTMLInputElement>(".travel-stage")!;
-  expect(stage.value).toBe("5");
+  expect(stage.value).toBe("30");
+  expect(s.document.querySelector('[data-map="endless"]')!.textContent).toContain("Stages 26–30 unlocked");
   expect(s.document.querySelector<HTMLButtonElement>('[data-step="1"]')!.disabled).toBe(true);
   s.click('[data-step="-1"]'); s.click('[data-step="-1"]');
-  expect(stage.value).toBe("3");
+  expect(stage.value).toBe("28");
   stage.value = "99"; stage.dispatchEvent(new s.window.Event("change"));
-  expect(stage.value).toBe("5");
-  s.click('[data-step="-1"]');
+  expect(stage.value).toBe("30");
+  stage.value = "25"; stage.dispatchEvent(new s.window.Event("change"));
+  expect(stage.value).toBe("26");
+  stage.value = "29"; stage.dispatchEvent(new s.window.Event("change"));
   s.click(".travel-go");
   await vi.waitFor(() => expect(s.travel).toHaveBeenCalledWith("endless_4"));
 });
@@ -136,7 +150,7 @@ it("returns to the Endless stage the player left from", () => {
   const s = setup(campaignDone, { unlocked: true, completed: 9 }, "endless_7");
   s.picker.open();
   expect(s.selected()).toBe("endless");
-  expect(s.document.querySelector<HTMLInputElement>(".travel-stage")!.value).toBe("7");
+  expect(s.document.querySelector<HTMLInputElement>(".travel-stage")!.value).toBe("32");
   expect(s.document.querySelector('[data-map="endless"]')!.textContent).toContain("Where you left");
 });
 
@@ -174,5 +188,5 @@ it("opens on the Endless stage the Map Guide chose", () => {
   s.picker.prefer("endless_3" as MapId);
   s.picker.open();
   expect(s.selected()).toBe("endless");
-  expect(s.document.querySelector<HTMLInputElement>(".travel-stage")!.value).toBe("3");
+  expect(s.document.querySelector<HTMLInputElement>(".travel-stage")!.value).toBe("28");
 });

@@ -1,4 +1,9 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.932": [
+    "Endless now starts at 26, right after Map 25. Your Endless map number goes up by 25. You keep your progress and fight the same enemies.",
+    "Each boss from Map 15 onward unlocks one more Prestige. Map 25 earns Prestige 11, Endless 26 earns Prestige 12, and Endless 27 earns Prestige 13.",
+    "Bosses you’ve already cleared this run count too. Check Prestige in your Profile to see what you can claim.",
+  ],
   "0.931": [
     "Profile stats fit in two compact columns again. Tap a stat to see the full calculation and how each Unrooted bonus converts to True stats.",
     "A red dot on Chat marks unread private messages. Open the conversation to clear it. This device remembers unread counts for each character between sessions.",
@@ -4389,6 +4394,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.932": "2026-12-16",
   "0.931": "2026-12-16",
   "0.930": "2026-12-16",
   "0.929": "2026-12-16",

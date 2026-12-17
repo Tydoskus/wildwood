@@ -1,4 +1,4 @@
-import { CAMPAIGN_MAPS } from "./campaign-registry";
+import { CAMPAIGN_MAPS, endlessStageNumber } from "./campaign-registry";
 import { proceduralMapNumber } from "./procedural-map-core";
 
 /** A boss's first clear in a prestige run: its map, how far into the run's active play, and when. */
@@ -36,7 +36,7 @@ export function runSplitName(mapId: string) {
   const map = CAMPAIGN_MAPS.find(entry => entry.id === mapId);
   if (map) return map.bossName;
   const stage = proceduralMapNumber(mapId);
-  return stage ? `Endless ${stage}` : mapId;
+  return stage ? `Endless ${endlessStageNumber(stage)}` : mapId;
 }
 
 /** Personal bests from whole runs only: the fastest run, and the fastest time into a run to each boss. */

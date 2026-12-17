@@ -18,13 +18,16 @@ it("submits map 40 once, hides without permission, and recovers from a failed tr
   expect(travel).not.toHaveBeenCalled();
   allowed = true;
   control.render();
-  input.value = "1.5";
+  expect(input.value).toBe("26");
+  input.value = "25";
+  submit();
+  input.value = "26.5";
   submit();
   expect(travel).not.toHaveBeenCalled();
   input.value = "40";
   submit();
   submit();
-  expect(travel).toHaveBeenCalledExactlyOnceWith(40);
+  expect(travel).toHaveBeenCalledExactlyOnceWith(15);
   expect(input.disabled).toBe(true);
   resolve(false);
   await vi.waitFor(() => expect(input.disabled).toBe(false));

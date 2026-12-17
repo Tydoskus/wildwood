@@ -44,9 +44,10 @@ describe('campaign growth', () => {
     expect(prestigeUnlocked(map16, 0, 2, expanded)).toBe(true);
     expect(prestigeUnlocked(map17, 0, 3, expanded)).toBe(true);
     expect(prestigeUnlocked(map17, 0, 4, expanded)).toBe(false);
-    expect(prestigeUnlocked(map17, 3, 4, expanded)).toBe(false);
-    expect(prestigeUnlocked(map17, 4, 4, expanded)).toBe(true);
-    expect(prestigeEndlessRequirement(4, 17)).toBe(4);
+    expect(prestigeUnlocked(map17, 1, 4, expanded)).toBe(true);
+    expect(prestigeUnlocked(map17, 1, 5, expanded)).toBe(false);
+    expect(prestigeEndlessRequirement(4, 17)).toBe(1);
+    expect(prestigeRequirementHint(true, 0, 4, expanded)).toBe('Clear the Endless 18 boss to prestige.');
     expect(prestigeRequirementHint(false, 0, 2, expanded)).toBe('Defeat Boss 16 to unlock Prestige.');
   });
   it('gates an added map from the preceding boss claim without a new database column', () => {

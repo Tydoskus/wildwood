@@ -130,7 +130,7 @@ function printHelp() {
 Usage: npm run balance:simulate -- [options]
 
   --duration 48h               Simulation window (s, m, h, or d)
-  --endless 5                  Include Endless 1–5 after Ion (0–50; default 0)
+  --endless 5                  Include the first 5 Endless maps after the campaign (0–50, default 0)
   --kill-budget                Scale bosses to fixed-build kill targets (sandbox)
   --damage-kills 25            Forest damage-kill target
   --health-kills 25            Forest health-kill target

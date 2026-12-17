@@ -20,7 +20,7 @@ describe("the cards", () => {
       const first = endlessRolledFrom(card);
       if (first === null) continue;
       const levels = [first, first + CAMPAIGN_MAPS.length, first + 2 * CAMPAIGN_MAPS.length];
-      const where = `Endless ${levels.join(", ")}…`;
+      const where = `Endless ${levels.map(level => CAMPAIGN_MAPS.length + level).join(", ")}…`;
       expect(cardOrigin(card)).toContain(where);
       expect(cardOddsText(card, .01)).toContain(where);
       for (const level of levels) {
@@ -28,6 +28,12 @@ describe("the cards", () => {
         expect(drops).toContain(card);
       }
     }
+  });
+
+  it("labels Warden card bands using the stage players fight on", () => {
+    expect(cardOrigin(cardForBoss("endless_1")!)).toBe("Boss · Endless 26–35");
+    expect(cardOrigin(cardForBoss("endless_11")!)).toBe("Boss · Endless 36–45");
+    expect(cardOrigin(cardForBoss("endless_51")!)).toBe("Boss · Endless 76+");
   });
 
   it("gives every campaign enemy and boss exactly one card, of its map and tier", () => {

@@ -12,9 +12,9 @@ it("shows Reflect Only's rule and reward, and confirms starting or abandoning it
   const panel = createPrestigeChallengePanel({ container, state: () => state, locked: () => null, start, abandon, confirm });
   expect(container.textContent).toContain("Reflect Only");
   expect(container.textContent).toContain("Only hits you throw back with the Reflect perk");
-  expect(container.querySelector(".prestige-challenge-goal strong")!.textContent).toBe("Clear Endless 2");
+  expect(container.querySelector(".prestige-challenge-goal strong")!.textContent).toBe("Clear Endless 27");
   expect(container.textContent).toContain("Starting saves your run");
-  expect(container.textContent).toContain("Map 25 boss → Endless 1 → Endless 2 → Endless 3");
+  expect(container.textContent).toContain("Map 25 boss → Endless 26 → Endless 27 → Endless 28");
   expect(container.textContent).toContain("+0.5 attacks/sec");
   expect(container.textContent).toContain("+1 Reflect Rank Cap");
   expect(container.textContent).toContain("Won so far: +1 attacks/sec and +2 Reflect Rank Cap, for good");

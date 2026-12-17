@@ -106,7 +106,7 @@ it("enrols nobody when no player, or more than one, has the name", () => {
   expect(f.db.playerPrestigeChallenge.identity.find(f.ctx.sender)).toBeNull();
 });
 
-it("wins each Reflect Only run on its own goal: map 25's boss, then Endless 1, 2 and 3", () => {
+it("wins each Reflect Only run on its own goal: map 25's boss, then Endless 26, 27 and 28", () => {
   const f = fixture();
   f.run(server.startPrestigeChallenge);
   // The first goal is the campaign's last boss, nothing else.
@@ -119,7 +119,7 @@ it("wins each Reflect Only run on its own goal: map 25's boss, then Endless 1, 2
     f.run(server.startPrestigeChallenge);
     f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.voidweaver });
     f.seed("proceduralProgress", { identity: f.ctx.sender, completed: stage - 1 });
-    expect(() => f.run(server.prestigeAccount)).toThrow(`Clear Endless ${stage} to win`);
+    expect(() => f.run(server.prestigeAccount)).toThrow(`Clear Endless ${25 + stage} to win`);
     f.patch("proceduralProgress", { completed: stage });
     f.run(server.prestigeAccount);
     expect(f.db.playerPrestigeChallenge.identity.find(f.ctx.sender).completed).toBe(stage + 1);
@@ -134,7 +134,7 @@ it("knows when a Reflect Only run has met its goal, so a boss clear can win it o
   f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.voidweaver });
   expect(challengeWinReady(f.ctx)).toBe(true);
   f.run(server.prestigeAccount);
-  // The next run asks for Endless 1: unlocking it is not clearing it.
+  // The next run asks for Endless 26: unlocking it is not clearing it.
   f.run(server.startPrestigeChallenge);
   f.patch("playerProgress", { bossRewardClaims: BOSS_REWARD_CLAIM_BITS.voidweaver });
   f.seed("proceduralProgress", { identity: f.ctx.sender, completed: 0 });
@@ -145,7 +145,7 @@ it("knows when a Reflect Only run has met its goal, so a boss clear can win it o
 
 it("names each Reflect Only goal", () => {
   expect(challengeGoal(0).label).toBe("Defeat Voidweaver (map 25)");
-  expect(challengeGoal(3).label).toBe("Clear Endless 3");
+  expect(challengeGoal(3).label).toBe("Clear Endless 28");
 });
 
 it("drops out keeping the challenge run, and drops back in where it stood", () => {

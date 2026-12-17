@@ -59,7 +59,7 @@ it("still lists a camp killed out on the player's map, from its spawn sites", ()
 
 it("names an Endless boss as it spawns", () => {
   const balance = resolveMapBalance("endless_9", defaultBalanceSettings(), 7);
-  expect(plannedEnemyRows("endless_9", paid, balance).at(-1)!.name).toBe("Warden - 9");
+  expect(plannedEnemyRows("endless_9", paid, balance).at(-1)!.name).toBe("Warden - 34");
 });
 
 it("lists each Endless lane on the player's own map, though every enemy shares one art kind", () => {

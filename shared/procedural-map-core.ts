@@ -1,4 +1,4 @@
-import { CAMPAIGN_ENDPOINT } from "./campaign-registry";
+import { CAMPAIGN_ENDPOINT, endlessStageNumber } from "./campaign-registry";
 import type { ForestProgressionLane, RewardStat } from "./progression";
 // Endless map generation with no balance lookups, so map-balance can use it.
 // procedural-maps.ts re-exports all of this and adds the balance-backed stats.
@@ -23,6 +23,12 @@ export function proceduralMapId(index: number): ProceduralMapId {
   if (!Number.isSafeInteger(index) || index < 1)
     throw new RangeError("Invalid generated map number");
   return `endless_${index}`;
+}
+
+/** Use the same stage on the live boss and in the Enemy Index. */
+export function endlessBossName(mapId: string) {
+  const index = proceduralMapNumber(mapId);
+  return index ? `Warden - ${endlessStageNumber(index)}` : "Endless Boss";
 }
 /** Integer-only RNG: identical layouts in the browser and on the server. */
 export function mapRandom(seed: number) {
@@ -174,7 +180,7 @@ export function generateMap(id: ProceduralMapId): GeneratedMap {
   return {
     id,
     number,
-    name: `Endless - ${number}`,
+    name: `Endless - ${endlessStageNumber(number)}`,
     tier,
     seed,
     arrival,

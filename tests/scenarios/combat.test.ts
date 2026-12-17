@@ -265,7 +265,8 @@ describe("combat in the booted game", { timeout: 60_000 }, () => {
       const identity = ann.identity;
       ctx.db.playerPrestige.insert({ identity, level: 10, perkPoints: 0, peakPower: 0, prestigedAt: ctx.timestamp });
       ctx.db.playerPrestigeUtilityPerk.insert({ identity, keepProgress: 1 });
-      ctx.db.proceduralProgress.insert(world.storage.row("proceduralProgress", { identity, completed: 14 }));
+      // The last campaign boss and three Endless clears through 28 cover Prestiges 11–14.
+      ctx.db.proceduralProgress.insert(world.storage.row("proceduralProgress", { identity, completed: 3 }));
       const timing = ctx.db.playerRunTiming.identity.find(identity);
       if (timing) ctx.db.playerRunTiming.identity.update({ ...timing, prestige: 10 });
     });
@@ -298,6 +299,7 @@ describe("combat in the booted game", { timeout: 60_000 }, () => {
       expect(tab.shown("prestigeOverlay")).toBe(true);
     }
     expect((tab.element("prestigeConfirmBtn") as HTMLButtonElement).disabled).toBe(true);
+    expect(tab.element("prestigeOverlay").textContent).toContain("Clear the Endless 29 boss");
     tab.tap("closePrestigeBtn");
     expect(tab.shown("prestigeOverlay")).toBe(false);
   });

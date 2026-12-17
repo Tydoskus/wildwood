@@ -2,6 +2,7 @@ import { FRONTIER_THEMES } from "../game/frontier-themes";
 import { regularMapLoot } from "../../shared/regular-map-loot";
 import { generateMap, isProceduralMap, proceduralMapId, proceduralMapNumber } from "../../shared/procedural-maps";
 import { CAMPAIGN_GATEWAYS } from "../../shared/map-gateways";
+import { endlessStageNumber } from "../../shared/campaign-registry";
 import { MAP_IDS as CAMPAIGN_MAP_IDS } from "../../shared/rules";
 import { bossForMap } from "../game/runtime/boss/boss-registry";
 import { enemyIndexRows } from "../game/runtime/enemies/enemy-index-rows";
@@ -171,11 +172,14 @@ export function mapGuideNextGoal(unlocked: (mapId: MapId) => boolean, mapName: (
   const next = CAMPAIGN_MAP_IDS.findIndex((mapId, index) => index > 0 && !unlocked(mapId as MapId));
   if (next > 0) return { goal: `${unlockedBy(next - 1, mapName)} to unlock ${baseName(CAMPAIGN_MAP_IDS[next], mapName)}`, prestige: "" };
   const level = progress?.prestige?.()?.level ?? 0;
-  const hint = prestigeRequirementHint(Boolean(progress?.prestigeCampaignComplete?.(level + 1)), progress?.proceduralCompleted?.() ?? 0, level + 1, undefined, expanded);
+  const completed = progress?.proceduralCompleted?.();
+  const hint = prestigeRequirementHint(Boolean(progress?.prestigeCampaignComplete?.(level + 1)), completed ?? 0, level + 1, undefined, expanded);
   const prestige = hint.replace(/\.$/, "") || "Prestige is ready in your Profile";
-  if (!unlocked(proceduralMapId(1) as MapId)) return { goal: `${unlockedBy(CAMPAIGN_MAP_IDS.length - 1, mapName)} to unlock Endless`, prestige };
-  const { maps } = mapGuideBrowseRange(unlocked);
-  const stage = maps.filter(mapId => isProceduralMap(mapId) && unlocked(mapId)).length;
+  if (!unlocked(proceduralMapId(1) as MapId)) return { goal: `${unlockedBy(CAMPAIGN_MAP_IDS.length - 1, mapName)} to unlock Endless ${endlessStageNumber(1)}`, prestige };
+  const open = completed === undefined
+    ? mapGuideBrowseRange(unlocked).maps.filter(mapId => isProceduralMap(mapId) && unlocked(mapId)).length
+    : completed + 1;
+  const stage = endlessStageNumber(open);
   return { goal: `Defeat the Endless ${stage} boss to unlock Endless ${stage + 1}`, prestige };
 }
 
@@ -540,7 +544,8 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
     const index = maps.indexOf(mapId);
     const town = isTownMap(mapId);
     title.textContent = dependencies.mapName(mapId);
-    const place = town ? "Town" : isProceduralMap(mapId) ? `Endless ${proceduralMapNumber(mapId)}` : `Map ${CAMPAIGN_MAP_IDS.indexOf(mapId as never) + 1} of ${CAMPAIGN_MAP_IDS.length}`;
+    const endless = proceduralMapNumber(mapId);
+    const place = town ? "Town" : endless ? `Endless ${endlessStageNumber(endless)}` : `Map ${CAMPAIGN_MAP_IDS.indexOf(mapId as never) + 1} of ${CAMPAIGN_MAP_IDS.length}`;
     if (kicker) kicker.textContent = index > 0 && !unlocked(mapId) ? `${place} · Locked` : live() ? `${place} · You are here` : place;
     if (prev) prev.disabled = index <= 0;
     if (next) next.disabled = index < 0 || index >= last;

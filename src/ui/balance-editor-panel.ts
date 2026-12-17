@@ -1,4 +1,6 @@
 import { BALANCE_MAPS } from '../../shared/map-balance';
+import { endlessIndexForStage, endlessStageNumber } from '../../shared/campaign-registry';
+import { proceduralMapId } from '../../shared/procedural-map-core';
 import { DEFAULT_BALANCE_FACTORS, type BalanceEditorState, type BalanceSettings, type BalanceFactors, type MapBalanceSnapshot } from '../../shared/map-balance-types';
 import { REGULAR_ENEMY_RESPAWN_SECONDS } from '../../shared/rules';
 export type BalanceEditorDependencies = {
@@ -12,7 +14,7 @@ const format = (n: number) => Intl.NumberFormat('en', { notation: n >= 10000 ? '
 export function createBalanceEditorPanel(root: HTMLElement, api: BalanceEditorDependencies) {
   root.classList.add('balance-editor');
   root.innerHTML = `<div class="balance-heading"><div><h2>Map balancing</h2><p>Changes apply on the next map visit.</p></div><span class="balance-version">Loading…</span></div>
-    <div class="balance-map-row"><label>Map<select class="balance-map" aria-label="Balance map"></select></label><label class="balance-depth" hidden>Endless map<input type="number" min="1" max="1001" step="1" value="1" aria-label="Endless preview map"></label></div>
+    <div class="balance-map-row"><label>Map<select class="balance-map" aria-label="Balance map"></select></label><label class="balance-depth" hidden>Endless map<input type="number" min="${endlessStageNumber(1)}" max="${endlessStageNumber(1001)}" step="1" value="${endlessStageNumber(1)}" aria-label="Endless preview map"></label></div>
     <p class="balance-hint">1× is the base value · 0.5× is half · 2× is double</p><div class="balance-groups"></div>
     <div class="balance-preview-title"><h3>Resulting stats</h3><span class="balance-preview-state"></span></div><div class="balance-preview" aria-live="polite"></div>
     <p class="balance-status" role="status"></p><div class="balance-actions"><button class="balance-reset" type="button">Reset this map</button><button class="balance-apply" type="button" disabled>Apply changes</button></div><button class="balance-restore" type="button" disabled>Restore previous balance</button>`;
@@ -54,7 +56,7 @@ export function createBalanceEditorPanel(root: HTMLElement, api: BalanceEditorDe
     const attempt = ++generation;
     el('.balance-preview-state').textContent = 'Loading…';
     try {
-      const value = await api.preview(select.value === 'endless' ? `endless_${depth.valueAsNumber}` : select.value, draft);
+      const value = await api.preview(select.value === 'endless' ? proceduralMapId(endlessIndexForStage(depth.valueAsNumber)) : select.value, draft);
       if (attempt !== generation) return;
       preview.replaceChildren();
       const table = document.createElement('table');

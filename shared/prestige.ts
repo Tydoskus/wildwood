@@ -1,5 +1,5 @@
 import { BOSS_REWARD_CLAIM_BITS } from "./rules";
-import { CAMPAIGN_MAPS, campaignClaimBit, type CampaignMapDefinition } from "./campaign-registry";
+import { CAMPAIGN_MAPS, campaignClaimBit, endlessIndexForStage, type CampaignMapDefinition } from "./campaign-registry";
 import { PRESTIGE_LEGACY_CAP } from "./prestige-expansion";
 
 /**
@@ -30,7 +30,7 @@ export function campaignComplete(bossRewardClaims: number) {
   return Boolean(bossRewardClaims & BOSS_REWARD_CLAIM_BITS[CAMPAIGN_MAPS[CAMPAIGN_MAPS.length - 1].bossKind]);
 }
 
-/** Campaign prestiges start with the boss on Map 15. */
+/** One prestige per consecutive boss, starting with the boss on Map 15. */
 export const PRESTIGE_FIRST_MAP = 15;
 function prestigeLevelNumber(nextLevel: number) {
   return Math.max(1, Math.floor(Number.isFinite(nextLevel) ? nextLevel : 1));
@@ -39,8 +39,8 @@ export function prestigeRequiredMap(nextLevel: number) {
   return PRESTIGE_FIRST_MAP + prestigeLevelNumber(nextLevel) - 1;
 }
 export function prestigeEndlessRequirement(nextLevel: number, campaignLength = CAMPAIGN_MAPS.length) {
-  // Once the target is beyond the campaign, match the numbered Endless boss cleared.
-  return prestigeRequiredMap(nextLevel) > campaignLength ? prestigeLevelNumber(nextLevel) : 0;
+  // The save counts only bosses beyond the campaign. Unlocking the first one is zero clears.
+  return endlessIndexForStage(prestigeRequiredMap(nextLevel), campaignLength);
 }
 export function prestigeCampaignTarget(nextLevel: number, maps: readonly CampaignMapDefinition[] = CAMPAIGN_MAPS) {
   return maps[Math.min(prestigeRequiredMap(nextLevel), maps.length) - 1];
@@ -56,10 +56,11 @@ export function prestigeUnlocked(bossRewardClaims: number, completedEndless = 0,
 /** The target can be an authored boss or a stage after the campaign. */
 export function prestigeRequirementHint(campaignDone: boolean, completedEndless: number, nextLevel: number, maps: readonly CampaignMapDefinition[] = CAMPAIGN_MAPS, expanded = false) {
   if (prestigeCapped(nextLevel, expanded)) return PRESTIGE_CAP_HINT;
-  const stage = prestigeEndlessRequirement(nextLevel, maps.length);
-  if (stage) return campaignDone && completedEndless >= stage ? "" : `Clear the Endless ${stage} boss to prestige.`;
-  const target = maps[prestigeRequiredMap(nextLevel) - 1];
-  return campaignDone ? "" : `Defeat ${target?.bossName ?? `the Map ${prestigeRequiredMap(nextLevel)} boss`} to unlock Prestige.`;
+  const stage = prestigeRequiredMap(nextLevel);
+  const required = prestigeEndlessRequirement(nextLevel, maps.length);
+  if (required) return campaignDone && completedEndless >= required ? "" : `Clear the Endless ${stage} boss to prestige.`;
+  const target = maps[stage - 1];
+  return campaignDone ? "" : `Defeat ${target?.bossName ?? `the Map ${stage} boss`} to unlock Prestige.`;
 }
 
 /** What one kill's stat reward is worth after `level` prestiges. */

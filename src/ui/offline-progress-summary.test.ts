@@ -14,17 +14,20 @@ it("swaps OK for Later when activity options arrive after the offline report ope
     damage: 1, health: 0, armor: 0, regen: 0, attackSpeed: 0,
   };
   const acknowledge = vi.fn();
-  const report = createOfflineProgressSummary({ pending: () => pending, readyToShow: () => true, acknowledge });
+  const report = createOfflineProgressSummary({ pending: () => pending, readyToShow: () => true, acknowledge,
+    endless: () => ({ completed: 9, unlocked: true }) });
   const actions = () => [...document.querySelectorAll(".offline-progress-modal > button:not([hidden])")].map(b => b.textContent);
 
   report.showPending();
   expect(actions()).toEqual(["OK"]);
   pending = {
-    ...pending,
+    ...pending, mapId: "endless_6",
     choice: { rocks: 1, miningGain: 1, mineOres: {}, trees: 0, woodcuttingGain: 0, chopOres: {} },
   };
   report.showPending();
   expect(actions()).toEqual(["Later"]);
+  expect(document.body.textContent).toContain("Endless 31");
+  expect(document.body.textContent).toContain("Cleared 34 · Farming 31.");
   document.querySelector<HTMLButtonElement>(".offline-progress-later")!.click();
   expect(report.isOpen()).toBe(false);
   expect(document.getElementById("offlineReadyHint")!.hidden).toBe(false);

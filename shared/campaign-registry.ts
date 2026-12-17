@@ -43,3 +43,13 @@ export function campaignEndpoint(maps: readonly CampaignMapDefinition[] = CAMPAI
 }
 export const CAMPAIGN_ENDPOINT = campaignEndpoint();
 
+/** Players see one sequence of maps. Saves, procedural IDs and difficulty keep counting from 1. */
+export function endlessStageNumber(index: number, campaignLength = CAMPAIGN_ENDPOINT.mapNumber) {
+  return campaignLength + index;
+}
+
+/** Returns zero for a campaign stage, otherwise the one-based Endless index. */
+export function endlessIndexForStage(stage: number, campaignLength = CAMPAIGN_ENDPOINT.mapNumber) {
+  return Math.max(0, stage - campaignLength);
+}
+

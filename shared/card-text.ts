@@ -4,6 +4,7 @@ import { ENDLESS_CARD_CYCLE, endlessRolledFrom, type CardDefinition, type CardEf
 import { MAP_DISPLAY_NAMES } from "./rules";
 import type { RewardType } from "./enemy-definitions";
 import { formatMultiplierChange } from "./compact-number";
+import { endlessStageNumber } from "./campaign-registry";
 
 export const STAT_NAMES: Readonly<Record<RewardType, string>> = {
   damage: "Damage", health: "Max Health", speed: "Attack Speed", armor: "Armor", regen: "Regen", crit: "Crit Damage",
@@ -119,13 +120,16 @@ export const cardName = (card: CardDefinition) => `${card.enemy} Card`;
 const killWord = (card: CardDefinition, many: boolean) =>
   card.tree ? `tree${many ? "s" : ""}` : `${card.rarity === "boss" ? "boss " : ""}kill${many ? "s" : ""}`;
 
-/** "Endless 11–20", "Endless 51+": the maps whose Wardens drop a card. */
-const endlessBand = ({ from, to }: { from: number; to?: number }) => `Endless ${from}${to === undefined ? "+" : `–${to}`}`;
-/** Where a card drops: its map, a Warden card's band ("Endless 11–20"), or a Needle or Striker card's Endless levels. */
+/** Where a card drops, including Warden bands and recurring Endless enemies. */
 const cardWhere = (card: CardDefinition) => {
-  if (card.endless) return endlessBand(card.endless);
+  if (card.endless) {
+    const { from, to } = card.endless;
+    return `Endless ${endlessStageNumber(from)}${to === undefined ? "+" : `–${endlessStageNumber(to)}`}`;
+  }
   const from = endlessRolledFrom(card);
-  return from === null ? mapName(card.mapId) : `Endless ${from}, ${from + ENDLESS_CARD_CYCLE}, ${from + 2 * ENDLESS_CARD_CYCLE}…`;
+  if (from === null) return mapName(card.mapId);
+  const first = endlessStageNumber(from);
+  return `Endless ${first}, ${first + ENDLESS_CARD_CYCLE}, ${first + 2 * ENDLESS_CARD_CYCLE}…`;
 };
 
 /** "Elite · Tutorial Forest". */

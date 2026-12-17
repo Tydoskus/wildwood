@@ -1,6 +1,8 @@
 import "./stat-graph.css";
 import "./reward-health-graph.css";
 import { MAP_IDS } from "../../shared/rules";
+import { endlessIndexForStage, endlessStageNumber } from "../../shared/campaign-registry";
+import { proceduralMapId } from "../../shared/procedural-map-core";
 import { REWARD_STATS, REWARD_COLORS, REWARD_LABELS, rewardHealthRows, rewardHealthCsv, type RewardHealthRow } from "./reward-health-data";
 import { formatRewardNumber, renderRewardHealthChart } from "./reward-health-chart";
 
@@ -17,18 +19,22 @@ for (const stat of REWARD_STATS) {
   label.append(checkbox, swatch, REWARD_LABELS[stat]); element("stats").append(label);
   checkbox.addEventListener("change", () => { if (checkbox.checked) enabledStats.add(stat); else enabledStats.delete(stat); render(); });
 }
-function boundedInput(id: string, maximum: number) {
+const firstStage = element<HTMLInputElement>("endless-start");
+firstStage.min = firstStage.value = String(endlessStageNumber(1));
+firstStage.max = String(endlessStageNumber(10000));
+function boundedInput(id: string) {
   const input = element<HTMLInputElement>(id);
   const value = Number(input.value);
-  const normalized = Number.isFinite(value) ? Math.max(1, Math.min(maximum, Math.floor(value))) : 1;
+  const minimum = Number(input.min);
+  const normalized = Number.isFinite(value) ? Math.max(minimum, Math.min(Number(input.max), Math.floor(value))) : minimum;
   input.value = String(normalized); return normalized;
 }
 function reload() {
   const scope = select("scope").value;
   const endless = scope !== "campaign";
   document.querySelectorAll<HTMLElement>(".endless-control").forEach(label => { label.hidden = !endless; });
-  const start = boundedInput("endless-start", 10000), count = boundedInput("endless-count", 100);
-  const mapIds = [...(scope !== "endless" ? MAP_IDS : []), ...(endless ? Array.from({ length: count }, (_, i) => `endless_${start + i}`) : [])];
+  const start = endlessIndexForStage(boundedInput("endless-start")), count = boundedInput("endless-count");
+  const mapIds = [...(scope !== "endless" ? MAP_IDS : []), ...(endless ? Array.from({ length: count }, (_, i) => proceduralMapId(start + i)) : [])];
   rows = rewardHealthRows(mapIds);
   const maps = new Map(rows.map(row => [row.mapId, row.mapName]));
   const mapSelect = select("map");

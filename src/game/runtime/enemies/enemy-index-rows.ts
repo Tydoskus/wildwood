@@ -5,7 +5,7 @@ import { BOSS_DAMAGE_PROFILES } from "../../../../shared/boss-damage";
 import { BOSSES, bossForMap } from "../boss/boss-registry";
 import type { EnemyState } from "../types";
 import type { SpawnSite } from "../../world";
-import { isProceduralMap } from "../../../../shared/procedural-maps";
+import { endlessBossName, isProceduralMap } from "../../../../shared/procedural-maps";
 import type { MapBalanceSnapshot } from "../../../../shared/map-balance-types";
 
 /**
@@ -30,9 +30,6 @@ function bossRow(name: string, hp: number, attackHits: Record<string, number>, c
   attacks.sort((a, b) => b.hit - a.hit);
   return { name, elite: false, hp, hit: attacks[0]?.hit ?? 0, reward: rewards[0] ?? { type: "damage", amount: 0 }, boss: { rewards, attacks } };
 }
-
-/** An Endless map's boss, as it is named when it spawns ("Warden - 9"). */
-const endlessBossName = (mapId: string) => isProceduralMap(mapId) ? `Warden - ${mapId.replace(/^\D+/, "")}` : "Endless Boss";
 
 /** The boss of the map the player is on: a campaign boss from the live balance, an Endless boss from its own stats (or its balance while it is dead). */
 export function liveBossRow(mapId: string, _paid: Paid, enemies: readonly EnemyState[] = []): EnemyIndexRow | null {

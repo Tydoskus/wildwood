@@ -1,3 +1,4 @@
+import { CAMPAIGN_ENDPOINT, endlessStageNumber } from "../../shared/campaign-registry";
 import { gameConfirm, type ConfirmPrompt } from "./confirm-dialog";
 import { PRESTIGE_CHALLENGE_ATTACKS_PER_SECOND, PRESTIGE_CHALLENGE_LIMIT, challengeGoal, type PrestigeChallenge } from "../../shared/prestige-challenge";
 import { REFLECT_RANKS_PER_CHALLENGE } from "../../shared/prestige-perks";
@@ -55,8 +56,8 @@ export function createPrestigeChallengePanel(d: {
   const button = $<HTMLButtonElement>(".prestige-challenge-action"), status = $(".prestige-challenge-status");
   const terms = $(".prestige-challenge-terms"), goal = $(".prestige-challenge-goal"), reward = $(".prestige-challenge-reward");
   const goalLabel = $(".prestige-challenge-goal strong"), goalLadder = $(".prestige-challenge-goal small");
-  goalLadder.textContent = `Map ${challengeGoal(0).label.match(/map (\d+)/)?.[1] ?? 15} boss → `
-    + Array.from({ length: PRESTIGE_CHALLENGE_LIMIT - 1 }, (_, index) => `Endless ${index + 1}`).join(" → ");
+  goalLadder.textContent = `Map ${CAMPAIGN_ENDPOINT.mapNumber} boss → `
+    + Array.from({ length: PRESTIGE_CHALLENGE_LIMIT - 1 }, (_, index) => `Endless ${endlessStageNumber(index + 1)}`).join(" → ");
   pips.innerHTML = Array.from({ length: PRESTIGE_CHALLENGE_LIMIT }, () => "<li></li>").join("");
   let pending = false, shown = "";
   function render() {
