@@ -30,6 +30,7 @@ Picked by URL hash in `visual-check.html`:
 | `exchange-close` | The Trade Chrysanthemum close up at 150%, one square view per part: the gate and the paved road in, the hall and its front street with the weapon sellers and armourers, each pavilion, the fountain, the plaza's edges, the yards and warehouses, the avenue, the street across it with the fletchers and benches, and the lions |
 | `market-sprites` | Every sprite of the market's baked sheet (scripts/art/market-sprites.ts) at 1x and 2x, extents dashed and foot marked, with a check that nothing paints past its extents |
 | `market-bake` | Draws the market's sprites for scripts/art/bake-market-sprites.mjs to pack; not a picture to check |
+| `town-map-bake` | Draws the whole Town small for scripts/art/bake-town-map.mjs to save as the minimap's picture; run that script when the Town's layout or art changes |
 | `guild-battlefield` | A guild battle replay's canvas: five a side walking in, at the first blow and midway; twenty a side midway, portrait and landscape |
 | `icons` | The inventory window over a full bag (every item, a few grades again at ★10 / ★20), at 390 and 1280 wide |
 | `hud` | The in-game HUD: player card, toolbar icons, gem wallet, minimap |

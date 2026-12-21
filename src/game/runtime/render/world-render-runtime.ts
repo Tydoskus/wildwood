@@ -121,6 +121,7 @@ export type WorldRenderRuntimeOptions = {
     townVillageProps?: HTMLImageElement;
     townMarketSprites?: HTMLImageElement;
     townVillageGround?: HTMLImageElement;
+    townMap?: HTMLImageElement;
     soulInteriors?: HTMLImageElement;
     soulWater?: HTMLImageElement;
     soulShore?: HTMLImageElement;
@@ -257,7 +258,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
     getViewport: () => options.viewport(),
     getMinimapBounds: options.minimapBounds,
     minimapButton: options.minimapButton,
-    minimapVillageGround: () => options.assets.townVillageGround,
+    townMapImage: () => options.assets.townMap,
     getDevicePixelRatio: options.devicePixelRatio,
     getMapId: options.currentMapId,
     getGameTime: options.gameTime,

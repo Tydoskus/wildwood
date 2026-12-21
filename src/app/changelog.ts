@@ -1,4 +1,10 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.933": [
+    "The Town minimap now follows you and shows the real Town: buildings, roads, bridges, river and trees.",
+    "Inside a building, the minimap shows you at its door instead of going black.",
+    "The way to the travel portal always shows at the minimap's edge.",
+    "The World Map's Town page uses the same picture.",
+  ],
   "0.932": [
     "Endless now starts at 26, right after Map 25. Your Endless map number goes up by 25. You keep your progress and fight the same enemies.",
     "Each boss from Map 15 onward unlocks one more Prestige. Map 25 earns Prestige 11, Endless 26 earns Prestige 12, and Endless 27 earns Prestige 13.",
@@ -4394,6 +4400,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.933": "2026-12-21",
   "0.932": "2026-12-16",
   "0.931": "2026-12-16",
   "0.930": "2026-12-16",

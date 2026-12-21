@@ -40,9 +40,6 @@ export const TOWN_EXCHANGE_GROUND = Object.freeze({
   ]) as readonly Rect[],
 });
 
-/** What the minimap and the Town map show of it: the road and paths as rectangles, and the round plaza. */
-export const TOWN_EXCHANGE_MAP_RECTS: readonly Rect[] = Object.freeze([...TOWN_EXCHANGE_GROUND.paths, ...TOWN_EXCHANGE_GROUND.walks]);
-
 const FLAG = "#c9aa86", FLAG_SEAM = "#a98c69", KERB = "#a59d90", KERB_EDGE = "#776f62";
 const RING = "#c3b9a7", RING_SEAM = "#90877a", MORTAR = "#a2998b";
 const COBBLES = ["#aaa59b", "#b4ad9f", "#9e9a90", "#ada38d", "#bab4a8"] as const, COBBLE_EDGE = "#7b766b";

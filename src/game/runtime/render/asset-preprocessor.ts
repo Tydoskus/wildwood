@@ -2,6 +2,7 @@ import { SOUL_SHORE_SOURCE, SOUL_WATER_SOURCE } from "../soul/soul-water";
 import { decodeOffThread, releaseDecoded } from "./decoded-image";
 import { FOREST_ROAD_SOURCE } from "./forest-road";
 import { MARKET_SPRITES_SOURCE } from "../town/market-sheet";
+import { TOWN_MAP_SOURCE } from "../town/town-map";
 import { SOUL_ATLAS_SOURCE, SOUL_INTERIORS_SOURCE, TOWN_VILLAGE_GROUND_SOURCE, TOWN_VILLAGE_PROPS_SOURCE } from "../soul/soul-prop-renderer";
 import { isProceduralMap } from "../../../../shared/procedural-maps";
 import { isGuildHallMap } from "../../../../shared/guild-hall";
@@ -280,6 +281,7 @@ export function createAssetPreprocessor(onWorldAssetReady: () => void) {
   const townVillagePropsAsset = decodedSheet(TOWN_VILLAGE_PROPS_SOURCE);
   const townMarketSpritesAsset = decodedSheet(MARKET_SPRITES_SOURCE);
   const townVillageGroundAsset = decodedSheet(TOWN_VILLAGE_GROUND_SOURCE);
+  const townMapAsset = decodedSheet(TOWN_MAP_SOURCE);
   const soulWaterAsset = decodedSheet(SOUL_WATER_SOURCE);
   const soulShoreAsset = decodedSheet(SOUL_SHORE_SOURCE);
   const forestRoadAsset = createLazyImageAsset(FOREST_ROAD_SOURCE);
@@ -293,7 +295,7 @@ export function createAssetPreprocessor(onWorldAssetReady: () => void) {
     lavaDecor: lavaAssets,
     nightDecor: [nightTreeAsset],
     cherryDecor: [cherryTreeAsset],
-    townVillage: [soulAtlasAsset, townVillagePropsAsset, townVillageGroundAsset, soulWaterAsset, soulShoreAsset, soulInteriorsAsset, townMarketSpritesAsset],
+    townVillage: [soulAtlasAsset, townVillagePropsAsset, townVillageGroundAsset, soulWaterAsset, soulShoreAsset, soulInteriorsAsset, townMarketSpritesAsset, townMapAsset],
     packNature: [soulAtlasAsset],
     forestRoad: [forestRoadAsset],
     guildHall: guildHallAssets,
@@ -350,6 +352,7 @@ export function createAssetPreprocessor(onWorldAssetReady: () => void) {
     townVillageProps: townVillagePropsAsset.image,
     townMarketSprites: townMarketSpritesAsset.image,
     townVillageGround: townVillageGroundAsset.image,
+    townMap: townMapAsset.image,
     soulInteriors: soulInteriorsAsset.image,
     guildHallProps: guildHallAssets[0].image,
     guildHallGround: guildHallAssets[1].image,

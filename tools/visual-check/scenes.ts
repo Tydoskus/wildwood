@@ -9,6 +9,7 @@ import { guildBattlefield } from "./scenes-guild";
 import { perf } from "./scenes-perf";
 import { marketSprites } from "./scenes-market-sprites";
 import { marketBake } from "./scenes-market-bake";
+import { townMapBake } from "./scenes-town-map-bake";
 
 /** Every scene, by its URL hash. capture.mjs reads the list from the page. */
-export const SCENES: Record<string, () => Promise<void>> = { ...WORLD_SCENES, "combat-hits": combatHits, world, town, "town-grid": townGrid, grove, fishing, exchange, "exchange-close": exchangeClose, "market-sprites": marketSprites, "market-bake": marketBake, forest, bosses, "endless-bosses": endlessBosses, "guild-battlefield": guildBattlefield, perf, ...DOM_SCENES };
+export const SCENES: Record<string, () => Promise<void>> = { ...WORLD_SCENES, "combat-hits": combatHits, world, town, "town-grid": townGrid, grove, fishing, exchange, "exchange-close": exchangeClose, "market-sprites": marketSprites, "market-bake": marketBake, "town-map-bake": townMapBake, forest, bosses, "endless-bosses": endlessBosses, "guild-battlefield": guildBattlefield, perf, ...DOM_SCENES };

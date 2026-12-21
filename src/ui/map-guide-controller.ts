@@ -24,7 +24,7 @@ import { recommendedMapPower } from "../game/runtime/auto-farm/auto-farm-power";
 import { prestigeRequirementHint } from "../../shared/prestige";
 import { formatCompactNumber, formatMultiplier } from "../../shared/compact-number";
 import { baseName, unlockedBy } from "./travel-controller";
-import { isTownMap, TOWN_WALK_AREA } from "../../shared/town";
+import { isTownMap } from "../../shared/town";
 import { drawTownWorldMap, TOWN_MAP_ASPECT, TOWN_MAP_PLACES, townMapFraction } from "./town-world-map";
 import {
   ADVANCED_LAVA_WASTES_MAP_ID,
@@ -65,8 +65,8 @@ type MapGuideDependencies = {
   player: MapGuidePoint;
   boss: () => MapGuideBoss;
   portals: () => MapGuidePortal[];
-  /** The village's baked ground, for the Town's own page. */
-  villageGround?: () => HTMLImageElement | undefined;
+  /** The whole Town's baked picture, for its own page. */
+  townMapImage?: () => HTMLImageElement | undefined;
   beforeOpen: () => void;
   clearPlayerInput: () => void;
   /** Whether the player has ever had this item, for the Gear Collection marks on the drops. */
@@ -472,9 +472,7 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
     context.imageSmoothingEnabled = false;
     context.clearRect(0, 0, width, height);
     if (isTownMap(mapId)) {
-      const { x, y } = dependencies.player, outside = x >= TOWN_WALK_AREA.left && x <= TOWN_WALK_AREA.right && y >= TOWN_WALK_AREA.top && y <= TOWN_WALK_AREA.bottom;
-      drawTownWorldMap(context, width, height, { ground: theme.ground, path: theme.path, paths: layout.paths, villageGround: dependencies.villageGround?.(),
-        portals: portalsOf(mapId), player: outside ? dependencies.player : null });
+      drawTownWorldMap(context, width, height, { image: dependencies.townMapImage?.(), portals: portalsOf(mapId), player: dependencies.player });
       renderTownLabels();
       return;
     }

@@ -54,8 +54,8 @@ export type WorldRendererOptions = {
   getViewport: () => Viewport;
   getMinimapBounds?: () => MinimapBounds | null;
   minimapButton?: HTMLElement;
-  /** The Soul Dimension village's baked ground, shown on its minimap. */
-  minimapVillageGround?: () => HTMLImageElement | undefined;
+  /** The whole Town's baked picture (town-map.ts), for its minimap. */
+  townMapImage?: () => HTMLImageElement | undefined;
   getDevicePixelRatio: () => number;
   getMapId: () => MapId;
   getGameTime: () => number;
