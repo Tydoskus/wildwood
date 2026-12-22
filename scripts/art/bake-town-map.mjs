@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Bakes the small picture of the whole Town that the minimap and the World Map show. Headless Chrome draws it with the
-// game's own painters (the visual-check harness's town-map-bake scene); it is saved to public/assets/wildstat/town-map.webp.
+// Bakes the pictures of the whole Town that the minimap (town-map.webp) and the World Map (town-map-large.webp) show.
+// Headless Chrome draws them with the game's own painters (the visual-check harness's town-map-bake scene).
 // Run it whenever the Town's layout or art changes.
 //
 //   node scripts/art/bake-town-map.mjs [--no-build]
@@ -27,10 +27,12 @@ async function main() {
   await waitFor(() => evaluate("window.__visualReady === true"), 60_000, "the Town");
   const failed = await evaluate("window.__visualError ?? null");
   if (failed) throw new Error(failed);
-  const png = Buffer.from((await evaluate("window.__townMapBake")).split(",")[1], "base64");
+  const pngs = (await evaluate("window.__townMapBake")).map(url => Buffer.from(url.split(",")[1], "base64"));
   await cleanupAsync();
-  const { width, height, size } = await sharp(png).removeAlpha().webp({ quality: 82, effort: 6 }).toFile(join(repo, "public/assets/wildstat/town-map.webp"));
-  console.log(`The Town at ${width}x${height}, ${Math.round(size / 1024)} KB`);
+  await Promise.all(["town-map.webp", "town-map-large.webp"].map(async (name, index) => {
+    const { width, height, size } = await sharp(pngs[index]).removeAlpha().webp({ quality: 82, effort: 6 }).toFile(join(repo, "public/assets/wildstat", name));
+    console.log(`${name}: ${width}x${height}, ${Math.round(size / 1024)} KB`);
+  }));
 }
 
 main().catch(async error => { console.error(error); await cleanupAsync(); process.exit(1); });

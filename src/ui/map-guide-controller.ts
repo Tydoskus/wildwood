@@ -21,12 +21,10 @@ import { itemArtImage, itemPresentation } from "../game/item-presentation";
 import { drawPortalMapMarker } from "../game/portal-presentation";
 import { liveRewardText, type RewardLabelContext } from "../game/runtime/reward-labels";
 import { recommendedMapPower } from "../game/runtime/auto-farm/auto-farm-power";
-import { prestigeRequirementHint } from "../../shared/prestige";
 import { formatCompactNumber, formatMultiplier } from "../../shared/compact-number";
-import { baseName, unlockedBy } from "./travel-controller";
 import { isTownMap } from "../../shared/town";
 import { DUNGEON_BOSS_INDEX, DUNGEON_DOOR_MAP_ID, DUNGEON_LOOK, DUNGEON_LOOT, DUNGEON_NAME, DUNGEON_SPAWNS, isDungeonMap } from "../../shared/dungeon";
-import { drawTownWorldMap, TOWN_MAP_ASPECT, TOWN_MAP_PLACES, townMapFraction } from "./town-world-map";
+import { createTownWorldMap } from "./town-world-map";
 import {
   ADVANCED_LAVA_WASTES_MAP_ID,
   BEGINNER_DESERT_MAP_ID,
@@ -68,6 +66,8 @@ type MapGuideDependencies = {
   portals: () => MapGuidePortal[];
   /** The whole Town's baked picture, for its own page. */
   townMapImage?: () => HTMLImageElement | undefined;
+  /** Where the other players of the Town are, for its own page. */
+  otherPlayers?: () => readonly MapGuidePoint[];
   beforeOpen: () => void;
   clearPlayerInput: () => void;
   /** Whether the player has ever had this item, for the Gear Collection marks on the drops. */
@@ -84,16 +84,8 @@ type MapGuideDependencies = {
   mapBalance?: (mapId: MapId) => Promise<MapBalanceSnapshot | null>;
   /** The player's power, beside the shown map's recommended power. */
   power?: () => number;
-  /** What the Next Goal reads for Prestige: the coop session, and whether its level cap is lifted. */
-  progress?: MapGuideProgress | null;
-  prestigeExpanded?: () => boolean;
   /** The Travel button: straight to the map, with the Town travel portal's checks. */
   travel?: MapGuideTravelPort;
-};
-export type MapGuideProgress = {
-  prestige?: () => { level?: number } | null | undefined;
-  prestigeCampaignComplete?: (nextLevel: number) => boolean;
-  proceduralCompleted?: () => number;
 };
 export type MapGuideTravelPort = {
   /** The map the Travel picker opens on next. */
@@ -165,25 +157,6 @@ export function mapGuideBrowseRange(unlocked: (mapId: MapId) => boolean) {
   let furthest = 0;
   maps.forEach((mapId, index) => { if (index === 0 || unlocked(mapId)) furthest = index; });
   return { maps, last: Math.min(maps.length - 1, furthest + 1) };
-}
-
-/**
- * The player's next goal, from the maps they have open: the boss that opens the next campaign map, then
- * Endless, then the next Endless stage. Once the campaign is open, what Prestige needs too.
- */
-export function mapGuideNextGoal(unlocked: (mapId: MapId) => boolean, mapName: (mapId: MapId) => string, progress?: MapGuideProgress | null, expanded = false) {
-  const next = CAMPAIGN_MAP_IDS.findIndex((mapId, index) => index > 0 && !unlocked(mapId as MapId));
-  if (next > 0) return { goal: `${unlockedBy(next - 1, mapName)} to unlock ${baseName(CAMPAIGN_MAP_IDS[next], mapName)}`, prestige: "" };
-  const level = progress?.prestige?.()?.level ?? 0;
-  const completed = progress?.proceduralCompleted?.();
-  const hint = prestigeRequirementHint(Boolean(progress?.prestigeCampaignComplete?.(level + 1)), completed ?? 0, level + 1, undefined, expanded);
-  const prestige = hint.replace(/\.$/, "") || "Prestige is ready in your Profile";
-  if (!unlocked(proceduralMapId(1) as MapId)) return { goal: `${unlockedBy(CAMPAIGN_MAP_IDS.length - 1, mapName)} to unlock Endless ${endlessStageNumber(1)}`, prestige };
-  const open = completed === undefined
-    ? mapGuideBrowseRange(unlocked).maps.filter(mapId => isProceduralMap(mapId) && unlocked(mapId)).length
-    : completed + 1;
-  const stage = endlessStageNumber(open);
-  return { goal: `Defeat the Endless ${stage} boss to unlock Endless ${stage + 1}`, prestige };
 }
 
 /** The Travel button for the shown map: none on the player's own map, Locked past the open ones. */
@@ -280,7 +253,6 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
     const range = mapGuideBrowseRange(unlocked);
     return isTownMap(dependencies.currentMapId()) || isDungeonMap(dependencies.currentMapId()) ? { maps: ["town" as MapId, ...range.maps], last: range.last + 1 } : range;
   }
-  const mapFrame = canvas.parentElement;
   const enemySection = enemyRows?.closest("section");
   // Another map's layout, built once: its paths and camps never change while it is not loaded.
   const layouts = new Map<MapId, { paths: WorldPath[]; sites: SpawnSite[] }>();
@@ -301,32 +273,27 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
     const boss = bossForMap(mapId);
     return boss ? { ...boss.spawn, name: boss.name } : null;
   }
-  // The Next Goal, the shown map's recommended power and its Travel button, above the map.
-  const goalBlock = document.createElement("section");
-  goalBlock.className = "map-guide-goal";
-  goalBlock.setAttribute("aria-label", "Next Goal");
-  goalBlock.innerHTML = `<h3>Next Goal</h3><p class="map-guide-goal-text"></p><p class="map-guide-goal-prestige" hidden></p>`
-    + `<p class="map-guide-goal-power" hidden></p><div class="map-guide-travel" hidden><button type="button" class="map-guide-travel-button"></button>`
-    + `<p class="map-guide-travel-hint" aria-live="polite" hidden></p></div>`;
-  canvas.closest(".map-guide-content")?.prepend(goalBlock);
-  const goalPart = <T extends HTMLElement>(selector: string) => goalBlock.querySelector<T>(selector)!;
-  const travelButton = goalPart<HTMLButtonElement>(".map-guide-travel-button"), travelHint = goalPart(".map-guide-travel-hint");
+  // The shown map's recommended power and its Travel button, above the map.
+  const travelBlock = document.createElement("section");
+  travelBlock.className = "map-guide-travel";
+  travelBlock.setAttribute("aria-label", "Travel");
+  travelBlock.innerHTML = `<p class="map-guide-power" hidden></p><button type="button" class="map-guide-travel-button"></button>`
+    + `<p class="map-guide-travel-hint" aria-live="polite" hidden></p>`;
+  canvas.closest(".map-guide-content")?.prepend(travelBlock);
+  const travelPart = <T extends HTMLElement>(selector: string) => travelBlock.querySelector<T>(selector)!;
+  const powerLine = travelPart(".map-guide-power"), travelHint = travelPart(".map-guide-travel-hint");
+  const travelButton = travelPart<HTMLButtonElement>(".map-guide-travel-button");
   /** What the last Travel tap said, for the map it was for. */
   let travelNote: { mapId: MapId; text: string } | null = null;
-  function renderGoal(mapId: MapId) {
-    const { goal, prestige } = mapGuideNextGoal(unlocked, dependencies.mapName, dependencies.progress, dependencies.prestigeExpanded?.() ?? false);
-    goalPart(".map-guide-goal-text").textContent = goal;
-    Object.assign(goalPart(".map-guide-goal-prestige"), { textContent: prestige, hidden: !prestige });
+  function renderTravel(mapId: MapId) {
     const recommended = dependencies.power ? recommendedMapPower(mapId) : null;
-    Object.assign(goalPart(".map-guide-goal-power"), { hidden: recommended === null,
+    Object.assign(powerLine, { hidden: recommended === null,
       textContent: recommended === null ? "" : `Unrooted Power ${formatCompactNumber(dependencies.power!())} · Recommended ${formatCompactNumber(recommended)}` });
-    const port = dependencies.travel;
-    const button = port ? mapGuideTravelButton(mapId, dependencies.currentMapId(), unlocked(mapId)) : null;
-    goalPart(".map-guide-travel").hidden = !button;
-    if (!button) return;
-    travelButton.textContent = button.label;
-    travelButton.disabled = button.disabled;
-    const note = travelNote?.mapId === mapId ? travelNote.text : "";
+    const button = dependencies.travel ? mapGuideTravelButton(mapId, dependencies.currentMapId(), unlocked(mapId)) : null;
+    travelBlock.hidden = recommended === null && !button;
+    travelButton.hidden = !button;
+    if (button) Object.assign(travelButton, { textContent: button.label, disabled: button.disabled });
+    const note = button && travelNote?.mapId === mapId ? travelNote.text : "";
     Object.assign(travelHint, { textContent: note, hidden: !note });
   }
   /** Takes the player straight to the map; says so when it could not. */
@@ -376,21 +343,6 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
       labels.push(bossLabel);
     }
     zoneLabels.replaceChildren(...labels);
-  }
-
-  function renderTownLabels() {
-    zoneLabels.replaceChildren(...TOWN_MAP_PLACES.map(place => {
-      const label = document.createElement("div");
-      label.className = "map-guide-zone-label is-place";
-      const at = townMapFraction(place.x, place.y);
-      label.style.setProperty("--map-x", String(at.x));
-      label.style.setProperty("--map-y", String(at.y));
-      label.setAttribute("role", "listitem");
-      const name = document.createElement("strong");
-      name.textContent = place.name;
-      label.append(name);
-      return label;
-    }));
   }
 
   // The Gear Collection: how many of this map's drops the player has ever had, beside the drops' heading.
@@ -457,8 +409,16 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
     dropItems.replaceChildren(...cards);
   }
 
+  const townMap = createTownWorldMap({ canvas, labels: zoneLabels, player: dependencies.player, image: () => dependencies.townMapImage?.(),
+    portals: () => portalsOf("town"), others: () => dependencies.otherPlayers?.() ?? [] });
+
   function drawMap() {
     if (overlay.hidden) return;
+    if (isTownMap(shown())) {
+      townMap.show();
+      return;
+    }
+    townMap.hide();
     const bounds = canvas.getBoundingClientRect();
     const width = Math.max(1, Math.round(bounds.width));
     const height = Math.max(1, Math.round(bounds.height));
@@ -479,11 +439,6 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
     context.imageSmoothingEnabled = false;
     context.clearRect(0, 0, width, height);
-    if (isTownMap(mapId)) {
-      drawTownWorldMap(context, width, height, { image: dependencies.townMapImage?.(), portals: portalsOf(mapId), player: dependencies.player });
-      renderTownLabels();
-      return;
-    }
     context.fillStyle = theme.ground;
     context.fillRect(0, 0, width, height);
 
@@ -555,9 +510,9 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
     if (kicker) kicker.textContent = index > 0 && !unlocked(mapId) ? `${place} · Locked` : live() ? `${place} · You are here` : place;
     if (prev) prev.disabled = index <= 0;
     if (next) next.disabled = index < 0 || index >= last;
-    renderGoal(mapId);
-    // The Town has no enemies: its page is the map and what its cave drops, in the Town's own shape.
-    if (mapFrame) mapFrame.style.aspectRatio = town ? TOWN_MAP_ASPECT : "";
+    renderTravel(mapId);
+    // The Town has no enemies: its map fills the page, with what its cave drops under it.
+    overlay.classList.toggle("is-town", town);
     if (enemySection) enemySection.hidden = town;
     if (enemyRows && !town) renderEnemyRows(mapId);
     renderDrops(mapId);
@@ -613,6 +568,7 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
   function close() {
     if (overlay.hidden) return;
     travelNote = null;
+    townMap.hide();
     overlay.hidden = true;
     trigger.setAttribute("aria-expanded", "false");
   }

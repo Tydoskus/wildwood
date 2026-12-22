@@ -43,17 +43,13 @@
   .map-guide-scroll::-webkit-scrollbar { display: none; width: 0; }
   /* One phone-wide column on every screen: desktop shows the same window a phone does. */
   .map-guide-content { display: grid; gap: 15px; width: min(480px, 100%); margin: 0 auto; padding: 14px max(12px, env(safe-area-inset-right)) 18px max(12px, env(safe-area-inset-left)); }
-  /* The Next Goal and the shown map's Travel button, neutral black and white. */
-  .map-guide-goal { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; background: rgba(0,0,0,.38); }
-  .map-guide-goal h3 { margin: 0; color: #bdbdbd; font-size: 13px; font-weight: 900; line-height: 1; }
-  .map-guide-goal p { margin: 0; }
-  .map-guide-goal-text { color: #fff; font-size: 15px; font-weight: 800; line-height: 1.3; }
-  .map-guide-goal-prestige, .map-guide-goal-power { color: #d6d6d6; font-size: 13px; font-weight: 700; line-height: 1.3; }
-  .map-guide-travel { display: grid; gap: 6px; margin-top: 2px; }
+  /* The shown map's recommended power and its Travel button. */
+  .map-guide-travel { display: grid; gap: 8px; }
+  .map-guide-power { margin: 0; color: #d6d6d6; font-size: 13px; font-weight: 700; line-height: 1.3; text-align: center; }
   .map-guide-travel-button { width: 100%; height: 44px; min-height: 44px; margin: 0; padding: 0 10px; border: var(--ui-seam); border-radius: 8px; background: #f2f2f2; box-shadow: 0 3px 0 var(--ui-outline); outline: var(--ui-seam); outline-offset: -1px; color: #111; font: 900 14px/1 var(--font-rounded); -webkit-text-stroke: 0; text-shadow: none; cursor: pointer; }
   .map-guide-travel-button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ui-outline); }
   .map-guide-travel-button:disabled { background: #3a3a3a; color: #a8a8a8; box-shadow: none; cursor: default; }
-  .map-guide-travel-hint { color: #fff; font-size: 13px; font-weight: 700; line-height: 1.35; }
+  .map-guide-travel-hint { margin: 0; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.35; }
   .map-guide-map-frame {
     position: relative;
     justify-self: center;
@@ -67,6 +63,15 @@
     isolation: isolate;
   }
   canvas#mapGuideCanvas { position: absolute; inset: 0; z-index: 0; display: block; width: 100%; height: 100%; background: transparent; image-rendering: auto; pointer-events: none; }
+  /* The Town's page is its map, filling the window: drag to look around, pinch or scroll to zoom. */
+  #mapGuide.is-town .map-guide-scroll { overflow: hidden; }
+  #mapGuide.is-town .map-guide-content { grid-template-rows: minmax(0, 1fr) auto; gap: 0; width: 100%; height: 100%; padding: 0; }
+  #mapGuide.is-town .map-guide-map-frame { width: 100%; height: 100%; aspect-ratio: auto; }
+  #mapGuide.is-town canvas#mapGuideCanvas { cursor: grab; pointer-events: auto; touch-action: none; }
+  #mapGuide.is-town canvas#mapGuideCanvas:active { cursor: grabbing; }
+  #mapGuide.is-town .map-guide-drops { width: min(480px, 100%); margin: 0 auto; padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); }
+  #mapGuide.is-town .map-guide-drop-items { grid-template-columns: minmax(0, 1fr); }
+  #mapGuide.is-town .map-guide-drops > header { display: none; }
   .map-guide-zone-labels { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
   .map-guide-zone-label,
   .map-guide-boss-label {
@@ -133,4 +138,14 @@
     .map-guide-drop-art { width: 48px; height: 48px; }
     .map-guide-drop-art img, .map-guide-drop-art .item-art-image { width: 42px; height: 42px; }
     .map-guide-drop-chance { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; min-width: 0; padding: 5px 0 0; border-top: 0; border-left: 0; text-align: left; }
+  }
+
+  /* The Town's one drop is a slim row under its map, or beside it on a short screen. */
+  #mapGuide.is-town .map-guide-drop-card { grid-template-columns: 48px minmax(0, 1fr) auto; min-height: 0; padding: 0; }
+  #mapGuide.is-town .map-guide-drop-chance { grid-column: auto; display: grid; min-width: 0; padding: 0; text-align: right; }
+  @media (max-height: 480px) and (min-width: 600px) {
+    #mapGuide.is-town .map-guide-content { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 236px; }
+    #mapGuide.is-town .map-guide-drops { align-self: center; padding-block: 0; }
+    #mapGuide.is-town .map-guide-drop-card { grid-template-columns: 48px minmax(0, 1fr); }
+    #mapGuide.is-town .map-guide-drop-chance { grid-column: 2; justify-items: start; text-align: left; }
   }

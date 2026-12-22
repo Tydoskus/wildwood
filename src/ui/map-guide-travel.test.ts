@@ -1,43 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseHTML } from "linkedom";
-import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
 import { MAP_IDS } from "../../shared/rules";
-import { CAMPAIGN_UNLOCK_FIELDS } from "../../shared/equipment-access";
 import type { MapId } from "../game/world";
-import { createMapGuideController, mapGuideNextGoal, mapGuideTravelButton, type MapGuideProgress } from "./map-guide-controller";
+import { createMapGuideController, mapGuideTravelButton } from "./map-guide-controller";
 
 const NAMES: Record<string, string> = { tutorial_forest: "Tutorial Forest", beginner_desert: "Beginner Desert", intermediate_snowlands: "Intermediate Snowlands", advanced_lava_wastes: "Advanced Lava Wastes" };
-const mapName = (mapId: MapId) => NAMES[mapId] ?? "";
 /** The first `campaign` maps open, then `endless` Endless stages. */
 const opened = (campaign: number, endless = 0) => (mapId: MapId) => {
   const stage = /^endless_(\d+)$/.exec(mapId);
   return stage ? Number(stage[1]) <= endless : MAP_IDS.indexOf(mapId as never) < campaign;
 };
-const progress = (level: number, campaignDone: boolean, completed: number): MapGuideProgress => ({
-  prestige: () => ({ level }), prestigeCampaignComplete: () => campaignDone, proceduralCompleted: () => completed,
-});
-
-describe("the Map Guide's Next Goal", () => {
-  it("names the boss that opens the next campaign map, as the Travel picker does", () => {
-    expect(mapGuideNextGoal(opened(1), mapName).goal).toBe("Defeat the Dragon in Tutorial Forest to unlock Beginner Desert");
-    expect(mapGuideNextGoal(opened(3), mapName)).toEqual({ goal: "Defeat Frostclaw in Intermediate Snowlands to unlock Advanced Lava Wastes", prestige: "" });
-    expect(CAMPAIGN_UNLOCK_FIELDS.length).toBe(CAMPAIGN_MAPS.filter(map => map.unlockField).length);
-  });
-
-  it("asks for the last boss to open Endless, with Prestige's requirement once the campaign is open", () => {
-    const goal = mapGuideNextGoal(opened(MAP_IDS.length), mapName, progress(0, false, 0), true);
-    expect(goal.goal).toBe("Defeat Voidweaver in Eclipse Vault to unlock Endless 26");
-    expect(goal.prestige).toBe("Defeat Aegis Prime to unlock Prestige");
-  });
-
-  it("names the next Endless stage, and what the next Prestige needs", () => {
-    const goal = mapGuideNextGoal(opened(MAP_IDS.length, 1), mapName, progress(11, true, 0), true);
-    expect(goal.goal).toBe("Defeat the Endless 26 boss to unlock Endless 27");
-    expect(goal.prestige).toBe("Clear the Endless 26 boss to prestige");
-    expect(mapGuideNextGoal(opened(MAP_IDS.length, 4), mapName).goal).toBe("Defeat the Endless 29 boss to unlock Endless 30");
-    expect(mapGuideNextGoal(opened(MAP_IDS.length, 2), mapName, progress(11, true, 1), true).prestige).toBe("Prestige is ready in your Profile");
-  });
-});
 
 describe("the Map Guide's Travel button", () => {
   it("is not shown on the player's own map and is Locked past the open ones", () => {
@@ -77,15 +49,10 @@ describe("the Map Guide window", () => {
     return { guide, state, prefer, travel, q, click };
   }
 
-  it("shows the Next Goal and the shown map's recommended power at the top", () => {
+  it("offers no travel to the map the player is on", () => {
     const s = setup("beginner_desert");
     s.guide.open();
-    const block = s.q(".map-guide-content > .map-guide-goal");
-    expect(block.querySelector("h3")!.textContent).toBe("Next Goal");
-    expect(s.q(".map-guide-goal-text").textContent).toBe("Defeat Frostclaw in Intermediate Snowlands to unlock Advanced Lava Wastes");
-    expect(s.q(".map-guide-goal-power").textContent).toMatch(/^Unrooted Power 4\.20m · Recommended \S+$/);
-    // On the player's own map there is nothing to travel to.
-    expect(s.q<HTMLElement>(".map-guide-travel").hidden).toBe(true);
+    expect(s.q<HTMLButtonElement>(".map-guide-travel-button").hidden).toBe(true);
   });
 
   it("travels straight to the shown map, closing the window; says so and reopens when it could not", async () => {

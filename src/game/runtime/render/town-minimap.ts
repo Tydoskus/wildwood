@@ -1,13 +1,8 @@
-import { MINING_NODES } from "../../../../shared/mining";
 import { TOWN_MAP_ID } from "../../../../shared/town";
-import { WOOD_TREE_NODES } from "../../../../shared/woodcutting";
 import type { MapPlayerMarker } from "../../../wildstat-coop";
 import { mapVisualTheme } from "../../map-design";
 import { drawPortalMapMarker } from "../../portal-presentation";
-import { fishingScene } from "../town/fishing-scene";
-import { miningScene } from "../town/mining-scene";
-import { drawTownMapNodes, TOWN_MAP_AREA, townMapPoint } from "../town/town-map";
-import { woodcuttingScene } from "../town/woodcutting-scene";
+import { drawTownMapNodes, signTownMapNodes, TOWN_MAP_AREA, townMapPoint } from "../town/town-map";
 import type { createChangeSignature } from "./change-signature";
 import { decodedImage } from "./decoded-image";
 import { drawOtherPlayerMarker, drawSelfMarker } from "./minimap-markers";
@@ -81,10 +76,7 @@ export function createTownMinimap(options: Pick<WorldRendererOptions, "player" |
   function sign(inputs: ReturnType<typeof createChangeSignature>, size: number, scale: number, others: readonly MapPlayerMarker[]) {
     const { x, y } = view(size, scale);
     inputs.add(x).add(y).add(Number(Boolean(loaded())));
-    for (const node of MINING_NODES) inputs.add(Number(miningScene.bare.has(node.id)));
-    for (const tree of WOOD_TREE_NODES) inputs.add(Number(woodcuttingScene.felled.has(tree.id)));
-    inputs.add(fishingScene.spots.length);
-    for (const spot of fishingScene.spots) inputs.add(spot.x).add(spot.y);
+    signTownMapNodes(inputs);
     for (const portal of [options.activePortal(), options.secondaryPortal(), options.cavePortal?.()]) {
       if (portal) inputs.add(portal.x).add(portal.y).text(portal.destination).add(Number(options.portalIsUnlocked(portal)));
       else inputs.add(-Infinity);

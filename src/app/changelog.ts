@@ -1,4 +1,9 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.935": [
+    "The full Town map now fills the window: drag to look around, pinch or scroll to zoom.",
+    "The full Town map updates while it is open and shows other players.",
+    "The World Map no longer shows a Next Goal.",
+  ],
   "0.934": [
     "New dungeon: the Rootbound Hollow, a cave just east of Town by the river. Beat its pack, then the Rootbound King. It's as strong as your furthest map.",
     "The King drops gold and refining ore, with a 1 in 8 chance at the Rootbound Crown look.",
@@ -4408,6 +4413,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.935": "2026-12-22",
   "0.934": "2026-12-22",
   "0.933": "2026-12-21",
   "0.932": "2026-12-16",

@@ -639,7 +639,7 @@ async function worldMapTown() {
     currentMapId: () => "town", mapName: mapId => state.mapConfig[mapId].name, paths: mapWorldLayout(player, "town").paths, spawnSites: [], player,
     boss: () => null, mapUnlocked: () => true,
     portals: () => [town.portal, town.secondaryPortal].flatMap(portal => portal ? [{ x: portal.x, y: portal.y, destination: portal.destination, unlocked: true }] : []),
-    townMapImage: () => sharedAssets().assets.townMap, beforeOpen: () => {}, clearPlayerInput: () => {},
+    townMapImage: () => sharedAssets().assets.townMap, otherPlayers: () => [{ x: TOWN_ARRIVAL.x + 700, y: TOWN_ARRIVAL.y + 260 }], beforeOpen: () => {}, clearPlayerInput: () => {},
   });
   trigger.click();
   await settleCssImages();

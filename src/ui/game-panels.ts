@@ -25,7 +25,6 @@ import type { createTravelController } from "./travel-controller";
 import type { createItemInspectionController } from "./item-inspection-controller";
 import { createMapGuideController } from "./map-guide-controller";
 import { createPanelCoordinator } from "./panel-coordinator";
-import type { createPrestigeExpansionRuntime } from "./prestige-expansion-runtime";
 import { createProgressCompletionNotices } from "./progress-completion-notices";
 import { guildQuestStandingFrom } from "./quest-board-controller";
 
@@ -218,7 +217,6 @@ export type MapGuidePanelDeps = {
   closeCompetingWindows: () => void;
   clearInput: () => void;
   power: () => number;
-  prestigeExpanded: ReturnType<typeof createPrestigeExpansionRuntime>["unlocked"];
   preferTravel: ReturnType<typeof createTravelController>["prefer"];
   townMapImage: () => HTMLImageElement | undefined;
 };
@@ -259,11 +257,12 @@ export function createMapGuidePanel(deps: MapGuidePanelDeps) {
         .map(portal => ({ x: portal.x, y: portal.y, destination: portal.destination, unlocked: mapController.portalIsUnlocked(portal) }));
     },
     townMapImage: deps.townMapImage,
+    otherPlayers: () => coop.client?.mapPlayerMarkers?.() ?? [],
     beforeOpen: () => {
       deps.profileWindow.close();
       deps.closeCompetingWindows();
     },
-    clearPlayerInput: deps.clearInput, power: deps.power, progress: coop.client, prestigeExpanded: deps.prestigeExpanded,
+    clearPlayerInput: deps.clearInput, power: deps.power,
     travel: {
       prefer: deps.preferTravel,
       // From the Town through its portal at once; from anywhere else straight there, with the portal's checks.

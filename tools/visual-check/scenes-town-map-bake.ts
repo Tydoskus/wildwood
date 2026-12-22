@@ -1,5 +1,5 @@
 // Draws the whole Town small for scripts/art/bake-town-map.mjs to save: everything inside its walls, ground and
-// standing props, by the game's own painters, left on the page as a PNG.
+// standing props, by the game's own painters, left on the page as two PNGs: the minimap's and the World Map's.
 import { townChunkOf } from "../../shared/town";
 import { mapVisualTheme } from "../../src/game/map-design";
 import { TOWN_EXCHANGE_DECOR } from "../../src/game/town-exchange";
@@ -8,11 +8,11 @@ import { townChunkDecor } from "../../src/game/town-world";
 import type { WorldDecor } from "../../src/game/world";
 import { soulFrame } from "../../src/game/runtime/soul/soul-prop-renderer";
 import { createTownGroundTilePainter } from "../../src/game/runtime/town/town-ground-tiles";
-import { TOWN_MAP_AREA, TOWN_MAP_UNITS } from "../../src/game/runtime/town/town-map";
+import { TOWN_MAP_AREA, TOWN_MAP_LARGE_UNITS, TOWN_MAP_UNITS } from "../../src/game/runtime/town/town-map";
 import { mapArtReady, sharedAssets } from "./game-world";
 
 declare global {
-  interface Window { __townMapBake?: string }
+  interface Window { __townMapBake?: string[] }
 }
 
 /** The world units painted at once, at full size, and how far a prop can reach into a tile from outside it. */
@@ -27,11 +27,14 @@ export async function townMapBake() {
   const { assets } = sharedAssets();
   const paintGround = createTownGroundTilePainter({ ground: () => assets.townVillageGround, interiors: () => assets.soulInteriors,
     villageProps: () => assets.townVillageProps, atlas: () => assets.soulAtlas, road: () => assets.forestRoad });
-  const picture = document.createElement("canvas");
-  picture.width = Math.round(TOWN_MAP_AREA.w / TOWN_MAP_UNITS);
-  picture.height = Math.round(TOWN_MAP_AREA.h / TOWN_MAP_UNITS);
-  const out = picture.getContext("2d")!;
-  out.imageSmoothingQuality = "high";
+  const pictures = [TOWN_MAP_UNITS, TOWN_MAP_LARGE_UNITS].map(units => {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(TOWN_MAP_AREA.w / units);
+    canvas.height = Math.round(TOWN_MAP_AREA.h / units);
+    const out = canvas.getContext("2d")!;
+    out.imageSmoothingQuality = "high";
+    return { canvas, out, units };
+  });
   const tile = document.createElement("canvas");
   tile.width = tile.height = TILE;
   const context = tile.getContext("2d")!;
@@ -58,8 +61,8 @@ export async function townMapBake() {
       context.drawImage(image, frame.x, frame.y, frame.w, frame.h, -frame.ax * item.s, -frame.ay * item.s, frame.w * item.s, frame.h * item.s);
       context.restore();
     }
-    out.drawImage(tile, (ox - left) / TOWN_MAP_UNITS, (oy - top) / TOWN_MAP_UNITS, TILE / TOWN_MAP_UNITS, TILE / TOWN_MAP_UNITS);
+    for (const { out, units } of pictures) out.drawImage(tile, (ox - left) / units, (oy - top) / units, TILE / units, TILE / units);
   }
-  window.__townMapBake = picture.toDataURL("image/png");
-  document.body.append(picture);
+  window.__townMapBake = pictures.map(({ canvas }) => canvas.toDataURL("image/png"));
+  document.body.append(pictures[0].canvas);
 }
