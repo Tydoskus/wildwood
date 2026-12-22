@@ -8,6 +8,7 @@ import { createRunTimingRows } from "./run-timing-service";
 import { createArrowRows } from "./arrow-service";
 import { createSoulDimensionRows } from "./soul-dimension-service";
 import { createGuildHallRows } from "./guild-hall-service";
+import { createDungeonRows } from "./dungeon-service";
 import { createItemRefineRows } from "./item-refine-service";
 import { createMiningRows } from "./mining-service";
 import { createWoodcuttingRows } from "./woodcutting-service";
@@ -82,6 +83,7 @@ export function createAccountRowServices(connection: () => DbConnection | null, 
   const runTiming = createRunTimingRows(notify);
   const soulDimension = createSoulDimensionRows(connection, notify);
   const guildHall = createGuildHallRows(connection, notify);
+  const dungeon = createDungeonRows(connection);
   const itemRefine = createItemRefineRows(notify, slotTierFor);
   const arrows = createArrowRows(connection, notify, () => itemRefine.api.ores());
   // The Server Boost doubles wood and ore, so the gathering rows read it for what a break shows.
@@ -136,6 +138,7 @@ export function createAccountRowServices(connection: () => DbConnection | null, 
       runTiming.watch(current, isCurrent);
       soulDimension.watch(current, isCurrent);
       guildHall.watch(current, isCurrent);
+      dungeon.watch(current, isCurrent);
       itemRefine.watch(current, isCurrent);
       arrows.watch(current, isCurrent);
       mining.watch(current, isCurrent);
@@ -162,6 +165,7 @@ export function createAccountRowServices(connection: () => DbConnection | null, 
       ...runTiming.api,
       ...soulDimension.api,
       ...guildHall.api,
+      ...dungeon.api,
       ...itemRefine.api,
       ...arrows.api,
       ...mining.api,

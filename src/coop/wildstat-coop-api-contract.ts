@@ -142,6 +142,7 @@ type ExpectedApiKey =
   | "guildJoinRequests"
   | "upgradeGuildHall"
   | "useGuildHallDoor"
+  | "dungeon" | "hitDungeonFoes" | "resumeDungeon"
   | "connect"
   | "connectionDiagnostics"
   | "continueAsGuest"

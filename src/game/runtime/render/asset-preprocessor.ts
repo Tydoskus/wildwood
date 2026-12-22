@@ -7,6 +7,7 @@ import { SOUL_ATLAS_SOURCE, SOUL_INTERIORS_SOURCE, TOWN_VILLAGE_GROUND_SOURCE, T
 import { isProceduralMap } from "../../../../shared/procedural-maps";
 import { isGuildHallMap } from "../../../../shared/guild-hall";
 import { isGuildCrossingMap } from "../../../../shared/guild-crossing";
+import { isDungeonMap } from "../../../../shared/dungeon";
 import { GUILD_HALL_GROUND_SOURCE, GUILD_HALL_PROPS_SOURCE, GUILD_HALL_ROOMS_SOURCE } from "../../guild-hall";
 import { GUILD_EMBLEM_SHEET_SOURCES } from "../../guild-emblems";
 import { DUEL_PLATFORM_ART_SOURCE, DUEL_SPACE_BACKGROUND_SOURCE } from "../../duel";
@@ -285,6 +286,8 @@ export function createAssetPreprocessor(onWorldAssetReady: () => void) {
   const soulWaterAsset = decodedSheet(SOUL_WATER_SOURCE);
   const soulShoreAsset = decodedSheet(SOUL_SHORE_SOURCE);
   const forestRoadAsset = createLazyImageAsset(FOREST_ROAD_SOURCE);
+  // Drawn by scripts/art/build-dungeon-foes.mjs.
+  const dungeonAssets = ["cave-mouth", "root-gate"].map(name => createLazyImageAsset(`assets/wildstat/dungeon/${name}.webp`));
   const soulInteriorsAsset = decodedSheet(SOUL_INTERIORS_SOURCE);
   const guildHallAssets = [GUILD_HALL_PROPS_SOURCE, GUILD_HALL_GROUND_SOURCE, GUILD_HALL_ROOMS_SOURCE, ...GUILD_EMBLEM_SHEET_SOURCES]
     .map(source => createLazyImageAsset(source));
@@ -298,6 +301,7 @@ export function createAssetPreprocessor(onWorldAssetReady: () => void) {
     townVillage: [soulAtlasAsset, townVillagePropsAsset, townVillageGroundAsset, soulWaterAsset, soulShoreAsset, soulInteriorsAsset, townMarketSpritesAsset, townMapAsset],
     packNature: [soulAtlasAsset],
     forestRoad: [forestRoadAsset],
+    dungeon: dungeonAssets,
     guildHall: guildHallAssets,
     ...Object.fromEntries(BOSS_KINDS.map((kind) => [BOSSES[kind].assetGroup, bossArt[kind].assets])),
   } as Record<MapArtAssetGroup, LazyImageAsset[]>;
@@ -313,7 +317,7 @@ export function createAssetPreprocessor(onWorldAssetReady: () => void) {
   }
   const guildCrossingAssets = [duelSpaceAsset, duelPlatformAsset, portalArchAsset, guildHallAssets[0], ...guildHallAssets.slice(3)];
   /** A map's art: none for Endless, Duel+Portal+Brazier art for Glass Crossing, hall set for every guild's hall. */
-  const assetsOf = (mapId: MapId) => isProceduralMap(mapId) ? [] : isGuildCrossingMap(mapId) ? guildCrossingAssets : isGuildHallMap(mapId) ? guildHallAssets : mapAssets[mapId] ?? [];
+  const assetsOf = (mapId: MapId) => isProceduralMap(mapId) ? [] : isGuildCrossingMap(mapId) ? guildCrossingAssets : isGuildHallMap(mapId) ? guildHallAssets : isDungeonMap(mapId) ? dungeonAssets : mapAssets[mapId] ?? [];
   function ensureMapAssets(mapId: MapId) {
     return Promise.all(assetsOf(mapId).map((asset) => asset.load())).then(() => undefined);
   }
@@ -361,6 +365,8 @@ export function createAssetPreprocessor(onWorldAssetReady: () => void) {
     soulWater: soulWaterAsset.image,
     soulShore: soulShoreAsset.image,
     forestRoad: forestRoadAsset.image,
+    caveMouth: dungeonAssets[0].image,
+    rootGate: dungeonAssets[1].image,
     lavaPools: lavaAssets.slice(0, 3).map((asset) => asset.image),
     lavaRocks: lavaAssets.slice(3, 6).map((asset) => asset.image),
     nightTreeSpriteBounds: () => nightTreeBounds,

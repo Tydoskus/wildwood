@@ -74,6 +74,8 @@ export type PlayerCombatWiringDeps = {
       playerDied: () => void;
     };
     onboarding: () => { enemyDefeated: () => boolean } | undefined;
+    /** Whether this was one of the cave's foes, which keep their own health (dungeon/). */
+    dungeonHit: (enemy: EnemyState, damage: number) => boolean;
     quests: () => { noteKill: (mapId: string, enemy: string) => void };
   };
 };
@@ -140,6 +142,10 @@ export function createPlayerCombat(deps: PlayerCombatWiringDeps) {
     effectiveArmor: research.effectiveArmor,
     isDueling: deps.isDueling,
     hitGeneratedBoss: (enemy, damage, critical, reflected) => {
+      if (later.dungeonHit(enemy, damage)) {
+        if (enemy.generatedBoss) spawnBossDamage(enemy.x, enemy.y, damage, critical, reflected, enemy);
+        return true;
+      }
       if (!enemy.generatedBoss) return false;
       deps.personalBosses.hit(currentMapId(), damage);
       spawnBossDamage(enemy.x, enemy.y, damage, critical, reflected, enemy);

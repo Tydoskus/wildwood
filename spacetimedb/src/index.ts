@@ -1,6 +1,8 @@
 import { playerPrestigeChallenge, playerPrestigeChallengeParked, prestigeChallengeBackup, prestigeChallengeRun, restorePrestigeChallenge } from "./prestige-challenge";
 import { standsAtResearch } from "./research-station";
 import { playerDailyQuest, guildQuestWeek, guildMemberQuestWeek, soloQuestWeek, playerQuestWeekTotal, ensureDailyQuests, pruneOldGuildQuestWeeks, recordDailyQuestKills, memberQuestStanding, questCollectStanding, collectMemberQuests, moveSoloQuestsToGuild, refreshQuestBonus, guildQuestBonusFor, creditGuildCrossingPoints } from "./daily-quests";
+import { dungeonTables, pruneIdleDungeons, registerDungeon, stepDungeonRun } from "./dungeon";
+import { isDungeonMap } from "../../shared/dungeon";
 import { guildCrossingMemberLeft, guildCrossingSummaryFor, guildCrossingTables, isGuildCrossingMap, pruneOldGuildCrossingWeeks, registerGuildCrossing } from "./guild-crossing";
 import { duelCombatSnapshot } from "./duel-combat-snapshot";
 import { playerEquipmentLock, setEquipmentLock } from "./equipment-locks";
@@ -1322,16 +1324,6 @@ const duelResolutionSchedule = table(
   },
 );
 
-
-
-
-
-
-
-
-
-
-
 // The last trace of map sharding. The live publish tooling still reads the
 // operator token from this table, so it stays until that tooling has another
 // source; nothing in the module reads or writes it.
@@ -1342,6 +1334,7 @@ const patreonSweepSchedule = table(
   { scheduled: (): any => sweepPatreonMemberships },
   { scheduledId: t.u64().primaryKey(), scheduledAt: t.scheduleAt() },
 );
+const { dungeonTick, ...caveTables } = dungeonTables((): any => stepDungeons);
 const spacetimedb = schema({
   ...offlineProgressTables,
   // The Soul Dimension's three tables (soul-dimension.ts).
@@ -1361,6 +1354,7 @@ const spacetimedb = schema({
   homeReturnLocation,
   ...guildTables,
   ...guildCrossingTables,
+  ...caveTables, dungeonTick,
   ...socialTables,
   pausedResearch,
   patreonSweepSchedule,
@@ -1877,6 +1871,7 @@ export const runMaintenanceSweep = spacetimedb.reducer(
     if ((ctx.timestamp.microsSinceUnixEpoch / 60_000_000n) % 60n >= 5n) return;
     pruneOldGuildQuestWeeks(ctx);
     pruneOldGuildCrossingWeeks(ctx);
+    pruneIdleDungeons(ctx);
     clearExpiredMail(ctx);   // a letter leaves a week after it was sent
     for (const active of [...ctx.db.activeResearch.iter()] as any[]) reconcileActiveResearch(ctx, active);
     for (const active of [...ctx.db.activeItemUpgrade.iter()] as any[]) {
@@ -2319,7 +2314,7 @@ function joinVirtualPlayer(ctx: ModuleReducerCtx, { owner, ticket, mapId, x, y }
     throw new SenderError("Developer cannot become a virtual player.");
   }
   if (session.enteredWorld) throw new SenderError("Virtual-player identity must be fresh.");
-  if (!VALID_MAP_IDS.has(mapId) || isGuildHallMap(mapId) || isGuildCrossingMap(mapId)) throw new SenderError("Unsupported virtual-player map.");
+  if (!VALID_MAP_IDS.has(mapId) || isGuildHallMap(mapId) || isGuildCrossingMap(mapId) || isDungeonMap(mapId)) throw new SenderError("Unsupported virtual-player map.");
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new SenderError("Virtual-player position must be finite.");
 
   const run = ctx.db.virtualPlayerRun.owner.find(owner);
@@ -3511,6 +3506,9 @@ export const { getGuildCrossing, stepGuildCrossing } = registerGuildCrossing(spa
   profileFor: (ctx, identity) => ctx.db.playerProfile.identity.find(identity) ?? null,
   creditCrossingPoints: creditGuildCrossingPoints,
 });
+// The cave under the forest (dungeon.ts, shared/dungeon.ts).
+export const { hitDungeonFoes, resumeDungeon } = registerDungeon(spacetimedb, { requireControllingPlayerRow, activeDuelFor, combatBoundForReport, playerWithMotion, syncPlayerMotionIdentity });
+export const stepDungeons = spacetimedb.reducer({ schedule: dungeonTick.rowType }, (ctx, { schedule }) => stepDungeonRun(ctx, schedule));
 // Refining (item-refine.ts, shared/refine.ts).
 export const { refineItem, destroyOre, myItemRefines, myCopyRefines, myOres, myRefineResult, myRefinePity } = registerItemRefine(spacetimedb, { requireControllingPlayer, activeDuelFor, inventoryForProgress, writeProgressAndPresentation });
 export const { myCosmeticRefines } = registerCosmeticRefine(spacetimedb);

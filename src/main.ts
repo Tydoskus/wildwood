@@ -419,7 +419,10 @@ import { PLAYER_SPAWN } from "../shared/rules";
       respawnMemory.remember(enemyRespawnKey(site), (site.respawnAt - session.gameTime()) * 1000);
     },
     gameBridge, autoFarm, incrementKills: () => { totalKills += 1; }, logPickup, saveProgress, endGame,
-    later: { soul: () => soulDimension, onboarding: () => onboarding, quests: () => quests },
+    later: {
+      soul: () => soulDimension, onboarding: () => onboarding, quests: () => quests,
+      dungeonHit: (enemy, damage) => dungeon.hit(enemy, damage),
+    },
   });
 
   const showMapPower = () => showsMapPower(currentMapId, isArenaScene() || isDueling());
@@ -479,7 +482,7 @@ import { PLAYER_SPAWN } from "../shared/rules";
     onServerMove: (from, to) => onwardCue(coop?.activeCardStats?.().onward, from, to, showMessage),
   });
   installPortalSkip(gameElements.skipPortalCutscene, mapController.skipPortalCutscene, () => appShell.portalCutscenes.set(false));
-  const { questTracker, quests, travel, soulDimension, guildHall, autoQuest } = createWorldPlaces({
+  const { questTracker, quests, travel, soulDimension, guildHall, dungeon, autoQuest } = createWorldPlaces({
     playGameSound,
     coop: coopAccess, world: bootstrap, currentMapId: () => currentMapId, spawnFromSite, mapController, playerInput, playerCombat,
     research, regenerationPerSecond, autoFarm, logPickup, showMessage, spawnBurst, camera,
@@ -536,7 +539,7 @@ import { PLAYER_SPAWN } from "../shared/rules";
   const worldRenderRuntime = createWorldRendering({
     coop: coopAccess, canvasRuntime, staticWorldLayer, camera, minimapButton, world: bootstrap,
     currentMapId: () => currentMapId, gameTime: () => session.gameTime(), localDeath: () => localPlayerDeath, localCorpses,
-    isArenaScene, remoteEnemies: enemySimulation.remoteCombatGhosts, mapController, proceduralBoss, bootstrapAssets,
+    isArenaScene, remoteEnemies: enemySimulation.remoteCombatGhosts, mapController, proceduralBoss, dungeon, bootstrapAssets,
     stationStatus: {
       slotUpgrades: () => slotUpgrades.worldStatus() ?? null, research: () => techTree.worldStatus() ?? null, questBoard: quests.worldStatus,
     },
@@ -701,7 +704,7 @@ import { PLAYER_SPAWN } from "../shared/rules";
     mapBalanceReady, appShell, playerInput, autoFarm, duelSession, duelRuntime, profileWindow, hideStartScreen: () => startup.hideStart(),
     deathScreen, bossFightMemory, recordLocalDeath, clearLocalDeath: () => { localPlayerDeath = null; }, playerController,
     hasSavedProgress: () => progress.hasSavedProgress(), mapController, syncMapMusic, bossController, stations: town,
-    places: [soulDimension, guildHall, autoQuest], enemySystems: [personalBosses, proceduralBoss, enemySimulation], playerCombat, updateRespawns,
+    places: [soulDimension, guildHall, dungeon, autoQuest], enemySystems: [personalBosses, proceduralBoss, enemySimulation], playerCombat, updateRespawns,
     effects, updateHud, runtimeHud, presentation,
     beforeRender: () => {
       progressNotices.poll(techTree, slotUpgrades);
@@ -856,6 +859,7 @@ import { PLAYER_SPAWN } from "../shared/rules";
     showBaseStatRewards: appShell.showBaseStatRewards,
     rewardAmount: rewardDisplay.displayedAmount,
     visible: () => (farmUnlocked() || Boolean(coop?.aggroChallenge?.()?.active)) && currentMapId !== "home_exterior" && !guildHall.guildId()
+      && !dungeon.inside()
       && Boolean(session?.isRunning()) && player.hp > 0 && !isDueling()
       && !mapController.isMapTransitioning() && !mapController.isCutsceneActive(),
     unavailable: farmUnavailable,

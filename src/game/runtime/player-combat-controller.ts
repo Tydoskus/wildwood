@@ -101,6 +101,8 @@ export type PlayerCombatController = {
   updateProjectiles: (dt: number) => void;
   /** `source` is who dealt it, which Reflect answers. */
   damagePlayer: (amount: number, source?: EnemyState | BossTarget | null) => boolean;
+  /** One of the cave's foes, dead by the server's word: all a kill gives but its stats. */
+  serverFoeDefeated: (enemy: EnemyState) => void;
   /** A hit from this map's boss, which Reflect answers at the boss. */
   damagePlayerFromBoss: (amount: number) => boolean;
   /** A boss attack's hit on the regular enemies inside it; its kills pay nothing. */
@@ -655,6 +657,21 @@ export function createPlayerCombatController(options: {
     spawnBurst(enemy.x, enemy.y, DEATH_PARTICLE_COLOR, base.elite ? 28 : 12, base.elite ? 150 : 90);
   }
 
+  /** One of the cave's foes, dead by the server's word: all a kill gives but its stats, which the server pays. */
+  function serverFoeDefeated(enemy: EnemyState) {
+    enemy.dead = true;
+    incrementKills();
+    techniques.kill();
+    healPlayer(player, player.maxHp * ((options.prestigeSecondWind?.() ?? 0) + cardCombat.secondWind()), "second-wind");
+    cardCombat.onKill();
+    const { type, amount } = enemy.reward;
+    if (amount > 0) {
+      const shown = options.displayRewardAmount?.(type, amount) ?? amount;
+      logPickup(rewardLabel({ type, amount: shown }), REWARD_DATA[type].color, shown);
+    }
+    spawnBurst(enemy.x, enemy.y, DEATH_PARTICLE_COLOR, enemy.generatedBoss ? 44 : 16, enemy.generatedBoss ? 220 : 110);
+  }
+
   const bossAttackHits = new WeakMap<object, WeakSet<EnemyState>>();
   /**
    * A boss attack landing on regular enemies: each one in its area takes the
@@ -995,6 +1012,7 @@ export function createPlayerCombatController(options: {
     attackNearest,
     updateProjectiles,
     damagePlayer,
+    serverFoeDefeated,
     damagePlayerFromBoss: (amount: number) => damagePlayer(amount, activeMapBoss()),
     damageEnemiesFromBoss,
     pushEnemiesFromBoss,

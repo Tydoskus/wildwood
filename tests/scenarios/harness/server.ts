@@ -76,10 +76,12 @@ export function scenarioWorld(options: { start?: number; seed?: number; clock?: 
   let nextConnection = 1n;
   const databaseIdentity = identityFor("database");
 
+  /** `random` is a getter on the host's context class, so a copy of a context ({ ...ctx }) is without it here too. */
+  const hostContext = { get random() { return random; } };
   const timestamp = () => new Timestamp(BigInt(Math.round(clockNow() * 1000)));
   function context(sender: Identity, connectionId: ConnectionId | null, kind: PlayerKind) {
     const jwt = kind === "guest" ? undefined : { issuer: SPACETIME_AUTH_ISSUER, audience: [SPACETIME_AUTH_CLIENT_ID], subject: sender.toHexString(), fullPayload: {} };
-    return { db, sender, connectionId, timestamp: timestamp(), random, senderAuth: jwt ? { jwt } : {}, identity: databaseIdentity, databaseIdentity };
+    return Object.assign(Object.create(hostContext) as typeof hostContext, { db, sender, connectionId, timestamp: timestamp(), senderAuth: jwt ? { jwt } : {}, identity: databaseIdentity, databaseIdentity });
   }
 
   /** Runs one reducer as `as` in a transaction; a refusal rolls back and throws, as the host does. */
@@ -139,7 +141,7 @@ export function scenarioWorld(options: { start?: number; seed?: number; clock?: 
             // By key: a whole-row match misses rows whose schedule holds SDK objects, and they would rerun forever.
             if (db[accessor].scheduledId) db[accessor].scheduledId.delete(row.scheduledId); else db[accessor].delete(row);
           }
-          try { run(reducer() as Reducer, row, { identity: databaseIdentity, connectionId: null, kind: "owner" }); } catch { /* a failed scheduled call rolls back, as on the host */ }
+          try { run(reducer() as Reducer, { ...row, schedule: row }, { identity: databaseIdentity, connectionId: null, kind: "owner" }); } catch { /* a failed scheduled call rolls back, as on the host */ }
           ranThisPass++;
         }
       }

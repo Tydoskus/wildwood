@@ -497,6 +497,69 @@ export const DuelWideStats = __t.object("DuelWideStats", {
 });
 export type DuelWideStats = __Infer<typeof DuelWideStats>;
 
+export const DungeonFoe = __t.object("DungeonFoe", {
+  key: __t.string(),
+  mapId: __t.string(),
+  index: __t.u8(),
+  hp: __t.f64(),
+  maxHp: __t.f64(),
+  damage: __t.f64(),
+  rewardType: __t.string(),
+  rewardAmount: __t.f64(),
+  x: __t.f32(),
+  y: __t.f32(),
+  state: __t.string(),
+  attack: __t.string(),
+  aimX: __t.f32(),
+  aimY: __t.f32(),
+  attackCount: __t.u32(),
+  until: __t.u64(),
+  readyAt: __t.u64(),
+});
+export type DungeonFoe = __Infer<typeof DungeonFoe>;
+
+export const DungeonHit = __t.object("DungeonHit", {
+  index: __t.u8(),
+  damage: __t.f64(),
+});
+export type DungeonHit = __Infer<typeof DungeonHit>;
+
+export const DungeonLoot = __t.object("DungeonLoot", {
+  key: __t.string(),
+  mapId: __t.string(),
+  identity: __t.identity(),
+  gold: __t.u32(),
+  oreId: __t.string(),
+  ore: __t.u32(),
+  itemId: __t.string(),
+});
+export type DungeonLoot = __Infer<typeof DungeonLoot>;
+
+export const DungeonMember = __t.object("DungeonMember", {
+  identity: __t.identity(),
+  mapId: __t.string(),
+  budget: __t.f64(),
+  budgetAt: __t.u64(),
+});
+export type DungeonMember = __Infer<typeof DungeonMember>;
+
+export const DungeonRun = __t.object("DungeonRun", {
+  mapId: __t.string(),
+  owner: __t.identity(),
+  level: __t.u32(),
+  startedAt: __t.u64(),
+  steppedAt: __t.u64(),
+  clearedAt: __t.u64(),
+});
+export type DungeonRun = __Infer<typeof DungeonRun>;
+
+export const DungeonTick = __t.object("DungeonTick", {
+  scheduledId: __t.u64(),
+  scheduledAt: __t.scheduleAt(),
+  mapId: __t.string(),
+});
+export type DungeonTick = __Infer<typeof DungeonTick>;
+
 export const EndlessTravelAccess = __t.object("EndlessTravelAccess", {
   identity: __t.identity(),
 });

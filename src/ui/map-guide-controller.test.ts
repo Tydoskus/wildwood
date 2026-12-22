@@ -1,3 +1,4 @@
+import { DUNGEON_DOOR_MAP_ID, DUNGEON_LOOK, DUNGEON_LOOT } from "../../shared/dungeon";
 import { regularMapLoot } from "../../shared/regular-map-loot";
 import { installMapBalance } from "../../shared/map-balance-runtime";
 import type { MapBalanceSnapshot } from "../../shared/map-balance-types";
@@ -10,7 +11,8 @@ describe("map guide", () => {
   it("shows every server drop and its exact chance", () => {
     for (const mapId of MAP_IDS) {
       expect(mapGuideDrops(mapId as never).map(drop => [drop.itemId, drop.numerator, drop.denominator])).toEqual(
-        regularMapLoot(mapId).map(drop => [drop.itemId, drop.wins, drop.outcomes]),
+        [...regularMapLoot(mapId).map(drop => [drop.itemId, drop.wins, drop.outcomes]),
+          ...mapId === DUNGEON_DOOR_MAP_ID ? [[DUNGEON_LOOK, 1, DUNGEON_LOOT.lookOneIn]] : []],
       );
     }
   });

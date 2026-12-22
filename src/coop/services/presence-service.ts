@@ -2,6 +2,7 @@ import { isSoulMap } from "../../../shared/soul-dimension";
 import { indoors } from "../../../shared/world-bounds";
 import { isGuildHallMap } from "../../../shared/guild-hall";
 import { isGuildCrossingMap } from "../../../shared/guild-crossing";
+import { isDungeonMap } from "../../../shared/dungeon";
 import { worldBoundsFor } from "../../../shared/world-bounds";
 import { parseReleaseWindow } from "../../../shared/release-window";
 import { createRemoteCorpses } from "./remote-corpses";
@@ -1221,8 +1222,9 @@ export function createPresenceService(dependencies: PresenceServiceDependencies)
     const now = monotonicNowMs();
     const velocity = sanitizeMovementVelocity(vx, vy);
     // While our puppet plays for us, movement drops to the hidden player's checkpoints.
+    // In the cave the server's enemies go by where the player stands, seen by others or not.
     if (!movementUpdateReason({ now, velocity, inputKind, lastSent: lastSentMovement, force, position: { x, y },
-      multiplayerEnabled: (dependencies.multiplayerEnabled?.() ?? true) && !(farmIntent && puppetLive) })) {
+      multiplayerEnabled: isDungeonMap(localState?.mapId) || (dependencies.multiplayerEnabled?.() ?? true) && !(farmIntent && puppetLive) })) {
       if (farm) syncAutoFarmPuppet(now, false, x, y);
       return;
     }
@@ -1333,7 +1335,7 @@ export function createPresenceService(dependencies: PresenceServiceDependencies)
           !connection ||
           !Number.isFinite(x) ||
           !Number.isFinite(y) ||
-          !isProceduralMap(mapId) && !isSoulMap(mapId) && !isGuildHallMap(mapId) && !isGuildCrossingMap(mapId) && mapId !== "home_exterior" && mapId !== "town" && !MAP_IDS.includes(mapId)
+          !isProceduralMap(mapId) && !isSoulMap(mapId) && !isGuildHallMap(mapId) && !isGuildCrossingMap(mapId) && !isDungeonMap(mapId) && mapId !== "home_exterior" && mapId !== "town" && !MAP_IDS.includes(mapId)
         ) return false;
         return sendMapChange(mapId, () => connection.reducers.changeMap({ mapId, x, y }));
       },

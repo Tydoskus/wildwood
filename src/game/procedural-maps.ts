@@ -11,6 +11,7 @@ import {
 import { campaignMeleeChaseSpeed } from "../../shared/enemy-definitions";
 import { isGuildHallMap } from "../../shared/guild-hall";
 import { isGuildCrossingMap } from "../../shared/guild-crossing";
+import { isDungeonMap } from "../../shared/dungeon";
 import { ENEMY_TYPES, type EnemyKind } from "./enemies";
 import type { SpawnSite, SpawnCamp, WorldDecor } from "./world";
 import { evenCampSpacing, isNearRegionSpawns, regionSpawnPoints } from "./region-scatter";
@@ -83,19 +84,21 @@ export function generatedMapContent(id: ProceduralMapId) {
 }
 /**
  * Lazy extension point for existing map-keyed consumers; bounded cache for long sessions. Every guild's hall
- * (guild_hall_<id>) is one map to these consumers: `hall`'s entry, when one is given.
+ * (guild_hall_<id>) is one map to these consumers: `hall`'s entry, when one is given; so is every player's cave.
  */
 export function withGeneratedMaps<T>(
   authored: object,
   generate: (id: ProceduralMapId) => T,
   hall?: T,
   crossing?: T,
+  dungeon?: T,
 ): Record<string, T> {
   const cache = new Map<string, T>();
   return new Proxy(authored as Record<string, T>, {
     get(target, key, receiver) {
       if (hall !== undefined && isGuildHallMap(key)) return hall;
       if (crossing !== undefined && isGuildCrossingMap(key)) return crossing;
+      if (dungeon !== undefined && isDungeonMap(key)) return dungeon;
       if (typeof key !== "string" || !isProceduralMap(key))
         return Reflect.get(target, key, receiver);
       const cacheKey = `${key}:${runtimeMapBalance(key)?.revision ?? "authored"}`;
@@ -108,7 +111,7 @@ export function withGeneratedMaps<T>(
     has(target, key) {
       return (
         (typeof key === "string" && isProceduralMap(key)) || (hall !== undefined && isGuildHallMap(key)) ||
-        (crossing !== undefined && isGuildCrossingMap(key)) ||
+        (crossing !== undefined && isGuildCrossingMap(key)) || (dungeon !== undefined && isDungeonMap(key)) ||
         Reflect.has(target, key)
       );
     },

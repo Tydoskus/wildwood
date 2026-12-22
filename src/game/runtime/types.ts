@@ -92,6 +92,9 @@ export type EnemyState = Circle & {
   hideStatus?: boolean;
   definition?: EnemyDefinition;
   generatedBoss?: boolean;
+  /** A foe the server runs in the cave (dungeon/): its place in the cave's list, and the sprite it is drawn with. */
+  dungeonFoe?: number;
+  art?: string;
   /** Drawn this many times its kind's size (the Soul Defense Force); generated bosses have their own. */
   spriteScale?: number;
   /** The chance a Reflect aimed at it is thrown back at the player instead (the Soul Defense Force). */

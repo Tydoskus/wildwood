@@ -9,7 +9,7 @@
 import { execFileSync } from "node:child_process";
 
 const DATABASE = process.env.WILDSTAT_LOCAL_DB || "wildwood-balance-local";
-const SERVER = "http://127.0.0.1:3000";
+const SERVER = `http://${process.env.WILDSTAT_LOCAL_SPACETIME || "127.0.0.1:3000"}`;
 const GUILD_DAY_MICROS = 86_400_000_000n;
 const currentWeek = () => Math.floor((Number((BigInt(Date.now()) * 1000n) / GUILD_DAY_MICROS) + 3) / 7);
 

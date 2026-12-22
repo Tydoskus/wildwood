@@ -227,8 +227,8 @@ export function createEnemySimulation(
     for (const enemy of enemies) {
       enemy.combatTargetX = undefined;
       enemy.combatTargetY = undefined;
-      // The Town's training dummy stands where it is put (town/dps-dummy.ts).
-      if (enemy.dead || enemy.generatedBoss || enemy.trainingDummy) continue;
+      // The Town's training dummy stands where it is put (town/dps-dummy.ts), and the server moves the cave's foes.
+      if (enemy.dead || enemy.generatedBoss || enemy.trainingDummy || enemy.dungeonFoe !== undefined) continue;
 
       const base = (enemy.definition ?? ENEMY_TYPES[enemy.type]);
       const pulled = shared.pullAggro?.(enemy) === true;

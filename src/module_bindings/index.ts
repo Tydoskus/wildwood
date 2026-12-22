@@ -137,6 +137,7 @@ import FriendActionReducer from "./friend_action_reducer";
 import FulfillGemPurchaseReducer from "./fulfill_gem_purchase_reducer";
 import GuildAdmissionReducer from "./guild_admission_reducer";
 import GuildInviteActionReducer from "./guild_invite_action_reducer";
+import HitDungeonFoesReducer from "./hit_dungeon_foes_reducer";
 import IngestGemStoreEventReducer from "./ingest_gem_store_event_reducer";
 import JoinGuildReducer from "./join_guild_reducer";
 import JoinVirtualPlayerLoadTestReducer from "./join_virtual_player_load_test_reducer";
@@ -179,6 +180,7 @@ import ResolveEquipmentOfferReducer from "./resolve_equipment_offer_reducer";
 import RespecPrestigePerksReducer from "./respec_prestige_perks_reducer";
 import RestoreChatMessageReducer from "./restore_chat_message_reducer";
 import RestoreMapBalanceReducer from "./restore_map_balance_reducer";
+import ResumeDungeonReducer from "./resume_dungeon_reducer";
 import ResumeSessionReducer from "./resume_session_reducer";
 import SaveBuildReducer from "./save_build_reducer";
 import SavePlayerProgressReducer from "./save_player_progress_reducer";
@@ -311,6 +313,9 @@ import DuelReplayWideStatsRow from "./duel_replay_wide_stats_table";
 import DuelRiposteRow from "./duel_riposte_table";
 import DuelStaffSkillRow from "./duel_staff_skill_table";
 import DuelWideStatsRow from "./duel_wide_stats_table";
+import DungeonFoeRow from "./dungeon_foe_table";
+import DungeonLootRow from "./dungeon_loot_table";
+import DungeonRunRow from "./dungeon_run_table";
 import ExchangeListingRow from "./exchange_listing_table";
 import ExchangeOfferRow from "./exchange_offer_table";
 import ExchangePriceRow from "./exchange_price_table";
@@ -607,6 +612,49 @@ const tablesSchema = __schema({
       { name: 'duel_wide_stats_duel_id_key', constraint: 'unique', columns: ['duelId'] },
     ],
   }, DuelWideStatsRow),
+  dungeonFoe: __table({
+    name: 'dungeon_foe',
+    indexes: [
+      { accessor: 'key', name: 'dungeon_foe_key_idx_btree', algorithm: 'btree', columns: [
+        'key',
+      ] },
+      { accessor: 'mapId', name: 'dungeon_foe_map_id_idx_btree', algorithm: 'btree', columns: [
+        'mapId',
+      ] },
+    ],
+    constraints: [
+      { name: 'dungeon_foe_key_key', constraint: 'unique', columns: ['key'] },
+    ],
+  }, DungeonFoeRow),
+  dungeonLoot: __table({
+    name: 'dungeon_loot',
+    indexes: [
+      { accessor: 'key', name: 'dungeon_loot_key_idx_btree', algorithm: 'btree', columns: [
+        'key',
+      ] },
+      { accessor: 'mapId', name: 'dungeon_loot_map_id_idx_btree', algorithm: 'btree', columns: [
+        'mapId',
+      ] },
+    ],
+    constraints: [
+      { name: 'dungeon_loot_key_key', constraint: 'unique', columns: ['key'] },
+    ],
+  }, DungeonLootRow),
+  dungeonRun: __table({
+    name: 'dungeon_run',
+    indexes: [
+      { accessor: 'mapId', name: 'dungeon_run_map_id_idx_btree', algorithm: 'btree', columns: [
+        'mapId',
+      ] },
+      { accessor: 'owner', name: 'dungeon_run_owner_idx_btree', algorithm: 'btree', columns: [
+        'owner',
+      ] },
+    ],
+    constraints: [
+      { name: 'dungeon_run_map_id_key', constraint: 'unique', columns: ['mapId'] },
+      { name: 'dungeon_run_owner_key', constraint: 'unique', columns: ['owner'] },
+    ],
+  }, DungeonRunRow),
   exchangeListing: __table({
     name: 'exchange_listing',
     indexes: [
@@ -2105,6 +2153,7 @@ const reducersSchema = __reducers(
   __reducerSchema("fulfill_gem_purchase", FulfillGemPurchaseReducer),
   __reducerSchema("guild_admission", GuildAdmissionReducer),
   __reducerSchema("guild_invite_action", GuildInviteActionReducer),
+  __reducerSchema("hit_dungeon_foes", HitDungeonFoesReducer),
   __reducerSchema("ingest_gem_store_event", IngestGemStoreEventReducer),
   __reducerSchema("join_guild", JoinGuildReducer),
   __reducerSchema("join_virtual_player_load_test", JoinVirtualPlayerLoadTestReducer),
@@ -2147,6 +2196,7 @@ const reducersSchema = __reducers(
   __reducerSchema("respec_prestige_perks", RespecPrestigePerksReducer),
   __reducerSchema("restore_chat_message", RestoreChatMessageReducer),
   __reducerSchema("restore_map_balance", RestoreMapBalanceReducer),
+  __reducerSchema("resume_dungeon", ResumeDungeonReducer),
   __reducerSchema("resume_session", ResumeSessionReducer),
   __reducerSchema("save_build", SaveBuildReducer),
   __reducerSchema("save_player_progress", SavePlayerProgressReducer),

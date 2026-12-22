@@ -83,6 +83,8 @@ export type WorldRendererOptions = {
   nightTreeSpriteBounds: () => TreeSpriteBounds[];
   cherryTreeSpriteBounds: () => TreeSpriteBounds[];
   portalArch: HTMLImageElement;
+  /** The cave under the forest's way in (dungeon/). */
+  caveMouth?: HTMLImageElement;
   snowPine: HTMLImageElement;
   workbench: HTMLImageElement;
   slotUpgradesStatus: () => { itemSprite?: HTMLImageElement; timer: string } | null;

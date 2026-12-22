@@ -8,8 +8,10 @@ import { seedLocalGuilds } from './local-seed-guilds.mjs';
 import { openBrowser } from './open-browser.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const database = 'wildwood-balance-local';
-const databaseHost = 'http://127.0.0.1:3000';
+// A branch is tried on its own database, and its own server when that one is not running, never on the shared one.
+const database = process.env.WILDSTAT_LOCAL_DB || 'wildwood-balance-local';
+const databaseAddress = process.env.WILDSTAT_LOCAL_SPACETIME || '127.0.0.1:3000';
+const databaseHost = `http://${databaseAddress}`;
 const port = Number(process.env.WILDSTAT_LOCAL_PORT || 8000);
 // Development artifacts stay in memory, independent of web/iOS release builds.
 process.env.NODE_ENV = 'development';
@@ -69,9 +71,10 @@ const server = await createServer({
   server: { host: '127.0.0.1', port, strictPort: true, watch: { usePolling: true, interval: 500, binaryInterval: 1500 }, headers: { 'Cache-Control': 'no-store' } },
   plugins: [{
     name: 'wildstat-local-game',
-    transformIndexHtml: { order: 'pre', handler: () => [{ tag: 'script', injectTo: 'head-prepend',
-      children: `window.WILDWOOD_SPACETIMEDB_HOST = "ws://127.0.0.1:3000"; window.WILDWOOD_SPACETIMEDB_DB_NAME = ${JSON.stringify(database)};`,
-    }] },
+    // The shipped page may only reach a local server on port 3000; this served copy may reach the one chosen above.
+    transformIndexHtml: { order: 'pre', handler: html => ({ html: html.replace('ws://*:3000', `ws://*:3000 ws://${databaseAddress}`), tags: [{ tag: 'script', injectTo: 'head-prepend',
+      children: `window.WILDWOOD_SPACETIMEDB_HOST = "ws://${databaseAddress}"; window.WILDWOOD_SPACETIMEDB_DB_NAME = ${JSON.stringify(database)};`,
+    }] }) },
     configureServer(vite) {
       vite.middlewares.use((req, res, next) => {
         const path = new URL(req.url || '/', 'http://localhost').pathname;

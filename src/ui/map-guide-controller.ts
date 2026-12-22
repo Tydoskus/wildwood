@@ -25,6 +25,7 @@ import { prestigeRequirementHint } from "../../shared/prestige";
 import { formatCompactNumber, formatMultiplier } from "../../shared/compact-number";
 import { baseName, unlockedBy } from "./travel-controller";
 import { isTownMap } from "../../shared/town";
+import { DUNGEON_BOSS_INDEX, DUNGEON_DOOR_MAP_ID, DUNGEON_LOOK, DUNGEON_LOOT, DUNGEON_NAME, DUNGEON_SPAWNS, isDungeonMap } from "../../shared/dungeon";
 import { drawTownWorldMap, TOWN_MAP_ASPECT, TOWN_MAP_PLACES, townMapFraction } from "./town-world-map";
 import {
   ADVANCED_LAVA_WASTES_MAP_ID,
@@ -106,6 +107,8 @@ export type MapGuideDrop = {
   denominator: number;
   numerator?: number;
   source: string;
+  /** Shown beside its stats. */
+  notes?: readonly string[];
 };
 
 export type MapGuideZone = {
@@ -190,15 +193,19 @@ export function mapGuideTravelButton(shown: MapId, current: MapId, unlocked: boo
   return { label: "Travel", disabled: false };
 }
 
-/** What the map's regular enemies drop. Gear is not among it: that is bought at the Smith. */
+/** What the map's regular enemies and the boss of its cave drop. Gear is not among it: that is bought at the Smith. */
 export function mapGuideDrops(mapId: MapId): readonly MapGuideDrop[] {
   if (isProceduralMap(mapId)) return [];
-  return regularMapLoot(mapId).map<MapGuideDrop>(({ itemId, wins, outcomes }) => ({
+  const cave: MapGuideDrop[] = mapId === DUNGEON_DOOR_MAP_ID
+    ? [{ itemId: DUNGEON_LOOK, numerator: 1, denominator: DUNGEON_LOOT.lookOneIn, source: `${DUNGEON_SPAWNS[DUNGEON_BOSS_INDEX].kind} in ${DUNGEON_NAME}`, notes: ["Look Only", "Every Kill Pays Gold and Ore"] }]
+    : [];
+  const regular = regularMapLoot(mapId).map<MapGuideDrop>(({ itemId, wins, outcomes }) => ({
     itemId,
     numerator: wins,
     denominator: outcomes,
     source: "Any regular enemy",
   }));
+  return [...regular, ...cave];
 }
 
 /**
@@ -413,7 +420,7 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
       source.textContent = `From: ${drop.source}`;
       const stats = document.createElement("div");
       stats.className = "map-guide-drop-stats";
-      for (const stat of mapGuideItemStats(drop.itemId)) {
+      for (const stat of [...mapGuideItemStats(drop.itemId), ...drop.notes ?? []]) {
         const statLabel = document.createElement("span");
         statLabel.textContent = stat;
         stats.append(statLabel);
@@ -594,7 +601,8 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
     dependencies.clearPlayerInput();
     // Always opens on the player's own map (the Town has its own page); Home has none, so the furthest open one.
     const { maps } = browseRange();
-    viewed = maps.includes(dependencies.currentMapId()) ? null : maps.filter((mapId, index) => index === 0 || unlocked(mapId)).pop() ?? null;
+    // The cave opens on the map its door is on, where its drops are listed.
+    viewed = isDungeonMap(dependencies.currentMapId()) ? DUNGEON_DOOR_MAP_ID : maps.includes(dependencies.currentMapId()) ? null : maps.filter((mapId, index) => index === 0 || unlocked(mapId)).pop() ?? null;
     overlay.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
     render();

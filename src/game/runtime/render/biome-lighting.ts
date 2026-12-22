@@ -1,5 +1,6 @@
 import { generateMap, isProceduralMap } from "../../../../shared/procedural-maps";
 import { isGuildCrossingMap } from "../../../../shared/guild-crossing";
+import { isDungeonMap } from "../../../../shared/dungeon";
 import { isGuildHallMap } from "../../../../shared/guild-hall";
 import { parseHexColor } from "./webgl-static-world-layer";
 import {
@@ -71,6 +72,7 @@ const BIOME_GRADES: Partial<Record<MapId, BiomeGrade>> = {
 export function biomeGradeForMap(mapId: MapId): BiomeGrade {
   if (isGuildHallMap(mapId)) return [1.04, 1.01, 0.95, 0.07];
   if (isGuildCrossingMap(mapId)) return [0.90, 0.94, 1.12, 0.11];
+  if (isDungeonMap(mapId)) return [0.94, 0.90, 0.88, 0.14];
   const preset = BIOME_GRADES[mapId];
   if (preset) return preset;
   if (isProceduralMap(mapId)) {

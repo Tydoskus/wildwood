@@ -1,3 +1,5 @@
+import { DUNGEON_WORLD, isDungeonMap } from "../../../../shared/dungeon";
+import { createDungeonGroundPainter } from "../dungeon/dungeon-ground";
 import { TOWN_FEET_OFFSET } from "../../../../shared/town";
 import { createFrameRewards } from "../reward-display";
 import { createWorldSpriteCapture } from "./world-sprite-capture";
@@ -126,6 +128,9 @@ export type WorldRenderRuntimeOptions = {
     soulWater?: HTMLImageElement;
     soulShore?: HTMLImageElement;
     forestRoad?: HTMLImageElement;
+    /** The cave under the forest (dungeon/): its mouth, and the roots across its tunnel. */
+    caveMouth?: HTMLImageElement;
+    rootGate?: HTMLImageElement;
     /** A guild hall's art (guild-hall.ts) and the badge sheets its crests are cut from. */
     guildHallProps?: HTMLImageElement;
     guildHallGround?: HTMLImageElement;
@@ -250,6 +255,15 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       return true;
     },
   };
+  const paintDungeonGround = createDungeonGroundPainter();
+  const dungeonStaticTiles = {
+    world: { w: DUNGEON_WORLD.width, h: DUNGEON_WORLD.height },
+    ready: () => true,
+    paint(context: CanvasRenderingContext2D, tileX: number, tileY: number, tileSize: number) {
+      paintDungeonGround(context, tileX * tileSize, tileY * tileSize, tileSize);
+      return true;
+    },
+  };
   const lowPerformance = () => options.lowPerformanceMode?.() ?? false;
   const world = createWorldRenderer({
     ctx: options.ctx,
@@ -309,7 +323,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       });
     },
     ...options.assets,
-    customStaticTiles: mapId => isTownMap(mapId) ? townStaticTiles : mapId === TUTORIAL_FOREST_MAP_ID ? forestStaticTiles : null,
+    customStaticTiles: mapId => isTownMap(mapId) ? townStaticTiles : mapId === TUTORIAL_FOREST_MAP_ID ? forestStaticTiles : isDungeonMap(mapId) ? dungeonStaticTiles : null,
   });
   const boss = createBossRenderer({
     ctx: options.ctx, camera: options.camera, devicePixelRatio: options.devicePixelRatio,

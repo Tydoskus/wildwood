@@ -5,6 +5,7 @@ import { createQuestTrackerSetting } from "../../ui/quest-tracker";
 import type { MapId, SpawnSite } from "../../game/world";
 import type { CoopAccess } from "../../game/runtime/coop-access";
 import type { createGameBootstrap } from "../../game/runtime/game-bootstrap";
+import { createDungeonRuntime } from "../../game/runtime/dungeon/dungeon-runtime";
 import { createGuildHall } from "./guild-hall";
 import type { createMapController } from "../../game/runtime/map-controller";
 import type { PlayerCombatController } from "../../game/runtime/player-combat-controller";
@@ -88,6 +89,12 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
     },
   });
 
+  const dungeon = createDungeonRuntime({
+    source, player, enemies: world.enemies, mapConfig, currentMapId, damagePlayer: playerCombat.damagePlayer, foeDefeated: playerCombat.serverFoeDefeated,
+    showMessage: deps.showMessage, logPickup: deps.logPickup, spawnBurst: deps.spawnBurst, invalidateDepthOrder: later.invalidateDepthOrder,
+    stopAutoFarm: () => deps.autoFarm.stop("Autofarm stopped for the cave"),
+  });
+
   const autoQuest = createAutoQuestController({
     unlocked: () => autoQuestUnlockedFor(coop.client?.prestigePerks?.()),
     activeQuests: () => quests.trackerView(currentMapId())?.items ?? [],
@@ -102,5 +109,5 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
     showMessage: deps.showMessage,
   });
 
-  return { questTracker, quests, travel, soulDimension, guildHall, autoQuest };
+  return { questTracker, quests, travel, soulDimension, guildHall, dungeon, autoQuest };
 }

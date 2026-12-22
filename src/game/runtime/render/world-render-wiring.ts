@@ -1,3 +1,5 @@
+import { drawDungeonFloor } from "../dungeon/dungeon-render";
+import type { DungeonRuntime } from "../dungeon/dungeon-runtime";
 import { weaponAttackRange } from "../../weapon-combat";
 import { equipmentAppearance } from "../../inventory";
 import { distanceSquared } from "../../math";
@@ -43,6 +45,7 @@ export type WorldRenderingDeps = {
   remoteEnemies: WorldRenderRuntimeOptions["remoteEnemies"];
   mapController: MapController;
   proceduralBoss: ReturnType<typeof createProceduralBossController>;
+  dungeon?: Pick<DungeonRuntime, "scene">;
   bootstrapAssets: BootstrapAssets;
   /** The Town stations' timers drawn over them in the world; those created later are read when drawn. */
   stationStatus: {
@@ -65,7 +68,10 @@ export function createWorldRendering(deps: WorldRenderingDeps) {
   const { assets, actorShadowSprite, playerAppearanceAssets, enemySprites } = deps.bootstrapAssets;
   const { drawActorStatus, drawPlayerIdentity, drawSpeechBubble, drawAbovePlate, publicPlayerName } = deps.identityRenderer;
   return createWorldRenderRuntime({
-    drawMapHazards: () => deps.proceduralBoss.draw(canvasRuntime.ctx, camera),
+    drawMapHazards: () => {
+      deps.proceduralBoss.draw(canvasRuntime.ctx, camera);
+      drawDungeonFloor(canvasRuntime.ctx, camera, deps.dungeon?.scene() ?? null, assets.rootGate);
+    },
     ctx: canvasRuntime.ctx,
     worldContext: canvasRuntime.worldContext,
     staticWorldLayer: deps.staticWorldLayer,

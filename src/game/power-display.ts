@@ -1,3 +1,4 @@
+import { isDungeonMap } from "../../shared/dungeon";
 import { formatCompactNumber } from "../../shared/compact-number";
 import { ONBOARDING_MAP_ID } from "../../shared/onboarding";
 import { isProceduralMap } from "../../shared/procedural-map-core";
@@ -8,7 +9,7 @@ const fightingMaps = new Set(MAP_IDS);
 
 /** A duel can take place over a fighting map. The arena takes precedence. */
 export function showsMapPower(mapId: string, inArena: boolean) {
-  return !inArena && (fightingMaps.has(mapId) || isProceduralMap(mapId) || mapId === ONBOARDING_MAP_ID);
+  return !inArena && (fightingMaps.has(mapId) || isProceduralMap(mapId) || isDungeonMap(mapId) || mapId === ONBOARDING_MAP_ID);
 }
 
 export function formatPlayerPower(mapPower: number, onMap = false) {

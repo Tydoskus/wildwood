@@ -5,6 +5,7 @@ import type { WeaponCategory } from "./equipment-alignment";
 import type { LayerAdjustment } from "./player-layer-alignment";
 import {
   BASIC_PAPER_HAT,
+  ROOTBOUND_CROWN,
   BLACK_BOOTS,
   DARK_METAL_HELMET,
   SAMURAI_HAT,
@@ -118,6 +119,11 @@ export const ITEM_PRESENTATIONS: Partial<Record<ItemId, ItemPresentation>> = {
   [BASIC_PAPER_HAT]: {
     inventory: { source: `${PLAYER_PARTS}/basic-paper-hat.webp`, equippedWidth: 30, equippedHeight: 27 },
     world: { kind: "SPRITE", source: `${PLAYER_PARTS}/basic-paper-hat.webp`, layer: "HEAD", bottom: 144 },
+  },
+  // Dropped by the cave's boss (scripts/art/build-dungeon-foes.mjs).
+  [ROOTBOUND_CROWN]: {
+    inventory: { source: `${PLAYER_PARTS}/rootbound-crown.webp`, equippedWidth: 30, equippedHeight: 27 },
+    world: { kind: "SPRITE", source: `${PLAYER_PARTS}/rootbound-crown.webp`, layer: "HEAD", bottom: 144 },
   },
   [SUPERIOR_GOLDEN_HELMET]: {
     inventory: { source: `${PLAYER_PARTS}/superior-golden-helmet.webp`, equippedWidth: 30, equippedHeight: 27 },

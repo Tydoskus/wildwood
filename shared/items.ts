@@ -12,6 +12,8 @@ import { ATTACK_SPEED_START, attacksPerSecondForRating, critDamageForLevels, rat
 
 export const WOODEN_SWORD = "wooden_sword";
 export const BASIC_PAPER_HAT = "basic_paper_hat";
+/** Dropped by the boss of the Rootbound Hollow (dungeon.ts). */
+export const ROOTBOUND_CROWN = "rootbound_crown";
 export const SUPERIOR_GOLDEN_HELMET = "superior_golden_helmet";
 export const WOOD_FULL_HELM = "wood_full_helm";
 export const FIRE_METAL_HELMET = "fire_metal_helmet";
@@ -95,7 +97,7 @@ export const ITEM_UPGRADE_DURATION_GROWTH = 1.2294;
 export type ItemSlot = "HEAD" | "CHEST" | "FEET" | "HAND";
 export type EquipmentSlot = "HEAD" | "CHEST" | "FEET" | "RIGHT_HAND" | "LEFT_HAND";
 /** PATREON_DIAMOND: never stored as owned; worn only while the account's Patreon Diamond membership is active (shared/patreon-cosmetics.ts). */
-export type ItemAcquisition = "STARTER" | "PROGRESSION" | "DEVELOPER" | "PATREON_DIAMOND" | "FOREST_DROP" | "DESERT_DROP" | "SNOW_DROP" | "SNOW_BOSS_DROP" | "LAVA_DROP" | "LAVA_BOSS_DROP" | "INFERNAL_DROP" | "SAMURAI_DROP" | "WATER_DROP" | "CLOUDSPIRE_DROP" | "MOONFEN_DROP" | "CAMPAIGN_DROP" | "TOWN_DROP" | "FISHING_DROP";
+export type ItemAcquisition = "STARTER" | "PROGRESSION" | "DEVELOPER" | "PATREON_DIAMOND" | "FOREST_DROP" | "DESERT_DROP" | "SNOW_DROP" | "SNOW_BOSS_DROP" | "LAVA_DROP" | "LAVA_BOSS_DROP" | "INFERNAL_DROP" | "SAMURAI_DROP" | "WATER_DROP" | "CLOUDSPIRE_DROP" | "MOONFEN_DROP" | "CAMPAIGN_DROP" | "TOWN_DROP" | "FISHING_DROP" | "DUNGEON_DROP";
 export type ProjectileKind = "ROCK" | "ARROW" | "BOLT";
 
 export type ItemDefinition = {
@@ -140,6 +142,15 @@ export const ITEM_DEFINITIONS = {
     // A rare find in the forest rather than something everyone opens with.
     acquisition: "FOREST_DROP",
     description: "A folded brown paper hat. No stats, just style.",
+    stats: ["NO STATS"],
+  },
+  [ROOTBOUND_CROWN]: {
+    id: ROOTBOUND_CROWN,
+    cosmeticOnly: true,
+    name: "ROOTBOUND CROWN",
+    slot: "HEAD",
+    acquisition: "DUNGEON_DROP",
+    description: "Living roots wound around a king's gold. No stats, just style.",
     stats: ["NO STATS"],
   },
   [SUPERIOR_GOLDEN_HELMET]: {

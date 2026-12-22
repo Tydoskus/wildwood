@@ -137,7 +137,7 @@ const PLAYER_STATE_TABLES: ReadonlySet<string> = new Set([
   "playerMultiplayerPreference", "playerNameCooldown", "playerOnboarding",
   "playerUpgradeBench", "playerUpgradeBenchThirdSlot",
   "accountDeletionRequest", "accountEmail", "aggroChallengeRun", "chatMessageReportRateLimit", "chatModerator",
-  "connectionDiagnostic", "connectionDiagnosticRate", "dailyGemBonus", "developerPresencePreference",
+  "connectionDiagnostic", "connectionDiagnosticRate", "dailyGemBonus", "developerPresencePreference", "dungeonLoot", "dungeonMember", "dungeonRun",
   "endlessTravelAccess", "exchangeCollect", "exchangeListing", "exchangeOffer",
   "gemKillDaily", "gemKillProgress", "gemTransaction", "guildCrossingAttempt", "guildMemberQuestWeek", "guildRejoin",
   "homeReturnLocation", "leaderboardDirty", "leaderboardPosition", "leaderboardPrestigePosition", "leaderboardStanding", "playerSkillStanding", "loginMove",

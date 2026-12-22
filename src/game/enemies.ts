@@ -1,6 +1,7 @@
 import { formatCompactNumber } from "../../shared/compact-number";
 import { decodeOffThread, releaseDecoded } from "./runtime/render/decoded-image";
 import { ENEMY_BOW_AIM_OFFSET_RADIANS, ENEMY_SPRITE_LAYOUTS, type EnemySpriteAnimationLayout } from "./enemy-sprite-layouts.mjs";
+import { DUNGEON_SPRITE_LAYOUTS } from "./enemy-atlases/dungeon-foes.mjs";
 
 export { ENEMY_BOW_AIM_OFFSET_RADIANS };
 
@@ -37,7 +38,7 @@ export type LoadedEnemySprite = {
   };
 };
 
-const ENEMY_SPRITE_SOURCES = ENEMY_SPRITE_LAYOUTS as Record<EnemyKind, EnemySpriteSource>;
+const ENEMY_SPRITE_SOURCES = { ...ENEMY_SPRITE_LAYOUTS, ...DUNGEON_SPRITE_LAYOUTS } as unknown as Record<EnemyKind, EnemySpriteSource>;
 
 export const REWARD_DATA: Record<RewardType, { color: string }> = {
   damage: { color: "#ff655a" },

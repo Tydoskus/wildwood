@@ -1,5 +1,6 @@
 import { ONBOARDING_MAP_ID } from "../../../../shared/onboarding";
 import { generatedMapContent, withGeneratedMaps } from "../../procedural-maps";
+import { DUNGEON_FOES } from "../../../../shared/dungeon";
 import {
   ADVANCED_LAVA_WASTES_MAP_ID,
   BEGINNER_DESERT_MAP_ID,
@@ -41,6 +42,8 @@ export type MapArtAssetGroup =
   | "packNature"
   /** The Town's road tiles: the tutorial forest's paths and the road to the Town's market (forest-road.ts). */
   | "forestRoad"
+  /** The cave under the forest: its mouth, and the roots across its tunnel. */
+  | "dungeon"
   | "crystalHollowsBoss" | "clockworkRuinsBoss" | "duskfallOrchardBoss" | "neonBastionBoss" | "verdantCatacombsBoss" | "ionCitadelBoss"
   | "emberFoundryBoss" | "crimsonKeepBoss" | "sunkenReefBoss" | "stormPeakBoss" | "starfallSanctumBoss"
   | "pyramidValleyBoss" | "copperCanyonBoss" | "mirrorGlacierBoss" | "lanternGroveBoss" | "eclipseVaultBoss";
@@ -62,7 +65,7 @@ const AUTHORED_MAP_ASSET_GROUPS = {
   soul_dimension: { art: ["nightDecor"], enemies: [...SOUL_ENEMY_KINDS, SOUL_DEFENSE_FORCE_KIND] },
   [TUTORIAL_FOREST_MAP_ID]: {
     // Its trees and grass are the pack's (pack-forest.ts).
-    art: ["forestBoss", "packNature", "forestRoad"],
+    art: ["forestBoss", "packNature", "forestRoad", "dungeon"],
     enemies: ["Bramble", "Mossback", "Spitter", "Brood", "Cindermaw", "King Slime", "Dread Warden"],
   },
   [BEGINNER_DESERT_MAP_ID]: {
@@ -148,8 +151,11 @@ const AUTHORED_MAP_ASSET_GROUPS = {
   },
 } as const satisfies Record<MapId, MapAssetGroup>;
 
+/** The cave's own enemies, whose art loads as any map's does (enemies.ts). */
+const DUNGEON_KINDS = Object.keys(DUNGEON_FOES) as unknown as readonly EnemyKind[];
+
 export const MAP_ASSET_GROUPS = withGeneratedMaps<MapAssetGroup>(AUTHORED_MAP_ASSET_GROUPS, id => ({ art: [], enemies: generatedMapContent(id).kinds }),
-  { art: ["guildHall"], enemies: [] }, { art: [], enemies: [] });
+  { art: ["guildHall"], enemies: [] }, { art: [], enemies: [] }, { art: ["dungeon"], enemies: DUNGEON_KINDS });
 
 /** Map-keyed view consumed by the regular-enemy image loader. */
 export const MAP_ENEMY_SPRITE_GROUPS = withGeneratedMaps<readonly EnemyKind[]>({
@@ -173,4 +179,4 @@ export const MAP_ENEMY_SPRITE_GROUPS = withGeneratedMaps<readonly EnemyKind[]>({
   [MIRROR_GLACIER_MAP_ID]: MAP_ASSET_GROUPS[MIRROR_GLACIER_MAP_ID].enemies,
   [LANTERN_GROVE_MAP_ID]: MAP_ASSET_GROUPS[LANTERN_GROVE_MAP_ID].enemies,
   [ECLIPSE_VAULT_MAP_ID]: MAP_ASSET_GROUPS[ECLIPSE_VAULT_MAP_ID].enemies,
-}, id => MAP_ASSET_GROUPS[id].enemies, [], []);
+}, id => MAP_ASSET_GROUPS[id].enemies, [], [], DUNGEON_KINDS);

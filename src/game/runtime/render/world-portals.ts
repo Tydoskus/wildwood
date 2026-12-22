@@ -9,6 +9,7 @@ import { drawScreenSpaceAt } from "./render-space";
 import { mapWorldLayout } from "../../map-layout";
 import { isGuildHallMap } from "../../../../shared/guild-hall";
 import { isGuildCrossingMap } from "../../../../shared/guild-crossing";
+import { isDungeonMap } from "../../../../shared/dungeon";
 import { portalTravelScene } from "./portal-glimpse";
 import { createShrunkImages, deviceScale } from "./shrunk-image";
 import { closeStaticTile, staticImages, type WorldTileSources } from "./world-tile-sources";
@@ -125,6 +126,15 @@ export function createWorldPortals(options: WorldRendererOptions, sources: World
   }
 
   const shrunkImages = createShrunkImages();
+  /** The way into the cave: its rock mouth, standing where any other portal's arch would. */
+  function drawCaveMouth(x: number, y: number, width: number) {
+    const image = options.caveMouth;
+    if (!image?.complete || image.naturalWidth <= 0) return;
+    const height = width * image.naturalHeight / image.naturalWidth;
+    options.drawShadow(x, y - 2, width * .98, .3);
+    ctx.drawImage(image, x - width / 2, y - height + 12, width, height);
+  }
+
   function drawPortalAt(portal: Portal, cutscene = false) {
     if (!options.portalArch.complete || options.portalArch.naturalWidth <= 0) return;
     const x = snapToWorldPixel(portal.x - camera.x);
@@ -136,15 +146,17 @@ export function createWorldPortals(options: WorldRendererOptions, sources: World
     const margin = Math.max(portal.width * .65, 120 / camera.zoom);
     if (x < -margin || x > view.width / camera.zoom + margin ||
       y < -margin || y - portal.height > (view.height + 40) / camera.zoom) return;
+    const caveMouth = isDungeonMap(portal.destination);
+    if (caveMouth) drawCaveMouth(x, y, portal.width);
     // Anchor a single crisp shadow under each stone pillar base (pillars span 5.4%..31.8% and 68.1%..94.5%),
     // leaving the doorway threshold clean.
     const pillarOffset = Math.round(portal.width * .3135);
     const baseY = y - Math.round(portal.height * .024);
     const pillarShadowWidth = Math.round(portal.width * .34);
-    for (const side of [-1, 1] as const) {
+    if (!caveMouth) for (const side of [-1, 1] as const) {
       options.drawShadow(x + side * pillarOffset, baseY + 1, pillarShadowWidth, .28);
     }
-    if (portalIntensity > 0) {
+    if (portalIntensity > 0 && !caveMouth) {
       drawPortalVortex(ctx, x, baseY, portal.width, portal.height, portalDestinationColor(portal.destination),
         options.getGameTime(), (portal.x + portal.y) * .01, portalIntensity);
     }
@@ -154,7 +166,7 @@ export function createWorldPortals(options: WorldRendererOptions, sources: World
     const arch = cutscene || isGpuSpriteRecording() ? options.portalArch :
       shrunkImages(options.portalArch, portal.width * onScreen, portal.height * onScreen, ctx.imageSmoothingEnabled) ?? options.portalArch;
     // Neutral stone takes slightly stronger biome lighting so the arch blends into warm beaches, snow, lava, and night.
-    withBiomeGradeBoost(.75, () => {
+    if (!caveMouth) withBiomeGradeBoost(.75, () => {
       ctx.drawImage(arch, x - portal.width / 2, y - portal.height, portal.width, portal.height);
     });
     const destinationOpacity = cutscene ? options.portalDestinationOpacity() : portalIntensity;

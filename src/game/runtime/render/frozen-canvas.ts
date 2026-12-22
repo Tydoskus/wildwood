@@ -29,9 +29,14 @@ export function freezeEntry<K>(cache: Entries<K>, key: K, canvas: HTMLCanvasElem
   });
 }
 
-/** Gives an evicted entry back: a bitmap is closed at once, a canvas is left to the collector. */
+/** Closes a bitmap once the frame being drawn is done: the GPU draws a frame's pictures at its end, and one closed before that stops GPU drawing. */
+function closeAfterFrame(bitmap: ImageBitmap) {
+  queueMicrotask(() => bitmap.close());
+}
+
+/** Gives an evicted entry back: a bitmap is closed, a canvas is left to the collector. */
 export function releaseFrozen(image: unknown) {
-  if (isBitmap(image)) image.close();
+  if (isBitmap(image)) closeAfterFrame(image);
 }
 
 /** Bitmaps of canvases that stay in use as canvases too (shared pages, sources the WebGL layer keys on). */
@@ -67,6 +72,7 @@ export function freezeCopy(canvas: HTMLCanvasElement) {
 /** Drops a canvas's copy because the canvas is about to change; a copy still being made is dropped when it lands. */
 export function thawCopy(canvas: HTMLCanvasElement) {
   versions.set(canvas, (versions.get(canvas) ?? 0) + 1);
-  copies.get(canvas)?.close();
+  const copy = copies.get(canvas);
+  if (copy) closeAfterFrame(copy);
   copies.delete(canvas);
 }

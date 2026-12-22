@@ -213,6 +213,42 @@
       "challenger:identity",
       "statsJson:string"
     ],
+    "dungeon_foe": [
+      "key:string",
+      "mapId:string",
+      "index:u8",
+      "hp:f64",
+      "maxHp:f64",
+      "damage:f64",
+      "rewardType:string",
+      "rewardAmount:f64",
+      "x:f32",
+      "y:f32",
+      "state:string",
+      "attack:string",
+      "aimX:f32",
+      "aimY:f32",
+      "attackCount:u32",
+      "until:u64",
+      "readyAt:u64"
+    ],
+    "dungeon_loot": [
+      "key:string",
+      "mapId:string",
+      "identity:identity",
+      "gold:u32",
+      "oreId:string",
+      "ore:u32",
+      "itemId:string"
+    ],
+    "dungeon_run": [
+      "mapId:string",
+      "owner:identity",
+      "level:u32",
+      "startedAt:u64",
+      "steppedAt:u64",
+      "clearedAt:u64"
+    ],
     "exchange_listing": [
       "id:u64",
       "identity:identity",

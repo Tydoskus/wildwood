@@ -10,6 +10,7 @@ import { bossForMap } from "../boss/boss-registry";
 import { mapVisualTheme } from "../../map-design";
 import { isGuildHallMap } from "../../../../shared/guild-hall";
 import { CROSSING_STEPS, GUILD_CROSSING_FINISH_PORTAL, GUILD_CROSSING_FINISH_RECT, GUILD_CROSSING_START_RECT, crossingTileRect, isGuildCrossingMap } from "../../../../shared/guild-crossing";
+import { CAVE_SPACES, DUNGEON_WORLD, isDungeonMap } from "../../../../shared/dungeon";
 import { guildCrossingScene } from "../guild-crossing/guild-crossing-scene";
 import { guildHallCameraRegion } from "../../guild-hall";
 import { markCanvasChanged } from "./frozen-canvas";
@@ -83,7 +84,15 @@ export function createWorldMinimap(options: WorldRendererOptions) {
     target.closePath();
   }
 
-  /** Where the minimap looks on a guild's own maps, or null on any other (it shows the whole world; the Town has its own). */
+  function drawCaveOnMinimap(draw: CanvasRenderingContext2D, ox: number, oy: number, scale: number, color: string) {
+    draw.strokeStyle = color; draw.lineCap = "round";
+    for (const space of CAVE_SPACES) {
+      draw.lineWidth = space.r * 2 * scale;
+      draw.beginPath(); draw.moveTo((space.x1 - ox) * scale, (space.y1 - oy) * scale); draw.lineTo((space.x2 - ox) * scale + .01, (space.y2 - oy) * scale); draw.stroke();
+    }
+  }
+
+  /** Where the minimap looks on a guild's own maps and in the cave, or null on any other (it shows the whole world; the Town has its own). */
   function guildMinimapFrame() {
     // A guild hall's minimap shows only the player's side of its door, the hall in the middle.
     if (isGuildHallMap(options.getMapId())) {
@@ -92,6 +101,7 @@ export function createWorldMinimap(options: WorldRendererOptions) {
     }
     // Frame the whole south-to-north chasm bridge squarely with the bridge centered.
     if (isGuildCrossingMap(options.getMapId())) return { x: -700, y: 240, span: 3_200, crossing: true };
+    if (isDungeonMap(options.getMapId())) return { x: (DUNGEON_WORLD.width - DUNGEON_WORLD.height) / 2, y: 0, span: DUNGEON_WORLD.height, crossing: false };
     return null;
   }
 
@@ -157,6 +167,7 @@ export function createWorldMinimap(options: WorldRendererOptions) {
     const colors = mapVisualTheme(options.getMapId());
     draw.fillStyle = colors.ground; draw.fillRect(innerX, innerY, innerSize, innerSize);
     if (frame?.crossing) drawCrossingOnMinimap(draw, ox, oy, sx, sy);
+    if (isDungeonMap(options.getMapId())) drawCaveOnMinimap(draw, ox, oy, sx, colors.path);
     draw.fillStyle = colors.path; for (const path of options.paths) draw.fillRect(innerX + (path.x - ox) * sx, innerY + (path.y - oy) * sy, path.w * sx, path.h * sy);
     draw.save();
     draw.globalAlpha = options.getMapId() === options.infernalMapId ? .5 : 1;

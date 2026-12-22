@@ -1,3 +1,4 @@
+import type { EnemyKind } from "../../enemies";
 import { residentDrawable } from "./resident-image";
 import { decodedImage } from "./decoded-image";
 import { isMeleeWeapon } from "../../weapon-combat";
@@ -621,9 +622,9 @@ export function createActorRenderer(options: {
       return;
     }
     const base = enemy.definition ?? ENEMY_TYPES[enemy.type];
-    const sourceSprite = options.enemySprites[enemy.type];
+    const sourceSprite = options.enemySprites[(enemy.art ?? enemy.type) as EnemyKind];
     // An Endless boss is its map's enemy drawn at twice the size, as its hitbox is.
-    const spriteScale = enemy.generatedBoss ? GENERATED_BOSS_SIZE : enemy.spriteScale ?? 1;
+    const spriteScale = enemy.spriteScale ?? (enemy.generatedBoss ? GENERATED_BOSS_SIZE : 1);
     const sprite = sourceSprite && scaledEnemySprite(sourceSprite, spriteScale);
     const margin = Math.max(80, sprite?.size ?? 0);
     if (x < -margin || y < -margin || x > width + margin || y > height + margin) return;

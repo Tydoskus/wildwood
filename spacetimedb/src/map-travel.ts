@@ -8,9 +8,11 @@ import { isProceduralMap, PROCEDURAL_ENTRY_BOSS, generateMap, PROCEDURAL_ENTRY_M
 import { isSoulMap, soulReturnOpenFor, worldBoundsFor, requireSoulDimensionOpen, SOUL_TOWN_PORTAL, SOUL_ARRIVAL } from "./soul-dimension";
 import { isGuildHallMap, guildHallExists, enterGuildHall, guildHallReturnPointFor } from "./guild-hall";
 import { isGuildCrossingMap, guildCrossingMember, enterGuildCrossing, guildCrossingSpawnFor } from "./guild-crossing";
+import { enterDungeon, leaveDungeon } from "./dungeon";
+import { DUNGEON_DOOR, DUNGEON_DOOR_MAP_ID, isDungeonMap } from "../../shared/dungeon";
 import { isTownMap, TOWN_MAP_ID, TOWN_ARRIVAL, townPortalUsePoints } from "./town";
 import { TOWN_DOORS, TOWN_RESEARCH_POSITION } from "../../shared/town";
-import { CAMPAIGN_GATEWAYS, portalUsePoint, campaignLanding, endlessEntryPortal, exitPortalFor, portalArrival } from "../../shared/map-gateways";
+import { CAMPAIGN_GATEWAYS, portalUsePoint, campaignLanding, endlessEntryPortal, exitPortalFor, portalArrival, portalExitPoint } from "../../shared/map-gateways";
 import { requireControllingPlayer } from "./session-guards";
 import { activeDuelFor } from "./duel-runtime";
 import { SenderError } from "spacetimedb/server";
@@ -26,7 +28,7 @@ import { cardStatFactors, type CardTotals } from "../../shared/card-effects";
 
 export const WORLD = { width: WORLD_WIDTH, height: WORLD_HEIGHT };
 
-export const VALID_MAP_IDS = { has: (id: string) => MAP_IDS.includes(id) || id === HOME_EXTERIOR_MAP_ID || isProceduralMap(id) || isSoulMap(id) || isGuildHallMap(id) || isGuildCrossingMap(id) || isTownMap(id) };
+export const VALID_MAP_IDS = { has: (id: string) => MAP_IDS.includes(id) || id === HOME_EXTERIOR_MAP_ID || isProceduralMap(id) || isSoulMap(id) || isGuildHallMap(id) || isGuildCrossingMap(id) || isDungeonMap(id) || isTownMap(id) };
 
 export const LEGACY_FROSTWIND_EXPANSE_MAP_ID = "frostwind_expanse";
 
@@ -79,6 +81,8 @@ export function changePlayerMap(ctx: ModuleReducerCtx, { mapId, x, y }: { mapId:
   if (isSoulMap(mapId)) requireSoulDimensionOpen(ctx);
   if (isGuildHallMap(mapId)) return enterGuildHall(ctx, current, mapId, x, y, { transitionPlayerMap, persistWorldLocation });
   if (isGuildCrossingMap(mapId)) return enterGuildCrossing(ctx, current, mapId, x, y, { transitionPlayerMap, persistWorldLocation });
+  if (isDungeonMap(mapId)) return enterDungeon(ctx, current, mapId, x, y, { transitionPlayerMap, persistWorldLocation });
+  if (isDungeonMap(current.mapId)) return leaveDungeon(ctx, current, mapId, x, y, { transitionPlayerMap, persistWorldLocation });
   const locked = lockedReason(ctx, mapId);
   if (locked) throw new SenderError(locked);
   // The Town's travel portal (and, for tabs from before the Town, Home's pad) reaches every map the checks above allow.
@@ -104,7 +108,9 @@ export function changePlayerMap(ctx: ModuleReducerCtx, { mapId, x, y }: { mapId:
 /** The Town teleport from another map: remembers where Fight goes back to, then lands at `arrival`. */
 function enterTown(ctx: ModuleReducerCtx, current: any, x: number, y: number, arrival: { x: number; y: number }) {
   if (![x, y].every(Number.isFinite) || x < PLAYER_RADIUS || y < PLAYER_RADIUS || x > worldBoundsFor(current.mapId).width - PLAYER_RADIUS || y > worldBoundsFor(current.mapId).height - PLAYER_RADIUS) throw new SenderError("Invalid teleport position.");
-  const saved = { identity: ctx.sender, mapId: current.mapId, x, y, facing: current.facing };
+  // Out of the cave, the way back to the fight is to its door.
+  const left = isDungeonMap(current.mapId) ? { mapId: DUNGEON_DOOR_MAP_ID, ...portalExitPoint(DUNGEON_DOOR) } : { mapId: current.mapId, x, y };
+  const saved = { identity: ctx.sender, ...left, facing: current.facing };
   if (isGuildHallMap(current.mapId) || isGuildCrossingMap(current.mapId) || current.mapId === HOME_EXTERIOR_MAP_ID) { /* "Fight" from the Town still goes back to where the fighting was */ } else if (ctx.db.homeReturnLocation.identity.find(ctx.sender)) ctx.db.homeReturnLocation.identity.update(saved);
   else ctx.db.homeReturnLocation.insert(saved);
   transitionPlayerMap(ctx, current, TOWN_MAP_ID, arrival);

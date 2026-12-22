@@ -116,7 +116,7 @@
   .map-guide-drop-art img { display: block; width: 50px; height: 50px; object-fit: contain; image-rendering: pixelated; }
   .map-guide-drop-card:is([data-item-id="starter_bow"], [data-item-id="iron_bow"], [data-item-id="frost_bow"], [data-item-id="lava_bow"], [data-item-id="fire_metal_bow"]) .map-guide-drop-art img { transform: rotate(-45deg); }
   .map-guide-drop-copy { display: grid; gap: 3px; min-width: 0; }
-  .map-guide-drop-copy h4 { margin: 0; overflow: hidden; color: #fff; font-size: var(--font-readable-label); line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
+  .map-guide-drop-copy h4 { margin: 0; color: #fff; font-size: var(--font-readable-label); line-height: 1.1; }
   .map-guide-drop-copy p { margin: 0; color: #c5cec7; font-size: var(--font-readable-min); line-height: 1.2; }
   .map-guide-drop-stats { display: flex; flex-wrap: wrap; gap: 2px 6px; color: #f3c86f; font-size: 12px; line-height: 1.2; }
   .map-guide-drop-chance { display: grid; gap: 3px; min-width: 78px; padding-left: 8px; border-left: 0; text-align: right; }
