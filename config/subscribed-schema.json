@@ -984,7 +984,9 @@
       "identity:identity",
       "level:u32",
       "deepest:u32",
-      "reachedAt:timestamp"
+      "reachedAt:timestamp",
+      "repeatDay:u32",
+      "repeats:u32"
     ],
     "player_fishing_level": [
       "identity:identity",

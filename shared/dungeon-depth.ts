@@ -1,6 +1,7 @@
 import { endlessStageNumber } from "./campaign-registry";
 import { MAX_PLAYER_STAT } from "./rules";
 import { cleanSoulStats, type SoulStats } from "./soul-dimension";
+import { questDay } from "./weekly-quests";
 
 /**
  * How deep the cave goes, and the relic it feeds. A depth is as strong as the Endless map of the same number.
@@ -31,9 +32,21 @@ export const enteredDepth = (depths: DungeonDepths, picked: number) => {
 
 /** The boss's Starshards at the player's own strength or deeper, and for a depth never cleared before. */
 export const DUNGEON_STARSHARDS = Object.freeze({ clear: 2, newDepth: 5 });
-export function dungeonClearPays(depth: number, own: number, deepest: number) {
-  const strong = depth > 0 && depth >= own, newDepth = strong && depth > whole(deepest);
-  return { newDepth, starshards: newDepth ? DUNGEON_STARSHARDS.newDepth : strong ? DUNGEON_STARSHARDS.clear : 0 };
+/** Repeats that still pay Starshards, each UTC day. */
+export const STARSHARD_REPEATS = 5;
+export type DungeonRepeats = { repeatDay: number; repeats: number };
+
+export const dungeonDay = (nowMs: number) => questDay(BigInt(Math.floor(nowMs)) * 1000n);
+export const dungeonDayEndsAtMs = (nowMs: number) => (dungeonDay(nowMs) + 1) * 86_400_000;
+/** How many repeats still pay today; a count from another day is over. */
+export function repeatsLeft(record: DungeonRepeats | null | undefined, nowMs: number) {
+  const used = record && record.repeatDay === dungeonDay(nowMs) ? whole(record.repeats) : 0;
+  return Math.max(0, STARSHARD_REPEATS - used);
+}
+
+export function dungeonClearPays(depth: number, own: number, deepest: number, left: number) {
+  const strong = depth > 0 && depth >= own, newDepth = strong && depth > whole(deepest), repeat = strong && !newDepth;
+  return { newDepth, repeat, starshards: newDepth ? DUNGEON_STARSHARDS.newDepth : repeat && left > 0 ? DUNGEON_STARSHARDS.clear : 0 };
 }
 
 /** Each relic level multiplies damage, health, armor and regen by this much more, as a Soul Level does. */

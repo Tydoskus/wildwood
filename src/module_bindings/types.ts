@@ -1962,6 +1962,8 @@ export const PlayerDungeonRelic = __t.object("PlayerDungeonRelic", {
   level: __t.u32(),
   deepest: __t.u32(),
   reachedAt: __t.timestamp(),
+  repeatDay: __t.u32(),
+  repeats: __t.u32(),
 });
 export type PlayerDungeonRelic = __Infer<typeof PlayerDungeonRelic>;
 

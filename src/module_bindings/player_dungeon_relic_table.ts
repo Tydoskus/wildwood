@@ -15,4 +15,6 @@ export default __t.row({
   level: __t.u32(),
   deepest: __t.u32(),
   reachedAt: __t.timestamp().name("reached_at"),
+  repeatDay: __t.u32().name("repeat_day"),
+  repeats: __t.u32(),
 });

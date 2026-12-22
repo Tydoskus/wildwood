@@ -9,7 +9,7 @@ import {
 } from "../../shared/dungeon";
 import { dungeonGateOpen, spawnDungeonFoe, stepDungeon, type DungeonFoe, type DungeonFoeState, type DungeonPlayer } from "../../shared/dungeon-simulation";
 import { dungeonFoeStats } from "../../shared/dungeon-stats";
-import { dungeonClearPays, dungeonDepths, enteredDepth } from "../../shared/dungeon-depth";
+import { dungeonClearPays, dungeonDay, dungeonDepths, enteredDepth, repeatsLeft, STARSHARD_REPEATS } from "../../shared/dungeon-depth";
 import { campaignComplete } from "../../shared/prestige";
 import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
 import { highestCampaignMap } from "../../shared/equipment-access";
@@ -52,6 +52,9 @@ const playerDungeonRelic = table({ name: "player_dungeon_relic", public: true },
   /** The deepest cleared. */
   deepest: t.u32(),
   reachedAt: t.timestamp(),
+  /** The UTC day of the last repeat that paid Starshards, and how many did that day. */
+  repeatDay: t.u32().default(0),
+  repeats: t.u32().default(0),
 });
 /** The depth a player picked at the door, until the cave starts at it. */
 const dungeonPick = table({ name: "dungeon_pick", public: false }, {
@@ -264,7 +267,7 @@ function payStat(ctx: Ctx, type: string, amount: number, deps: DungeonDeps, comb
 /** A new depth's level for the relic, and the player's strength with it. Returns the new level. */
 function raiseRelic(ctx: Ctx, depth: number, deps: DungeonDeps) {
   const relic = ctx.db.playerDungeonRelic.identity.find(ctx.sender), level = (relic?.level ?? 0) + 1;
-  const next = { identity: ctx.sender, level, deepest: depth, reachedAt: ctx.timestamp };
+  const next = { repeatDay: 0, repeats: 0, ...relic, identity: ctx.sender, level, deepest: depth, reachedAt: ctx.timestamp };
   if (relic) ctx.db.playerDungeonRelic.identity.update(next); else ctx.db.playerDungeonRelic.insert(next);
   const player = ctx.db.player.identity.find(ctx.sender), progress = readPlayerProgress(ctx, ctx.sender);
   if (player && progress) updateSnapshotRow(ctx, "player", { ...deps.playerWithMotion(ctx, player), ...deps.combatBoundForReport(ctx).powerFields(progress) });
@@ -272,12 +275,16 @@ function raiseRelic(ctx: Ctx, depth: number, deps: DungeonDeps) {
 }
 
 function payBoss(ctx: Ctx, mapId: string, run: { level: number; depth: number; own: number }, deps: DungeonDeps) {
-  const { level } = run, clear = dungeonClearPays(run.depth, run.own, ctx.db.playerDungeonRelic.identity.find(ctx.sender)?.deepest ?? 0);
+  const { level } = run, relic = ctx.db.playerDungeonRelic.identity.find(ctx.sender), nowMs = Number(now(ctx) / 1000n);
+  const left = repeatsLeft(relic, nowMs), clear = dungeonClearPays(run.depth, run.own, relic?.deepest ?? 0, left);
   const map = CAMPAIGN_MAPS[Math.min(level, CAMPAIGN_MAPS.length - 1)], oreId = GRADE_ORES[tierGrade(level + 1)];
   const gold = Math.round(DUNGEON_LOOT.gold * mapGoldFactor(map.id)), itemId = ctx.random() * DUNGEON_LOOT.lookOneIn < 1 ? DUNGEON_LOOK : "";
   addGold(ctx, ctx.sender, gold);
   addOres(ctx, ctx.sender, oreId, DUNGEON_LOOT.ore);
   if (clear.starshards) addOres(ctx, ctx.sender, "starshard", clear.starshards);
+  if (relic && clear.repeat && left > 0) {
+    ctx.db.playerDungeonRelic.identity.update({ ...relic, repeatDay: dungeonDay(nowMs), repeats: STARSHARD_REPEATS - left + 1 });
+  }
   const relicLevel = clear.newDepth ? raiseRelic(ctx, run.depth, deps) : 0;
   if (itemId) awardDrops(ctx, new Map([[itemId, 1]]));
   const row = { key: `${mapId}:${ctx.sender.toHexString()}`, mapId, identity: ctx.sender, gold: Math.min(gold, 0xffff_ffff), oreId, ore: DUNGEON_LOOT.ore, itemId,
@@ -347,8 +354,11 @@ export function mergeDungeonRelic(ctx: Ctx, from: any, into: any) {
   if (!relic) return;
   ctx.db.playerDungeonRelic.identity.delete(from);
   if (!target) ctx.db.playerDungeonRelic.insert({ ...relic, identity: into });
-  else if (relic.deepest > target.deepest || relic.level > target.level) {
-    ctx.db.playerDungeonRelic.identity.update({ ...target, level: Math.max(relic.level, target.level), deepest: Math.max(relic.deepest, target.deepest) });
+  else {
+    // The later day's count, so linking a guest gives no fresh repeats.
+    const repeatDay = Math.max(relic.repeatDay, target.repeatDay);
+    const repeats = Math.max(...[relic, target].filter(row => row.repeatDay === repeatDay).map(row => row.repeats));
+    ctx.db.playerDungeonRelic.identity.update({ ...target, level: Math.max(relic.level, target.level), deepest: Math.max(relic.deepest, target.deepest), repeatDay, repeats });
   }
 }
 

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { dungeonClearPays, dungeonDepths, enteredDepth, relicMultiplier, withRelic } from "./dungeon-depth";
+import { dungeonClearPays, dungeonDepths, enteredDepth, relicMultiplier, repeatsLeft, withRelic } from "./dungeon-depth";
 import { DUNGEON_SPAWNS } from "./dungeon";
 import { dungeonFoeStats } from "./dungeon-stats";
 
@@ -13,10 +13,19 @@ it("opens with Endless, and never offers a relic level below the player's own st
 });
 
 it("pays a relic level once per depth, and Starshards only at the player's own strength or deeper", () => {
-  expect(dungeonClearPays(0, 0, 0)).toEqual({ newDepth: false, starshards: 0 });
-  expect(dungeonClearPays(100, 100, 99)).toEqual({ newDepth: true, starshards: 5 });
-  expect(dungeonClearPays(100, 100, 100)).toEqual({ newDepth: false, starshards: 2 });
-  expect(dungeonClearPays(99, 100, 0)).toEqual({ newDepth: false, starshards: 0 });
+  expect(dungeonClearPays(0, 0, 0, 5)).toEqual({ newDepth: false, repeat: false, starshards: 0 });
+  expect(dungeonClearPays(100, 100, 99, 0)).toEqual({ newDepth: true, repeat: false, starshards: 5 });
+  expect(dungeonClearPays(100, 100, 100, 1)).toEqual({ newDepth: false, repeat: true, starshards: 2 });
+  expect(dungeonClearPays(100, 100, 100, 0)).toEqual({ newDepth: false, repeat: true, starshards: 0 });
+  expect(dungeonClearPays(99, 100, 0, 5)).toEqual({ newDepth: false, repeat: false, starshards: 0 });
+});
+
+it("pays five repeats each UTC day", () => {
+  const midnight = Date.UTC(2026, 11, 23), day = midnight / 86_400_000;
+  expect(repeatsLeft(null, midnight)).toBe(5);
+  expect(repeatsLeft({ repeatDay: day - 1, repeats: 5 }, midnight - 1)).toBe(0);
+  expect(repeatsLeft({ repeatDay: day - 1, repeats: 5 }, midnight)).toBe(5);
+  expect(repeatsLeft({ repeatDay: day, repeats: 2 }, midnight)).toBe(3);
 });
 
 it("multiplies the soul's share by the relic, and stands alone without a soul", () => {

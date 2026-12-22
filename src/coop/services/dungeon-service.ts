@@ -1,4 +1,5 @@
 import { tables, type DbConnection, type SubscriptionHandle } from "../../module_bindings";
+import type { DungeonRepeats } from "../../../shared/dungeon-depth";
 import { onTableChange, subscribeTables, watchTables, type TableRow } from "./table-watch";
 
 export type DungeonFoeRow = TableRow<"dungeonFoe">;
@@ -14,9 +15,9 @@ export type DungeonView = {
   depth: number;
 };
 
-/** This player's relic: its level, and the deepest clear. */
-export type DungeonRelic = { level: number; deepest: number };
-const NO_RELIC: DungeonRelic = Object.freeze({ level: 0, deepest: 0 });
+/** This player's relic: its level, the deepest clear, and the repeats paid on their last day. */
+export type DungeonRelic = { level: number; deepest: number } & DungeonRepeats;
+export const NO_RELIC: DungeonRelic = Object.freeze({ level: 0, deepest: 0, repeatDay: 0, repeats: 0 });
 
 const EMPTY: DungeonView = { foes: [], cleared: false, loot: null, steppedAt: 0n, depth: 0 };
 
@@ -58,9 +59,9 @@ export function createDungeonRows(connection: () => DbConnection | null, notify:
       watchTables(current, {
         what: "dungeon relic", isCurrent, listen: [current.db.playerDungeonRelic], queries: [tables.playerDungeonRelic.where(row => row.identity.eq(me))],
         read: () => {
-          const row = current.db.playerDungeonRelic.identity.find(me), level = row?.level ?? 0, deepest = row?.deepest ?? 0;
-          if (level === relic.level && deepest === relic.deepest) return;
-          relic = { level, deepest };
+          const { level, deepest, repeatDay, repeats } = current.db.playerDungeonRelic.identity.find(me) ?? NO_RELIC;
+          if (level === relic.level && deepest === relic.deepest && repeatDay === relic.repeatDay && repeats === relic.repeats) return;
+          relic = { level, deepest, repeatDay, repeats };
           notify();
         },
       });

@@ -1,15 +1,18 @@
 import { DUNGEON_LOOK, DUNGEON_LOOT, DUNGEON_NAME } from "../../shared/dungeon";
-import { dungeonClearPays, relicMultiplier, RELIC_PERCENT, type DungeonDepths } from "../../shared/dungeon-depth";
+import { dungeonClearPays, dungeonDayEndsAtMs, relicMultiplier, RELIC_PERCENT, repeatsLeft, type DungeonDepths, type DungeonRepeats } from "../../shared/dungeon-depth";
 import { itemDefinition } from "../../shared/items";
+import { formatRemaining } from "./format-remaining";
 import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
 import { soulMultiplierText } from "./soul-level-hud";
 
-export type DungeonWindowState = { depths: DungeonDepths; relic: { level: number; deepest: number } };
+export type DungeonWindowState = { depths: DungeonDepths; relic: { level: number; deepest: number } & DungeonRepeats };
 
 /** The cave's door once Endless is open: how deep to go in, what the boss there gives, and the relic. */
 export function createDungeonWindow(deps: {
   /** Null while no depth is open. */
   state: () => DungeonWindowState | null;
+  /** The server's clock: repeats start over at midnight UTC. */
+  nowMs: () => number;
   enter: (depth: number) => Promise<boolean>;
   clearInput?: () => void;
 }) {
@@ -30,6 +33,7 @@ export function createDungeonWindow(deps: {
         <div class="soul-goals">
           <div class="soul-pair" data-relic-row><span>Relic</span><strong>+1 Level</strong></div>
           <div class="soul-pair" data-shard-row><span>Starshards</span><strong data-shards></strong></div>
+          <div class="soul-pair" data-repeat-row><span>Starshard Repeats Today</span><strong data-repeats></strong></div>
           <div class="soul-pair"><span>Refining Ore</span><strong>${DUNGEON_LOOT.ore}</strong></div>
           <div class="soul-pair"><span>${look} Look</span><strong>1 in ${DUNGEON_LOOT.lookOneIn}</strong></div>
         </div>
@@ -62,14 +66,16 @@ export function createDungeonWindow(deps: {
     if (!state) { close(); return; }
     const { depths, relic } = state;
     depth = Math.min(depths.next, Math.max(depths.first, depth || depths.next));
-    const pays = dungeonClearPays(depth, depths.own, relic.deepest);
+    const now = deps.nowMs(), left = repeatsLeft(relic, now), pays = dungeonClearPays(depth, depths.own, relic.deepest, left);
     put("[data-depth]", `Depth ${depth}`);
     put("[data-strength]", pays.newDepth ? `New · As Strong as Map ${depth}` : `As Strong as Map ${depth}`);
     shallower.disabled = depth <= depths.first;
     deeper.disabled = depth >= depths.next;
     find("[data-relic-row]").hidden = !pays.newDepth;
-    find("[data-shard-row]").hidden = !pays.starshards;
+    find("[data-shard-row]").hidden = !pays.newDepth && !pays.repeat;
     put("[data-shards]", String(pays.starshards));
+    find("[data-repeat-row]").hidden = !pays.repeat;
+    put("[data-repeats]", left ? `${left} Left` : `None · Resets in ${formatRemaining(dungeonDayEndsAtMs(now) - now)}`);
     put("[data-level]", `Relic Level ${relic.level}`);
     put("[data-deepest]", relic.deepest ? `Deepest Clear ${relic.deepest}` : "");
     put("[data-current]", soulMultiplierText(relicMultiplier(relic.level)));
