@@ -8,6 +8,7 @@ import { BASE_CARD_SLOTS, NO_ACTIVE_CARDS, activeCardSlots, activeCardsInPlay, t
 import { prestigeBonusesOff, type AggroChallenge } from "./aggro-challenge";
 import { perksInPlayFor, reflectRewardsOn, researchInPlayFor, soulInPlayFor } from "./bonus-toggles";
 import { cardStatFactors, cardTotals } from "./card-effects";
+import { withRelic } from "./dungeon-depth";
 import type { PrestigeChallenge } from "./prestige-challenge";
 import { PRESTIGE_PERK_IDS, playerAttackCap, type PrestigePerkRanks } from "./prestige-perks";
 import { cleanSoulStats, type SoulStats } from "./soul-dimension";
@@ -18,6 +19,8 @@ export type PublicStatRows<Research extends object> = {
   /** The perk ranks they own (player_prestige_perk, the expansion and card perk rows). */
   perks?: Partial<PrestigePerkRanks> | null;
   soul?: Partial<SoulStats> | null;
+  /** Their dungeon relic's level (player_dungeon_relic). */
+  relic?: number | null;
   activeCards?: ActiveCards | null;
   /** The bonus item ids they switched off (player_bonus_toggle). */
   bonusOff?: Iterable<string> | null;
@@ -40,7 +43,7 @@ export function bonusesInPlay<Research extends object>(rows: PublicStatRows<Rese
   return {
     research: researchInPlayFor(rows.research, off) ?? null,
     perks: aggro ? { ...NO_PERKS } : owned,
-    soul: challenge || !rows.soul ? null : soulInPlayFor(cleanSoulStats(rows.soul), off),
+    soul: challenge ? null : withRelic(rows.soul ? soulInPlayFor(cleanSoulStats(rows.soul), off) : null, rows.relic),
     cardIds, cards,
     attackCap: raise > 0 ? { ...cap, raise: cap.raise + raise } : cap,
     /** Mastery counts for nothing during either challenge. */

@@ -18,4 +18,6 @@ export default __t.row({
   oreId: __t.string().name("ore_id"),
   ore: __t.u32(),
   itemId: __t.string().name("item_id"),
+  starshards: __t.u32(),
+  relicLevel: __t.u32().name("relic_level"),
 });

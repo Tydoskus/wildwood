@@ -166,6 +166,8 @@ export type PlayerProfileData = {
   prestigePerks?: Partial<import("../../shared/prestige-perks").PrestigePerkRanks>;
   /** Their soul stats as the server holds them (profile_soul_stats), null with none; the profile drops them during a challenge. */
   soulStats?: import("../../shared/soul-dimension").SoulStats | null;
+  /** Their dungeon relic's level (player_dungeon_relic). */
+  relic?: number;
   identity: string;
   name: string;
   gender: PlayerGender;

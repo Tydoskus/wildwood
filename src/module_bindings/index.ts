@@ -149,6 +149,7 @@ import MarkQuestBoardSeenReducer from "./mark_quest_board_seen_reducer";
 import MineNodeReducer from "./mine_node_reducer";
 import NockArrowReducer from "./nock_arrow_reducer";
 import PauseResearchReducer from "./pause_research_reducer";
+import PickDungeonDepthReducer from "./pick_dungeon_depth_reducer";
 import PlaceExchangeOfferReducer from "./place_exchange_offer_reducer";
 import PrepareWorldActionPositionReducer from "./prepare_world_action_position_reducer";
 import PrestigeAccountReducer from "./prestige_account_reducer";
@@ -414,6 +415,7 @@ import PlayerCosmeticRefineRow from "./player_cosmetic_refine_table";
 import PlayerCraftLevelRow from "./player_craft_level_table";
 import PlayerDailyQuestRow from "./player_daily_quest_table";
 import PlayerDeathFrameRow from "./player_death_frame_table";
+import PlayerDungeonRelicRow from "./player_dungeon_relic_table";
 import PlayerFishingLevelRow from "./player_fishing_level_table";
 import PlayerFreeRespecRow from "./player_free_respec_table";
 import PlayerGearSlotsRow from "./player_gear_slots_table";
@@ -902,6 +904,17 @@ const tablesSchema = __schema({
     ],
     event: true,
   }, PlayerDeathFrameRow),
+  playerDungeonRelic: __table({
+    name: 'player_dungeon_relic',
+    indexes: [
+      { accessor: 'identity', name: 'player_dungeon_relic_identity_idx_btree', algorithm: 'btree', columns: [
+        'identity',
+      ] },
+    ],
+    constraints: [
+      { name: 'player_dungeon_relic_identity_key', constraint: 'unique', columns: ['identity'] },
+    ],
+  }, PlayerDungeonRelicRow),
   playerFishingLevel: __table({
     name: 'player_fishing_level',
     indexes: [
@@ -2165,6 +2178,7 @@ const reducersSchema = __reducers(
   __reducerSchema("mine_node", MineNodeReducer),
   __reducerSchema("nock_arrow", NockArrowReducer),
   __reducerSchema("pause_research", PauseResearchReducer),
+  __reducerSchema("pick_dungeon_depth", PickDungeonDepthReducer),
   __reducerSchema("place_exchange_offer", PlaceExchangeOfferReducer),
   __reducerSchema("prepare_world_action_position", PrepareWorldActionPositionReducer),
   __reducerSchema("prestige_account", PrestigeAccountReducer),

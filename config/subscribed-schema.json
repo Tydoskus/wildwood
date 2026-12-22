@@ -239,7 +239,9 @@
       "gold:u32",
       "oreId:string",
       "ore:u32",
-      "itemId:string"
+      "itemId:string",
+      "starshards:u32",
+      "relicLevel:u32"
     ],
     "dungeon_run": [
       "mapId:string",
@@ -247,7 +249,9 @@
       "level:u32",
       "startedAt:u64",
       "steppedAt:u64",
-      "clearedAt:u64"
+      "clearedAt:u64",
+      "depth:u32",
+      "own:u32"
     ],
     "exchange_listing": [
       "id:u64",
@@ -975,6 +979,12 @@
       "playerY:f64",
       "facing:f64",
       "emittedAt:timestamp"
+    ],
+    "player_dungeon_relic": [
+      "identity:identity",
+      "level:u32",
+      "deepest:u32",
+      "reachedAt:timestamp"
     ],
     "player_fishing_level": [
       "identity:identity",

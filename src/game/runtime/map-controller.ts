@@ -88,6 +88,8 @@ export type MapController = {
 export function createMapController(options: {
   /** The Town's portals open windows rather than travel: the destination picker, or the Soul Dimension's. */
   openTravel?: (portal: MapPortal) => void;
+  /** Whether the cave's door opens its window too, rather than being walked through. */
+  caveHasWindow?: () => boolean;
   /** Closes those windows: walking off the portal leaves it, as the server only sends a player on from beside it. */
   closeTravel?: () => void;
   onTravelStarted?: () => void;
@@ -356,8 +358,8 @@ export function createMapController(options: {
       guardPortal(portal);
       return;
     }
-    // The Town's own portals open a window (the map picker, the Soul Dimension's) that does the travelling; its cave is walked into.
-    if (getCurrentMapId() === "town" && options.openTravel && portal !== cavePortal()) {
+    // The Town's own portals open a window (the map picker, the Soul Dimension's) that does the travelling; the cave's only once it has depths to pick.
+    if (getCurrentMapId() === "town" && options.openTravel && (portal !== cavePortal() || options.caveHasWindow?.())) {
       // The picker chooses the destination. Guarding the pad means standing
       // on it after Back never reopens the window; walking off and on does.
       guardPortal(portal, true);

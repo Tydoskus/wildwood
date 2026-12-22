@@ -9,6 +9,8 @@ import {
 } from "../../shared/dungeon";
 import { dungeonGateOpen, spawnDungeonFoe, stepDungeon, type DungeonFoe, type DungeonFoeState, type DungeonPlayer } from "../../shared/dungeon-simulation";
 import { dungeonFoeStats } from "../../shared/dungeon-stats";
+import { dungeonClearPays, dungeonDepths, enteredDepth } from "../../shared/dungeon-depth";
+import { campaignComplete } from "../../shared/prestige";
 import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
 import { highestCampaignMap } from "../../shared/equipment-access";
 import { mapGoldFactor } from "../../shared/gold";
@@ -39,6 +41,22 @@ const dungeonRun = table({ name: "dungeon_run", public: true }, {
   startedAt: t.u64(),
   steppedAt: t.u64(),
   clearedAt: t.u64(),
+  /** The depth it runs at, and its owner's own strength as a depth when it started; 0 before Endless. */
+  depth: t.u32().default(0),
+  own: t.u32().default(0),
+});
+/** Each player's relic: a level for every new depth cleared. Kept through Prestige. */
+const playerDungeonRelic = table({ name: "player_dungeon_relic", public: true }, {
+  identity: t.identity().primaryKey(),
+  level: t.u32(),
+  /** The deepest cleared. */
+  deepest: t.u32(),
+  reachedAt: t.timestamp(),
+});
+/** The depth a player picked at the door, until the cave starts at it. */
+const dungeonPick = table({ name: "dungeon_pick", public: false }, {
+  identity: t.identity().primaryKey(),
+  depth: t.u32(),
 });
 const dungeonFoe = table({ name: "dungeon_foe", public: true }, {
   key: t.string().primaryKey(),
@@ -76,13 +94,16 @@ const dungeonLoot = table({ name: "dungeon_loot", public: true }, {
   oreId: t.string(),
   ore: t.u32(),
   itemId: t.string(),
+  starshards: t.u32().default(0),
+  /** The relic's level after this clear, when the clear raised it. */
+  relicLevel: t.u32().default(0),
 });
 const dungeonTick = (step: () => any) => table({ name: "dungeon_tick", scheduled: step }, {
   scheduledId: t.u64().primaryKey().autoInc(),
   scheduledAt: t.scheduleAt(),
   mapId: t.string().index("btree"),
 });
-export const dungeonTables = (step: () => any) => ({ dungeonRun, dungeonFoe, dungeonMember, dungeonLoot, dungeonTick: dungeonTick(step) });
+export const dungeonTables = (step: () => any) => ({ dungeonRun, playerDungeonRelic, dungeonPick, dungeonFoe, dungeonMember, dungeonLoot, dungeonTick: dungeonTick(step) });
 
 const foeKey = (mapId: string, index: number) => `${mapId}:${index}`;
 const seconds = (until: bigint, at: bigint) => until > at ? Number(until - at) / 1e6 : 0;
@@ -106,12 +127,19 @@ function clearRun(ctx: Ctx, mapId: string) {
   ctx.db.dungeonRun.mapId.delete(mapId);
 }
 
-function startRun(ctx: Ctx, mapId: string) {
+/** The depths open to this player; null before Endless. */
+function depthsFor(ctx: Ctx, identity: any) {
+  const progress = readPlayerProgress(ctx, identity);
+  const open = progress && campaignComplete(progress.bossRewardClaims) ? (ctx.db.proceduralProgress.identity.find(identity)?.completed ?? 0) + 1 : 0;
+  return dungeonDepths(open, ctx.db.playerDungeonRelic.identity.find(identity)?.deepest ?? 0);
+}
+
+function startRun(ctx: Ctx, mapId: string, depth: number, own: number) {
   const level = highestCampaignMap(readPlayerProgress(ctx, ctx.sender) ?? {}), at = now(ctx);
-  ctx.db.dungeonRun.insert({ mapId, owner: ctx.sender, level, startedAt: at, steppedAt: at, clearedAt: 0n });
+  ctx.db.dungeonRun.insert({ mapId, owner: ctx.sender, level, startedAt: at, steppedAt: at, clearedAt: 0n, depth, own });
   const stats = new Map<DungeonFoeKind, ReturnType<typeof dungeonFoeStats>>();
   DUNGEON_SPAWNS.forEach(({ kind }, index) => {
-    if (!stats.has(kind)) stats.set(kind, dungeonFoeStats(kind, level));
+    if (!stats.has(kind)) stats.set(kind, dungeonFoeStats(kind, level, depth));
     const { hp, damage, rewardType, rewardAmount } = stats.get(kind)!, foe = spawnDungeonFoe(index, hp);
     ctx.db.dungeonFoe.insert({ key: foeKey(mapId, index), mapId, index, hp, maxHp: hp, damage, rewardType, rewardAmount, x: foe.x, y: foe.y,
       state: foe.state, attack: "", aimX: 0, aimY: 0, attackCount: 0, until: 0n, readyAt: 0n });
@@ -141,9 +169,12 @@ export function enterDungeon(ctx: Ctx, current: any, mapId: string, x: number, y
   if (mapId !== dungeonMapIdFor(ctx.sender.toHexString())) throw new SenderError("That cave is someone else's.");
   if (current.hp <= 0) throw new SenderError("Respawn before travelling.");
   if (current.mapId !== DUNGEON_DOOR_MAP_ID || Math.hypot(x - DUNGEON_DOOR.x, y - DUNGEON_DOOR.y) > DUNGEON_DOOR.serverReach) throw new SenderError("Move closer to the cave.");
-  const run = ctx.db.dungeonRun.mapId.find(mapId);
-  if (run && (run.clearedAt > 0n || now(ctx) - run.steppedAt > BigInt(DUNGEON_RUN_KEPT_MS) * 1000n)) clearRun(ctx, mapId);
-  if (!ctx.db.dungeonRun.mapId.find(mapId)) startRun(ctx, mapId);
+  const run = ctx.db.dungeonRun.mapId.find(mapId), picked = ctx.db.dungeonPick.identity.find(ctx.sender)?.depth ?? 0, depths = depthsFor(ctx, ctx.sender);
+  const depth = depths ? enteredDepth(depths, picked) : 0;
+  if (picked) ctx.db.dungeonPick.identity.delete(ctx.sender);
+  // A cave left half done goes on, unless another depth was picked, or a Prestige has closed the depths since.
+  if (run && (run.clearedAt > 0n || now(ctx) - run.steppedAt > BigInt(DUNGEON_RUN_KEPT_MS) * 1000n || run.depth !== depth && (picked || !depth))) clearRun(ctx, mapId);
+  if (!ctx.db.dungeonRun.mapId.find(mapId)) startRun(ctx, mapId, depth, depths?.own ?? 0);
   deps.transitionPlayerMap(ctx, current, mapId, DUNGEON_ARRIVAL);
   joinRun(ctx, mapId);
   deps.persistWorldLocation(ctx, ctx.db.player.identity.find(ctx.sender));
@@ -230,13 +261,27 @@ function payStat(ctx: Ctx, type: string, amount: number, deps: DungeonDeps, comb
   ctx.db.playerLifetime.identity.update({ ...lifetime, enemyKills: lifetime.enemyKills + 1n });
 }
 
-function payBoss(ctx: Ctx, mapId: string, level: number) {
+/** A new depth's level for the relic, and the player's strength with it. Returns the new level. */
+function raiseRelic(ctx: Ctx, depth: number, deps: DungeonDeps) {
+  const relic = ctx.db.playerDungeonRelic.identity.find(ctx.sender), level = (relic?.level ?? 0) + 1;
+  const next = { identity: ctx.sender, level, deepest: depth, reachedAt: ctx.timestamp };
+  if (relic) ctx.db.playerDungeonRelic.identity.update(next); else ctx.db.playerDungeonRelic.insert(next);
+  const player = ctx.db.player.identity.find(ctx.sender), progress = readPlayerProgress(ctx, ctx.sender);
+  if (player && progress) updateSnapshotRow(ctx, "player", { ...deps.playerWithMotion(ctx, player), ...deps.combatBoundForReport(ctx).powerFields(progress) });
+  return level;
+}
+
+function payBoss(ctx: Ctx, mapId: string, run: { level: number; depth: number; own: number }, deps: DungeonDeps) {
+  const { level } = run, clear = dungeonClearPays(run.depth, run.own, ctx.db.playerDungeonRelic.identity.find(ctx.sender)?.deepest ?? 0);
   const map = CAMPAIGN_MAPS[Math.min(level, CAMPAIGN_MAPS.length - 1)], oreId = GRADE_ORES[tierGrade(level + 1)];
   const gold = Math.round(DUNGEON_LOOT.gold * mapGoldFactor(map.id)), itemId = ctx.random() * DUNGEON_LOOT.lookOneIn < 1 ? DUNGEON_LOOK : "";
   addGold(ctx, ctx.sender, gold);
   addOres(ctx, ctx.sender, oreId, DUNGEON_LOOT.ore);
+  if (clear.starshards) addOres(ctx, ctx.sender, "starshard", clear.starshards);
+  const relicLevel = clear.newDepth ? raiseRelic(ctx, run.depth, deps) : 0;
   if (itemId) awardDrops(ctx, new Map([[itemId, 1]]));
-  const row = { key: `${mapId}:${ctx.sender.toHexString()}`, mapId, identity: ctx.sender, gold: Math.min(gold, 0xffff_ffff), oreId, ore: DUNGEON_LOOT.ore, itemId };
+  const row = { key: `${mapId}:${ctx.sender.toHexString()}`, mapId, identity: ctx.sender, gold: Math.min(gold, 0xffff_ffff), oreId, ore: DUNGEON_LOOT.ore, itemId,
+    starshards: clear.starshards, relicLevel };
   if (ctx.db.dungeonLoot.key.find(row.key)) ctx.db.dungeonLoot.key.update(row); else ctx.db.dungeonLoot.insert(row);
 }
 
@@ -270,7 +315,7 @@ export function hitDungeonFoesFor(ctx: Ctx, hits: readonly { index: number; dama
       // The random source is a getter, which a copy leaves behind.
       const theirs = { ...ctx, random: ctx.random, sender: identity };
       payStat(theirs, row.rewardType, row.rewardAmount, deps);
-      if (boss) payBoss(theirs, mapId, run.level);
+      if (boss) payBoss(theirs, mapId, run, deps);
     }
   }
   if (ctx.db.dungeonMember.identity.find(ctx.sender)) ctx.db.dungeonMember.identity.update({ ...member, budget: Math.max(0, budget), budgetAt: at });
@@ -285,7 +330,26 @@ export function registerDungeon(spacetimedb: typeof spacetimedbType, deps: Dunge
     const { mapId } = deps.requireControllingPlayerRow(ctx);
     if (isDungeonMap(mapId) && ctx.db.dungeonRun.mapId.find(mapId)) joinRun(ctx, mapId);
   }));
-  return { hitDungeonFoes, resumeDungeon };
+  /** The door's window: how deep to go in next. */
+  const pickDungeonDepth = spacetimedb.reducer({ depth: t.u32() }, keepsCombatProfile((ctx: Ctx, { depth }: { depth: number }) => {
+    deps.requireControllingPlayerRow(ctx);
+    const depths = depthsFor(ctx, ctx.sender);
+    if (!depths || depth < depths.first || depth > depths.next) throw new SenderError("That depth is not open yet.");
+    const row = { identity: ctx.sender, depth };
+    if (ctx.db.dungeonPick.identity.find(ctx.sender)) ctx.db.dungeonPick.identity.update(row); else ctx.db.dungeonPick.insert(row);
+  }));
+  return { hitDungeonFoes, resumeDungeon, pickDungeonDepth };
+}
+
+/** A guest's relic moving onto their account: the better of the two. */
+export function mergeDungeonRelic(ctx: Ctx, from: any, into: any) {
+  const relic = ctx.db.playerDungeonRelic.identity.find(from), target = ctx.db.playerDungeonRelic.identity.find(into);
+  if (!relic) return;
+  ctx.db.playerDungeonRelic.identity.delete(from);
+  if (!target) ctx.db.playerDungeonRelic.insert({ ...relic, identity: into });
+  else if (relic.deepest > target.deepest || relic.level > target.level) {
+    ctx.db.playerDungeonRelic.identity.update({ ...target, level: Math.max(relic.level, target.level), deepest: Math.max(relic.deepest, target.deepest) });
+  }
 }
 
 /** One step of the cave a schedule row belongs to. */

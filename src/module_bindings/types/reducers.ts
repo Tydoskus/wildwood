@@ -121,6 +121,7 @@ import MarkQuestBoardSeenReducer from "../mark_quest_board_seen_reducer";
 import MineNodeReducer from "../mine_node_reducer";
 import NockArrowReducer from "../nock_arrow_reducer";
 import PauseResearchReducer from "../pause_research_reducer";
+import PickDungeonDepthReducer from "../pick_dungeon_depth_reducer";
 import PlaceExchangeOfferReducer from "../place_exchange_offer_reducer";
 import PrepareWorldActionPositionReducer from "../prepare_world_action_position_reducer";
 import PrestigeAccountReducer from "../prestige_account_reducer";
@@ -343,6 +344,7 @@ export type MarkQuestBoardSeenParams = __Infer<typeof MarkQuestBoardSeenReducer>
 export type MineNodeParams = __Infer<typeof MineNodeReducer>;
 export type NockArrowParams = __Infer<typeof NockArrowReducer>;
 export type PauseResearchParams = __Infer<typeof PauseResearchReducer>;
+export type PickDungeonDepthParams = __Infer<typeof PickDungeonDepthReducer>;
 export type PlaceExchangeOfferParams = __Infer<typeof PlaceExchangeOfferReducer>;
 export type PrepareWorldActionPositionParams = __Infer<typeof PrepareWorldActionPositionReducer>;
 export type PrestigeAccountParams = __Infer<typeof PrestigeAccountReducer>;

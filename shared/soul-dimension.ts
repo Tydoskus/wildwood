@@ -66,7 +66,9 @@ export function soulStatsUnlocked(tier: number): readonly SoulStatId[] {
 
 /** Core fields in combat are extra shares. A share of 1 doubles the stat.
  * Zero also represents a disabled bonus. */
-export type SoulStats = { damage: number; maxHp: number; armor: number; regen: number; attackSpeed: number; critDamage: number };
+export type SoulStats = { damage: number; maxHp: number; armor: number; regen: number; attackSpeed: number; critDamage: number;
+  /** The dungeon relic's multiplier, already in the core stats (dungeon-depth.ts withRelic). */
+  relic?: number };
 export const EMPTY_SOUL_STATS: Readonly<SoulStats> = Object.freeze({ damage: 0, maxHp: 0, armor: 0, regen: 0, attackSpeed: 0, critDamage: 0 });
 const SOUL_STAT_FIELD: Readonly<Record<SoulStatId, keyof SoulStats>> = {
   damage: "damage", health: "maxHp", armor: "armor", regen: "regen", attackSpeed: "attackSpeed", critDamage: "critDamage",
@@ -182,7 +184,7 @@ export function mergeSoulLevels(a: SoulLevel | null | undefined, b: SoulLevel | 
 
 export function cleanSoulStats(soul: Partial<SoulStats> | null | undefined): SoulStats {
   const clean = { ...EMPTY_SOUL_STATS };
-  for (const key of Object.keys(clean) as (keyof SoulStats)[]) {
+  for (const key of Object.keys(clean) as Exclude<keyof SoulStats, "relic">[]) {
     const value = Number(soul?.[key] ?? 0);
     clean[key] = Number.isFinite(value) ? Math.max(0, value) : 0;
   }

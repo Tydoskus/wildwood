@@ -83,7 +83,7 @@ export function createAccountRowServices(connection: () => DbConnection | null, 
   const runTiming = createRunTimingRows(notify);
   const soulDimension = createSoulDimensionRows(connection, notify);
   const guildHall = createGuildHallRows(connection, notify);
-  const dungeon = createDungeonRows(connection);
+  const dungeon = createDungeonRows(connection, notify);
   const itemRefine = createItemRefineRows(notify, slotTierFor);
   const arrows = createArrowRows(connection, notify, () => itemRefine.api.ores());
   // The Server Boost doubles wood and ore, so the gathering rows read it for what a break shows.

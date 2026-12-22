@@ -32,7 +32,7 @@ export function createSoulDimension(deps: Parameters<typeof createSoulDimensionR
         tier: runtime.tier(),
         kills: runtime.rewardKills(),
         soul: runtime.soulStats(),
-        active: runtime.inPlay(),
+        active: runtime.soulOnly(),
         inside: isSoulMap(deps.currentMapId()),
         xpBonus: soulGainBonusWithResearch(source?.research?.()?.soulGain ?? 0),
         pace,

@@ -17,4 +17,6 @@ export default __t.row({
   startedAt: __t.u64().name("started_at"),
   steppedAt: __t.u64().name("stepped_at"),
   clearedAt: __t.u64().name("cleared_at"),
+  depth: __t.u32(),
+  own: __t.u32(),
 });

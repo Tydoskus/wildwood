@@ -7,6 +7,7 @@ import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
 import { challengeActive } from "./prestige-challenge";
 import { bonusOffFor } from "./bonus-toggles";
 import { soulInPlayFor } from "../../shared/bonus-toggles";
+import { withRelic } from "../../shared/dungeon-depth";
 import { attackCapInPlay, type BonusRows } from "./prestige";
 import { cleanRating } from "../../shared/stat-rating";
 import { soulGainBonusWithResearch } from "../../shared/utility-research";
@@ -92,9 +93,11 @@ export function soulReturnOpenFor(ctx: any, identity: any) {
 export function soulStatsFor(ctx: any, identity: any, read?: BonusRows, levelFor = () => ctx.db.playerSoulLevel.identity.find(identity)): SoulStats | null {
   if (!identity || (read ? Boolean(read.challenge?.active) || read.aggro : challengeActive(ctx, identity))) return null;
   const row = ctx.db.playerSoulStats.identity.find(identity);
-  if (!row) return null;
+  // The dungeon relic plays wherever the soul does, soul or not.
+  const relic = ctx.db.playerDungeonRelic?.identity.find(identity)?.level ?? 0;
+  if (!row) return withRelic(null, relic);
   const level = levelFor()?.level ?? 1;
-  return soulInPlayFor(soulStatsAtLevel(row, level), read?.off ?? bonusOffFor(ctx, identity));
+  return withRelic(soulInPlayFor(soulStatsAtLevel(row, level), read?.off ?? bonusOffFor(ctx, identity)), relic);
 }
 
 /** The attack speed cap the soul's rating adds under: Reflect Only wins and Quick Draw raise it. Soul is in play only outside a challenge. */

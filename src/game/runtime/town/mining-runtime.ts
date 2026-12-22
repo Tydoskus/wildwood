@@ -41,7 +41,7 @@ export type MiningSource = {
 export function gatheredText(oreId: OreId, count: number) {
   return `+${count} ${REFINE_ORES[oreId].name}`;
 }
-const STARSHARD_COLOR = "#f6dcff";
+export const STARSHARD_COLOR = "#f6dcff";
 
 /** A pickaxe swing this often while mining. */
 const SWING_SECONDS = .7;

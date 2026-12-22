@@ -204,10 +204,10 @@ describe("the Soul Level on the client", () => {
     // The server pays the report by stat, each at the level the report started at (noteEnemyDefeats).
     let paid = start;
     for (const stat of new Set(kills)) paid = addSoulKills(paid, stat, kills.filter(kill => kill === stat).length, soulRewardMultiplier(2));
-    for (const key of Object.keys(paid) as (keyof SoulStats)[]) expect(predicted[key], key).toBeCloseTo(paid[key], 9);
+    for (const key of Object.keys(paid) as Exclude<keyof SoulStats, "relic">[]) expect(predicted[key], key).toBeCloseTo(paid[key], 9);
     c.server(paid, addSoulXp({ level: 2, xp: 290 }, kills.length));
     const after = c.runtime.soulStats();
-    for (const key of Object.keys(paid) as (keyof SoulStats)[]) expect(after[key], key).toBeCloseTo(paid[key], 9);
+    for (const key of Object.keys(paid) as Exclude<keyof SoulStats, "relic">[]) expect(after[key], key).toBeCloseTo(paid[key], 9);
     expect(c.runtime.soulLevel()).toMatchObject({ level: 2, xp: 298 });
   });
 

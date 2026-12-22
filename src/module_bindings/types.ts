@@ -532,6 +532,8 @@ export const DungeonLoot = __t.object("DungeonLoot", {
   oreId: __t.string(),
   ore: __t.u32(),
   itemId: __t.string(),
+  starshards: __t.u32(),
+  relicLevel: __t.u32(),
 });
 export type DungeonLoot = __Infer<typeof DungeonLoot>;
 
@@ -543,6 +545,12 @@ export const DungeonMember = __t.object("DungeonMember", {
 });
 export type DungeonMember = __Infer<typeof DungeonMember>;
 
+export const DungeonPick = __t.object("DungeonPick", {
+  identity: __t.identity(),
+  depth: __t.u32(),
+});
+export type DungeonPick = __Infer<typeof DungeonPick>;
+
 export const DungeonRun = __t.object("DungeonRun", {
   mapId: __t.string(),
   owner: __t.identity(),
@@ -550,6 +558,8 @@ export const DungeonRun = __t.object("DungeonRun", {
   startedAt: __t.u64(),
   steppedAt: __t.u64(),
   clearedAt: __t.u64(),
+  depth: __t.u32(),
+  own: __t.u32(),
 });
 export type DungeonRun = __Infer<typeof DungeonRun>;
 
@@ -1946,6 +1956,14 @@ export const PlayerDefeatClock = __t.object("PlayerDefeatClock", {
   rateAt: __t.u64(),
 });
 export type PlayerDefeatClock = __Infer<typeof PlayerDefeatClock>;
+
+export const PlayerDungeonRelic = __t.object("PlayerDungeonRelic", {
+  identity: __t.identity(),
+  level: __t.u32(),
+  deepest: __t.u32(),
+  reachedAt: __t.timestamp(),
+});
+export type PlayerDungeonRelic = __Infer<typeof PlayerDungeonRelic>;
 
 export const PlayerEndlessRebaseBackup = __t.object("PlayerEndlessRebaseBackup", {
   identity: __t.identity(),

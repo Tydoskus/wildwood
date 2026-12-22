@@ -5,7 +5,9 @@ import { createQuestTrackerSetting } from "../../ui/quest-tracker";
 import type { MapId, SpawnSite } from "../../game/world";
 import type { CoopAccess } from "../../game/runtime/coop-access";
 import type { createGameBootstrap } from "../../game/runtime/game-bootstrap";
-import { createDungeonRuntime } from "../../game/runtime/dungeon/dungeon-runtime";
+import { proceduralMapId } from "../../../shared/procedural-map-core";
+import { relicMultiplier } from "../../../shared/dungeon-depth";
+import { createDungeon } from "./dungeon";
 import { createGuildHall } from "./guild-hall";
 import type { createMapController } from "../../game/runtime/map-controller";
 import type { PlayerCombatController } from "../../game/runtime/player-combat-controller";
@@ -89,10 +91,13 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
     },
   });
 
-  const dungeon = createDungeonRuntime({
+  const dungeon = createDungeon({
     source, player, enemies: world.enemies, mapConfig, currentMapId, damagePlayer: playerCombat.damagePlayer, foeDefeated: playerCombat.serverFoeDefeated,
     showMessage: deps.showMessage, logPickup: deps.logPickup, spawnBurst: deps.spawnBurst, invalidateDepthOrder: later.invalidateDepthOrder,
     stopAutoFarm: () => deps.autoFarm.stop("Autofarm stopped for the cave"),
+    relicUp: level => later.showProgressCompletion("Relic", "Lv " + level + " · " + soulMultiplierText(relicMultiplier(level)) + " Stats", "✦", "#fff"),
+    openEndless: () => coop.mapUnlocked(proceduralMapId(1)) ? (coop.client?.proceduralCompleted?.() ?? 0) + 1 : 0,
+    travel: mapController.travelFromHome, clearInput,
   });
 
   const autoQuest = createAutoQuestController({

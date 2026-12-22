@@ -145,6 +145,7 @@ function publicStatRows(connection: DbConnection, id: Identity): RemoteStatRows 
   const mastery: Partial<Record<WeaponSchool, number>> = {};
   for (const row of db.playerMasteryLevel?.identity.filter(id) ?? []) if (isWeaponSchool(row.school)) mastery[row.school] = row.level;
   return {
+    relic: db.playerDungeonRelic?.identity.find(id)?.level,
     refines: [...db.playerItemRefine?.identity.filter(id) ?? []],
     weaponStats: [...db.playerWeaponStat?.identity.filter(id) ?? []],
     activeCards: activeCardsOfRow(db.playerActiveCard?.identity.find(id)),
@@ -257,6 +258,7 @@ export function createRemoteCombatStatsService(dependencies: {
           tables.playerPrestigeChallenge.where((row) => row.identity.eq(dbIdentity)),
           tables.playerAggroChallenge.where((row) => row.identity.eq(dbIdentity)),
           tables.profileSoulStats.where((row) => row.identity.eq(dbIdentity)),
+          tables.playerDungeonRelic.where((row) => row.identity.eq(dbIdentity)),
           tables.playerMasteryLevel.where((row) => row.identity.eq(dbIdentity)),
           tables.playerBonusToggle.where((row) => row.identity.eq(dbIdentity)),
         ]);

@@ -2,7 +2,7 @@
  * The boards. Rivals ranks power among the viewer's own prestige level; Power
  * ranks everyone by power; Prestige by prestige level, power breaking ties;
  * Skills ranks each Town skill (Fishing, Cooking, Mining, Woodcutting, Smithing,
- * Fletching, Enchanting); Time Played by hours; Account Created by when the
+ * Fletching, Enchanting) and the deepest dungeon clear; Time Played by hours; Account Created by when the
  * account began, oldest first. Core boards live as pages of 100 identities
  * (spacetimedb/src/leaderboard-pages.ts); skill boards live in skill-leaderboard.ts.
  */
@@ -16,6 +16,7 @@ export const LEADERBOARD_SKILL_VIEWS = [
   { board: "skill:smithing", label: "Smithing", unit: "level" },
   { board: "skill:fletching", label: "Fletching", unit: "level" },
   { board: "skill:enchanting", label: "Enchanting", unit: "level" },
+  { board: "skill:dungeon", label: "Dungeon Depth", unit: "depth" },
 ] as const;
 export type SkillLeaderboardBoard = typeof LEADERBOARD_SKILL_VIEWS[number]["board"];
 export const LEADERBOARD_SKILL_BOARDS: readonly SkillLeaderboardBoard[] = LEADERBOARD_SKILL_VIEWS.map(view => view.board);

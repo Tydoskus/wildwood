@@ -1,3 +1,4 @@
+import { gatheredText, STARSHARD_COLOR } from "../town/mining-runtime";
 import {
   DUNGEON_ARRIVAL, DUNGEON_ATTACKS, DUNGEON_BOSS_INDEX, DUNGEON_DOOR, DUNGEON_DOOR_MAP_ID, DUNGEON_FOES, DUNGEON_MAP_PREFIX, DUNGEON_NAME, DUNGEON_ROOT_GATE,
   DUNGEON_SPAWNS, dungeonMapIdFor, isDungeonMap, keepInCave, type DungeonAttackKind, type DungeonFoeKind, type Point,
@@ -41,6 +42,7 @@ const REPORT_SECONDS = .4;
 const STEP_SECONDS = .24;
 const LEAP_SECONDS = .13;
 /** No step from the server for this long: ask for the cave's clock again. */
+const BANNER_SECONDS = 1.7;
 const STALLED_SECONDS = 2;
 /** The way out that opens in the boss's room, and how clear of it the player must be before it does. */
 const BOSS_ROOM_EXIT = Object.freeze({ x: 1_200, y: 700, width: 132, height: 132, depth: 700 });
@@ -70,6 +72,8 @@ export function createDungeonRuntime(deps: {
   foeDefeated: (enemy: EnemyState) => void;
   showMessage: (text: string, color?: string) => void;
   logPickup: (text: string, color: string, value?: number) => void;
+  /** A new depth raised the relic to this level. */
+  relicUp: (level: number) => void;
   spawnBurst: (x: number, y: number, color: string, count?: number, speed?: number) => void;
   stopAutoFarm: () => void;
   invalidateDepthOrder: () => void;
@@ -82,7 +86,9 @@ export function createDungeonRuntime(deps: {
   let reportIn = 0, stalled = 0, steppedAt = 0n;
   /** Seconds since the roots began to fall; null while they stand. */
   let gate: number | null = null;
-  let bossSeenAlive = false, looted = false;
+  let bossSeenAlive = false, looted = false, depth = 0;
+  /** The relic's new level, shown once the clear's own banner has gone. */
+  let relicShown: { level: number; in: number } | null = null;
 
   function reset() {
     for (const foe of foes.values()) remove(foe.enemy);
@@ -233,8 +239,10 @@ export function createDungeonRuntime(deps: {
   function updateLoot(view: DungeonView) {
     if (view.loot && bossSeenAlive && !looted) {
       looted = true;
-      deps.showMessage(`${DUNGEON_NAME} Cleared`);
+      deps.showMessage(view.depth ? `Depth ${view.depth} Cleared` : `${DUNGEON_NAME} Cleared`);
       if (view.loot.ore > 0) deps.logPickup(`+${view.loot.ore} ${REFINE_ORES[view.loot.oreId as OreId]?.name ?? "Ore"}`, "#d9a066");
+      if (view.loot.starshards > 0) deps.logPickup(gatheredText("starshard", view.loot.starshards), STARSHARD_COLOR);
+      if (view.loot.relicLevel > 0) relicShown = { level: view.loot.relicLevel, in: BANNER_SECONDS };
     }
     if (view.cleared && !cave.secondaryPortal && Math.hypot(player.x - BOSS_ROOM_EXIT.x, player.y - BOSS_ROOM_EXIT.y) > EXIT_CLEAR) {
       cave.secondaryPortal = { ...BOSS_ROOM_EXIT, destination: DUNGEON_DOOR_MAP_ID };
@@ -244,6 +252,7 @@ export function createDungeonRuntime(deps: {
 
   return {
     update(dt: number) {
+      if (relicShown && (relicShown.in -= dt) <= 0) { deps.relicUp(relicShown.level); relicShown = null; }
       const mapId = deps.currentMapId();
       // Set from inside too: someone who loads the game in the cave comes out by it.
       updateDoor();
@@ -254,6 +263,7 @@ export function createDungeonRuntime(deps: {
       if (inside !== mapId) { reset(); inside = mapId; deps.stopAutoFarm(); }
       const view = deps.source()?.dungeon?.(mapId);
       if (!view) return;
+      depth = view.depth;
       if (view.steppedAt !== steppedAt) { steppedAt = view.steppedAt; stalled = 0; }
       else if ((stalled += dt) > STALLED_SECONDS) { stalled = 0; void Promise.resolve(deps.source()?.resumeDungeon?.()).catch(() => {}); }
       updateGate(view, dt);
@@ -277,6 +287,8 @@ export function createDungeonRuntime(deps: {
       return true;
     },
     inside: () => inside !== null,
+    /** How deep the cave they are in is; 0 outside it, or before Endless. */
+    depth: () => inside ? depth : 0,
     /** What the floor shows: the marks, and how far the roots have fallen (0 standing, 1 gone). */
     scene: () => inside ? { marks, gateFallen: gate === null ? 0 : gate / GATE_FALL } : null,
   };

@@ -3506,8 +3506,8 @@ export const { getGuildCrossing, stepGuildCrossing } = registerGuildCrossing(spa
   profileFor: (ctx, identity) => ctx.db.playerProfile.identity.find(identity) ?? null,
   creditCrossingPoints: creditGuildCrossingPoints,
 });
-// The cave under the forest (dungeon.ts, shared/dungeon.ts).
-export const { hitDungeonFoes, resumeDungeon } = registerDungeon(spacetimedb, { requireControllingPlayerRow, activeDuelFor, combatBoundForReport, playerWithMotion, syncPlayerMotionIdentity });
+// The cave outside the Town (dungeon.ts, shared/dungeon.ts).
+export const { hitDungeonFoes, resumeDungeon, pickDungeonDepth } = registerDungeon(spacetimedb, { requireControllingPlayerRow, activeDuelFor, combatBoundForReport, playerWithMotion, syncPlayerMotionIdentity });
 export const stepDungeons = spacetimedb.reducer({ schedule: dungeonTick.rowType }, (ctx, { schedule }) => stepDungeonRun(ctx, schedule));
 // Refining (item-refine.ts, shared/refine.ts).
 export const { refineItem, destroyOre, myItemRefines, myCopyRefines, myOres, myRefineResult, myRefinePity } = registerItemRefine(spacetimedb, { requireControllingPlayer, activeDuelFor, inventoryForProgress, writeProgressAndPresentation });

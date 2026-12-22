@@ -932,6 +932,7 @@
 html.text-outline-shadow .inventory-stack-count { text-shadow: 1px 0 0 #080b08, -1px 0 0 #080b08, 0 1px 0 #080b08, 0 -1px 0 #080b08, .7px .7px 0 #080b08, -.7px .7px 0 #080b08, .7px -.7px 0 #080b08, -.7px -.7px 0 #080b08; }
 /* The Soul Dimension portal's window: its stats and tier progress, in the travel window's frame. */
 .soul-sheet { --guild-line: #ffffff20; background: var(--window-surface-green); }
+.soul-sheet .farm-start { text-transform: none; }
 .soul-sheet .soul-body { display: block; font: 800 14px/1.35 var(--font-rounded); font-variant-numeric: tabular-nums; }
 .soul-body section:not(.soul-section) { padding: 11px 0; border-bottom: 1px solid var(--guild-line); }
 .soul-body section:not(.soul-section):last-of-type { border-bottom: 0; }
@@ -949,6 +950,12 @@ html.text-outline-shadow .inventory-stack-count { text-shadow: 1px 0 0 #080b08, 
 .soul-boost p { text-align: center; text-wrap: balance; }
 .soul-ratings, .soul-goals { display: grid; gap: 5px; }
 .soul-goals { margin-top: 7px; font-size: 13px; }
+.dungeon-depth { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 8px; text-align: center; }
+.dungeon-depth strong, .dungeon-depth span { display: block; }
+.dungeon-depth strong { color: #fff; font-size: 24px; }
+.dungeon-depth span { color: var(--muted); font-size: 13px; }
+.soul-sheet .dungeon-depth button { width: 48px; min-width: 0; min-height: 48px; margin: 0; padding: 0; text-align: center; border: 2px solid var(--ui-outline, #0f0f0f); border-radius: 9px; background: #333; color: #fff; font: 900 22px/1 var(--font-rounded); touch-action: manipulation; }
+.dungeon-depth button:disabled { opacity: .4; }
 .soul-section { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 2px solid rgba(196,140,255,.28); border-radius: 12px; background: #ffffff06; }
 .soul-section h3 { margin: 0 0 2px; color: #d9b8ff; font-size: 15px; }
 .soul-row { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 14px; }

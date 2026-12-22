@@ -132,6 +132,7 @@ export function createPlayerProfileService(dependencies: PlayerProfileServiceDep
           fortune: bonus?.fortune ?? 0, tireless: bonus?.tireless ?? 0, scholar: bonus?.scholar ?? 0 };
       })(),
       soulStats: (() => { const row = [...(db?.profileSoulStats?.iter() ?? [])].find(row => row.identity.toHexString() === identity); return row ? cleanSoulStats(row) : null; })(),
+      relic: id && db?.playerDungeonRelic?.identity.find(id)?.level || 0,
       bonusOff: (() => { const row = id && db?.playerBonusToggle?.identity.find(id); return [...parseBonusOff(row?.off)]; })(),
       name: dependencies.directory.nameFor(identity) ?? "PLAYER",
       gender: dependencies.directory.genderFor(identity),
@@ -361,6 +362,7 @@ export function createPlayerProfileService(dependencies: PlayerProfileServiceDep
           tables.playerAggroChallenge.where(row => row.identity.eq(dbIdentity)),
           tables.playerPrestigeExpansionPerk.where(row => row.identity.eq(dbIdentity)),
           tables.profileSoulStats.where(row => row.identity.eq(dbIdentity)),
+          tables.playerDungeonRelic.where(row => row.identity.eq(dbIdentity)),
           tables.playerItemUpgrade.where((upgrade) => upgrade.identity.eq(dbIdentity)),
           tables.playerItemRefine.where(row => row.identity.eq(dbIdentity)),
           tables.playerWeaponStat.where(row => row.identity.eq(dbIdentity)),

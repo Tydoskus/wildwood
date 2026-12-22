@@ -65,6 +65,8 @@ export const ERASURE_TARGETS: readonly ErasureTarget[] = [
   { table: "endlessTravelAccess", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "enemyDefeatBudget", columns: ["identity"], pk: "key", mode: "index", index: "identity" },
   { table: "dungeonRun", columns: ["owner"], pk: "mapId", mode: "scan" },
+  { table: "dungeonPick", columns: ["identity"], pk: "identity", mode: "key" },
+  { table: "playerDungeonRelic", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "dungeonMember", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "dungeonLoot", columns: ["identity"], pk: "key", mode: "scan" },
   { table: "enemyDefeatBank", columns: ["identity"], pk: "key", mode: "index", index: "identity" },

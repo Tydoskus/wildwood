@@ -23,6 +23,7 @@ import { createProceduralBossController } from "./game/runtime/boss/procedural-b
 import { bindPlayerNameTags } from "./app/player-name-tags";
 import { bindAvatarFrames } from "./app/avatar-frames";
 import { isSoulMap } from "../shared/soul-dimension";
+import { isDungeonMap } from "../shared/dungeon";
 import { worldBoundsFor } from "../shared/world-bounds";
 import { paintTownTeleportButton } from "./ui/town-teleport-button";
 import { isDeveloperIdentity } from "./app/developer";
@@ -434,8 +435,9 @@ import { PLAYER_SPAWN } from "../shared/rules";
 
   let playerController: ReturnType<typeof createLocalPlayer>;
   const mapController = createMapController({
-    openTravel: portal => isSoulMap(portal.destination) ? soulDimension.openWindow() : travel.open(),
-    closeTravel: () => { travel.close(); soulDimension.closeWindow(); },
+    openTravel: portal => (isSoulMap(portal.destination) ? soulDimension.openWindow : isDungeonMap(portal.destination) ? dungeon.openWindow : travel.open)(),
+    caveHasWindow: () => dungeon.hasWindow(),
+    closeTravel: () => { travel.close(); soulDimension.closeWindow(); dungeon.closeWindow(); },
     onTravelStarted: () => {
       autoQuest.travelStarted();
       autoFarm.travelStarted();
@@ -605,7 +607,7 @@ import { PLAYER_SPAWN } from "../shared/rules";
   let offlineProgressSummary: ReturnType<typeof createCoopSessionWiring>["offlineProgressSummary"] | undefined;
   let offlineProgressSetting: { refresh: () => void } | undefined;
   const expansionNotice = createPrestigeExpansionRuntime({
-    coop, mapName: () => guildHall.mapName() ?? MAP_CONFIG[currentMapId].name, mapLabel: gameElements.minimapMapNameEl,
+    coop, mapName: () => guildHall.mapName() ?? dungeon.mapName() ?? MAP_CONFIG[currentMapId].name, mapLabel: gameElements.minimapMapNameEl,
   });
   const prestigeUnlock = createPrestigeUnlockRuntime({
     coop, expanded: expansionNotice.unlocked, showMessage, runPrestige, playing: () => session?.hasStarted() && !inTutorial(),
