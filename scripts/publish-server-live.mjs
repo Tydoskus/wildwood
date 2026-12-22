@@ -55,23 +55,13 @@ function fail(message) {
   throw new Error(message);
 }
 
+/** The logged-in SpacetimeDB CLI's own token, so logging in again is all a refused one needs. */
 function readOperatorToken() {
   if (process.env.WILDSTAT_SHARD_OPERATOR_TOKEN) return process.env.WILDSTAT_SHARD_OPERATOR_TOKEN;
-  const result = spawnSync(spacetimeBin, [
-    "sql", database,
-    "SELECT token FROM shard_coordinator_connection WHERE id = 0",
-    "--server", "maincloud", "--format", "json",
-  ], { cwd: root, encoding: "utf8", timeout: 120_000 });
+  const result = spawnSync(spacetimeBin, ["login", "show", "--token"], { encoding: "utf8", timeout: 120_000 });
   if (result.error) fail(`Could not run ${spacetimeBin}: ${result.error.message}`);
-  if (result.status !== 0) fail("Could not read the deployment credential. Log in with the SpacetimeDB CLI first.");
-  let payload;
-  try {
-    payload = JSON.parse(result.stdout);
-  } catch {
-    fail("The SpacetimeDB CLI did not return a readable deployment credential.");
-  }
-  const token = payload.flatMap(section => section.rows ?? [])[0]?.[0];
-  if (typeof token !== "string" || token.length < 10) fail("No shard operator credential was found in the root database.");
+  const token = result.status === 0 ? result.stdout.match(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/)?.[0] : null;
+  if (!token) fail("Not logged in to SpacetimeDB. Run: spacetime login");
   return token;
 }
 
@@ -82,8 +72,6 @@ async function loadProgram(path, label) {
 }
 
 async function main() {
-  // The credential's table name is historical; it is the deployment credential,
-  // nothing more.
   const source = verifyAndBuild();
   const token = readOperatorToken();
   const program = await loadProgram("spacetimedb/dist/bundle.js", "Server");
