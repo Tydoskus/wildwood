@@ -1,4 +1,3 @@
-import { isDungeonMap } from "../../../../shared/dungeon";
 import { hasPrestiged } from "../../../../shared/prestige";
 import type { SoulStats } from "../../../../shared/soul-dimension";
 import { leaderboardEligible } from "../../../../shared/leaderboard-window";
@@ -49,8 +48,7 @@ export function createAutoFarm(deps: AutoFarmWiringDeps) {
   const mapBoss = () => later.proceduralBoss().boss() ?? bossStateForMap(bosses, currentMapId());
   const mapPortals = () => {
     const config = mapConfig[currentMapId()];
-    // The cave under the forest is not on the way anywhere.
-    return [config.portal, "secondaryPortal" in config ? config.secondaryPortal : null].filter(portal => !isDungeonMap(portal?.destination));
+    return [config.portal, "secondaryPortal" in config ? config.secondaryPortal : null];
   };
 
   // Dragon credit unlocks autofarm, as does any prestige (which resets that credit but proves the Dragon fell),

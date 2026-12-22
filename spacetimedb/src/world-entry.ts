@@ -222,7 +222,7 @@ export function createWorldEntry(deps: EntryServices) {
         && (!isGuildHallMap(normalizedMapId) || guildHallExists(ctx, normalizedMapId))
         && (!isDungeonMap(normalizedMapId) || dungeonOpenFor(ctx, ctx.sender, normalizedMapId))
         && (!isGuildCrossingMap(normalizedMapId) || guildCrossingMember(ctx, ctx.sender, normalizedMapId)) ? normalizedMapId // Home is retired: its players arrive in the Town.
-        : isSoulMap(normalizedMapId) || isGuildHallMap(normalizedMapId) || isGuildCrossingMap(normalizedMapId) || normalizedMapId === HOME_EXTERIOR_MAP_ID ? TOWN_MAP_ID : TUTORIAL_FOREST_MAP_ID);
+        : isSoulMap(normalizedMapId) || isGuildHallMap(normalizedMapId) || isGuildCrossingMap(normalizedMapId) || isDungeonMap(normalizedMapId) || normalizedMapId === HOME_EXTERIOR_MAP_ID ? TOWN_MAP_ID : TUTORIAL_FOREST_MAP_ID);
       const fallbackPosition = redirect ?? (entryMapId === TOWN_MAP_ID ? TOWN_ARRIVAL : MAP_ARRIVALS[entryMapId as keyof typeof MAP_ARRIVALS] ?? PLAYER_SPAWN);
       const entryPosition = entryMapId === normalizedMapId && isGuildHallMap(entryMapId) ? guildHallReturnPointFor(ctx, entryMapId, existing.x, existing.y)
         : entryMapId === normalizedMapId && isGuildCrossingMap(entryMapId) ? guildCrossingSpawnFor(ctx, entryMapId)

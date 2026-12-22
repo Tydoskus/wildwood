@@ -25,7 +25,7 @@ const EDGE_INSET = 8;
  * The Town's minimap: its baked picture (town-map.ts) sliding under the player, who is always in the middle, with
  * what changes drawn over it. Whoever is in a building shows at its door.
  */
-export function createTownMinimap(options: Pick<WorldRendererOptions, "player" | "townMapImage" | "activePortal" | "secondaryPortal" | "portalIsUnlocked">) {
+export function createTownMinimap(options: Pick<WorldRendererOptions, "player" | "townMapImage" | "activePortal" | "secondaryPortal" | "cavePortal" | "portalIsUnlocked">) {
   const shrunk = createShrunkImages();
 
   /** The picture's corner of the view, on whole device pixels so it slides cleanly. `scale` is device pixels to a CSS pixel. */
@@ -64,8 +64,9 @@ export function createTownMinimap(options: Pick<WorldRendererOptions, "player" |
       if (stays && past > 1) { px = middle + (px - middle) / past; py = middle + (py - middle) / past; }
       drawPortalMapMarker(target, Math.round(px), Math.round(py), portal.destination, options.portalIsUnlocked(portal));
     };
-    const secondary = options.secondaryPortal(), travel = options.activePortal();
+    const cave = options.cavePortal?.(), secondary = options.secondaryPortal(), travel = options.activePortal();
     if (secondary) portalMark(secondary, false);
+    if (cave) portalMark(cave, false);
     // The way out to the maps: off the map, it stays at the edge on its side.
     if (travel) portalMark(travel, true);
 
@@ -84,7 +85,7 @@ export function createTownMinimap(options: Pick<WorldRendererOptions, "player" |
     for (const tree of WOOD_TREE_NODES) inputs.add(Number(woodcuttingScene.felled.has(tree.id)));
     inputs.add(fishingScene.spots.length);
     for (const spot of fishingScene.spots) inputs.add(spot.x).add(spot.y);
-    for (const portal of [options.activePortal(), options.secondaryPortal()]) {
+    for (const portal of [options.activePortal(), options.secondaryPortal(), options.cavePortal?.()]) {
       if (portal) inputs.add(portal.x).add(portal.y).text(portal.destination).add(Number(options.portalIsUnlocked(portal)));
       else inputs.add(-Infinity);
     }

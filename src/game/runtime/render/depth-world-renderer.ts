@@ -17,7 +17,7 @@ type CharredTreeDecor = Extract<WorldDecor, { type: "charredTree" }>;
 type TallDecor = TreeDecor | CactusDecor | SnowPineDecor | StationDecor | CharredTreeDecor | SoulPropDecor | OreRockDecor | WoodTreeDecor | StarterChestDecor;
 type Portal = { depth: number; x?: number; width?: number; height?: number };
 type BootsPickup = { y: number; r: number; collected: boolean };
-type DepthLayerKind = "enemy" | "boss" | "boots" | "portal" | "secondaryPortal" | "remotePlayer" | "player";
+type DepthLayerKind = "enemy" | "boss" | "boots" | "portal" | "secondaryPortal" | "cavePortal" | "remotePlayer" | "player";
 type DepthLayer = { depth: number; priority: number; kind: DepthLayerKind; entity?: WorldDecor | EnemyState | RemotePlayer; opacity: number };
 
 /**
@@ -37,6 +37,7 @@ export function createDepthWorldRenderer(options: {
   currentMapId: () => MapId;
   activePortal: () => Portal | null;
   secondaryPortal: () => Portal | null | undefined;
+  cavePortal?: () => Portal | null | undefined;
   drawTree: (tree: TreeDecor) => void;
   drawCactus: (cactus: CactusDecor) => void;
   drawSnowPine: (tree: SnowPineDecor) => void;
@@ -58,6 +59,7 @@ export function createDepthWorldRenderer(options: {
   drawBootPickup: () => void;
   drawPortal: () => void;
   drawSecondaryPortal: () => void;
+  drawCavePortal?: () => void;
   drawRemotePlayer: (player: RemotePlayer) => void;
   drawPlayer: () => void;
 }) {
@@ -175,6 +177,7 @@ export function createDepthWorldRenderer(options: {
       case "boots": options.drawBootPickup(); break;
       case "portal": options.drawPortal(); break;
       case "secondaryPortal": options.drawSecondaryPortal(); break;
+      case "cavePortal": options.drawCavePortal?.(); break;
       case "remotePlayer": options.drawRemotePlayer(layer.entity as RemotePlayer); break;
       case "player": options.drawPlayer(); break;
       default: {
@@ -229,6 +232,8 @@ export function createDepthWorldRenderer(options: {
     const secondary = other === revealing ? null : other;
     if (portal) queueLayer(portal.depth, 2, "portal");
     if (secondary) queueLayer(secondary.depth, 2, "secondaryPortal");
+    const cave = options.cavePortal?.();
+    if (cave) queueLayer(cave.depth, 2, "cavePortal");
     // Someone standing still in a gateway draws over its swirl; walking, everyone sorts by their feet, so they
     // sink into a portal and come out of it.
     const inFront = (x: number, feet: number, standing: boolean) => {

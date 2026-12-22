@@ -64,6 +64,7 @@ export type WorldRendererOptions = {
   activePortal: () => Portal | null;
   cutscenePortal: () => Portal;
   secondaryPortal: () => Portal | null;
+  cavePortal?: () => Portal | null;
   portalIsUnlocked: (portal: Portal) => boolean;
   portalRevealIntensity: () => number;
   portalDestinationOpacity: () => number;
@@ -83,7 +84,7 @@ export type WorldRendererOptions = {
   nightTreeSpriteBounds: () => TreeSpriteBounds[];
   cherryTreeSpriteBounds: () => TreeSpriteBounds[];
   portalArch: HTMLImageElement;
-  /** The cave under the forest's way in (dungeon/). */
+  /** The cave's way in (dungeon/). */
   caveMouth?: HTMLImageElement;
   snowPine: HTMLImageElement;
   workbench: HTMLImageElement;
@@ -146,7 +147,7 @@ export function createWorldRenderer(options: WorldRendererOptions) {
   const sources = createWorldTileSources(options);
   const { treeSheetFor } = sources;
   const { drawMinimap, invalidateMinimap } = createWorldMinimap(options);
-  const { drawPortal, drawCutscenePortal, drawSecondaryPortal, drawArrivalCover } = createWorldPortals(options, sources, snapToWorldPixel);
+  const { drawPortal, drawCutscenePortal, drawSecondaryPortal, drawCavePortal, drawArrivalCover } = createWorldPortals(options, sources, snapToWorldPixel);
   const tiles = createWorldTileCache(options, sources, invalidateStaticWorld, drawStaticWorld);
   const { staticTile, tileKey, syncStaticTreeBounds, touchStaticTile, trimStaticTiles, warmStaticWorld } = tiles;
   // Scanned once per rebuild of the world (or change in its decor count), not twice a frame.
@@ -606,5 +607,5 @@ export function createWorldRenderer(options: WorldRendererOptions) {
     for (const rock of collectVisibleLavaRocks()) drawLavaRock(rock);
   }
 
-  return { drawGround, drawStaticWorld, warmStaticWorld, invalidateStaticWorld, drawTree, drawCactus, drawSnowPine, drawStation, drawCharredTree, drawPortal, drawCutscenePortal, drawSecondaryPortal, drawDecor, drawMinimap };
+  return { drawGround, drawStaticWorld, warmStaticWorld, invalidateStaticWorld, drawTree, drawCactus, drawSnowPine, drawStation, drawCharredTree, drawPortal, drawCutscenePortal, drawSecondaryPortal, drawCavePortal, drawDecor, drawMinimap };
 }

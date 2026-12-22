@@ -12,7 +12,7 @@ import { isProceduralMap } from "../../../shared/procedural-maps";
 
 export type MapPortal = { x: number; y: number; width: number; height: number; depth: number; destination: MapId; label?: string };
 
-type MapConfig = Record<MapId, { portal: MapPortal | null; arrival: { x: number; y: number }; secondaryPortal?: MapPortal }>;
+type MapConfig = Record<MapId, { portal: MapPortal | null; arrival: { x: number; y: number }; secondaryPortal?: MapPortal; cavePortal?: MapPortal }>;
 
 const PORTAL_TRIGGER_RADIUS = 48;
 /** Walking this much deeper into a guarded portal than the player has been since the guard is walking into it on purpose. */
@@ -60,6 +60,8 @@ export type MapController = {
   homeDeparture: () => MapId | null;
   activePortal: () => MapPortal | null;
   secondaryPortal: () => MapPortal | null;
+  /** The cave's mouth, on the map it stands on. */
+  cavePortal: () => MapPortal | null;
   portalIsUnlocked: (portal: MapPortal) => boolean;
   resolvePortalCollision: () => void;
   updatePortal: (dt: number) => void;
@@ -176,6 +178,7 @@ export function createMapController(options: {
   }
   function exitFor(destination: MapId, from: MapId) {
     const entry = mapConfig[destination];
+    if (entry.cavePortal?.destination === from) return entry.cavePortal;
     const travelled = (MAP_IDS as readonly string[]).includes(destination) || isProceduralMap(destination);
     const portals = travelled ? [entry.portal, entry.secondaryPortal].filter((portal): portal is MapPortal => Boolean(portal)) : [];
     return exitPortalFor(destination, portals, from, from === "town");
@@ -252,6 +255,7 @@ export function createMapController(options: {
 
   function activePortal() { return mapConfig[getCurrentMapId()].portal; }
   function secondaryPortal() { return mapConfig[getCurrentMapId()].secondaryPortal ?? null; }
+  function cavePortal() { return mapConfig[getCurrentMapId()].cavePortal ?? null; }
   function portalIsUnlocked(portal: MapPortal) { return portal.destination === TUTORIAL_FOREST_MAP_ID || mapUnlocked(portal.destination); }
 
   function portalDistance(portal: MapPortal) {
@@ -262,7 +266,7 @@ export function createMapController(options: {
   }
 
   function guardPortalContainingPlayer() {
-    guardPortal([activePortal(), secondaryPortal()]
+    guardPortal([activePortal(), secondaryPortal(), cavePortal()]
       .filter((portal): portal is MapPortal => portal !== null)
       .find(playerIsInsidePortal) ?? null);
   }
@@ -281,7 +285,7 @@ export function createMapController(options: {
   }
 
   function portalColliders() {
-    return [activePortal(), secondaryPortal()].filter((portal): portal is MapPortal => portal !== null).flatMap((portal) => [
+    return [activePortal(), secondaryPortal(), cavePortal()].filter((portal): portal is MapPortal => portal !== null).flatMap((portal) => [
       { x: portal.x - portal.width * .32, y: portal.y - 52, r: 22 },
       { x: portal.x + portal.width * .32, y: portal.y - 52, r: 22 },
     ]);
@@ -343,7 +347,7 @@ export function createMapController(options: {
       guardPortal(null);
       if (getCurrentMapId() === "town") options.closeTravel?.();
     }
-    const portal = [activePortal(), secondaryPortal()].filter((candidate): candidate is MapPortal => candidate !== null).find((candidate) =>
+    const portal = [activePortal(), secondaryPortal(), cavePortal()].filter((candidate): candidate is MapPortal => candidate !== null).find((candidate) =>
       playerIsInsidePortal(candidate),
     );
     if (!portal || !portalIsUnlocked(portal)) return;
@@ -352,8 +356,8 @@ export function createMapController(options: {
       guardPortal(portal);
       return;
     }
-    // The Town's portals open a window (the map picker, the Soul Dimension's) that does the travelling.
-    if (getCurrentMapId() === "town" && options.openTravel) {
+    // The Town's own portals open a window (the map picker, the Soul Dimension's) that does the travelling; its cave is walked into.
+    if (getCurrentMapId() === "town" && options.openTravel && portal !== cavePortal()) {
       // The picker chooses the destination. Guarding the pad means standing
       // on it after Back never reopens the window; walking off and on does.
       guardPortal(portal, true);
@@ -568,6 +572,7 @@ export function createMapController(options: {
     homeDeparture: () => homeDeparture,
     activePortal,
     secondaryPortal,
+    cavePortal,
     portalIsUnlocked,
     resolvePortalCollision,
     updatePortal,

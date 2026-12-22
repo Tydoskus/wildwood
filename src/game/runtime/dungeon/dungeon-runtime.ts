@@ -48,8 +48,6 @@ const EXIT_CLEAR = 130;
 
 /** The cave door's portal: its rock mouth stands on the door, as wide as the art's. */
 const DOOR_PORTAL = Object.freeze({ x: DUNGEON_DOOR.x, y: DUNGEON_DOOR.y, width: 236, height: 150, depth: DUNGEON_DOOR.y });
-/** The mouth's rock, which nobody walks through. */
-const DOOR_ROCK = [{ x: 0, y: -128, r: 62 }, { x: -84, y: -92, r: 48 }, { x: 84, y: -92, r: 48 }, { x: -88, y: -42, r: 34 }, { x: 88, y: -42, r: 34 }] as const;
 
 /** A stand-in for the enemy table: the cave's foes have their own names, art and numbers. */
 function foeDefinition(kind: DungeonFoeKind, row: DungeonView["foes"][number]): EnemyDefinition {
@@ -58,14 +56,14 @@ function foeDefinition(kind: DungeonFoeKind, row: DungeonView["foes"][number]): 
 }
 
 /**
- * The Rootbound Hollow on screen: its door in the forest, its walls, and the foes the server runs, drawn and fought as
+ * The Rootbound Hollow on screen: its door outside the Town, its walls, and the foes the server runs, drawn and fought as
  * any map's enemies. The server moves them and pays for them; whether an attack hit this player is settled here.
  */
 export function createDungeonRuntime(deps: {
   source: () => DungeonSource | null | undefined;
   player: PlayerState;
   enemies: EnemyState[];
-  mapConfig: Record<MapId, { secondaryPortal?: MapPortal }>;
+  mapConfig: Record<MapId, { secondaryPortal?: MapPortal; cavePortal?: MapPortal }>;
   currentMapId: () => MapId;
   damagePlayer: (amount: number, source: EnemyState) => boolean;
   /** Everything a kill gives but its stats, which the server pays. */
@@ -211,19 +209,12 @@ export function createDungeonRuntime(deps: {
     });
   }
 
-  /** The door stands in the forest once the player is known: each has a cave of their own. */
+  /** The door stands outside the Town once the player is known: each has a cave of their own. */
   function updateDoor() {
-    const forest = deps.mapConfig[DUNGEON_DOOR_MAP_ID], identity = deps.source()?.localIdentity?.();
+    const town = deps.mapConfig[DUNGEON_DOOR_MAP_ID], identity = deps.source()?.localIdentity?.();
     const destination = identity ? dungeonMapIdFor(identity) : null;
-    if (!destination) forest.secondaryPortal = undefined;
-    else if (forest.secondaryPortal?.destination !== destination) forest.secondaryPortal = { ...DOOR_PORTAL, destination, label: DUNGEON_NAME };
-    if (!destination || deps.currentMapId() !== DUNGEON_DOOR_MAP_ID) return;
-    for (const rock of DOOR_ROCK) {
-      const dx = player.x - DUNGEON_DOOR.x - rock.x, dy = player.y - DUNGEON_DOOR.y - rock.y, far = Math.hypot(dx, dy), least = rock.r + player.r;
-      if (far >= least || far < .01) continue;
-      player.x += dx / far * (least - far);
-      player.y += dy / far * (least - far);
-    }
+    if (!destination) town.cavePortal = undefined;
+    else if (town.cavePortal?.destination !== destination) town.cavePortal = { ...DOOR_PORTAL, destination, label: DUNGEON_NAME };
   }
 
   function updateGate(view: DungeonView, dt: number) {

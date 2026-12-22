@@ -254,9 +254,7 @@ export function createMapGuidePanel(deps: MapGuidePanelDeps) {
       return mapBoss && { x: bosses[mapBoss.kind].x, y: bosses[mapBoss.kind].y, name: mapBoss.name, dead: bosses[mapBoss.kind].dead };
     },
     portals: () => {
-      const portals = [mapController.activePortal()];
-      const secondary = mapController.secondaryPortal();
-      if (secondary) portals.push(secondary);
+      const portals = [mapController.activePortal(), mapController.secondaryPortal(), mapController.cavePortal()];
       return portals.filter((portal): portal is NonNullable<typeof portal> => portal !== null)
         .map(portal => ({ x: portal.x, y: portal.y, destination: portal.destination, unlocked: mapController.portalIsUnlocked(portal) }));
     },

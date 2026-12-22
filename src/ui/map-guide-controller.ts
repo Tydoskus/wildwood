@@ -188,7 +188,8 @@ export function mapGuideNextGoal(unlocked: (mapId: MapId) => boolean, mapName: (
 
 /** The Travel button for the shown map: none on the player's own map, Locked past the open ones. */
 export function mapGuideTravelButton(shown: MapId, current: MapId, unlocked: boolean) {
-  if (shown === current) return null;
+  // The Town has its own button.
+  if (shown === current || isTownMap(shown)) return null;
   if (!unlocked) return { label: "Locked", disabled: true };
   return { label: "Travel", disabled: false };
 }
@@ -274,13 +275,13 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
   let viewed: MapId | null = null;
   const shown = () => viewed ?? dependencies.currentMapId();
   const live = () => shown() === dependencies.currentMapId();
-  /** The maps the arrows step through; from the Town, its own page comes first. */
+  /** The maps the arrows step through; from the Town and its cave, the Town's page comes first. */
   function browseRange() {
     const range = mapGuideBrowseRange(unlocked);
-    return isTownMap(dependencies.currentMapId()) ? { maps: ["town" as MapId, ...range.maps], last: range.last + 1 } : range;
+    return isTownMap(dependencies.currentMapId()) || isDungeonMap(dependencies.currentMapId()) ? { maps: ["town" as MapId, ...range.maps], last: range.last + 1 } : range;
   }
   const mapFrame = canvas.parentElement;
-  const enemySection = enemyRows?.closest("section"), dropSection = dropItems.closest("section");
+  const enemySection = enemyRows?.closest("section");
   // Another map's layout, built once: its paths and camps never change while it is not loaded.
   const layouts = new Map<MapId, { paths: WorldPath[]; sites: SpawnSite[] }>();
   function layoutOf(mapId: MapId) {
@@ -555,12 +556,11 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
     if (prev) prev.disabled = index <= 0;
     if (next) next.disabled = index < 0 || index >= last;
     renderGoal(mapId);
-    // The Town has no enemies or drops: its page is the map alone, in the Town's own shape.
+    // The Town has no enemies: its page is the map and what its cave drops, in the Town's own shape.
     if (mapFrame) mapFrame.style.aspectRatio = town ? TOWN_MAP_ASPECT : "";
     if (enemySection) enemySection.hidden = town;
-    if (dropSection) dropSection.hidden = town;
     if (enemyRows && !town) renderEnemyRows(mapId);
-    if (!town) renderDrops(mapId);
+    renderDrops(mapId);
     drawMap();
   }
 

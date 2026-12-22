@@ -38,10 +38,8 @@ describe("the cave on the server", () => {
     expect(enter(ann)).toBeNull();
     expect(ann.row("player").mapId).toBe(caveOf(ann));
     expect(foesOf(world, bob)).toHaveLength(0);
-    // To the Town and back again: she comes out by the cave's door.
+    // The way out and the Town button both let her out at the cave's door.
     ann.call("changeMap", { mapId: "town", x: DUNGEON_ARRIVAL.x, y: DUNGEON_ARRIVAL.y });
-    world.advance(5_000);
-    ann.call("changeMap", { mapId: "home_exterior", x: 0, y: 0 });
     expect(ann.row("player").mapId).toBe(DUNGEON_DOOR_MAP_ID);
     expect(Math.hypot(ann.row("player").x - DUNGEON_DOOR.x, ann.row("player").y - DUNGEON_DOOR.y)).toBeLessThan(150);
   });

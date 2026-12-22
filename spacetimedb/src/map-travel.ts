@@ -9,10 +9,10 @@ import { isSoulMap, soulReturnOpenFor, worldBoundsFor, requireSoulDimensionOpen,
 import { isGuildHallMap, guildHallExists, enterGuildHall, guildHallReturnPointFor } from "./guild-hall";
 import { isGuildCrossingMap, guildCrossingMember, enterGuildCrossing, guildCrossingSpawnFor } from "./guild-crossing";
 import { enterDungeon, leaveDungeon } from "./dungeon";
-import { DUNGEON_DOOR, DUNGEON_DOOR_MAP_ID, isDungeonMap } from "../../shared/dungeon";
+import { isDungeonMap } from "../../shared/dungeon";
 import { isTownMap, TOWN_MAP_ID, TOWN_ARRIVAL, townPortalUsePoints } from "./town";
 import { TOWN_DOORS, TOWN_RESEARCH_POSITION } from "../../shared/town";
-import { CAMPAIGN_GATEWAYS, portalUsePoint, campaignLanding, endlessEntryPortal, exitPortalFor, portalArrival, portalExitPoint } from "../../shared/map-gateways";
+import { CAMPAIGN_GATEWAYS, portalUsePoint, campaignLanding, endlessEntryPortal, exitPortalFor, portalArrival } from "../../shared/map-gateways";
 import { requireControllingPlayer } from "./session-guards";
 import { activeDuelFor } from "./duel-runtime";
 import { SenderError } from "spacetimedb/server";
@@ -67,7 +67,9 @@ export function changePlayerMap(ctx: ModuleReducerCtx, { mapId, x, y }: { mapId:
         ? saved : { mapId: TUTORIAL_FOREST_MAP_ID, ...PLAYER_SPAWN, facing: 0 });
       const landing = isGuildHallMap(destination.mapId) ? guildHallReturnPointFor(ctx, destination.mapId, destination.x, destination.y) : isGuildCrossingMap(destination.mapId) ? guildCrossingSpawnFor(ctx, destination.mapId) : destination;
       transitionPlayerMap(ctx, current, destination.mapId, landing, destination.facing);
-    } else enterTown(ctx, current, x, y, TOWN_ARRIVAL);
+    // Its cave is just outside: walked out of or left by the Town button, it lets out at its own door.
+    } else if (isDungeonMap(current.mapId)) leaveDungeon(ctx, current, TOWN_MAP_ID, x, y, { transitionPlayerMap, persistWorldLocation });
+    else enterTown(ctx, current, x, y, TOWN_ARRIVAL);
     persistWorldLocation(ctx, ctx.db.player.identity.find(ctx.sender));
     return;
   }
@@ -108,10 +110,8 @@ export function changePlayerMap(ctx: ModuleReducerCtx, { mapId, x, y }: { mapId:
 /** The Town teleport from another map: remembers where Fight goes back to, then lands at `arrival`. */
 function enterTown(ctx: ModuleReducerCtx, current: any, x: number, y: number, arrival: { x: number; y: number }) {
   if (![x, y].every(Number.isFinite) || x < PLAYER_RADIUS || y < PLAYER_RADIUS || x > worldBoundsFor(current.mapId).width - PLAYER_RADIUS || y > worldBoundsFor(current.mapId).height - PLAYER_RADIUS) throw new SenderError("Invalid teleport position.");
-  // Out of the cave, the way back to the fight is to its door.
-  const left = isDungeonMap(current.mapId) ? { mapId: DUNGEON_DOOR_MAP_ID, ...portalExitPoint(DUNGEON_DOOR) } : { mapId: current.mapId, x, y };
-  const saved = { identity: ctx.sender, ...left, facing: current.facing };
-  if (isGuildHallMap(current.mapId) || isGuildCrossingMap(current.mapId) || current.mapId === HOME_EXTERIOR_MAP_ID) { /* "Fight" from the Town still goes back to where the fighting was */ } else if (ctx.db.homeReturnLocation.identity.find(ctx.sender)) ctx.db.homeReturnLocation.identity.update(saved);
+  const saved = { identity: ctx.sender, mapId: current.mapId, x, y, facing: current.facing };
+  if (isGuildHallMap(current.mapId) || isGuildCrossingMap(current.mapId) || isDungeonMap(current.mapId) || current.mapId === HOME_EXTERIOR_MAP_ID) { /* "Fight" from the Town still goes back to where the fighting was */ } else if (ctx.db.homeReturnLocation.identity.find(ctx.sender)) ctx.db.homeReturnLocation.identity.update(saved);
   else ctx.db.homeReturnLocation.insert(saved);
   transitionPlayerMap(ctx, current, TOWN_MAP_ID, arrival);
 }

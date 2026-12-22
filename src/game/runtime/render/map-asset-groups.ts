@@ -42,7 +42,7 @@ export type MapArtAssetGroup =
   | "packNature"
   /** The Town's road tiles: the tutorial forest's paths and the road to the Town's market (forest-road.ts). */
   | "forestRoad"
-  /** The cave under the forest: its mouth, and the roots across its tunnel. */
+  /** The cave outside the Town: its mouth, and the roots across its tunnel. */
   | "dungeon"
   | "crystalHollowsBoss" | "clockworkRuinsBoss" | "duskfallOrchardBoss" | "neonBastionBoss" | "verdantCatacombsBoss" | "ionCitadelBoss"
   | "emberFoundryBoss" | "crimsonKeepBoss" | "sunkenReefBoss" | "stormPeakBoss" | "starfallSanctumBoss"

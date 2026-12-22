@@ -41,7 +41,7 @@ import { savedMapDesign, savedMapName } from "../map-design";
 import { requestFrame } from "../../app/trusted-clock";
 
 type BootstrapMapPortal = { x: number; y: number; width: number; height: number; depth: number; destination: MapId };
-type BootstrapMapEntry = { name: string; portal: BootstrapMapPortal | null; arrival: { x: number; y: number }; secondaryPortal?: BootstrapMapPortal };
+type BootstrapMapEntry = { name: string; portal: BootstrapMapPortal | null; arrival: { x: number; y: number }; secondaryPortal?: BootstrapMapPortal; cavePortal?: BootstrapMapPortal };
 
 function campaignMapEntry(mapId: MapId): BootstrapMapEntry {
   const gateways = CAMPAIGN_GATEWAYS[mapId];
@@ -116,7 +116,7 @@ export function createGameBootstrap() {
   // Every guild's Glass Crossing: the Start Platform's return portal back to Town.
   }, { name: "Guild Hall", arrival: GUILD_HALL_ARRIVAL, portal: { ...GUILD_HALL_HOME_PAD, destination: TOWN_MAP_ID } },
   { name: "Glass Crossing", arrival: GUILD_CROSSING_ARRIVAL, portal: { ...GUILD_CROSSING_EXIT_PAD, destination: TOWN_MAP_ID } },
-  // Every player's cave: its way out to the forest.
+  // Every player's cave: its way out to the Town.
   { name: DUNGEON_NAME, arrival: DUNGEON_ARRIVAL, portal: { ...DUNGEON_EXIT, destination: DUNGEON_DOOR_MAP_ID } }) as typeof authoredMapConfig & Record<MapId, BootstrapMapEntry>;
   mapConfig[PROCEDURAL_ENTRY_MAP as MapId].secondaryPortal = { ...endlessEntryPortal(proceduralMapId(1)), destination: proceduralMapId(1) };
   const player: PlayerState = {

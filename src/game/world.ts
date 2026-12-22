@@ -3,7 +3,7 @@ import { isProceduralMap, type ProceduralMapId } from "../../shared/procedural-m
 import { isSoulMap, type SoulMapId } from "../../shared/soul-dimension";
 import { isGuildHallMap, type GuildHallMapId } from "../../shared/guild-hall";
 import { isGuildCrossingMap, type GuildCrossingMapId } from "../../shared/guild-crossing";
-import { DUNGEON_DOOR, DUNGEON_DOOR_MAP_ID, isDungeonMap, type DungeonMapId } from "../../shared/dungeon";
+import { isDungeonMap, type DungeonMapId } from "../../shared/dungeon";
 import { townWorldLayout } from "./town-world";
 import { isTownMap, TOWN_BENCH_POSITION, type TownMapId } from "../../shared/town";
 import type { SchoolBuilding } from "../../shared/weapon-mastery";
@@ -659,8 +659,6 @@ export function gatewayDecorReach(item: WorldDecor) {
 function clearOfGateways<T extends { decor: WorldDecor[]; paths: WorldPath[] }>(layout: T, mapId: MapId): T {
   const clearings = gatewayClearings(mapId), landings = gatewayLandings(mapId);
   if (!clearings.length) return layout;
-  // The cave mouth stands where the forest had trees, and its way in stays open.
-  if (mapId === DUNGEON_DOOR_MAP_ID) clearings.push({ x: DUNGEON_DOOR.x, y: DUNGEON_DOOR.y - 60 }, { x: DUNGEON_DOOR.x, y: DUNGEON_DOOR.y + 60 });
   // Every point a traveller can land on keeps the same reach as the gates.
   return { ...layout, decor: layout.decor.filter(item => FLAT_DECOR.has(item.type)
     || clearings.every(spot => Math.hypot(item.x - spot.x, item.y - spot.y) >= gatewayDecorReach(item))

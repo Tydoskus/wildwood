@@ -1,3 +1,4 @@
+import { DUNGEON_DOOR } from "../../../../shared/dungeon";
 import { COOK_FIRES, FIRE_REACH } from "../../../../shared/cooking";
 import {
   TOWN_ARMOR_SELLER_POSITION, TOWN_BENCH_POSITION, TOWN_EXCHANGE_POSITION, TOWN_EXCHANGE_REACH, TOWN_CARD_SELLER_POSITION, TOWN_GEAR_SELLER_REACH, TOWN_WEAPON_SELLER_POSITION, TOWN_CARD_SELLER_REACH, TOWN_DOORS, TOWN_FEET_OFFSET, TOWN_OX_POSITION, TOWN_OX_REACH,
@@ -62,7 +63,7 @@ export function townFeetClear(x: number, feetY: number, r = CLEARANCE) {
 
 /**
  * Places a walk only passes through when there is no other way, as feet: a house's door (walking up into one goes
- * in), the Smith's, the sellers', the Trade Chrysanthemum's clerk's, stations' and schools' reach (walking by opens their window), and the two portals.
+ * in), the Smith's, the sellers', the Trade Chrysanthemum's clerk's, stations' and schools' reach (walking by opens their window), the two portals, and the cave.
  */
 const AVOID: readonly { x: number; y: number; r: number }[] = [
   ...COOK_FIRES.map(at => ({ ...at, r: FIRE_REACH + 30 })),
@@ -74,6 +75,7 @@ const AVOID: readonly { x: number; y: number; r: number }[] = [
   ...Object.values(TOWN_SCHOOL_POSITIONS).map(at => ({ x: at.x, y: at.y, r: TOWN_SCHOOL_REACH + 30 })),
   ...[TOWN_BENCH_POSITION, TOWN_RESEARCH_POSITION, TOWN_QUEST_BOARD_POSITION].map(at => ({ x: at.x, y: at.y, r: 110 })),
   ...[TOWN_TRAVEL_PORTAL, TOWN_SOUL_PORTAL].map(portal => ({ x: portal.x, y: portal.y, r: 170 })),
+  { x: DUNGEON_DOOR.x, y: DUNGEON_DOOR.y, r: 120 },
 ];
 /** The place to avoid a point is in, or -1. */
 function avoidAt(x: number, feetY: number) {

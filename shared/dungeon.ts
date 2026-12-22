@@ -1,8 +1,8 @@
 import { ROOTBOUND_CROWN } from "./items";
-import { TUTORIAL_FOREST_MAP_ID } from "./rules";
+import { TOWN_CENTER, TOWN_FEET_OFFSET, TOWN_MAP_ID } from "./town";
 
 /**
- * The Rootbound Hollow: a cave under the first forest. Each player has a cave of their own, named after them;
+ * The Rootbound Hollow: a cave just outside the Town. Each player has a cave of their own, named after them;
  * the server runs its enemies, so more players can stand in one.
  */
 export const DUNGEON_NAME = "Rootbound Hollow";
@@ -15,12 +15,14 @@ export const dungeonMapIdFor = (identityHex: string): DungeonMapId =>
 
 export type Point = { x: number; y: number };
 /** From an actor's point to its feet, as in the Town. */
-export const DUNGEON_FEET = 29;
+export const DUNGEON_FEET = TOWN_FEET_OFFSET;
 
-/** The cave mouth in the forest: where it stands, how near opens it, and where leaving puts a player. */
-export const DUNGEON_DOOR_MAP_ID = TUTORIAL_FOREST_MAP_ID;
-export const DUNGEON_DOOR = Object.freeze({ x: 3_640, y: 2_690, reach: 46, serverReach: 180 });
+/** The cave mouth outside the Town's east fence, by the river: where it stands, how near opens it, and where leaving puts a player. */
+export const DUNGEON_DOOR_MAP_ID = TOWN_MAP_ID;
+export const DUNGEON_DOOR = Object.freeze({ x: TOWN_CENTER.x + 1_175, y: TOWN_CENTER.y + 270, reach: 46, serverReach: 180 });
 export const DUNGEON_DOOR_OUTSIDE = Object.freeze({ x: DUNGEON_DOOR.x, y: DUNGEON_DOOR.y + 88 });
+/** The ground kept clear for the mouth and the way up to it. */
+export const DUNGEON_DOOR_CLEARING = Object.freeze({ left: DUNGEON_DOOR.x - 135, right: DUNGEON_DOOR.x + 135, top: DUNGEON_DOOR.y - 210, bottom: DUNGEON_DOOR.y + 120 });
 
 export const DUNGEON_WORLD = Object.freeze({ width: 2_400, height: 3_600 });
 export const DUNGEON_ARRIVAL = Object.freeze({ x: 1_200, y: 3_090 });

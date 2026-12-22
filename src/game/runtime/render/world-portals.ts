@@ -194,5 +194,10 @@ export function createWorldPortals(options: WorldRendererOptions, sources: World
     if (portal) drawPortalAt(portal);
   }
 
-  return { drawPortal, drawCutscenePortal, drawSecondaryPortal, drawArrivalCover };
+  function drawCavePortal() {
+    const portal = options.cavePortal?.();
+    if (portal) drawPortalAt(portal);
+  }
+
+  return { drawPortal, drawCutscenePortal, drawSecondaryPortal, drawCavePortal, drawArrivalCover };
 }

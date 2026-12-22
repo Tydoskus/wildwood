@@ -1,3 +1,4 @@
+import { DUNGEON_DOOR, DUNGEON_DOOR_CLEARING } from "../../shared/dungeon";
 import { TOWN_CENTER, TOWN_EXCHANGE_ROAD, TOWN_EXCHANGE_ROAD_JOIN, TOWN_EAST_BRIDGE, TOWN_EAST_BRIDGE_APPROACHES, TOWN_EAST_FENCE_GAP, TOWN_EAST_FENCE_GAP_OUTSIDE, TOWN_INTERIORS, TOWN_WEST_BRIDGE } from "../../shared/town";
 import { MINING_TRACK_HALF_WIDTH, miningTrackDistanceSquared } from "../../shared/mining";
 import atlas from "./soul-atlas.json";
@@ -35,7 +36,7 @@ const animations = scene.animations as Record<string, { frames?: number[]; times
  */
 type Area = { left: number; right: number; top: number; bottom: number };
 const inside = (area: Area, x: number, y: number) => x > area.left && x < area.right && y > area.top && y < area.bottom;
-const CLEARINGS: readonly Area[] = [TOWN_EAST_FENCE_GAP_OUTSIDE, ...TOWN_EAST_BRIDGE_APPROACHES];
+const CLEARINGS: readonly Area[] = [DUNGEON_DOOR_CLEARING, TOWN_EAST_FENCE_GAP_OUTSIDE, ...TOWN_EAST_BRIDGE_APPROACHES];
 const CLEARED: readonly Area[] = [TOWN_EAST_FENCE_GAP, ...CLEARINGS];
 const TRACK_REACH = MINING_TRACK_HALF_WIDTH + 10;
 const onTrack = (x: number, y: number) => miningTrackDistanceSquared(x, y, TRACK_REACH) < TRACK_REACH * TRACK_REACH;
@@ -84,11 +85,13 @@ function solid(flat: readonly number[], dx: number, dy: number): SoulSolid {
   for (let i = 0; i + 1 < flat.length; i += 2) { xs.push(dx + flat[i]); ys.push(dy + flat[i + 1]); }
   return { xs, ys, left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
 }
+/** The cave mouth's rock (shared/dungeon.ts): its two sides, and the back they join. */
+const CAVE_ROCK = [railing(DUNGEON_DOOR, -116, -48, -80, 6), railing(DUNGEON_DOOR, 48, 116, -80, 6), railing(DUNGEON_DOOR, -108, 108, -130, -72)];
 /** What a player cannot walk through: the pack's own colliders, as drawn (a round fountain stays round). */
 export const TOWN_VILLAGE_SOLIDS: readonly SoulSolid[] = [...scene.solids.map(flat => solid(flat, originX, originY))
   .filter(wall => ![...CLEARED, DECK].some(area => inside(area, wall.left + 1, wall.top + 1) && inside(area, wall.right - 1, wall.bottom - 1))),
   ...STONE_RAILINGS(TOWN_EAST_BRIDGE), ...STONE_RAILINGS(WEST_BRIDGE),
-  railing(SOUTH_BRIDGE, -77, -50, -105.5, 103.5), railing(SOUTH_BRIDGE, 51, 76, -105.5, 103.5)];
+  railing(SOUTH_BRIDGE, -77, -50, -105.5, 103.5), railing(SOUTH_BRIDGE, 51, 76, -105.5, 103.5), ...CAVE_ROCK];
 
 /** Which doors stand open now: the Town's runtime opens one as someone walks up, the renderer draws it so. */
 export const SOUL_DOORS_OPEN = new Set<number>();

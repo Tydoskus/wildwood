@@ -101,6 +101,7 @@ export type WorldRenderRuntimeOptions = {
   activePortal: () => Portal | null;
   cutscenePortal: () => Portal;
   secondaryPortal: () => Portal | null;
+  cavePortal?: () => Portal | null;
   portalIsUnlocked: (portal: Portal) => boolean;
   portalRevealIntensity: () => number;
   portalDestinationOpacity: () => number;
@@ -128,7 +129,7 @@ export type WorldRenderRuntimeOptions = {
     soulWater?: HTMLImageElement;
     soulShore?: HTMLImageElement;
     forestRoad?: HTMLImageElement;
-    /** The cave under the forest (dungeon/): its mouth, and the roots across its tunnel. */
+    /** The cave outside the Town (dungeon/): its mouth, and the roots across its tunnel. */
     caveMouth?: HTMLImageElement;
     rootGate?: HTMLImageElement;
     /** A guild hall's art (guild-hall.ts) and the badge sheets its crests are cut from. */
@@ -281,6 +282,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
     activePortal: options.activePortal,
     cutscenePortal: options.cutscenePortal,
     secondaryPortal: options.secondaryPortal,
+    cavePortal: options.cavePortal,
     portalIsUnlocked: options.portalIsUnlocked,
     portalRevealIntensity: options.portalRevealIntensity,
     portalDestinationOpacity: options.portalDestinationOpacity,
@@ -547,6 +549,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       currentMapId: options.currentMapId,
       activePortal: options.activePortal,
       secondaryPortal: options.secondaryPortal,
+      cavePortal: options.cavePortal,
       drawTree: world.drawTree,
       drawCactus: world.drawCactus,
       drawSnowPine: world.drawSnowPine,
@@ -567,6 +570,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       drawBootPickup: () => renderer.drawBootPickup(),
       drawPortal: world.drawPortal,
       drawSecondaryPortal: world.drawSecondaryPortal,
+      drawCavePortal: world.drawCavePortal,
       // Anyone standing still at a guild hall's table is drawn sitting at it.
       drawRemotePlayer: remote => {
         const seat = remote.moving ? null : seatedAt(remote.x, remote.y);

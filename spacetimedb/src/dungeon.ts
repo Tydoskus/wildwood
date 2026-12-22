@@ -136,7 +136,7 @@ type TravelDeps = {
   persistWorldLocation: (ctx: Ctx, player: any) => void;
 };
 
-/** `change_map` into the caller's own cave, from its door in the forest. */
+/** `change_map` into the caller's own cave, from its door outside the Town. */
 export function enterDungeon(ctx: Ctx, current: any, mapId: string, x: number, y: number, deps: TravelDeps) {
   if (mapId !== dungeonMapIdFor(ctx.sender.toHexString())) throw new SenderError("That cave is someone else's.");
   if (current.hp <= 0) throw new SenderError("Respawn before travelling.");

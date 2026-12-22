@@ -327,7 +327,7 @@ describe("the way out east, to the Copper Hills", () => {
 
   it("goes through a gap in the fence east of the Inn, with nothing standing in it or just outside it", () => {
     // From where everyone lands, out through the gap and on east.
-    expect(walkable(TOWN_ARRIVAL, { x: TOWN_EAST_FENCE_GAP.right + 140, y: gapMiddle - TOWN_FEET_OFFSET }, 10)).toBe(true);
+    expect(walkable(TOWN_ARRIVAL, { x: TOWN_EAST_FENCE_GAP.right + 60, y: gapMiddle - TOWN_FEET_OFFSET }, 10)).toBe(true);
     // Open all the way across, fence line and all.
     for (let x = TOWN_EAST_FENCE_GAP.left - 40; x <= TOWN_EAST_FENCE_GAP.right + 60; x += 10) expect(standable(x, gapMiddle - TOWN_FEET_OFFSET), `at ${x}`).toBe(true);
     // The tall tree that stood in the way out, hiding whoever walked through, is gone with its shadow.

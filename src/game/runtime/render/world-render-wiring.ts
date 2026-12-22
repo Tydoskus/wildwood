@@ -99,6 +99,7 @@ export function createWorldRendering(deps: WorldRenderingDeps) {
     activePortal: mapController.activePortal,
     cutscenePortal: () => mapController.cutscenePortal(),
     secondaryPortal: mapController.secondaryPortal,
+    cavePortal: mapController.cavePortal,
     portalIsUnlocked: mapController.portalIsUnlocked,
     portalRevealIntensity: () => mapController.portalRevealIntensity(),
     portalDestinationOpacity: () => mapController.portalDestinationOpacity(),
