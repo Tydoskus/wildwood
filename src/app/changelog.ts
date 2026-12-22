@@ -1,4 +1,12 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.934": [
+    "New dungeon: the Rootbound Hollow, a cave just east of Town by the river. Beat its pack, then the Rootbound King. It's as strong as your furthest map.",
+    "The King drops gold and refining ore, with a 1 in 8 chance at the Rootbound Crown look.",
+    "Once Endless is open, pick a depth at the door. Each depth is as strong as the Endless map with the same number.",
+    "Each new depth you clear adds 10% to your damage, HP, armor and regen. This relic stays after Prestige.",
+    "At your own strength or deeper, the King also gives Starshards: 5 for a new depth and 2 for a repeat, up to 5 repeats a day.",
+    "The Leaderboard shows the deepest clears under Skills.",
+  ],
   "0.933": [
     "The Town minimap now follows you and shows the real Town: buildings, roads, bridges, river and trees.",
     "Inside a building, the minimap shows you at its door instead of going black.",
@@ -4400,6 +4408,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.934": "2026-12-22",
   "0.933": "2026-12-21",
   "0.932": "2026-12-16",
   "0.931": "2026-12-16",
