@@ -2,6 +2,7 @@ export const RELEASE_NOTES: Record<string, string[]> = {
   "0.936.1": [
     "The old Rootbound Hollow relic and its bonus are gone. The King's Roots replace it.",
     "The cave entrance outside Town now shows as soon as the Town does.",
+    "The Rootbound Crown now fits your head.",
   ],
   "0.936": [
     "The Rootbound Hollow is now sized to you, so a run takes about as long on any map.",
@@ -9,7 +10,7 @@ export const RELEASE_NOTES: Record<string, string[]> = {
     "Beat him and his roots fight for you: every 4 seconds they strike up to 8 enemies near your target. Each rank adds 5% of your damage to every enemy hit.",
     "Your roots stay after Prestige. They are off in duels and challenges.",
     "A new rank gives 5 Starshards. With Endless open, beating your best rank again gives 2, up to 5 times a day.",
-    "Depths are gone. If you have a relic, you keep its bonus.",
+    "Depths are gone, and so are the old relic and its bonus.",
     "The Leaderboard shows the highest King rank instead of the deepest clear.",
   ],
   "0.935": [

@@ -119,8 +119,8 @@ for (const [name, w, h, art] of [["cave-mouth", 300, 250, mouth], ["root-gate", 
   console.log(`${name} ${info.width}x${info.height} ${Math.round(info.size / 1024)} KiB`);
 }
 
-/** The Rootbound Crown as worn, on the other hats' 118 x 106 canvas. */
-const crown = `<path d="M24 62L18 33L36 46L45 22L59 42L73 20L82 45L100 31L95 62C74 72 44 72 24 62Z" fill="${GOLD}" stroke="${LINE}" stroke-width="5" stroke-linejoin="round"/>`
-  + `<circle cx="59" cy="50" r="5" fill="#ff6a5c" stroke="${LINE}" stroke-width="3"/>`
-  + roots([root([[18, 58], [58, 78], [101, 56]], 8, ROOT, 4), root([[22, 62], [14, 44], [24, 30]], 5, ROOT, 3.6), root([[97, 60], [108, 42], [96, 24]], 5, ROOT, 3.6)]) + leaf(24, 30, -50, .55) + leaf(96, 24, -10, .55);
-await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="118" height="106">${crown}</svg>`)).webp({ lossless: true, effort: 6 }).toFile("public/assets/wildstat/player-parts/rootbound-crown.webp");
+/** The Rootbound Crown as worn, on the other hats' 118 x 106 canvas, just wider than the head. */
+const crown = `<path d="M24 62L18 33L36 46L45 22L59 42L73 20L82 45L100 31L95 62C74 72 44 72 24 62Z" fill="${GOLD}" stroke="${LINE}" stroke-width="7.4" stroke-linejoin="round"/>`
+  + `<circle cx="59" cy="50" r="5" fill="#ff6a5c" stroke="${LINE}" stroke-width="4"/>`
+  + roots([root([[18, 58], [58, 78], [101, 56]], 8, ROOT, 5.6), root([[22, 62], [14, 44], [24, 30]], 5, ROOT, 3.6), root([[97, 60], [108, 42], [96, 24]], 5, ROOT, 3.6)]) + leaf(24, 30, -50, .55) + leaf(96, 24, -10, .55);
+await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="118" height="106"><g transform="translate(58 56) scale(.66) translate(-59 -76)">${crown}</g></svg>`)).webp({ lossless: true, effort: 6 }).toFile("public/assets/wildstat/player-parts/rootbound-crown.webp");
