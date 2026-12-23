@@ -1,4 +1,4 @@
-import { drawAtlasImage, type AtlasImage, type CanvasAtlas } from "../render/canvas-atlas";
+import type { AtlasImage, CanvasAtlas } from "../render/canvas-atlas";
 import { frozenCopyOf } from "../render/frozen-canvas";
 import { platePixels, plateSize } from "../render/nameplate-scale";
 
