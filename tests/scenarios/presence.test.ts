@@ -82,7 +82,7 @@ describe("seeing other players", () => {
     expect((tab.element("playerVisibilityToggle") as HTMLButtonElement).disabled).toBe(false);
   }, 60_000);
 
-  it("the eye's choice survives a reload; idle and a full-screen window stop you seeing others; eye off, you are seen only standing still", async () => {
+  it("the eye's choice survives a reload; it stays on while you stand still, pausing only in the background and behind a full-screen window; eye off, you are seen only standing still", async () => {
     const world = gameWorld();
     const moss = world.join("Moss");
     moss.call("setMultiplayerEnabled", { enabled: true });
@@ -105,14 +105,18 @@ describe("seeing other players", () => {
     tab.tap("chatBackBtn");
     expect(await seesMoss()).toBe(true);
 
-    // A minute idle: Ann stops live motion-frame interest (zero tick load) while still seeing standing players and staying seen; walking resumes live motion.
-    await tab.play(70_000, 1_000);
-    expect(world.db.playerMotionInterest.identity.find(ann.identity)?.networkIds ?? []).toEqual([]);
-    expect(await seesMoss()).toBe(true);
+    // Standing still for minutes, Ann keeps seeing others live and stays seen.
+    const live = () => (world.db.playerMotionInterest.identity.find(ann.identity)?.networkIds.length ?? 0) > 0;
+    await tab.play(150_000, 1_000);
+    expect(live()).toBe(true);
     expect(visible()).toBe(true);
-    await tab.hold("KeyD", 500);
+    // A minute in the background stops others' movement coming in; the moment she is back it resumes, without a step.
+    tab.setHidden(true);
+    await tab.play(70_000, 1_000);
+    expect(live()).toBe(false);
+    tab.setHidden(false);
     expect(await seesMoss()).toBe(true);
-    expect(world.db.playerMotionInterest.identity.find(ann.identity)?.networkIds.length ?? 0).toBeGreaterThan(0);
+    expect(live()).toBe(true);
 
     // Eye off: hidden while walking, seen again after half a minute standing still, hidden when she walks on.
     await tab.play(5_000, 500);

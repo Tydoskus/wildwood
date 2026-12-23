@@ -110,7 +110,7 @@ export function installCompactHud(doc: Document) {
       }
       balances.append(gold, wallet);
       find("compactTimers").before(inventory, shop, town, guild, rank, mail);
-      // Keep the live multiplayer control so its idle state and cooldown stay in sync.
+      // Keep the live multiplayer control so its cooldown stays in sync.
       if (visibility.parentElement !== quick) quick.append(visibility);
       if (enabled.pinGuild) restore(guild);
       if (enabled.pinRank) parked.get(gold)?.after(rank);

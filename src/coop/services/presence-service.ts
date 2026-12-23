@@ -1282,7 +1282,7 @@ export function createPresenceService(dependencies: PresenceServiceDependencies)
           motionInterestNeedsSync = true;
           refreshMotionInterest();
         } else if (nextVisible) {
-          // Local player is idle: stop high-frequency motion frames & interest (zero tick load),
+          // The game is in the background: stop high-frequency motion frames & interest (zero tick load),
           // while keeping standing players and autofarm puppets visible on screen.
           refreshMapPlayerSubscription();
           releaseMapMarkerSubscription();
