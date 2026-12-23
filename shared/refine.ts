@@ -49,6 +49,7 @@ export const REFINE_ORES = {
   salmon: { name: "Salmon", grade: null },
   tuna: { name: "Tuna", grade: null },
   lobster: { name: "Lobster", grade: null },
+  starfish: { name: "Starfish", grade: null },
   catfish: { name: "Catfish", grade: null },
   swordfish: { name: "Swordfish", grade: null },
   pike: { name: "Pike", grade: null },
@@ -56,7 +57,7 @@ export const REFINE_ORES = {
   shark: { name: "Shark", grade: null },
   anglerfish: { name: "Anglerfish", grade: null },
   golden_koi: { name: "Golden Koi", grade: null },
-  // Cooked fish (cooking.ts): kept in the bag to eat for temporary combat buffs or sell for gold.
+  // Cooked fish (cooking.ts): kept in the bag to eat for temporary combat buffs (Starfish: Starshards) or sell for gold.
   cooked_minnow: { name: "Cooked Minnow", grade: null },
   cooked_perch: { name: "Cooked Perch", grade: null },
   cooked_bluegill: { name: "Cooked Bluegill", grade: null },
@@ -66,6 +67,7 @@ export const REFINE_ORES = {
   cooked_salmon: { name: "Cooked Salmon", grade: null },
   cooked_tuna: { name: "Cooked Tuna", grade: null },
   cooked_lobster: { name: "Cooked Lobster", grade: null },
+  cooked_starfish: { name: "Cooked Starfish", grade: null },
   cooked_catfish: { name: "Cooked Catfish", grade: null },
   cooked_swordfish: { name: "Cooked Swordfish", grade: null },
   cooked_pike: { name: "Cooked Pike", grade: null },

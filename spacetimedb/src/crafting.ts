@@ -24,7 +24,7 @@ import { bagFullForOres, roomForOres } from "../../shared/ore-bag";
 import {
   COOK_FIRES, FIRE_REACH, COOKING_RECIPES, COOKED_FISH_PROFILES, NO_FOOD_BUFF,
   canCookFish, cookedFishId, cookedFishSellPrice, cookingReward, cookingSuccessChance,
-  fishCookingLevel, fishForCookedId, foodBuffFactors,
+  fishCookingLevel, fishForCookedId, foodBuffFactors, givesStarshards, rollStarfishShards,
 } from "../../shared/cooking";
 import { addGold } from "./gold";
 import { bagCapacityFor } from "./bag-capacity";
@@ -254,19 +254,19 @@ export function activeFoodBuffFactorsFor(ctx: Ctx, identity: Identity, graceMs =
 
 /** The craft_grade_item, reforge_weapon, cooking, eat_fish and sell_cooked_fish reducers, and craft views. */
 export function registerCrafting(spacetimedb: typeof spacetimedbType, deps: CraftingDeps) {
-  function requireBagRoomForCooked(ctx: Ctx, fishId: FishId, rawCost: number) {
-    const cookedId = cookedFishId(fishId);
+  /** Refuses when `gained` is a new kind with no slot for it, counting the slot `spent` frees when it runs out. */
+  function requireBagRoom(ctx: Ctx, gained: OreId, spent: OreId, spentCount: number) {
     const ores = oreCountsFor(ctx, ctx.sender);
-    if ((ores[cookedId] ?? 0) > 0) return;
+    if ((ores[gained] ?? 0) > 0) return;
     const progress = readPlayerProgress(ctx, ctx.sender);
-    const emptied = (ores[fishId] ?? 0) === rawCost ? 1 : 0;
+    const emptied = (ores[spent] ?? 0) === spentCount ? 1 : 0;
     const { needed, room } = roomForOres({
       owned: progress ? deps.inventoryForProgress(progress) : [],
       equipped: progress ? equippedFields(progress) : [],
       extraCopies: extraCopiesOf(ctx, ctx.sender).length,
       ores,
       capacity: bagCapacityFor(ctx, ctx.sender) + emptied,
-    }, [cookedId]);
+    }, [gained]);
     if (!room) throw new SenderError(bagFullForOres(needed));
   }
 
@@ -284,7 +284,7 @@ export function registerCrafting(spacetimedb: typeof spacetimedbType, deps: Craf
     const attempt = ctx.db.cookingAttempt.identity;
     if (begin) {
       if (oreCount(ctx, ctx.sender, fish.id) < recipe.fish) throw new SenderError(`You need ${recipe.fish} ${fish.name}.`);
-      requireBagRoomForCooked(ctx, fish.id, recipe.fish);
+      requireBagRoom(ctx, cookedFishId(fish.id), fish.id, recipe.fish);
       const row = { identity: ctx.sender, fish: fish.id, recipe: recipe.id, started: ctx.timestamp };
       if (attempt.find(ctx.sender)) attempt.update(row);
       else ctx.db.cookingAttempt.insert(row);
@@ -300,7 +300,7 @@ export function registerCrafting(spacetimedb: typeof spacetimedbType, deps: Craf
     const skillet = toolLevelFor(ctx, ctx.sender, "skillet");
     const saved = skillet > 0 ? toolBonusYield(skillet, ctx.random()) : 0;
     const cost = Math.max(0, recipe.fish - saved);
-    requireBagRoomForCooked(ctx, fish.id, cost);
+    requireBagRoom(ctx, cookedFishId(fish.id), fish.id, cost);
     if (cost > 0 && !takeOres(ctx, ctx.sender, { [fish.id]: cost })) throw new SenderError(`You need ${recipe.fish} ${fish.name}.`);
     const chance = cookingSuccessChance(fish, level, skillet);
     if (chance < 1 && ctx.random() >= chance) return;
@@ -316,7 +316,13 @@ export function registerCrafting(spacetimedb: typeof spacetimedbType, deps: Craf
     const fish = fishForCookedId(args.fishId) ?? fishById(args.fishId);
     if (!fish) throw new SenderError("Unknown cooked fish.");
     const cookedId = cookedFishId(fish.id);
+    if (givesStarshards(fish.id)) requireBagRoom(ctx, "starshard", cookedId, 1);
     if (!takeOres(ctx, ctx.sender, { [cookedId]: 1 })) throw new SenderError(`You have no Cooked ${fish.name}.`);
+    // Starshards at once, and any food buff already running stays.
+    if (givesStarshards(fish.id)) {
+      addOres(ctx, ctx.sender, "starshard", rollStarfishShards(ctx.random()));
+      return;
+    }
     const nowMs = Number(ctx.timestamp.microsSinceUnixEpoch / 1000n);
     const durationMult = foodDurationMultiplierWithResearch(researchRankFor(ctx, ctx.sender, "foodDuration"));
     const endsAtMs = nowMs + Math.round(COOKED_FISH_PROFILES[fish.id].durationSeconds * 1000 * durationMult);

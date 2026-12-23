@@ -298,6 +298,37 @@ const fish = {
     },
   },
 
+  starfish: {
+    width: 0.8,
+    tilt: -12,
+    sparkles: [[106, 22, 9], [20, 102, 6]],
+    draw(u) {
+      // Five rounded arms round (64, 64), each tip a curve.
+      const at = (turn, r) => [64 + Math.sin(turn) * r, 64 - Math.cos(turn) * r];
+      const step = Math.PI * 2 / 5, text = (point) => `${point[0].toFixed(2)} ${point[1].toFixed(2)}`;
+      const star = (tip, waist) => {
+        const arms = [0, 1, 2, 3, 4].map((n) => {
+          const a = n * step;
+          return `L${text(at(a - 0.17, tip))} Q${text(at(a, tip * 1.14))} ${text(at(a + 0.17, tip))} Q${text(at(a + step * 0.38, waist * 1.12))} ${text(at(a + step / 2, waist))}`
+            + ` Q${text(at(a + step * 0.62, waist * 1.12))} ${text(at(a + step - 0.17, tip))}`;
+        });
+        return `M${text(at(-0.17, tip))} ${arms.join(" ")} Z`;
+      };
+      const body = star(48, 25), ridge = star(35, 12);
+      const beads = [0, 1, 2, 3, 4].flatMap((n) => [[18, 3], [28, 2.5], [37, 2]].map(([r, size]) => dot(...at(n * step, r), size, "#fff1ff")));
+      return underlay(u, [body])
+        + part(body, "#a765dd", [
+          p("M64 64 L140 20 L140 140 L10 140 Z", "#8446ba"),
+          p(ridge, "#cf97f5"),
+          line(`M${text(at(-0.1, 44))} L${text(at(-0.24, 27))}`, "#e2baff", 3 * u),
+          line(`M${text(at(-step - 0.02, 45))} L${text(at(-step + 0.18, 28))}`, "#e2baff", 3 * u),
+          ...beads,
+        ])
+        + eye(u, 57, 62, 5) + eye(u, 71, 62, 5)
+        + line("M60 71 Q64 75 68 71", INK, 2.6 * u);
+    },
+  },
+
   catfish: {
     width: 0.85,
     draw(u) {

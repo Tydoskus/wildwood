@@ -15,6 +15,9 @@ import {
   foodBuffFactors,
   formatFoodBuffClock,
   formatFoodBuffSummary,
+  givesStarshards,
+  rollStarfishShards,
+  STARFISH_SHARDS,
 } from "./cooking";
 import { computePlayerStats } from "./player-stats";
 
@@ -39,10 +42,12 @@ describe("cooking progression, burns, and cooked fish buffs", () => {
     expect(cookingSuccessChance(shark, 73, 10)).toBe(0);
   });
 
-  it("maps all 16 fish to cooked stacks with scaling duration (5m -> 30m) and sell prices", () => {
-    expect(FISH).toHaveLength(16);
-    for (let i = 0; i < FISH.length; i++) {
-      const fish = FISH[i];
+  it("maps all 17 fish to cooked stacks with scaling duration (5m -> 30m) and sell prices", () => {
+    expect(FISH).toHaveLength(17);
+    // The Starfish gives Starshards instead of a timed buff.
+    const buffFish = FISH.filter(fish => !givesStarshards(fish.id));
+    for (let i = 0; i < buffFish.length; i++) {
+      const fish = buffFish[i];
       const cookedId = cookedFishId(fish.id);
       expect(fishForCookedId(cookedId)?.id).toBe(fish.id);
       const profile = COOKED_FISH_PROFILES[fish.id];
@@ -50,7 +55,7 @@ describe("cooking progression, burns, and cooked fish buffs", () => {
       expect(profile.durationSeconds).toBeGreaterThanOrEqual(300);
       expect(profile.durationSeconds).toBeLessThanOrEqual(1800);
       if (i > 0) {
-        const prev = COOKED_FISH_PROFILES[FISH[i - 1].id];
+        const prev = COOKED_FISH_PROFILES[buffFish[i - 1].id];
         expect(profile.sellPrice).toBeGreaterThan(prev.sellPrice);
         expect(profile.durationSeconds).toBeGreaterThan(prev.durationSeconds);
       }
@@ -61,6 +66,14 @@ describe("cooking progression, burns, and cooked fish buffs", () => {
     expect(formatFoodBuffSummary("golden_koi")).toContain("+25% All Combat Stats");
     expect(formatFoodBuffClock(125_000)).toBe("2:05");
     expect(formatFoodBuffClock(900_000)).toBe("15m");
+  });
+
+  it("rolls a Cooked Starfish's Starshards at its stated odds", () => {
+    expect(STARFISH_SHARDS.reduce((sum, each) => sum + each.chance, 0)).toBeCloseTo(1);
+    const rolls = Array.from({ length: 10_000 }, (_, i) => rollStarfishShards((i + .5) / 10_000));
+    expect(rolls.reduce((sum, shards) => sum + shards, 0) / rolls.length).toBeCloseTo(2.2, 2);
+    expect(rollStarfishShards(0)).toBe(1);
+    expect(rollStarfishShards(.9999)).toBe(10);
   });
 
   it("applies active cooked-fish combat buffs to player stats and expires cleanly", () => {

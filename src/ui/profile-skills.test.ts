@@ -60,14 +60,14 @@ describe("profile skills grid & skill guide", () => {
     expect(archery.unlocks.some(u => u.name === "Hunter's Mark" && !u.unlocked)).toBe(true);
 
     const fishing = buildProfileSkillGuide(rows.find(r => r.kind === "fishing")!);
-    expect(fishing.unlocks.filter(u => u.category === "fish")).toHaveLength(16);
+    expect(fishing.unlocks.filter(u => u.category === "fish")).toHaveLength(17);
     expect(fishing.unlocks.filter(u => u.category === "treasures")).toHaveLength(3);
     expect(fishing.unlocks.filter(u => u.category === "tools")).toHaveLength(10);
     expect(fishing.unlocks.find(u => u.name === "Crown of the Wishing Deep")?.unlocked).toBe(true);
     expect(fishing.unlocks.find(u => u.name === "Golden Koi")?.unlocked).toBe(false);
 
     const cooking = buildProfileSkillGuide(rows.find(r => r.kind === "cooking")!);
-    expect(cooking.unlocks.filter(u => u.category === "fish")).toHaveLength(16);
+    expect(cooking.unlocks.filter(u => u.category === "fish")).toHaveLength(17);
     expect(cooking.unlocks.filter(u => u.category === "recipes")).toHaveLength(6);
     expect(cooking.unlocks.find(u => u.name === "Captain's Platter")?.unlocked).toBe(true);
     expect(cooking.unlocks.find(u => u.name === "River Feast")?.unlocked).toBe(false);
@@ -101,7 +101,7 @@ describe("profile skills grid & skill guide", () => {
     expect(dialog.open).toBe(true);
     expect(dialog.querySelector(".skill-guide-title")?.textContent).toBe("Fishing");
     expect(dialog.querySelector(".skill-guide-level-pill")?.textContent).toBe("Lv 20 / 99");
-    expect(dialog.querySelectorAll(".skill-guide-unlock")).toHaveLength(29);
+    expect(dialog.querySelectorAll(".skill-guide-unlock")).toHaveLength(30);
 
     // Filter to Treasures tab -> shows all 3 fishing treasures with Reedward Cap + Drowned Court Mail unlocked and Crown marked Next.
     const treasuresTab = dialog.querySelector<HTMLButtonElement>('.skill-guide-tab[data-category="treasures"]')!;

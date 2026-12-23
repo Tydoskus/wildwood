@@ -230,7 +230,7 @@ function buildFishingGuide(level: number, started: boolean) {
     category: "fish",
     categoryLabel: "Fish",
     name: fish.name,
-    detail: `${whole(fish.experience)} XP per catch${fish.id === "golden_koi" ? " · Rarest river catch" : ""}`,
+    detail: `${whole(fish.experience)} XP per catch${fish.id === "golden_koi" ? " · Rarest river catch" : fish.id === "starfish" ? " · Rare, cook it for Starshards" : ""}`,
     unlocked: effectiveLevel >= fish.level,
     iconUrl: `assets/wildstat/fish/${fish.id}.webp`,
   }));

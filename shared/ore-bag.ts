@@ -5,7 +5,7 @@ import { GEAR_GRADES, GEAR_GRADE_NAMES } from "./gear-grades";
 import { ARCANE_CRYSTAL, WOOD_IDS } from "./crafting";
 import { WOOD_TREE_KINDS, WOOD_TREES } from "./woodcutting";
 import { ARROW_IDS, ARROW_KINDS, isArrowId } from "./arrows";
-import { COOKED_FISH_IDS, cookedFishSellPrice, fishForCookedId, formatFoodBuffSummary } from "./cooking";
+import { COOKED_FISH_IDS, cookedFishSellPrice, fishForCookedId, formatFoodBuffSummary, givesStarshards } from "./cooking";
 import { FISH_IDS, fishById } from "./fishing";
 
 /**
@@ -58,13 +58,13 @@ export function oreDescription(oreId: OreId) {
   const cooked = fishForCookedId(oreId);
   if (cooked) {
     return {
-      use: `Eat for ${formatFoodBuffSummary(cooked.id)} (1 food buff active at a time), or sell for ${cookedFishSellPrice(cooked.id)}g each.`,
+      use: `Eat for ${formatFoodBuffSummary(cooked.id)}${givesStarshards(cooked.id) ? "" : " (1 food buff active at a time)"}, or sell for ${cookedFishSellPrice(cooked.id)}g each.`,
       from: `Cooked from ${cooked.name} at a Town campfire (Cooking Lv ${cooked.level}).`,
     };
   }
   const fish = fishById(oreId);
-  if (fish) return { use: `Cook at a Town campfire from Cooking Lv ${fish.level} into edible meals you can eat for buffs or sell.`, from: `Caught in the Town's river from Fishing Lv ${fish.level}.` };
-  if (oreId === "starshard") return { use: "Refining from ★11 up takes one a try, with the gear's ore.", from: "Every Mysterious rock in the Copper Hills holds one; the rocks are rare." };
+  if (fish) return { use: `Cook at a Town campfire from Cooking Lv ${fish.level} into edible meals you can eat for ${givesStarshards(fish.id) ? "Starshards" : "buffs"} or sell.`, from: `Caught in the Town's river from Fishing Lv ${fish.level}.` };
+  if (oreId === "starshard") return { use: "Refining from ★11 up takes one a try, with the gear's ore.", from: "Every Mysterious rock in the Copper Hills holds one; the rocks are rare. A Cooked Starfish gives some too." };
   if (oreId === ARCANE_CRYSTAL) return { use: "Crafting staffs and Magic armor takes it.", from: "Mined from crystal rocks in the Copper Hills, east of Town." };
   const tree = WOOD_TREE_KINDS.find(kind => WOOD_TREES[kind].log === oreId);
   if (tree) return { use: "Crafting bows, staffs and Light or Magic armor takes it.", from: `Chopped from ${WOOD_TREES[tree].name}s in Timberwood, west of Town.` };

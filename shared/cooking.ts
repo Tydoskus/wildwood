@@ -46,6 +46,8 @@ export const COOKED_FISH_PROFILES: Readonly<Record<FishId, CookedFishProfile>> =
   salmon: { fishId: "salmon", sellPrice: 12, durationSeconds: 720, bonuses: { regen: 0.14 } },
   tuna: { fishId: "tuna", sellPrice: 15, durationSeconds: 840, bonuses: { armor: 0.14 } },
   lobster: { fishId: "lobster", sellPrice: 18, durationSeconds: 960, bonuses: { maxHp: 0.12, armor: 0.12 } },
+  // No buff: eating it gives Starshards (rollStarfishShards).
+  starfish: { fishId: "starfish", sellPrice: 20, durationSeconds: 0, bonuses: {} },
   catfish: { fishId: "catfish", sellPrice: 22, durationSeconds: 1080, bonuses: { damage: 0.12, regen: 0.14 } },
   swordfish: { fishId: "swordfish", sellPrice: 26, durationSeconds: 1200, bonuses: { damage: 0.18 } },
   pike: { fishId: "pike", sellPrice: 32, durationSeconds: 1320, bonuses: { armor: 0.16, maxHp: 0.16 } },
@@ -54,6 +56,22 @@ export const COOKED_FISH_PROFILES: Readonly<Record<FishId, CookedFishProfile>> =
   anglerfish: { fishId: "anglerfish", sellPrice: 56, durationSeconds: 1680, bonuses: { damage: 0.22, armor: 0.20 } },
   golden_koi: { fishId: "golden_koi", sellPrice: 100, durationSeconds: 1800, bonuses: { damage: 0.25, maxHp: 0.25, armor: 0.25, regen: 0.25 } },
 });
+
+/** What eating a Cooked Starfish gives: a random number of Starshards, 2.2 on average. */
+export const STARFISH_SHARDS = Object.freeze([
+  { shards: 1, chance: .4 }, { shards: 2, chance: .3 }, { shards: 3, chance: .2 }, { shards: 5, chance: .08 }, { shards: 10, chance: .02 },
+]);
+export const givesStarshards = (fishId: FishId) => fishId === "starfish";
+
+/** The Starshards one Cooked Starfish gives, for a roll in [0, 1). */
+export function rollStarfishShards(roll: number) {
+  let left = roll;
+  for (const { shards, chance } of STARFISH_SHARDS) {
+    if (left < chance) return shards;
+    left -= chance;
+  }
+  return STARFISH_SHARDS[0].shards;
+}
 
 /** Cooking level required to attempt cooking a fish: matches its Fishing tier (1 -> 90). */
 export const fishCookingLevel = (fish: Pick<Fish, "level">) => fish.level;
@@ -121,6 +139,7 @@ export function formatFoodBuffStats(fishId: FishId) {
 }
 
 export function formatFoodBuffSummary(fishId: FishId) {
+  if (givesStarshards(fishId)) return `${STARFISH_SHARDS[0].shards} to ${STARFISH_SHARDS[STARFISH_SHARDS.length - 1].shards} Starshards`;
   const profile = COOKED_FISH_PROFILES[fishId];
   const mins = Math.round(profile.durationSeconds / 60);
   return `${formatFoodBuffStats(fishId)} · ${mins}m`;

@@ -12,7 +12,7 @@ import { townRandom } from "./town";
  */
 
 export type FishId = "minnow" | "perch" | "bluegill" | "eel" | "trout" | "carp" | "salmon" | "tuna" | "lobster" | "catfish" | "swordfish"
-  | "pike" | "jellyfish" | "shark" | "anglerfish" | "golden_koi";
+  | "starfish" | "pike" | "jellyfish" | "shark" | "anglerfish" | "golden_koi";
 export type Fish = {
   id: FishId;
   name: string;
@@ -33,13 +33,15 @@ export const FISH: readonly Fish[] = Object.freeze([
   { id: "salmon", name: "Salmon", level: 31, weight: 52, experience: 63 },
   { id: "tuna", name: "Tuna", level: 37, weight: 46, experience: 72 },
   { id: "lobster", name: "Lobster", level: 42, weight: 40, experience: 81 },
+  // Rare, about one in 300 catches: cooked and eaten it gives Starshards (cooking.ts).
+  { id: "starfish", name: "Starfish", level: 45, weight: 2, experience: 86 },
   { id: "catfish", name: "Catfish", level: 47, weight: 35, experience: 90 },
   { id: "swordfish", name: "Swordfish", level: 52, weight: 30, experience: 100 },
   { id: "pike", name: "Pike", level: 61, weight: 25, experience: 108 },
   { id: "jellyfish", name: "Jellyfish", level: 69, weight: 20, experience: 118 },
   { id: "shark", name: "Shark", level: 74, weight: 15, experience: 127 },
   { id: "anglerfish", name: "Anglerfish", level: 81, weight: 10, experience: 145 },
-  // The last to open and the rarest bite: about one in 736 catches.
+  // The last to open and the rarest bite: about one in 738 catches.
   { id: "golden_koi", name: "Golden Koi", level: 90, weight: 1, experience: 270 },
 ] as const);
 export const FISH_IDS: readonly FishId[] = Object.freeze(FISH.map(fish => fish.id));

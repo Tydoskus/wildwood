@@ -36,7 +36,7 @@ import { toolArtSource } from "../game/runtime/town/tool-sprites";
 import type { ToolId } from "../../shared/tools";
 import { fishById, type FishId } from "../../shared/fishing";
 import {
-  cookedFishSellPrice, fishForCookedId, formatFoodBuffSummary, type CookedFishId,
+  cookedFishSellPrice, fishForCookedId, formatFoodBuffSummary, givesStarshards, type CookedFishId,
 } from "../../shared/cooking";
 import { isArrowId, type ArrowId } from "../../shared/arrows";
 
@@ -319,10 +319,13 @@ export function createInventoryController(dependencies: InventoryDependencies) {
         label: "Eat",
         kind: "PRIMARY",
         onActivate: async () => {
+          const shardsBefore = dependencies.ores?.().starshard ?? 0;
           const result = await dependencies.eatFish!(cooked.id);
           if (result?.ok) {
             dependencies.afterFoodChanged?.();
-            dependencies.showMessage(`Ate Cooked ${cooked.name} · ${formatFoodBuffSummary(cooked.id)}`, "#ffd75e");
+            const shards = (dependencies.ores?.().starshard ?? 0) - shardsBefore;
+            const gave = givesStarshards(cooked.id) && shards > 0 ? `+${shards} Starshard${shards === 1 ? "" : "s"}` : formatFoodBuffSummary(cooked.id);
+            dependencies.showMessage(`Ate Cooked ${cooked.name} · ${gave}`, "#ffd75e");
           } else {
             dependencies.showMessage(result?.error ?? "Not Connected", "#ff9b91");
           }

@@ -30,7 +30,7 @@ export type FishingSource = {
 export const FISH_COLORS: Readonly<Record<FishId, string>> = {
   minnow: "#c9d6df", perch: "#e6c84a", bluegill: "#7fc4e0", trout: "#f0a0a6", carp: "#e3a640", eel: "#a8a46a",
   salmon: "#f49c7c", catfish: "#b3aca2", pike: "#9ccc62", lobster: "#ff6b4f", jellyfish: "#e3a0f0", tuna: "#8fb0e0",
-  swordfish: "#a9c0d6", anglerfish: "#d8f070", shark: "#c3cbd2", golden_koi: "#ffd34d",
+  swordfish: "#a9c0d6", anglerfish: "#d8f070", starfish: "#d9b3ff", shark: "#c3cbd2", golden_koi: "#ffd34d",
 };
 const WATER = "#bfe8ff", LEVEL_UP = "#ffd34d";
 /** How near a tap comes to a spot's middle to pick it. */

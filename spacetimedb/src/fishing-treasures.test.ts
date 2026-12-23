@@ -131,4 +131,15 @@ it("level-locks fish, can burn at early levels, keeps cooked fish in inventory t
   f.run(server.sellCookedFish, { oreId: "cooked_minnow", count: 1 });
   expect(oreCount(f.ctx, who, "cooked_minnow")).toBe(0);
   expect(goldFor(f.ctx, who)).toBe(2n);
+
+  // A Cooked Starfish gives Starshards at once and leaves the running buff; a raw one cannot be eaten.
+  addOres(f.ctx, who, "starfish", 1);
+  expect(() => f.run(server.eatFish, { fishId: "starfish" })).toThrow(/no Cooked Starfish/);
+  addOres(f.ctx, who, "cooked_starfish", 1);
+  f.ctx.random = fixedRoll(0.75);
+  f.run(server.eatFish, { fishId: "starfish" });
+  expect(oreCount(f.ctx, who, "starshard")).toBe(3);
+  expect(oreCount(f.ctx, who, "cooked_starfish")).toBe(0);
+  expect(oreCount(f.ctx, who, "starfish")).toBe(1);
+  expect(f.db.playerFoodBuff.identity.find(who)).toEqual(buff);
 });
