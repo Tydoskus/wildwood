@@ -3,10 +3,10 @@ import { DUNGEON_DOOR, DUNGEON_NAME } from "../../shared/dungeon";
 import { mapVisualTheme } from "../game/map-design";
 import { drawPortalMapMarker } from "../game/portal-presentation";
 import { createChangeSignature } from "../game/runtime/render/change-signature";
-import { decodedImage } from "../game/runtime/render/decoded-image";
+import { decodedImage, decodeOffThread, releaseDecoded } from "../game/runtime/render/decoded-image";
 import { drawOtherPlayerMarker, drawSelfMarker } from "../game/runtime/render/minimap-markers";
 import { canvasRenderPixelRatio } from "../game/runtime/render/render-budget";
-import { drawTownMapNodes, signTownMapNodes, TOWN_MAP_AREA, TOWN_MAP_LARGE_SOURCE, townMapPoint } from "../game/runtime/town/town-map";
+import { drawTownMapNodes, signTownMapNodes, TOWN_MAP_AREA, TOWN_MAP_LARGE_SOURCE, TOWN_MAP_UNITS, townMapPoint } from "../game/runtime/town/town-map";
 import type { MapId } from "../game/world";
 
 /** CSS pixels to a world unit when the page opens, unless filling the window takes more: about the village on a phone. */
@@ -43,8 +43,8 @@ export type TownWorldMapOptions = {
 export function createTownWorldMap({ canvas, labels, image, portals, player, others }: TownWorldMapOptions) {
   const inputs = createChangeSignature();
   const pointers = new Map<number, Point>();
-  /** The sharper picture, asked for once, and used when it is decoded. */
-  let large: HTMLImageElement | null = null, largeReady = false;
+  /** The sharper picture, asked for once, and used while its decoded copy is held: only while the page is open. */
+  let large: HTMLImageElement | null = null;
   let frame = 0, width = 1, height = 1;
   let scale = 0;
   /** The spot in the middle, once dragged there; null follows the player. */
@@ -83,15 +83,25 @@ export function createTownWorldMap({ canvas, labels, image, portals, player, oth
     held = { x: inside.x + width / 2 / scale, y: inside.y + height / 2 / scale };
   }
 
-  function picture() {
-    if (large && largeReady) return large;
-    const small = image();
-    return small?.complete && small.naturalWidth > 0 ? decodedImage(small) : null;
+  function loadLarge() {
+    const wanted = large ??= Object.assign(new Image(), { src: TOWN_MAP_LARGE_SOURCE });
+    wanted.decode().then(() => decodeOffThread(wanted)).then(() => { if (!frame) releaseDecoded(wanted); }, () => { large = null; });
+  }
+
+  /**
+   * The smallest picture that is still sharp at `pixels` to a world unit. Shrinking the large one far each frame made
+   * the browser build its smaller copies again at every step of a zoom.
+   */
+  function picture(pixels: number) {
+    const small = image(), smallReady = small?.complete && small.naturalWidth > 0;
+    const sharp = large && decodedImage(large) !== large ? decodedImage(large) : null;
+    if (sharp && (!smallReady || pixels * TOWN_MAP_UNITS > 1)) return sharp;
+    return smallReady ? decodedImage(small) : null;
   }
 
   function draw() {
     const pixelRatio = canvasRenderPixelRatio(globalThis.devicePixelRatio || 1);
-    const { x: left, y: top } = corner(), source = picture(), shownPortals = portals(), shownOthers = others();
+    const { x: left, y: top } = corner(), source = picture(scale * pixelRatio), shownPortals = portals(), shownOthers = others();
     const me = townMapPoint(player.x, player.y);
     inputs.begin().add(left).add(top).add(scale).add(width).add(height).add(pixelRatio).add(source?.width ?? 0).add(me.x).add(me.y);
     signTownMapNodes(inputs);
@@ -115,7 +125,7 @@ export function createTownWorldMap({ canvas, labels, image, portals, player, oth
     context.fillRect(x, y, TOWN_MAP_AREA.w * scale, TOWN_MAP_AREA.h * scale);
     if (source) {
       context.imageSmoothingEnabled = true;
-      context.imageSmoothingQuality = "high";
+      context.imageSmoothingQuality = "low";
       context.drawImage(source, x, y, TOWN_MAP_AREA.w * scale, TOWN_MAP_AREA.h * scale);
       context.imageSmoothingEnabled = false;
     }
@@ -132,8 +142,7 @@ export function createTownWorldMap({ canvas, labels, image, portals, player, oth
     drawSelfMarker(context, ...at(me.x, me.y), 1.6);
     for (const { place, label } of names) {
       const [px, py] = at(place.x, place.y);
-      label.style.setProperty("--map-x", String(px / width));
-      label.style.setProperty("--map-y", String(py / height));
+      label.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-50%, -50%)`;
     }
   }
 
@@ -182,12 +191,8 @@ export function createTownWorldMap({ canvas, labels, image, portals, player, oth
         scale = openScale();
         held = null;
         labels.replaceChildren(...names.map(({ label }) => label));
-        if (!large) {
-          large = new Image();
-          large.src = TOWN_MAP_LARGE_SOURCE;
-          large.decode().then(() => { largeReady = true; }, () => { large = null; });
-        }
         frame = requestAnimationFrame(tick);
+        loadLarge();
       }
       inputs.reset();
       draw();
@@ -197,6 +202,7 @@ export function createTownWorldMap({ canvas, labels, image, portals, player, oth
       cancelAnimationFrame(frame);
       frame = 0;
       pointers.clear();
+      if (large) releaseDecoded(large);
     },
   };
 }

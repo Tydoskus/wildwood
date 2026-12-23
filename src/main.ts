@@ -713,7 +713,7 @@ import { PLAYER_SPAWN } from "../shared/rules";
       slotUpgrades.tick();
       guildPanel.tick();
     },
-    guildPanel, assets, renderWorld: () => renderController.render(), performanceMonitor, devPanel,
+    guildPanel, assets, renderWorld: () => { if (!mapGuide.isOpen()) renderController.render(); }, performanceMonitor, devPanel,
     later: {
       chatInteracting: () => chatRuntime.isInteracting(), refreshReconnectOverlay: () => reconnectOverlay.refresh(),
       onboarding: () => onboarding,

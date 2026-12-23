@@ -1,4 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.936.2": [
+    "Zooming and dragging the full Town map is smooth.",
+  ],
   "0.936.1": [
     "The old Rootbound Hollow relic and its bonus are gone. The King's Roots replace it.",
     "The cave entrance outside Town now shows as soon as the Town does.",
@@ -4427,6 +4430,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.936.2": "2026-12-22",
   "0.936.1": "2026-12-22",
   "0.936": "2026-12-22",
   "0.935": "2026-12-22",

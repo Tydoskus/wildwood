@@ -96,7 +96,7 @@
   .map-guide-zone-label strong { display: block; overflow: hidden; font-size: 1em; text-overflow: ellipsis; white-space: nowrap; }
   .map-guide-zone-rewards { display: block; margin: 0; font-size: .9em; font-weight: 900; white-space: normal; }
   .map-guide-boss-label { color: #ffad9d; white-space: nowrap; }
-  .map-guide-zone-label.is-place { max-width: none; font-size: 13px; }
+  .map-guide-zone-label.is-place { left: 0; top: 0; max-width: none; font-size: 13px; white-space: nowrap; will-change: transform; }
   .map-guide-boss-label.is-defeated { opacity: .55; }
   .map-guide-enemies,
   .map-guide-drops { display: grid; gap: 8px; }
