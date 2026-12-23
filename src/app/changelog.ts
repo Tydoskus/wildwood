@@ -1,4 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.936.4": [
+    "The Rootbound Crown sits lower on your head.",
+  ],
   "0.936.3": [
     "Forest changes.",
     "Health bars keep their shape when nearly empty.",
@@ -4435,6 +4438,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.936.4": "2026-12-23",
   "0.936.3": "2026-12-22",
   "0.936.2": "2026-12-22",
   "0.936.1": "2026-12-22",
