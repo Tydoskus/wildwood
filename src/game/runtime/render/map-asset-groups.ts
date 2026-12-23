@@ -60,12 +60,12 @@ const AUTHORED_MAP_ASSET_GROUPS = {
   [ONBOARDING_MAP_ID]: { art: ["forestDecor"], enemies: ["Spitter", "Brood"] },
   home_exterior: { art: ["forestDecor", "snowDecor"], enemies: [] },
   // The Town's Slot Upgrades station is the snow set's workbench sprite.
-  town: { art: ["townVillage", "snowDecor", "forestRoad"], enemies: [] },
+  town: { art: ["townVillage", "snowDecor", "forestRoad", "dungeon"], enemies: [] },
   // The soul camps, and the Soul Defense Force that comes every thousand of them.
   soul_dimension: { art: ["nightDecor"], enemies: [...SOUL_ENEMY_KINDS, SOUL_DEFENSE_FORCE_KIND] },
   [TUTORIAL_FOREST_MAP_ID]: {
     // Its trees and grass are the pack's (pack-forest.ts).
-    art: ["forestBoss", "packNature", "forestRoad", "dungeon"],
+    art: ["forestBoss", "packNature", "forestRoad"],
     enemies: ["Bramble", "Mossback", "Spitter", "Brood", "Cindermaw", "King Slime", "Dread Warden"],
   },
   [BEGINNER_DESERT_MAP_ID]: {

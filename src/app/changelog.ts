@@ -1,6 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
   "0.936.1": [
     "The old Rootbound Hollow relic and its bonus are gone. The King's Roots replace it.",
+    "The cave entrance outside Town now shows as soon as the Town does.",
   ],
   "0.936": [
     "The Rootbound Hollow is now sized to you, so a run takes about as long on any map.",
