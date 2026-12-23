@@ -1,8 +1,9 @@
-import { BOW_SKILL_IDS, NO_BOW_SKILLS, bowSkillLines, bowSkillScore, isSkillBow, rollBowSkills, type BowSkillRoll } from "./bow-skills";
-import { NO_SWORD_SKILLS, SWORD_SKILL_IDS, isSkillSword, rollSwordSkills, swordSkillLines, swordSkillScore, type SwordSkillRoll } from "./sword-skills";
-import { STAFF_SKILL_IDS, isSkillStaff, rollStaffSkills, staffSkillLines, staffSkillScore, type StaffSkillRoll } from "./staff-skills";
-import { DAGGER_SKILL_IDS, daggerSkillLines, daggerSkillScore, daggerSkillsOf, isSkillDagger, rollDaggerSkills, type DaggerSkillRoll } from "./dagger-skills";
+import { ARROW_STORM_SCORE_WEIGHT, BOW_SKILL_IDS, NO_BOW_SKILLS, bowSkillChance, bowSkillLines, bowSkillScore, isSkillBow, rollBowSkills, type BowSkillRoll } from "./bow-skills";
+import { NO_SWORD_SKILLS, SWORD_SKILL_IDS, isSkillSword, rollSwordSkills, swordSkillBossDamageMultiplier, swordSkillLines, swordSkillScore, type SwordSkillRoll } from "./sword-skills";
+import { STAFF_SKILL_IDS, isSkillStaff, isStaff, rollStaffSkills, staffSkillBossDamageMultiplier, staffSkillLines, staffSkillScore, type StaffSkillRoll } from "./staff-skills";
+import { DAGGER_SKILL_IDS, daggerSkillDamageMultiplier, daggerSkillLines, daggerSkillScore, daggerSkillsOf, isDagger, isSkillDagger, rollDaggerSkills, type DaggerSkillRoll } from "./dagger-skills";
 import { WEAPON_STAT_IDS, hasWeaponStats, rollWeaponStats, weaponStatLines, type WeaponStatRoll } from "./weapon-stat-rolls";
+import { itemDefinition } from "./items";
 
 /** Kept copies and offers carry any kind of weapon's roll: its skills, and a graded weapon's attack speed and crit damage. */
 export type WeaponSkillRoll = Partial<BowSkillRoll & SwordSkillRoll & StaffSkillRoll & DaggerSkillRoll & WeaponStatRoll>;
@@ -64,4 +65,13 @@ export function mergeSkillRolls(itemId: unknown, current: WeaponSkillRoll | null
   const value = (roll: WeaponSkillRoll | null | undefined, skill: keyof WeaponSkillRoll) => Number(roll?.[skill] ?? 0) || 0;
   const merged = Object.fromEntries(skills.map(skill => [skill, Math.max(value(current, skill), value(next, skill))])) as WeaponSkillRoll;
   return skills.some(skill => value(merged, skill) !== value(current, skill)) ? merged : null;
+}
+
+/** What Double Strike and a weapon's skills multiply its damage by against one enemy, on average. */
+export function singleTargetSkillFactor(weapon: string, doubleStrike: number, skills: WeaponSkillRoll | null | undefined) {
+  const double = 1 + Math.max(0, doubleStrike);
+  if (itemDefinition(weapon)?.weapon?.mode === "MELEE") {
+    return double + swordSkillBossDamageMultiplier(skills) - 1 + daggerSkillDamageMultiplier(isDagger(weapon) ? skills : null) - 1;
+  }
+  return double * (isStaff(weapon) ? staffSkillBossDamageMultiplier(skills) : 1 + bowSkillChance(skills, "arrowStorm") * ARROW_STORM_SCORE_WEIGHT);
 }

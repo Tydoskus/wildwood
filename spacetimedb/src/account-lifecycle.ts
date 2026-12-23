@@ -65,7 +65,7 @@ import { mergeDailyGemBonus } from "./gem-wallet";
 import { mergeChatMute, removeChatMute } from "./chat-mute";
 import { mergeLootSettings, removeLootSettings } from "./loot-settings";
 import { mergeProfileSnapshot, removeProfileSnapshot } from "./profile-snapshot";
-import { mergeDungeonRelic } from "./dungeon";
+import { mergeDungeonProgress } from "./dungeon";
 import { mergeSoulDimensionRows, removeSoulDimensionRows } from "./soul-dimension";
 import { mergeIgnoredDrops, removeIgnoredDrops } from "./ignored-drops";
 import { mergeOfflinePreference } from "./offline-preference";
@@ -138,7 +138,7 @@ const PLAYER_STATE_TABLES: ReadonlySet<string> = new Set([
   "playerMultiplayerPreference", "playerNameCooldown", "playerOnboarding",
   "playerUpgradeBench", "playerUpgradeBenchThirdSlot",
   "accountDeletionRequest", "accountEmail", "aggroChallengeRun", "chatMessageReportRateLimit", "chatModerator",
-  "connectionDiagnostic", "connectionDiagnosticRate", "dailyGemBonus", "developerPresencePreference", "dungeonLoot", "dungeonMember", "dungeonPick", "dungeonRun", "playerDungeonRelic",
+  "connectionDiagnostic", "connectionDiagnosticRate", "dailyGemBonus", "developerPresencePreference", "dungeonLoot", "dungeonMember", "dungeonPick", "dungeonRun", "playerDungeonRelic", "playerKingRank",
   "endlessTravelAccess", "exchangeCollect", "exchangeListing", "exchangeOffer",
   "gemKillDaily", "gemKillProgress", "gemTransaction", "guildCrossingAttempt", "guildMemberQuestWeek", "guildRejoin",
   "homeReturnLocation", "leaderboardDirty", "leaderboardPosition", "leaderboardPrestigePosition", "leaderboardStanding", "playerSkillStanding", "loginMove",
@@ -266,7 +266,7 @@ export function createAccountLifecycle(deps: AccountLifecycleDeps) {
     mergeLootSettings(ctx, link.guest, ctx.sender);
     mergeProfileSnapshot(ctx, link.guest, ctx.sender);
     mergeSoulDimensionRows(ctx, link.guest, ctx.sender);
-    mergeDungeonRelic(ctx, link.guest, ctx.sender);
+    mergeDungeonProgress(ctx, link.guest, ctx.sender);
     mergeEquipmentLocks(ctx, link.guest, ctx.sender);
     mergeIgnoredDrops(ctx, link.guest, ctx.sender);
     mergeOfflinePreference(ctx, link.guest, ctx.sender);

@@ -426,6 +426,7 @@ import PlayerItemCollectionRow from "./player_item_collection_table";
 import PlayerItemDropRow from "./player_item_drop_table";
 import PlayerItemRefineRow from "./player_item_refine_table";
 import PlayerItemUpgradeRow from "./player_item_upgrade_table";
+import PlayerKingRankRow from "./player_king_rank_table";
 import PlayerLifetimeRow from "./player_lifetime_table";
 import PlayerLuckResearchRow from "./player_luck_research_table";
 import PlayerMapFrameRow from "./player_map_frame_table";
@@ -1041,6 +1042,17 @@ const tablesSchema = __schema({
       { name: 'player_item_upgrade_key_key', constraint: 'unique', columns: ['key'] },
     ],
   }, PlayerItemUpgradeRow),
+  playerKingRank: __table({
+    name: 'player_king_rank',
+    indexes: [
+      { accessor: 'identity', name: 'player_king_rank_identity_idx_btree', algorithm: 'btree', columns: [
+        'identity',
+      ] },
+    ],
+    constraints: [
+      { name: 'player_king_rank_identity_key', constraint: 'unique', columns: ['identity'] },
+    ],
+  }, PlayerKingRankRow),
   playerLifetime: __table({
     name: 'player_lifetime',
     indexes: [

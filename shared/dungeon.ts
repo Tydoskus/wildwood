@@ -76,7 +76,7 @@ export function keepInCave(x: number, y: number, r: number, open: boolean): Poin
 }
 
 export type DungeonFoeKind = "Rootling" | "Barkback" | "Sporecap" | "Rootbound King";
-export type DungeonAttackKind = "lunge" | "slam" | "spore" | "roots" | "crush";
+export type DungeonAttackKind = "lunge" | "slam" | "spore" | "roots" | "crush" | "chase" | "star" | "starTurned";
 /**
  * An attack, marked on the floor for `windup` seconds before it lands. `lane`: a strip from the foe; `circle`: a
  * round of `size` at the aim (`own`: round the foe itself).
@@ -96,6 +96,9 @@ export const DUNGEON_ATTACKS: Readonly<Record<DungeonAttackKind, DungeonAttack>>
   spore: { shape: "circle", windup: 1.1, size: 88, length: 0, rest: 1.5, power: .9 },
   roots: { shape: "lane", windup: 1.15, size: 46, length: 980, rest: 1, power: 1 },
   crush: { shape: "circle", windup: 1.3, size: 176, length: 0, rest: 1.7, power: 1.5, moves: true },
+  chase: { shape: "circle", windup: .85, size: 84, length: 0, rest: 1.2, power: .7 },
+  star: { shape: "lane", windup: 1, size: 38, length: 460, rest: 1.4, power: .9 },
+  starTurned: { shape: "lane", windup: 1, size: 38, length: 460, rest: 1.4, power: .9 },
 });
 
 export type DungeonFoeDefinition = {
@@ -107,15 +110,17 @@ export type DungeonFoeDefinition = {
   keep: number; range: number;
   /** Seconds between its attacks, at least. */
   pause: number;
-  /** Health and damage against the strongest enemy of the player's map (a boss: against that map's boss). */
-  health: number; damage: number;
+  /** Health, in seconds of the player's own damage, and the share of their health a plain hit takes past armor. */
+  seconds: number; bite: number;
+  /** What its kill pays for, against the strongest enemy of the player's map. */
+  worth: number;
   boss?: boolean;
 };
 export const DUNGEON_FOES: Readonly<Record<DungeonFoeKind, DungeonFoeDefinition>> = Object.freeze({
-  Rootling: { kind: "Rootling", radius: 19, speed: 172, keep: 120, range: 190, pause: 1.1, health: .8, damage: .55 },
-  Barkback: { kind: "Barkback", radius: 30, speed: 112, keep: 64, range: 104, pause: 1.6, health: 2, damage: .7 },
-  Sporecap: { kind: "Sporecap", radius: 20, speed: 138, keep: 300, range: 430, pause: 1.6, health: .7, damage: .5 },
-  "Rootbound King": { kind: "Rootbound King", radius: 62, speed: 104, keep: 150, range: 900, pause: .7, health: .8, damage: 1.5, boss: true },
+  Rootling: { kind: "Rootling", radius: 19, speed: 172, keep: 120, range: 190, pause: 1.1, seconds: 4, bite: .07, worth: .8 },
+  Barkback: { kind: "Barkback", radius: 30, speed: 112, keep: 64, range: 104, pause: 1.6, seconds: 9, bite: .07, worth: 2 },
+  Sporecap: { kind: "Sporecap", radius: 20, speed: 138, keep: 300, range: 430, pause: 1.6, seconds: 3.5, bite: .07, worth: .7 },
+  "Rootbound King": { kind: "Rootbound King", radius: 62, speed: 104, keep: 150, range: 900, pause: .7, seconds: 90, bite: .14, worth: 0, boss: true },
 });
 
 /** Who stands where when a run starts. The first five are the pack; the boss is last. */

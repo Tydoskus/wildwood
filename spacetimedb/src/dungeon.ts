@@ -8,8 +8,9 @@ import {
   DUNGEON_SPAWNS, dungeonMapIdFor, isDungeonMap, keepInCave, type DungeonAttackKind, type DungeonFoeKind,
 } from "../../shared/dungeon";
 import { dungeonGateOpen, spawnDungeonFoe, stepDungeon, type DungeonFoe, type DungeonFoeState, type DungeonPlayer } from "../../shared/dungeon-simulation";
-import { dungeonFoeStats } from "../../shared/dungeon-stats";
-import { dungeonClearPays, dungeonDay, dungeonDepths, enteredDepth, repeatsLeft, STARSHARD_REPEATS } from "../../shared/dungeon-depth";
+import { dungeonFoeReward, dungeonFoeSize, type FightStrength } from "../../shared/dungeon-stats";
+import { dungeonDay, endlessDepth, kingWinPays, repeatsLeft, STARSHARD_REPEATS } from "../../shared/dungeon-depth";
+import { enteredKingRank, KING_MAX_RANK, kingRank, nextKingRank } from "../../shared/king-ranks";
 import { campaignComplete } from "../../shared/prestige";
 import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
 import { highestCampaignMap } from "../../shared/equipment-access";
@@ -36,16 +37,25 @@ const now = (ctx: Ctx): bigint => ctx.timestamp.microsSinceUnixEpoch;
 const dungeonRun = table({ name: "dungeon_run", public: true }, {
   mapId: t.string().primaryKey(),
   owner: t.identity().unique(),
-  /** The furthest campaign map its owner had open: how strong the cave is. */
+  /** The furthest campaign map its owner had open: what its kills pay by. */
   level: t.u32(),
   startedAt: t.u64(),
   steppedAt: t.u64(),
   clearedAt: t.u64(),
-  /** The depth it runs at, and its owner's own strength as a depth when it started; 0 before Endless. */
+  /** The King's rank in it, and its owner's furthest Endless map when it started (0 before Endless). */
   depth: t.u32().default(0),
   own: t.u32().default(0),
 });
-/** Each player's relic: a level for every new depth cleared. Kept through Prestige. */
+/** The highest King's rank each player has beaten: the rank of the roots that fight for them. Kept through Prestige. */
+const playerKingRank = table({ name: "player_king_rank", public: true }, {
+  identity: t.identity().primaryKey(),
+  rank: t.u32(),
+  reachedAt: t.timestamp(),
+  /** The UTC day of the last repeat that paid Starshards, and how many did that day. */
+  repeatDay: t.u32().default(0),
+  repeats: t.u32().default(0),
+});
+/** The relic the cave's first version gave: no longer raised, still worn by those who have one. */
 const playerDungeonRelic = table({ name: "player_dungeon_relic", public: true }, {
   identity: t.identity().primaryKey(),
   level: t.u32(),
@@ -56,7 +66,7 @@ const playerDungeonRelic = table({ name: "player_dungeon_relic", public: true },
   repeatDay: t.u32().default(0),
   repeats: t.u32().default(0),
 });
-/** The depth a player picked at the door, until the cave starts at it. */
+/** The King's rank a player picked at the door, until the cave starts at it. */
 const dungeonPick = table({ name: "dungeon_pick", public: false }, {
   identity: t.identity().primaryKey(),
   depth: t.u32(),
@@ -98,7 +108,7 @@ const dungeonLoot = table({ name: "dungeon_loot", public: true }, {
   ore: t.u32(),
   itemId: t.string(),
   starshards: t.u32().default(0),
-  /** The relic's level after this clear, when the clear raised it. */
+  /** The King's rank just beaten for the first time, or 0. */
   relicLevel: t.u32().default(0),
 });
 const dungeonTick = (step: () => any) => table({ name: "dungeon_tick", scheduled: step }, {
@@ -106,7 +116,7 @@ const dungeonTick = (step: () => any) => table({ name: "dungeon_tick", scheduled
   scheduledAt: t.scheduleAt(),
   mapId: t.string().index("btree"),
 });
-export const dungeonTables = (step: () => any) => ({ dungeonRun, playerDungeonRelic, dungeonPick, dungeonFoe, dungeonMember, dungeonLoot, dungeonTick: dungeonTick(step) });
+export const dungeonTables = (step: () => any) => ({ dungeonRun, playerKingRank, playerDungeonRelic, dungeonPick, dungeonFoe, dungeonMember, dungeonLoot, dungeonTick: dungeonTick(step) });
 
 const foeKey = (mapId: string, index: number) => `${mapId}:${index}`;
 const seconds = (until: bigint, at: bigint) => until > at ? Number(until - at) / 1e6 : 0;
@@ -130,23 +140,41 @@ function clearRun(ctx: Ctx, mapId: string) {
   ctx.db.dungeonRun.mapId.delete(mapId);
 }
 
-/** The depths open to this player; null before Endless. */
-function depthsFor(ctx: Ctx, identity: any) {
+/** The furthest Endless map open to this player; 0 before Endless. */
+function endlessFor(ctx: Ctx, identity: any) {
   const progress = readPlayerProgress(ctx, identity);
-  const open = progress && campaignComplete(progress.bossRewardClaims) ? (ctx.db.proceduralProgress.identity.find(identity)?.completed ?? 0) + 1 : 0;
-  return dungeonDepths(open, ctx.db.playerDungeonRelic.identity.find(identity)?.deepest ?? 0);
+  return endlessDepth(progress && campaignComplete(progress.bossRewardClaims) ? (ctx.db.proceduralProgress.identity.find(identity)?.completed ?? 0) + 1 : 0);
 }
+const bestKingRank = (ctx: Ctx, identity: any): number => ctx.db.playerKingRank.identity.find(identity)?.rank ?? 0;
 
-function startRun(ctx: Ctx, mapId: string, depth: number, own: number) {
-  const level = highestCampaignMap(readPlayerProgress(ctx, ctx.sender) ?? {}), at = now(ctx);
-  ctx.db.dungeonRun.insert({ mapId, owner: ctx.sender, level, startedAt: at, steppedAt: at, clearedAt: 0n, depth, own });
-  const stats = new Map<DungeonFoeKind, ReturnType<typeof dungeonFoeStats>>();
+const FALLBACK_STRENGTH: FightStrength = Object.freeze({ dps: 10, bossDamage: 1, maxHp: 100, armor: 0, regen: 0 });
+/** Set as the module loads: entering the cave reads the player's strength as a hit report does. */
+let combatFor: DungeonDeps["combatBoundForReport"] | null = null;
+
+function startRun(ctx: Ctx, mapId: string, rank: number) {
+  const level = highestCampaignMap(readPlayerProgress(ctx, ctx.sender) ?? {}), at = now(ctx), own = endlessFor(ctx, ctx.sender);
+  const strength = combatFor?.(ctx).strength() ?? FALLBACK_STRENGTH;
+  ctx.db.dungeonRun.insert({ mapId, owner: ctx.sender, level, startedAt: at, steppedAt: at, clearedAt: 0n, depth: rank, own });
+  const stats = new Map<DungeonFoeKind, ReturnType<typeof dungeonFoeSize> & ReturnType<typeof dungeonFoeReward>>();
   DUNGEON_SPAWNS.forEach(({ kind }, index) => {
-    if (!stats.has(kind)) stats.set(kind, dungeonFoeStats(kind, level, depth));
+    if (!stats.has(kind)) stats.set(kind, { ...dungeonFoeSize(kind, strength, rank), ...dungeonFoeReward(kind, level, own) });
     const { hp, damage, rewardType, rewardAmount } = stats.get(kind)!, foe = spawnDungeonFoe(index, hp);
     ctx.db.dungeonFoe.insert({ key: foeKey(mapId, index), mapId, index, hp, maxHp: hp, damage, rewardType, rewardAmount, x: foe.x, y: foe.y,
       state: foe.state, attack: "", aimX: 0, aimY: 0, attackCount: 0, until: 0n, readyAt: 0n });
   });
+}
+
+/** How much stronger than its foes were sized to a player may get before the foes grow with them. */
+const OUTGROWN = 1.2;
+/** Grows the foes still standing when a player got stronger since they came in, so walking in unarmed gains nothing. */
+function growFoes(ctx: Ctx, rows: any[], strength: FightStrength | null, rank: number) {
+  if (!strength) return;
+  for (const row of rows) {
+    if (row.state === "dead") continue;
+    const { hp, damage } = dungeonFoeSize(DUNGEON_SPAWNS[row.index].kind, strength, rank);
+    if (hp <= row.maxHp * OUTGROWN) continue;
+    ctx.db.dungeonFoe.key.update(Object.assign(row, { hp: row.hp * hp / row.maxHp, maxHp: hp, damage: Math.max(row.damage, damage) }));
+  }
 }
 
 /** Counts the caller in, and starts the cave's clock when nobody else has. */
@@ -172,12 +200,13 @@ export function enterDungeon(ctx: Ctx, current: any, mapId: string, x: number, y
   if (mapId !== dungeonMapIdFor(ctx.sender.toHexString())) throw new SenderError("That cave is someone else's.");
   if (current.hp <= 0) throw new SenderError("Respawn before travelling.");
   if (current.mapId !== DUNGEON_DOOR_MAP_ID || Math.hypot(x - DUNGEON_DOOR.x, y - DUNGEON_DOOR.y) > DUNGEON_DOOR.serverReach) throw new SenderError("Move closer to the cave.");
-  const run = ctx.db.dungeonRun.mapId.find(mapId), picked = ctx.db.dungeonPick.identity.find(ctx.sender)?.depth ?? 0, depths = depthsFor(ctx, ctx.sender);
-  const depth = depths ? enteredDepth(depths, picked) : 0;
+  const run = ctx.db.dungeonRun.mapId.find(mapId), picked = ctx.db.dungeonPick.identity.find(ctx.sender)?.depth ?? 0;
+  const rank = enteredKingRank(bestKingRank(ctx, ctx.sender), picked);
   if (picked) ctx.db.dungeonPick.identity.delete(ctx.sender);
-  // A cave left half done goes on, unless another depth was picked, or a Prestige has closed the depths since.
-  if (run && (run.clearedAt > 0n || now(ctx) - run.steppedAt > BigInt(DUNGEON_RUN_KEPT_MS) * 1000n || run.depth !== depth && (picked || !depth))) clearRun(ctx, mapId);
-  if (!ctx.db.dungeonRun.mapId.find(mapId)) startRun(ctx, mapId, depth, depths?.own ?? 0);
+  // A cave left half done goes on, unless another rank was picked. One from before the King had ranks starts over.
+  const over = run && (run.clearedAt > 0n || now(ctx) - run.steppedAt > BigInt(DUNGEON_RUN_KEPT_MS) * 1000n || run.depth < 1 || run.depth > KING_MAX_RANK);
+  if (over || run && picked && run.depth !== rank) clearRun(ctx, mapId);
+  if (!ctx.db.dungeonRun.mapId.find(mapId)) startRun(ctx, mapId, rank);
   deps.transitionPlayerMap(ctx, current, mapId, DUNGEON_ARRIVAL);
   joinRun(ctx, mapId);
   deps.persistWorldLocation(ctx, ctx.db.player.identity.find(ctx.sender));
@@ -225,7 +254,7 @@ function stepRun(ctx: Ctx, mapId: string, schedule: any) {
   ctx.db.dungeonRun.mapId.update({ ...run, steppedAt: at });
   if (run.clearedAt > 0n) return;
   const foes = rows.map(row => loadFoe(row, at - BigInt(Math.round(elapsed * 1e6))));
-  stepDungeon(foes, inside.map(member => member.at), elapsed);
+  stepDungeon(foes, inside.map(member => member.at), elapsed, kingRank(run.depth));
   foes.forEach((foe, i) => {
     const row = rows[i];
     const next = { ...row, hp: foe.hp, x: foe.x, y: foe.y, state: foe.state, attack: foe.attack, aimX: foe.aimX, aimY: foe.aimY, attackCount: foe.attackCount,
@@ -264,31 +293,23 @@ function payStat(ctx: Ctx, type: string, amount: number, deps: DungeonDeps, comb
   ctx.db.playerLifetime.identity.update({ ...lifetime, enemyKills: lifetime.enemyKills + 1n });
 }
 
-/** A new depth's level for the relic, and the player's strength with it. Returns the new level. */
-function raiseRelic(ctx: Ctx, depth: number, deps: DungeonDeps) {
-  const relic = ctx.db.playerDungeonRelic.identity.find(ctx.sender), level = (relic?.level ?? 0) + 1;
-  const next = { repeatDay: 0, repeats: 0, ...relic, identity: ctx.sender, level, deepest: depth, reachedAt: ctx.timestamp };
-  if (relic) ctx.db.playerDungeonRelic.identity.update(next); else ctx.db.playerDungeonRelic.insert(next);
-  const player = ctx.db.player.identity.find(ctx.sender), progress = readPlayerProgress(ctx, ctx.sender);
-  if (player && progress) updateSnapshotRow(ctx, "player", { ...deps.playerWithMotion(ctx, player), ...deps.combatBoundForReport(ctx).powerFields(progress) });
-  return level;
-}
-
-function payBoss(ctx: Ctx, mapId: string, run: { level: number; depth: number; own: number }, deps: DungeonDeps) {
-  const { level } = run, relic = ctx.db.playerDungeonRelic.identity.find(ctx.sender), nowMs = Number(now(ctx) / 1000n);
-  const left = repeatsLeft(relic, nowMs), clear = dungeonClearPays(run.depth, run.own, relic?.deepest ?? 0, left);
+function payBoss(ctx: Ctx, mapId: string, run: { level: number; depth: number }) {
+  const { level, depth: rank } = run, record = ctx.db.playerKingRank.identity.find(ctx.sender), nowMs = Number(now(ctx) / 1000n);
+  const left = repeatsLeft(record, nowMs), pays = kingWinPays(rank, record?.rank ?? 0, endlessFor(ctx, ctx.sender) > 0, left);
   const map = CAMPAIGN_MAPS[Math.min(level, CAMPAIGN_MAPS.length - 1)], oreId = GRADE_ORES[tierGrade(level + 1)];
   const gold = Math.round(DUNGEON_LOOT.gold * mapGoldFactor(map.id)), itemId = ctx.random() * DUNGEON_LOOT.lookOneIn < 1 ? DUNGEON_LOOK : "";
   addGold(ctx, ctx.sender, gold);
   addOres(ctx, ctx.sender, oreId, DUNGEON_LOOT.ore);
-  if (clear.starshards) addOres(ctx, ctx.sender, "starshard", clear.starshards);
-  if (relic && clear.repeat && left > 0) {
-    ctx.db.playerDungeonRelic.identity.update({ ...relic, repeatDay: dungeonDay(nowMs), repeats: STARSHARD_REPEATS - left + 1 });
+  if (pays.starshards) addOres(ctx, ctx.sender, "starshard", pays.starshards);
+  if (pays.newRank) {
+    const next = { repeatDay: 0, repeats: 0, ...record, identity: ctx.sender, rank, reachedAt: ctx.timestamp };
+    if (record) ctx.db.playerKingRank.identity.update(next); else ctx.db.playerKingRank.insert(next);
+  } else if (record && pays.starshards) {
+    ctx.db.playerKingRank.identity.update({ ...record, repeatDay: dungeonDay(nowMs), repeats: STARSHARD_REPEATS - left + 1 });
   }
-  const relicLevel = clear.newDepth ? raiseRelic(ctx, run.depth, deps) : 0;
   if (itemId) awardDrops(ctx, new Map([[itemId, 1]]));
   const row = { key: `${mapId}:${ctx.sender.toHexString()}`, mapId, identity: ctx.sender, gold: Math.min(gold, 0xffff_ffff), oreId, ore: DUNGEON_LOOT.ore, itemId,
-    starshards: clear.starshards, relicLevel };
+    starshards: pays.starshards, relicLevel: pays.newRank ? rank : 0 };
   if (ctx.db.dungeonLoot.key.find(row.key)) ctx.db.dungeonLoot.key.update(row); else ctx.db.dungeonLoot.insert(row);
 }
 
@@ -298,12 +319,13 @@ export function hitDungeonFoesFor(ctx: Ctx, hits: readonly { index: number; dama
   if (!isDungeonMap(mapId) || deps.activeDuelFor(ctx, ctx.sender)) return;
   const member = ctx.db.dungeonMember.identity.find(ctx.sender), run = ctx.db.dungeonRun.mapId.find(mapId), at = now(ctx);
   if (!run || run.clearedAt > 0n || member?.mapId !== mapId || !hits.length || hits.length > DUNGEON_SPAWNS.length) return;
-  const bound = deps.combatBoundForReport(ctx).preview({ type: "damage", amount: 0, count: 0 });
-  const perSecond = (bound.dps * (bound.reach ?? 1) + (bound.reflectDps ?? 0)) * BUDGET_SLACK;
+  const combat = deps.combatBoundForReport(ctx), bound = combat.preview({ type: "damage", amount: 0, count: 0 }), strength = combat.strength();
+  const perSecond = (bound.dps * (bound.reach ?? 1) * (strength?.bossDamage ?? 1) + (bound.reflectDps ?? 0)) * BUDGET_SLACK;
   const most = perSecond * Math.max(BUDGET_SECONDS, bound.attackInterval * 2);
   let budget = Math.min(most, member.budget + perSecond * Math.min(BUDGET_SECONDS, Math.max(.1, Number(at - member.budgetAt) / 1e6)));
   const rows = foeRows(ctx, mapId), open = dungeonGateOpen(rows), motion = ctx.db.playerMotion.identity.find(ctx.sender);
   const from = motion && standsAt(motion, at, open);
+  growFoes(ctx, rows, strength, kingRank(run.depth));
   for (const hit of hits) {
     const row = rows.find(foe => foe.index === hit.index);
     if (!row || row.state === "dead" || row.state === "return" || !(hit.damage > 0) || !Number.isFinite(hit.damage)) continue;
@@ -322,7 +344,7 @@ export function hitDungeonFoesFor(ctx: Ctx, hits: readonly { index: number; dama
       // The random source is a getter, which a copy leaves behind.
       const theirs = { ...ctx, random: ctx.random, sender: identity };
       payStat(theirs, row.rewardType, row.rewardAmount, deps);
-      if (boss) payBoss(theirs, mapId, run, deps);
+      if (boss) payBoss(theirs, mapId, run);
     }
   }
   if (ctx.db.dungeonMember.identity.find(ctx.sender)) ctx.db.dungeonMember.identity.update({ ...member, budget: Math.max(0, budget), budgetAt: at });
@@ -331,34 +353,43 @@ export function hitDungeonFoesFor(ctx: Ctx, hits: readonly { index: number; dama
 const DungeonHit = t.object("DungeonHit", { index: t.u8(), damage: t.f64() });
 
 export function registerDungeon(spacetimedb: typeof spacetimedbType, deps: DungeonDeps) {
+  combatFor = deps.combatBoundForReport;
   const hitDungeonFoes = spacetimedb.reducer({ hits: t.array(DungeonHit) }, (ctx: ModuleReducerCtx, { hits }) => hitDungeonFoesFor(ctx, hits, deps));
   /** Sent on finding oneself in a cave after a reconnect: its clock stops when the last player goes. */
   const resumeDungeon = spacetimedb.reducer({}, keepsCombatProfile((ctx: Ctx) => {
     const { mapId } = deps.requireControllingPlayerRow(ctx);
     if (isDungeonMap(mapId) && ctx.db.dungeonRun.mapId.find(mapId)) joinRun(ctx, mapId);
   }));
-  /** The door's window: how deep to go in next. */
+  /** The door's window: which of the King's ranks to meet next. Named for the depths it once picked. */
   const pickDungeonDepth = spacetimedb.reducer({ depth: t.u32() }, keepsCombatProfile((ctx: Ctx, { depth }: { depth: number }) => {
     deps.requireControllingPlayerRow(ctx);
-    const depths = depthsFor(ctx, ctx.sender);
-    if (!depths || depth < depths.first || depth > depths.next) throw new SenderError("That depth is not open yet.");
+    if (depth < 1 || depth > nextKingRank(bestKingRank(ctx, ctx.sender))) throw new SenderError("Beat the King's last rank first.");
     const row = { identity: ctx.sender, depth };
     if (ctx.db.dungeonPick.identity.find(ctx.sender)) ctx.db.dungeonPick.identity.update(row); else ctx.db.dungeonPick.insert(row);
   }));
   return { hitDungeonFoes, resumeDungeon, pickDungeonDepth };
 }
 
-/** A guest's relic moving onto their account: the better of the two. */
-export function mergeDungeonRelic(ctx: Ctx, from: any, into: any) {
+/** The repeats two joined accounts keep: the later day's count, so linking a guest gives no fresh ones. */
+function joinedRepeats(one: any, two: any) {
+  const repeatDay = Math.max(one.repeatDay, two.repeatDay);
+  return { repeatDay, repeats: Math.max(...[one, two].filter(row => row.repeatDay === repeatDay).map(row => row.repeats)) };
+}
+
+/** A guest's King's rank and relic moving onto their account: the better of the two. */
+export function mergeDungeonProgress(ctx: Ctx, from: any, into: any) {
+  const king = ctx.db.playerKingRank.identity.find(from), theirs = ctx.db.playerKingRank.identity.find(into);
+  if (king) {
+    ctx.db.playerKingRank.identity.delete(from);
+    if (!theirs) ctx.db.playerKingRank.insert({ ...king, identity: into });
+    else ctx.db.playerKingRank.identity.update({ ...(king.rank > theirs.rank ? king : theirs), identity: into, ...joinedRepeats(king, theirs) });
+  }
   const relic = ctx.db.playerDungeonRelic.identity.find(from), target = ctx.db.playerDungeonRelic.identity.find(into);
   if (!relic) return;
   ctx.db.playerDungeonRelic.identity.delete(from);
   if (!target) ctx.db.playerDungeonRelic.insert({ ...relic, identity: into });
   else {
-    // The later day's count, so linking a guest gives no fresh repeats.
-    const repeatDay = Math.max(relic.repeatDay, target.repeatDay);
-    const repeats = Math.max(...[relic, target].filter(row => row.repeatDay === repeatDay).map(row => row.repeats));
-    ctx.db.playerDungeonRelic.identity.update({ ...target, level: Math.max(relic.level, target.level), deepest: Math.max(relic.deepest, target.deepest), repeatDay, repeats });
+    ctx.db.playerDungeonRelic.identity.update({ ...target, level: Math.max(relic.level, target.level), deepest: Math.max(relic.deepest, target.deepest), ...joinedRepeats(relic, target) });
   }
 }
 

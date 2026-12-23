@@ -2163,6 +2163,15 @@ export const PlayerJoinDate = __t.object("PlayerJoinDate", {
 });
 export type PlayerJoinDate = __Infer<typeof PlayerJoinDate>;
 
+export const PlayerKingRank = __t.object("PlayerKingRank", {
+  identity: __t.identity(),
+  rank: __t.u32(),
+  reachedAt: __t.timestamp(),
+  repeatDay: __t.u32(),
+  repeats: __t.u32(),
+});
+export type PlayerKingRank = __Infer<typeof PlayerKingRank>;
+
 export const PlayerLastLocation = __t.object("PlayerLastLocation", {
   identity: __t.identity(),
   mapId: __t.string(),

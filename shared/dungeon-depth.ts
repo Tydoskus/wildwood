@@ -3,35 +3,14 @@ import { MAX_PLAYER_STAT } from "./rules";
 import { cleanSoulStats, type SoulStats } from "./soul-dimension";
 import { questDay } from "./weekly-quests";
 
-/**
- * How deep the cave goes, and the relic it feeds. A depth is as strong as the Endless map of the same number.
- * Depths open with Endless; before that the cave is as strong as the player's furthest map and has no depth.
- */
+/** What the cave pays: Starshards for the King, and the relic its first version gave. */
 const whole = (value: unknown) => Math.max(0, Math.floor(Number(value) || 0));
 
-export type DungeonDepths = {
-  /** The shallowest there is. */
-  first: number;
-  /** As strong as the furthest Endless map the player has open. */
-  own: number;
-  /** The next to clear for the relic: never one below their own strength. */
-  next: number;
-};
+/** The furthest Endless map open to a player, by its number (0 before Endless): `openEndless` counts them. */
+export const endlessDepth = (openEndless: number) => whole(openEndless) < 1 ? 0 : endlessStageNumber(whole(openEndless));
 
-/** The depths open to a player: `openEndless` is the furthest Endless map they may enter (0 for none). */
-export function dungeonDepths(openEndless: number, deepest: number): DungeonDepths | null {
-  if (whole(openEndless) < 1) return null;
-  const own = endlessStageNumber(whole(openEndless));
-  return { first: endlessStageNumber(1), own, next: Math.max(own, whole(deepest) + 1) };
-}
-/** The depth a player enters: the one they picked when it is open, else the next. */
-export const enteredDepth = (depths: DungeonDepths, picked: number) => {
-  const depth = whole(picked);
-  return depth >= depths.first && depth <= depths.next ? depth : depths.next;
-};
-
-/** The boss's Starshards at the player's own strength or deeper, and for a depth never cleared before. */
-export const DUNGEON_STARSHARDS = Object.freeze({ clear: 2, newDepth: 5 });
+/** The boss's Starshards for a rank never beaten before, and for beating the best one again. */
+export const DUNGEON_STARSHARDS = Object.freeze({ clear: 2, newRank: 5 });
 /** Repeats that still pay Starshards, each UTC day. */
 export const STARSHARD_REPEATS = 5;
 export type DungeonRepeats = { repeatDay: number; repeats: number };
@@ -44,12 +23,13 @@ export function repeatsLeft(record: DungeonRepeats | null | undefined, nowMs: nu
   return Math.max(0, STARSHARD_REPEATS - used);
 }
 
-export function dungeonClearPays(depth: number, own: number, deepest: number, left: number) {
-  const strong = depth > 0 && depth >= own, newDepth = strong && depth > whole(deepest), repeat = strong && !newDepth;
-  return { newDepth, repeat, starshards: newDepth ? DUNGEON_STARSHARDS.newDepth : repeat && left > 0 ? DUNGEON_STARSHARDS.clear : 0 };
+/** What beating the King at `rank` pays someone whose best was `best`. Repeats pay once Endless is open. */
+export function kingWinPays(rank: number, best: number, endless: boolean, left: number) {
+  const newRank = rank === whole(best) + 1, repeat = !newRank && endless && rank > 0 && rank === whole(best);
+  return { newRank, repeat, starshards: newRank ? DUNGEON_STARSHARDS.newRank : repeat && left > 0 ? DUNGEON_STARSHARDS.clear : 0 };
 }
 
-/** Each relic level multiplies damage, health, armor and regen by this much more, as a Soul Level does. */
+/** The relic is no longer given. A level someone has still multiplies damage, health, armor and regen by this much more. */
 export const RELIC_PERCENT = 10;
 export const relicMultiplier = (level: unknown) => Math.min(MAX_PLAYER_STAT, (1 + RELIC_PERCENT / 100) ** whole(level));
 

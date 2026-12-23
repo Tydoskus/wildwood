@@ -36,15 +36,15 @@ export function skillScoreFor(ctx: Ctx, board: SkillLeaderboardBoard, identity: 
   if (board === "skill:fishing") return BigInt(normalizeFishingExperience(ctx.db.playerFishing.identity.find(identity)?.experience));
   if (board === "skill:mining") return BigInt(normalizeMining(ctx.db.playerMining.identity.find(identity)?.mining));
   if (board === "skill:woodcutting") return BigInt(normalizeWoodcutting(ctx.db.playerWoodcutting.identity.find(identity)?.woodcutting));
-  if (board === "skill:dungeon") return BigInt(ctx.db.playerDungeonRelic?.identity.find(identity)?.deepest ?? 0);
+  if (board === "skill:dungeon") return BigInt(ctx.db.playerKingRank?.identity.find(identity)?.rank ?? 0);
   const craft = board.slice("skill:".length);
   const xp = ctx.db.playerCraftSkill.key.find(`${identity.toHexString()}:${craft}`)?.experience ?? 0n;
   return xp > 0n ? xp : 0n;
 }
 
-/** When a player reached their deepest clear: of two at the same depth, the first there ranks higher. */
-const reachedDepthAt = (ctx: Ctx, identity: Identity): bigint =>
-  ctx.db.playerDungeonRelic?.identity.find(identity)?.reachedAt.microsSinceUnixEpoch ?? 0n;
+/** When a player beat their best King's rank: of two at the same one, the first there ranks higher. */
+const reachedRankAt = (ctx: Ctx, identity: Identity): bigint =>
+  ctx.db.playerKingRank?.identity.find(identity)?.reachedAt.microsSinceUnixEpoch ?? 0n;
 
 /** Rebuilds every skill board's pages for the given eligible identities; writes only pages and standings that changed. */
 export function writeSkillLeaderboardPages(ctx: Ctx, identities: readonly Identity[]) {
@@ -57,7 +57,7 @@ export function writeSkillLeaderboardPages(ctx: Ctx, identities: readonly Identi
 
   for (const [index, board] of LEADERBOARD_SKILL_BOARDS.entries()) {
     const ranked = identities
-      .map(identity => ({ identity, score: skillScoreFor(ctx, board, identity), first: board === "skill:dungeon" ? reachedDepthAt(ctx, identity) : 0n }))
+      .map(identity => ({ identity, score: skillScoreFor(ctx, board, identity), first: board === "skill:dungeon" ? reachedRankAt(ctx, identity) : 0n }))
       .filter(row => row.score > 0n)
       .sort((a, b) => (a.score > b.score ? -1 : a.score < b.score ? 1 : a.first < b.first ? -1 : a.first > b.first ? 1 : byHex(a.identity, b.identity)));
     for (let offset = 0, page = 0; offset < ranked.length; offset += LEADERBOARD_PAGE_SIZE, page++) {

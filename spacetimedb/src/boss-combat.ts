@@ -10,6 +10,11 @@ import { createEnemyRewardAccumulator, type EnemyStatReward } from "../../shared
 import { attackCapInPlay, standingRowsFor, statRewardMultiplierFor, prestigePerkRanks, type BonusRows } from "./prestige";
 import { WORLD_REFLECT_SHARE, preArmorFactor, prestigePerkValue, prestigeReachMultiplier, prestigeSwingMultiplier } from "../../shared/prestige-perks";
 import { armorDamageReduction } from "../../shared/combat";
+import { critPowerFactor } from "../../shared/player-power";
+import { procChance } from "../../shared/player-stats";
+import { singleTargetSkillFactor } from "../../shared/weapon-skills";
+import { kingRootsReach, kingRootsShare } from "../../shared/king-ranks";
+import type { FightStrength } from "../../shared/dungeon-stats";
 import { rootedStat } from "../../shared/true-power";
 import { attackIntervalWithGear } from "../../shared/stat-rating";
 import { criticalDamageMultiplier } from "../../shared/critical-damage";
@@ -32,7 +37,7 @@ import { PRISM_MAX_TARGETS, bowSkillsWithCards, cardGuardFactor, cardOffenseBoun
 import { cardChance, cardValue } from "../../shared/card-effects";
 import { swordSkillChance, swordSkillReachMultiplier } from "../../shared/sword-skills";
 import { swordSkillRollFor } from "./sword-skills";
-import { STAFF_BOLT_DAMAGE_FACTOR, isStaff, staffSkillReachMultiplier, weaponAttackInterval } from "../../shared/staff-skills";
+import { STAFF_BOLT_DAMAGE_FACTOR, isStaff, staffSkillReachMultiplier, weaponAttackInterval, weaponHitFactor } from "../../shared/staff-skills";
 import { isBow } from "../../shared/bow-skills";
 import { arrowOffenseBound } from "../../shared/arrows";
 import { arrowInPlay } from "./arrows";
@@ -146,6 +151,7 @@ export function createCombatReport(deps: CombatReportDeps) {
     return {
       rows, worn, cards: cardStatFactors(worn), cardBound: cardOffenseBound(worn),
       ranks: prestigePerkRanks(ctx, ctx.sender, read) as PrestigePerkRanks, minInterval: attackCapInPlay(ctx, ctx.sender, worn, read),
+      kingRank: ctx.db.playerKingRank?.identity.find(ctx.sender)?.rank ?? 0,
       luck: undefined as LuckRanks | undefined,
       levels: new Map<string, ItemLevel>(),
       rolls: new Map<string, ReturnType<typeof skillRollsFor>>(),
@@ -260,7 +266,9 @@ export function createCombatReport(deps: CombatReportDeps) {
       const staffReach = rolls.staff
         ? staffSkillReachMultiplier(rollWithProficiency(rolls.staff, mastery.level, loadout.skillFactor), technique.meteorFalls) : 1;
       // A dagger's Poison deals a strike's damage again and its Backstab crits harder (dagger-skills.ts).
-      const daggerDamage = rolls.dagger ? daggerSkillDamageMultiplier(rollWithProficiency(rolls.dagger, mastery.level, loadout.skillFactor)) : 1;
+      const daggerSkills = rolls.dagger ? rollWithProficiency(rolls.dagger, mastery.level, loadout.skillFactor) : null;
+      const daggerDamage = daggerSkills ? daggerSkillDamageMultiplier(daggerSkills) : 1;
+      const staffSkills = rolls.staff ? rollWithProficiency(rolls.staff, mastery.level, loadout.skillFactor) : null;
       const armor = statsFor(withSoulStats(saved, soul, minInterval)).armor;
       const reflectReach = (value: number) => {
         const reduction = armorFor(value).reduction;
@@ -292,12 +300,26 @@ export function createCombatReport(deps: CombatReportDeps) {
         // Second Wind cards add to the perk.
         secondWind: prestigePerkValue(ranks, "secondWind") + Math.max(0, cardValue(loadout.cardTotals, "secondWind")) / 100,
         cardTotals: loadout.cardTotals,
+        oneTarget: singleTargetSkillFactor(loadout.weapon, procChance(prestigePerkValue(ranks, "doubleStrike"), loadout.cardTotals, "doubleStrike"),
+          { ...bowSkills, ...swordSkills, ...staffSkills, ...daggerSkills }),
         // Swordplay's Guard and Mana Shield, like guard cards, let less of a hit through than Reflect answers.
         guardFactor: technique.guard / masteryDamageTaken(mastery),
         reflectOnly: Boolean(challenge?.active),
       } };
     }
     const report = () => (loaded ??= load());
+    /** The player's effective stats for a progress row, crits counted; null without a save. */
+    function statsInPlay(progress: any) {
+      const { saved, statsFor, soul, minInterval, research, ranks, cards, gear } = report();
+      if (!saved || !statsFor || !gear) return null;
+      if (!power) {
+        // Research as it plays: the bound keeps the stored row, so its gear factors serve only while nothing is switched off.
+        const inPlay = researchInPlayFor(research, bonuses().off);
+        power = powerStatsFrom({ soul, cap: minInterval, research: inPlay, perks: ranks, cards, itemLevel: gear.loadout.levelFor,
+          critRating: () => readCritRating(ctx, ctx.sender) }, inPlay === research ? gear.persistentStats : undefined);
+      }
+      return power(progress);
+    }
     return {
       /** Preview this entry on top of previously accepted rewards. */
       preview(reward: EnemyStatReward, soulCombat = false) {
@@ -343,7 +365,8 @@ export function createCombatReport(deps: CombatReportDeps) {
         }
         // Outside it, Reflect is its own damage on top of the weapon's: a hit
         // as big as max health is no share of a weak bow's kills.
-        const reach = gear.reach * (soulCombat ? gear.soulReach : gear.mapReach);
+        const reach = gear.reach * (soulCombat ? gear.soulReach : gear.mapReach)
+          + (gear.armed ? kingRootsReach(profile.kingRank, attackInterval, gear.projectiles) : 0);
         return { attackInterval, projectiles: gear.projectiles, reach, dps, reflectDps, reflectTick: REFLECT_ONLY_TICK_SECONDS };
       },
       commit: (reward: EnemyStatReward) => report().earned?.commit(reward),
@@ -368,15 +391,18 @@ export function createCombatReport(deps: CombatReportDeps) {
        * already read. Loot adds to the bag but equips nothing, so this is exact.
        */
       powerFields(progress: any) {
-        const { saved, statsFor, soul, minInterval, research, ranks, cards, gear } = report();
-        if (!saved || !statsFor || !gear) return { power: 0, powerLevel: 0 };
-        if (!power) {
-          // Research as it plays: the bound keeps the stored row, so its gear factors serve only while nothing is switched off.
-          const inPlay = researchInPlayFor(research, bonuses().off);
-          power = powerStatsFrom({ soul, cap: minInterval, research: inPlay, perks: ranks, cards, itemLevel: gear.loadout.levelFor,
-            critRating: () => readCritRating(ctx, ctx.sender) }, inPlay === research ? gear.persistentStats : undefined);
-        }
-        return powerFieldsFromStats(power(progress));
+        const stats = statsInPlay(progress);
+        return stats ? powerFieldsFromStats(stats) : { power: 0, powerLevel: 0 };
+      },
+      /** What the player brings to a fight as they stand, on average: what the cave is sized to. */
+      strength(): FightStrength | null {
+        const { saved, ranks, gear } = report(), stats = saved && statsInPlay(saved);
+        if (!stats || !gear) return null;
+        const challenge = Boolean(bonuses().challenge?.active) || bonuses().aggro, roots = challenge ? 0 : profile.kingRank;
+        const dps = !gear.armed || gear.reflectOnly ? 0 : stats.damage * critPowerFactor(stats) * weaponHitFactor(gear.weapon) * gear.oneTarget * gear.projectiles
+          / weaponAttackInterval(gear.weapon, stats.attackRate) * (1 + kingRootsShare(roots));
+        return { dps, bossDamage: 1 + prestigePerkValue(ranks, "bossSlayer") + Math.max(0, cardValue(gear.cardTotals, "bossSlayer")) / 100,
+          maxHp: stats.maxHp, armor: stats.armor, regen: stats.regen };
       },
     };
   }

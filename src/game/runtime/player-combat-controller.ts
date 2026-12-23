@@ -1,3 +1,4 @@
+import { createKingRootsRuntime, type KingRootsEffects } from "./king-roots-runtime";
 import { SOUL_STAT_DETAILS, soulDamageTakenFactor, soulScaledReward, soulEnemyId, type SoulStatId, type SoulStats } from "../../../shared/soul-dimension";
 import { addAttackSpeedRating, attackCapInterval, attackIntervalWithGear, cleanRating, type AttackCapArg } from "../../../shared/stat-rating";
 import { compareAutoFarmTargets, farmGroupMatches, type AutoFarmGroup, type AutoFarmPriority } from './auto-farm/auto-farm-priority';
@@ -18,17 +19,16 @@ import { equipmentDamage, itemDefinition, type ItemLevel } from "../../../shared
 import { gearMoveSpeedFactor, procChance, skillChanceFactor } from "../../../shared/player-stats";
 import { worldReflectDamage } from "../../../shared/prestige-perks";
 import { createMarbleBag } from "../../../shared/marble-bag";
-import { ARROW_STORM_DAMAGE_SHARE, ARROW_STORM_RADIUS, ARROW_STORM_SCORE_WEIGHT, RICOCHET_DAMAGE_SHARE, bowSkillChance, hasBowSkills, rollArrowSkillProcs, type BowSkillRoll } from "../../../shared/bow-skills";
+import { ARROW_STORM_DAMAGE_SHARE, ARROW_STORM_RADIUS, RICOCHET_DAMAGE_SHARE, hasBowSkills, rollArrowSkillProcs, type BowSkillRoll } from "../../../shared/bow-skills";
 import { ARROW_STORM_FLIGHT_SECONDS, ARROW_STORM_STAGGER_SECONDS } from "./combat-effects";
 import { arrowPassesThrough, isSkillSecondaryTarget, rainArrowStorm, ricochetChain } from "./bow-skill-procs";
-import { swordSkillBossDamageMultiplier } from "../../../shared/sword-skills";
-import type { WeaponSkillRoll } from "../../../shared/weapon-skills";
+import { singleTargetSkillFactor, type WeaponSkillRoll } from "../../../shared/weapon-skills";
 import { createSwordSkillRuntime, type SwordSkillEffects } from "./sword-skill-runtime";
 import { createStaffSkillRuntime, type StaffSkillEffects } from "./staff-skill-runtime";
 import { createDaggerSkillRuntime } from "./dagger-skill-runtime";
-import { daggerSkillDamageMultiplier, isDagger } from "../../../shared/dagger-skills";
+import { isDagger } from "../../../shared/dagger-skills";
 import {
-  STAFF_BOLT_DAMAGE_FACTOR, STAFF_BOLT_SPEED_FACTOR, STAFF_SPLASH_RADIUS, isStaff, rollBoltSkillProcs, staffSkillBossDamageMultiplier,
+  STAFF_BOLT_DAMAGE_FACTOR, STAFF_BOLT_SPEED_FACTOR, STAFF_SPLASH_RADIUS, isStaff, rollBoltSkillProcs,
   weaponAttackInterval, weaponHitFactor,
 } from "../../../shared/staff-skills";
 import { masteryBlastScale, masteryInPlay, rollWithProficiency, type MasteryInPlay, type MasteryPoints } from "../../../shared/weapon-mastery";
@@ -177,6 +177,8 @@ export function createPlayerCombatController(options: {
   incrementKills: () => void;
   hitPersonalBoss?: (damage: number, x: number, y: number, critical: boolean, reflected?: boolean) => void;
   hitGeneratedBoss?: (enemy: EnemyState, damage: number, critical: boolean, reflected?: boolean) => boolean;
+  /** The King's rank whose roots fight for the player (king-roots-runtime.ts); 0 without, or in a challenge. */
+  kingRoots?: () => number;
   /** The Reflect Only prestige challenge: only reflected hits deal damage. */
   reflectOnly?: () => boolean;
   /** The crafted arrow a bow shoots now (nocked and held), and one fired: spent from the stack (arrow-service.ts). */
@@ -189,7 +191,7 @@ export function createPlayerCombatController(options: {
   spawnParticle: (x: number, y: number, vx: number, vy: number, life: number, maxLife: number, size: number, color: string) => void;
   spawnDamageNumber: (x: number, y: number, amount: number, critical?: boolean, damageTaken?: boolean, reflected?: boolean, target?: object | string | number) => void;
   /** Weapon skill visuals; combat still works without them (tests, tools). */
-  skillEffects?: SwordSkillEffects & StaffSkillEffects & {
+  skillEffects?: SwordSkillEffects & StaffSkillEffects & KingRootsEffects & {
     spawnArcingArrow: (fromX: number, fromY: number, toX: number, toY: number, index: number, color: string) => void;
     spawnSkillStreak: (x: number, y: number, toX: number, toY: number, color: string, width?: number, life?: number, jagged?: boolean) => void;
     spawnSkillRing: (x: number, y: number, color: string, radius?: number, life?: number) => void;
@@ -266,6 +268,13 @@ export function createPlayerCombatController(options: {
     blastRadius: () => STAFF_SPLASH_RADIUS * masteryBlastScale(mastery()),
     chainScale: techniques.chainScale, extraMeteorFalls: techniques.meteorFalls,
     hit: (target, damage, critical, angle, source) => applyPlayerHit(target, damage, critical, angle, source),
+  });
+  const kingRoots = createKingRootsRuntime({
+    player, enemies, rank: () => options.kingRoots?.() ?? 0, armed: () => Boolean(options.equippedWeapon()), dps: () => expectedFullDps(),
+    range: () => attackRange(), activeBoss: () => options.hitPersonalBoss ? activeMapBoss() : null, edgeDistance: target => targetDistance(target),
+    currentMapId: options.currentMapId, nowSeconds: options.nowSeconds, isDueling, effects: options.skillEffects,
+    // Like a card's hit: it sets off no other effect of its own.
+    hit: (target, damage, angle) => applyPlayerHit(target, damage, false, angle, 'king-roots', false, true),
   });
   const cardCombat = createCardCombat({
     cards: wornCards, player, enemies, random, mapId: options.currentMapId, isDueling, spawnBurst, spawnParticle,
@@ -923,6 +932,7 @@ export function createPlayerCombatController(options: {
     syncAttackTimeline(nowSeconds);
     swordSkills.update();
     staffSkills.update();
+    kingRoots.update();
     cardCombat.update(dt);
     if (projectiles.length > 0) rebuildTargetGrid();
     for (const projectile of projectiles) {
@@ -992,11 +1002,7 @@ export function createPlayerCombatController(options: {
 
   /** expectedDps with Double Strike and Arrow Storm in, against one enemy: what the Soul Defense Force is built against. */
   function expectedFullDps() {
-    const double = 1 + Math.max(0, doubleStrikeChance());
-    return expectedDps() * (isMeleeWeapon(options.equippedWeapon())
-      ? double + swordSkillBossDamageMultiplier(weaponSkills()) - 1 + daggerSkillDamageMultiplier(isDagger(options.equippedWeapon()) ? weaponSkills() : null) - 1
-      : isStaff(options.equippedWeapon()) ? double * staffSkillBossDamageMultiplier(weaponSkills())
-      : double * (1 + bowSkillChance(weaponSkills(), "arrowStorm") * ARROW_STORM_SCORE_WEIGHT));
+    return expectedDps() * singleTargetSkillFactor(options.equippedWeapon(), doubleStrikeChance(), weaponSkills());
   }
 
   return {
@@ -1019,6 +1025,7 @@ export function createPlayerCombatController(options: {
     clearPendingThrow: () => {
       swordSkills.clear();
       staffSkills.clear();
+      kingRoots.clear();
       techniques.clear();
       stormHits.length = 0;
       retainedTarget = null;

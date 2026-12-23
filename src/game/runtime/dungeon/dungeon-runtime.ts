@@ -1,9 +1,10 @@
 import { gatheredText, STARSHARD_COLOR } from "../town/mining-runtime";
 import {
-  DUNGEON_ARRIVAL, DUNGEON_ATTACKS, DUNGEON_BOSS_INDEX, DUNGEON_DOOR, DUNGEON_DOOR_MAP_ID, DUNGEON_FOES, DUNGEON_MAP_PREFIX, DUNGEON_NAME, DUNGEON_ROOT_GATE,
-  DUNGEON_SPAWNS, dungeonMapIdFor, isDungeonMap, keepInCave, type DungeonAttackKind, type DungeonFoeKind, type Point,
+  DUNGEON_ARRIVAL, DUNGEON_BOSS_INDEX, DUNGEON_DOOR, DUNGEON_DOOR_MAP_ID, DUNGEON_FOES, DUNGEON_MAP_PREFIX, DUNGEON_NAME, DUNGEON_ROOT_GATE,
+  DUNGEON_SPAWNS, dungeonMapIdFor, isDungeonMap, keepInCave, type DungeonAttack, type DungeonAttackKind, type DungeonFoeKind, type Point,
 } from "../../../../shared/dungeon";
-import { attackHits, bossEnraged, dungeonGateOpen, type DungeonFoeState } from "../../../../shared/dungeon-simulation";
+import { attackAt, kingEnraged, kingRank } from "../../../../shared/king-ranks";
+import { attackHits, dungeonGateOpen, type DungeonFoeState } from "../../../../shared/dungeon-simulation";
 import { REFINE_ORES, type OreId } from "../../../../shared/refine";
 import type { DungeonView } from "../../../coop/services/dungeon-service";
 import { ENEMY_TYPES, type EnemyDefinition } from "../../enemies";
@@ -20,7 +21,7 @@ export type DungeonSource = {
 
 /** An attack on its way, marked on the floor, and for a moment after it lands. */
 export type DungeonMark = {
-  index: number; kind: DungeonAttackKind; foe: Point; aim: Point; enraged: boolean; damage: number;
+  index: number; kind: DungeonAttackKind; attack: DungeonAttack; rank: number; foe: Point; aim: Point; enraged: boolean; damage: number;
   /** Seconds since it was marked. */
   time: number; landed: boolean;
 };
@@ -72,8 +73,8 @@ export function createDungeonRuntime(deps: {
   foeDefeated: (enemy: EnemyState) => void;
   showMessage: (text: string, color?: string) => void;
   logPickup: (text: string, color: string, value?: number) => void;
-  /** A new depth raised the relic to this level. */
-  relicUp: (level: number) => void;
+  /** The King was beaten at this rank for the first time. */
+  rootsUp: (rank: number) => void;
   spawnBurst: (x: number, y: number, color: string, count?: number, speed?: number) => void;
   stopAutoFarm: () => void;
   invalidateDepthOrder: () => void;
@@ -86,9 +87,9 @@ export function createDungeonRuntime(deps: {
   let reportIn = 0, stalled = 0, steppedAt = 0n;
   /** Seconds since the roots began to fall; null while they stand. */
   let gate: number | null = null;
-  let bossSeenAlive = false, looted = false, depth = 0;
-  /** The relic's new level, shown once the clear's own banner has gone. */
-  let relicShown: { level: number; in: number } | null = null;
+  let bossSeenAlive = false, looted = false, rank = 1;
+  /** The roots' new rank, shown once the clear's own banner has gone. */
+  let rootsShown: { rank: number; in: number } | null = null;
 
   function reset() {
     for (const foe of foes.values()) remove(foe.enemy);
@@ -144,8 +145,9 @@ export function createDungeonRuntime(deps: {
     if (row.state !== "wind") foe.marked = "";
     else if (row.attack && foe.marked !== attack) {
       foe.marked = attack;
-      marks.push({ index: foe.index, kind: row.attack as DungeonAttackKind, foe: { x: row.x, y: row.y }, aim: { x: row.aimX, y: row.aimY },
-        enraged: foe.index === DUNGEON_BOSS_INDEX && bossEnraged(row), damage: row.damage, time: 0, landed: false });
+      const kind = row.attack as DungeonAttackKind;
+      marks.push({ index: foe.index, kind, attack: attackAt(kind, rank), rank, foe: { x: row.x, y: row.y }, aim: { x: row.aimX, y: row.aimY },
+        enraged: foe.index === DUNGEON_BOSS_INDEX && kingEnraged(row, rank), damage: row.damage, time: 0, landed: false });
     }
     if (row.state !== "wind" && row.state !== "rest") marks = marks.filter(mark => mark.index !== foe.index || mark.landed);
   }
@@ -182,8 +184,8 @@ export function createDungeonRuntime(deps: {
     const mark = marks.find(other => other.index === foe.index && !other.landed) ?? marks.find(other => other.index === foe.index);
     // Its sheet gathers for three quarters of the clip and lets go in the last one (scripts/art/build-dungeon-foes.mjs).
     enemy.attackAnimationElapsed = !mark ? undefined
-      : mark.landed ? .6 + .19 * Math.min(1, (mark.time - DUNGEON_ATTACKS[mark.kind].windup) / MARK_FADE)
-        : .59 * Math.min(1, mark.time / DUNGEON_ATTACKS[mark.kind].windup);
+      : mark.landed ? .6 + .19 * Math.min(1, (mark.time - mark.attack.windup) / MARK_FADE)
+        : .59 * Math.min(1, mark.time / mark.attack.windup);
     const looksAt = mark ? mark.aim.x : row.state === "asleep" ? enemy.x : player.x;
     if (Math.abs(looksAt - enemy.x) > 6) enemy.facingX = looksAt < enemy.x ? -1 : 1;
   }
@@ -192,15 +194,15 @@ export function createDungeonRuntime(deps: {
     if (!marks.length) return;
     for (const mark of marks) {
       mark.time += dt;
-      const attack = DUNGEON_ATTACKS[mark.kind];
+      const { attack } = mark;
       if (mark.landed || mark.time < attack.windup) continue;
       mark.landed = true;
       const foe = foes.get(mark.index);
       const at = attack.own ? mark.foe : mark.aim;
       if (attack.shape === "circle") deps.spawnBurst(at.x, at.y + 24, mark.kind === "spore" ? "#c76bd6" : "#8b6a52", mark.kind === "crush" ? 30 : 16, 190);
-      if (foe && player.hp > 0 && attackHits(mark.kind, mark.foe, mark.aim, mark.enraged, player, player.r)) deps.damagePlayer(mark.damage * attack.power, foe.enemy);
+      if (foe && player.hp > 0 && attackHits(mark.kind, mark.foe, mark.aim, mark.enraged, player, player.r, mark.rank)) deps.damagePlayer(mark.damage * attack.power, foe.enemy);
     }
-    marks = marks.filter(mark => mark.time < DUNGEON_ATTACKS[mark.kind].windup + MARK_FADE);
+    marks = marks.filter(mark => mark.time < mark.attack.windup + MARK_FADE);
   }
 
   function report(dt: number) {
@@ -239,10 +241,10 @@ export function createDungeonRuntime(deps: {
   function updateLoot(view: DungeonView) {
     if (view.loot && bossSeenAlive && !looted) {
       looted = true;
-      deps.showMessage(view.depth ? `Depth ${view.depth} Cleared` : `${DUNGEON_NAME} Cleared`);
+      deps.showMessage(`King Rank ${rank} Beaten`);
       if (view.loot.ore > 0) deps.logPickup(`+${view.loot.ore} ${REFINE_ORES[view.loot.oreId as OreId]?.name ?? "Ore"}`, "#d9a066");
       if (view.loot.starshards > 0) deps.logPickup(gatheredText("starshard", view.loot.starshards), STARSHARD_COLOR);
-      if (view.loot.relicLevel > 0) relicShown = { level: view.loot.relicLevel, in: BANNER_SECONDS };
+      if (view.loot.relicLevel > 0) rootsShown = { rank: view.loot.relicLevel, in: BANNER_SECONDS };
     }
     if (view.cleared && !cave.secondaryPortal && Math.hypot(player.x - BOSS_ROOM_EXIT.x, player.y - BOSS_ROOM_EXIT.y) > EXIT_CLEAR) {
       cave.secondaryPortal = { ...BOSS_ROOM_EXIT, destination: DUNGEON_DOOR_MAP_ID };
@@ -252,7 +254,7 @@ export function createDungeonRuntime(deps: {
 
   return {
     update(dt: number) {
-      if (relicShown && (relicShown.in -= dt) <= 0) { deps.relicUp(relicShown.level); relicShown = null; }
+      if (rootsShown && (rootsShown.in -= dt) <= 0) { deps.rootsUp(rootsShown.rank); rootsShown = null; }
       const mapId = deps.currentMapId();
       // Set from inside too: someone who loads the game in the cave comes out by it.
       updateDoor();
@@ -263,7 +265,7 @@ export function createDungeonRuntime(deps: {
       if (inside !== mapId) { reset(); inside = mapId; deps.stopAutoFarm(); }
       const view = deps.source()?.dungeon?.(mapId);
       if (!view) return;
-      depth = view.depth;
+      rank = kingRank(view.rank);
       if (view.steppedAt !== steppedAt) { steppedAt = view.steppedAt; stalled = 0; }
       else if ((stalled += dt) > STALLED_SECONDS) { stalled = 0; void Promise.resolve(deps.source()?.resumeDungeon?.()).catch(() => {}); }
       updateGate(view, dt);
@@ -287,8 +289,8 @@ export function createDungeonRuntime(deps: {
       return true;
     },
     inside: () => inside !== null,
-    /** How deep the cave they are in is; 0 outside it, or before Endless. */
-    depth: () => inside ? depth : 0,
+    /** The King's rank in the cave they are in; 0 outside it. */
+    rank: () => inside ? rank : 0,
     /** What the floor shows: the marks, and how far the roots have fallen (0 standing, 1 gone). */
     scene: () => inside ? { marks, gateFallen: gate === null ? 0 : gate / GATE_FALL } : null,
   };

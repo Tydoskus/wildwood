@@ -1,5 +1,6 @@
-import { DUNGEON_ATTACKS, DUNGEON_DEEPER, DUNGEON_FEET, DUNGEON_ROOT_GATE } from "../../../../shared/dungeon";
+import { DUNGEON_DEEPER, DUNGEON_FEET, DUNGEON_ROOT_GATE } from "../../../../shared/dungeon";
 import { attackLanes } from "../../../../shared/dungeon-simulation";
+import { drawRootSpike } from "../king-roots-effect";
 import { MARK_FADE, type DungeonMark, type DungeonRuntime } from "./dungeon-runtime";
 
 const GATE_WIDTH = 300;
@@ -25,7 +26,7 @@ export function drawDungeonFloor(ctx: CanvasRenderingContext2D, camera: { x: num
 }
 
 function drawMark(ctx: CanvasRenderingContext2D, mark: DungeonMark) {
-  const attack = DUNGEON_ATTACKS[mark.kind], along = Math.min(1, mark.time / attack.windup);
+  const { attack } = mark, along = Math.min(1, mark.time / attack.windup);
   const fade = mark.landed ? Math.max(0, 1 - (mark.time - attack.windup) / MARK_FADE) : 1;
   ctx.globalAlpha = fade;
   ctx.lineWidth = 3;
@@ -36,7 +37,8 @@ function drawMark(ctx: CanvasRenderingContext2D, mark: DungeonMark) {
     circle(attack.size, mark.landed ? "rgba(255,190,117,.5)" : FILL);
     ctx.stroke();
     if (!mark.landed) circle(attack.size * along, FILL_GROWING);
-  } else for (const lane of attackLanes(mark.kind, mark.foe, mark.aim, mark.enraged)) {
+    else if (mark.kind === "chase") drawClump(ctx, at, attack.size, fade);
+  } else for (const lane of attackLanes(mark.kind, mark.foe, mark.aim, mark.enraged, mark.rank)) {
     const length = Math.hypot(lane.x2 - lane.x1, lane.y2 - lane.y1);
     ctx.save();
     ctx.translate(lane.x1, lane.y1);
@@ -45,9 +47,15 @@ function drawMark(ctx: CanvasRenderingContext2D, mark: DungeonMark) {
     ctx.beginPath(); ctx.roundRect(0, -attack.size, length, attack.size * 2, attack.size); ctx.fill(); ctx.stroke();
     if (!mark.landed) { ctx.fillStyle = FILL_GROWING; ctx.beginPath(); ctx.roundRect(0, -attack.size, Math.max(attack.size, length * along), attack.size * 2, attack.size); ctx.fill(); }
     ctx.restore();
-    if (mark.kind === "roots" && mark.landed) drawSpikes(ctx, lane, length, fade);
+    if (mark.kind !== "lunge" && mark.landed) drawSpikes(ctx, lane, length, fade);
   }
   ctx.globalAlpha = 1;
+}
+
+/** Roots coming up under someone the boss is chasing. */
+function drawClump(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, size: number, up: number) {
+  ctx.fillStyle = "#a9713f"; ctx.strokeStyle = "#161616"; ctx.lineWidth = 4;
+  for (const [across, down] of [[-.45, -.2], [.45, -.2], [0, 0], [-.5, .3], [.5, .3]]) drawRootSpike(ctx, at.x + across * size, at.y + down * size + 8, across * 14, 52 * Math.sqrt(up));
 }
 
 /** The boss's roots bursting out along a lane. */

@@ -1,3 +1,4 @@
+import { drawKingRootsEffect, KING_ROOTS_SECONDS } from "./king-roots-effect";
 import { drawSwordSkillEffect } from "./sword-skill-effects";
 import { FROST_NOVA_EFFECT_SECONDS, METEOR_BLAST_SECONDS, STAFF_BURST_SECONDS, drawStaffSkillEffect } from "./staff-skill-effects";
 import { TAU } from "../constants";
@@ -50,7 +51,7 @@ export type DamageNumber = {
  * (controlX, controlY) to (toX, toY).
  */
 export type SkillEffect = {
-  kind: "arrow" | "streak" | "ring" | "crit" | "spin" | "wave" | "return" | "burst" | "meteor" | "nova";
+  kind: "arrow" | "streak" | "ring" | "crit" | "spin" | "wave" | "return" | "burst" | "meteor" | "nova" | "roots";
   anchor?: { x: number; y: number };
   /** A meteor's warning before its fireball lands, drawn as it counts down. */
   warning?: number;
@@ -288,6 +289,11 @@ export function createCombatEffects() {
     spawnSkillEffect("nova", x, y, x, y, FROST_NOVA_EFFECT_SECONDS, radius, "#a8ecff");
   }
 
+  /** The player's own King's roots: a ring for `warning` seconds, then the spikes. */
+  function spawnKingRoots(x: number, y: number, radius: number, warning: number) {
+    spawnSkillEffect("roots", x, y, x, y, warning + KING_ROOTS_SECONDS, radius, "#a9713f").warning = warning;
+  }
+
   function spawnDeflectedShot(x: number, y: number, toX: number, toY: number, life: number) {
     spawnSkillRing(x, y, "#a2e4ff", 32, .2);
     spawnSkillEffect("return", x, y, toX, toY, life, 3, "#60baff");
@@ -372,6 +378,8 @@ export function createCombatEffects() {
         drawSwordSkillEffect(ctx, effect, camera, progress);
       } else if (effect.kind === "burst" || effect.kind === "meteor" || effect.kind === "nova") {
         drawStaffSkillEffect(ctx, effect, camera);
+      } else if (effect.kind === "roots") {
+        drawKingRootsEffect(ctx, effect, camera);
       } else if (effect.kind === "arrow") {
         // The head runs along the curve; a glowing tail traces the path behind it.
         const controlX = effect.controlX - camera.x, controlY = effect.controlY - camera.y;
@@ -500,6 +508,6 @@ export function createCombatEffects() {
   }
 
   return { particles, damageNumbers, skillEffects, spawnParticle, spawnBurst, spawnDamageNumber, spawnArcingArrow, spawnSkillStreak, spawnSkillRing,
-    spawnSwordSpin, spawnSwordWave, spawnDeflectedShot, spawnStaffBurst, spawnMeteor, spawnFrostNova,
+    spawnSwordSpin, spawnSwordWave, spawnDeflectedShot, spawnStaffBurst, spawnMeteor, spawnFrostNova, spawnKingRoots,
     update, drawParticles, drawDamageNumbers, clearParticles, clearDamageNumbers, clear };
 }

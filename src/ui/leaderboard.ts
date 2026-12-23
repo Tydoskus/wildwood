@@ -59,7 +59,7 @@ export function leaderboardValueText(stat: LeaderboardView, entry: LeaderboardEn
   if (isSkillLeaderboardBoard(stat)) {
     const score = Math.max(0, entry.skillScore ?? 0);
     if (stat === "skill:fishing") return `Lv ${fishingLevel(score)}`;
-    if (stat === "skill:dungeon") return `Depth ${score}`;
+    if (stat === "skill:dungeon") return `Rank ${score}`;
     if (stat === "skill:mining" || stat === "skill:woodcutting") return formatCompactNumber(score);
     return `Lv ${craftLevel(score)}`;
   }

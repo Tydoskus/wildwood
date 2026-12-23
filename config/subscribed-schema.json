@@ -1043,6 +1043,13 @@
       "itemId:string",
       "level:u8"
     ],
+    "player_king_rank": [
+      "identity:identity",
+      "rank:u32",
+      "reachedAt:timestamp",
+      "repeatDay:u32",
+      "repeats:u32"
+    ],
     "player_lifetime": [
       "identity:identity",
       "joinedAt:timestamp",

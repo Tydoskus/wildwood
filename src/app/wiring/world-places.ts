@@ -6,7 +6,7 @@ import type { MapId, SpawnSite } from "../../game/world";
 import type { CoopAccess } from "../../game/runtime/coop-access";
 import type { createGameBootstrap } from "../../game/runtime/game-bootstrap";
 import { proceduralMapId } from "../../../shared/procedural-map-core";
-import { relicMultiplier } from "../../../shared/dungeon-depth";
+import { kingRootsShare } from "../../../shared/king-ranks";
 import { createDungeon } from "./dungeon";
 import { createGuildHall } from "./guild-hall";
 import type { createMapController } from "../../game/runtime/map-controller";
@@ -95,8 +95,8 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
     source, player, enemies: world.enemies, mapConfig, currentMapId, damagePlayer: playerCombat.damagePlayer, foeDefeated: playerCombat.serverFoeDefeated,
     showMessage: deps.showMessage, logPickup: deps.logPickup, spawnBurst: deps.spawnBurst, invalidateDepthOrder: later.invalidateDepthOrder,
     stopAutoFarm: () => deps.autoFarm.stop("Autofarm stopped for the cave"),
-    relicUp: level => later.showProgressCompletion("Relic", "Lv " + level + " · " + soulMultiplierText(relicMultiplier(level)) + " Stats", "✦", "#fff"),
-    openEndless: () => coop.mapUnlocked(proceduralMapId(1)) ? (coop.client?.proceduralCompleted?.() ?? 0) + 1 : 0,
+    rootsUp: rank => later.showProgressCompletion("King's Roots", `Rank ${rank} · +${Math.round(kingRootsShare(rank) * 100)}% Damage`, "✦", "#fff"),
+    endlessOpen: () => coop.mapUnlocked(proceduralMapId(1)),
     travel: mapController.travelFromHome, clearInput,
   });
 

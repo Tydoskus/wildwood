@@ -139,6 +139,7 @@ export function createPlayerCombat(deps: PlayerCombatWiringDeps) {
     healthMultiplierBonus: deps.healthMultiplierBonus,
     minAttackInterval: coop.attackCap,
     reflectOnly: () => Boolean(client?.prestigeChallenge?.()?.active),
+    kingRoots: () => client?.prestigeChallenge?.()?.active || client?.aggroChallenge?.()?.active ? 0 : client?.kingRecord?.().rank ?? 0,
     effectiveArmor: research.effectiveArmor,
     isDueling: deps.isDueling,
     hitGeneratedBoss: (enemy, damage, critical, reflected) => {

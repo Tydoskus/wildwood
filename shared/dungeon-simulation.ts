@@ -1,7 +1,8 @@
 import {
-  DUNGEON_ATTACKS, DUNGEON_BOSS_INDEX, DUNGEON_FOES, DUNGEON_LEASH, DUNGEON_SPAWNS, DUNGEON_WAKE, keepInCave,
+  DUNGEON_BOSS_INDEX, DUNGEON_FOES, DUNGEON_LEASH, DUNGEON_SPAWNS, DUNGEON_WAKE, keepInCave,
   type DungeonAttackKind, type DungeonFoeKind, type Point,
 } from "./dungeon";
+import { attackAt, kingAttack, kingEnraged, kingLink } from "./king-ranks";
 
 /** What a foe is doing. `asleep` waits at its spot, `wind` has a marked attack coming, `rest` is open after one. */
 export type DungeonFoeState = "asleep" | "chase" | "wind" | "rest" | "return" | "dead";
@@ -32,21 +33,23 @@ const isBoss = (foe: DungeonFoe) => foe.index === DUNGEON_BOSS_INDEX;
 /** The roots to the boss are gone once the whole pack is dead. */
 export const dungeonGateOpen = (foes: readonly Pick<DungeonFoe, "index" | "state">[]) =>
   foes.length > 0 && foes.every(foe => foe.index === DUNGEON_BOSS_INDEX || foe.state === "dead");
-/** Below half its health the boss sends more roots, and jumps twice in a row. */
-export const bossEnraged = (foe: Pick<DungeonFoe, "hp" | "maxHp">) => foe.hp <= foe.maxHp / 2;
+/** Round the boss, an eighth of a turn apart; the second burst fills the first one's gaps. */
+const STAR = [0, 1, 2, 3, 4, 5, 6, 7].map(turn => turn * Math.PI / 4);
+const STAR_TURNED = STAR.map(turn => turn + Math.PI / 8);
 
-/** The strips a lane attack covers: one, or the boss's fan. */
-export function attackLanes(kind: DungeonAttackKind, foe: Point, aim: Point, enraged: boolean): { x1: number; y1: number; x2: number; y2: number }[] {
-  const { length } = DUNGEON_ATTACKS[kind], towards = Math.atan2(aim.y - foe.y, aim.x - foe.x);
-  const spread = kind !== "roots" ? [0] : enraged ? [-.84, -.42, 0, .42, .84] : [-.46, 0, .46];
+/** The strips a lane attack covers: one, the boss's fan, or his burst all round. */
+export function attackLanes(kind: DungeonAttackKind, foe: Point, aim: Point, enraged: boolean, rank: number): { x1: number; y1: number; x2: number; y2: number }[] {
+  const { length } = attackAt(kind, rank), towards = Math.atan2(aim.y - foe.y, aim.x - foe.x);
+  const spread = kind === "star" ? STAR : kind === "starTurned" ? STAR_TURNED : kind !== "roots" ? [0]
+    : enraged || rank >= 7 ? [-.84, -.42, 0, .42, .84] : [-.46, 0, .46];
   return spread.map(turn => ({ x1: foe.x, y1: foe.y, x2: foe.x + Math.cos(towards + turn) * length, y2: foe.y + Math.sin(towards + turn) * length }));
 }
 
 /** Whether an attack from `foe` landing at `aim` hits a body of radius `r` at `at`. */
-export function attackHits(kind: DungeonAttackKind, foe: Point, aim: Point, enraged: boolean, at: Point, r: number) {
-  const attack = DUNGEON_ATTACKS[kind];
+export function attackHits(kind: DungeonAttackKind, foe: Point, aim: Point, enraged: boolean, at: Point, r: number, rank: number) {
+  const attack = attackAt(kind, rank);
   if (attack.shape === "circle") return distance(attack.own ? foe : aim, at) <= attack.size + r * .5;
-  return attackLanes(kind, foe, aim, enraged).some(lane => {
+  return attackLanes(kind, foe, aim, enraged, rank).some(lane => {
     const dx = lane.x2 - lane.x1, dy = lane.y2 - lane.y1;
     const along = Math.max(0, Math.min(1, ((at.x - lane.x1) * dx + (at.y - lane.y1) * dy) / (dx * dx + dy * dy)));
     return Math.hypot(at.x - lane.x1 - dx * along, at.y - lane.y1 - dy * along) <= attack.size + r * .5;
@@ -67,16 +70,15 @@ function walk(foe: DungeonFoe, to: Point, seconds: number, speed: number, open: 
   foe.x = next.x; foe.y = next.y;
 }
 
-/** The boss alternates its two tricks: roots, then a jump, twice in a row once below half health. */
-function nextAttack(foe: DungeonFoe): DungeonAttackKind {
+function nextAttack(foe: DungeonFoe, rank: number): DungeonAttackKind {
   if (foe.kind === "Rootling") return "lunge";
   if (foe.kind === "Barkback") return "slam";
   if (foe.kind === "Sporecap") return "spore";
-  return (bossEnraged(foe) ? foe.attackCount % 3 === 0 : foe.attackCount % 2 === 0) ? "roots" : "crush";
+  return kingAttack(foe.attackCount, rank, kingEnraged(foe, rank));
 }
 
-/** Runs the cave's foes for `seconds`. Each is changed in place; the caller keeps those that moved on. */
-export function stepDungeon(foes: DungeonFoe[], players: readonly DungeonPlayer[], seconds: number) {
+/** Runs the cave's foes for `seconds`, the boss at his `rank`. Each is changed in place; the caller keeps those that moved on. */
+export function stepDungeon(foes: DungeonFoe[], players: readonly DungeonPlayer[], seconds: number, rank: number) {
   const open = dungeonGateOpen(foes);
   const pack = foes.filter(foe => !isBoss(foe) && foe.state !== "dead"), boss = foes.find(isBoss);
   const groups: { foes: DungeonFoe[]; wake: number; leash: number }[] = [{ foes: pack, wake: DUNGEON_WAKE.pack, leash: DUNGEON_LEASH.pack }];
@@ -99,21 +101,21 @@ export function stepDungeon(foes: DungeonFoe[], players: readonly DungeonPlayer[
     }
     // One wakes, all wake.
     for (const foe of group.foes) if (foe.state === "asleep" || foe.state === "return") { foe.state = "chase"; foe.cooldown = .5 + foe.index * .3; }
-    stepGroup(group.foes, players, seconds, open);
+    stepGroup(group.foes, players, seconds, open, rank);
   }
 }
 
-function stepGroup(foes: DungeonFoe[], players: readonly DungeonPlayer[], seconds: number, open: boolean) {
+function stepGroup(foes: DungeonFoe[], players: readonly DungeonPlayer[], seconds: number, open: boolean, rank: number) {
   let winding = foes.filter(foe => foe.state === "wind").length;
   let sinceStart = Infinity;
-  for (const foe of foes) if (foe.state === "wind" && foe.attack) sinceStart = Math.min(sinceStart, DUNGEON_ATTACKS[foe.attack].windup - foe.timer);
+  for (const foe of foes) if (foe.state === "wind" && foe.attack) sinceStart = Math.min(sinceStart, attackAt(foe.attack, rank).windup - foe.timer);
   for (const foe of foes) {
     const rules = DUNGEON_FOES[foe.kind];
     foe.cooldown = Math.max(0, foe.cooldown - seconds);
     if (foe.state === "wind" || foe.state === "rest") {
       foe.timer -= seconds;
       if (foe.timer > 0) continue;
-      const attack = foe.attack ? DUNGEON_ATTACKS[foe.attack] : null;
+      const attack = foe.attack ? attackAt(foe.attack, rank) : null;
       if (foe.state === "wind" && attack) {
         if (attack.moves) {
           const reach = attack.shape === "lane" ? Math.min(1, attack.length * .8 / Math.max(1, distance(foe, { x: foe.aimX, y: foe.aimY }))) : 1;
@@ -121,10 +123,10 @@ function stepGroup(foes: DungeonFoe[], players: readonly DungeonPlayer[], second
           foe.x = landed.x; foe.y = landed.y;
         }
         foe.attackCount += 1;
-        // An enraged boss's first jump leads straight into its second.
-        const again = isBoss(foe) && bossEnraged(foe) && foe.attack === "crush" && nextAttack(foe) === "crush";
-        foe.state = "rest"; foe.timer = again ? .25 : attack.rest;
-        foe.cooldown = again ? 0 : attack.rest + rules.pause;
+        // Some of the boss's attacks lead straight into the next.
+        const link = isBoss(foe) && foe.attack ? kingLink(foe.attack, nextAttack(foe, rank)) : null;
+        foe.state = "rest"; foe.timer = link ?? attack.rest;
+        foe.cooldown = link === null ? attack.rest + rules.pause : 0;
         continue;
       }
       foe.state = "chase"; foe.attack = "";
@@ -134,8 +136,8 @@ function stepGroup(foes: DungeonFoe[], players: readonly DungeonPlayer[], second
     const far = distance(foe, target);
     const mayAttack = foe.cooldown <= 0 && far <= rules.range && (isBoss(foe) || winding < PACK_ATTACKERS && sinceStart >= PACK_ATTACK_GAP);
     if (mayAttack) {
-      foe.attack = nextAttack(foe);
-      foe.state = "wind"; foe.timer = DUNGEON_ATTACKS[foe.attack].windup;
+      foe.attack = nextAttack(foe, rank);
+      foe.state = "wind"; foe.timer = attackAt(foe.attack, rank).windup;
       foe.aimX = target.x; foe.aimY = target.y;
       if (foe.attack === "crush") { const land = keepInCave(target.x, target.y, rules.radius, open); foe.aimX = land.x; foe.aimY = land.y; }
       winding += 1; sinceStart = 0;
