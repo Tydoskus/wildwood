@@ -1,8 +1,8 @@
-import { FOREST_SIZE, TRAIL_HALF_WIDTH, type Rect } from "../../../../shared/world-chunks";
-import { FOREST_CHUNK, forestPlan, traceTrail } from "../../endless-forest";
+import { FOREST_SIZE, type Rect } from "../../../../shared/world-chunks";
+import { FOREST_CHUNK, forestTreesIn } from "../../endless-forest";
 import { mapVisualTheme } from "../../map-design";
 import { FOREST_MAP_ID } from "../../client-maps";
-import { DARK_GRASS, EARTH } from "../town/hills-ground";
+import { DARK_GRASS } from "../town/hills-ground";
 
 const TILE_PIXELS = 256;
 /** Each level's tiles cover twice as far as the last's; the first covers one chunk. */
@@ -21,7 +21,7 @@ function paintTile(rect: Rect, scale: number) {
   const x = (value: number) => (value - rect.left) * scale, y = (value: number) => (value - rect.top) * scale;
   context.fillStyle = mapVisualTheme(FOREST_MAP_ID).ground;
   context.fillRect(0, 0, TILE_PIXELS, TILE_PIXELS);
-  const { trees, trails } = forestPlan(rect, 100);
+  const trees = forestTreesIn(rect, 100);
   const blobs = (color: string, kinds: (kind: string) => boolean, grow: number, down: number) => {
     context.fillStyle = color;
     context.beginPath();
@@ -35,12 +35,6 @@ function paintTile(rect: Rect, scale: number) {
     context.fill();
   };
   blobs(DARK_GRASS, () => true, 1.25, 40);
-  context.strokeStyle = EARTH;
-  context.lineCap = context.lineJoin = "round";
-  context.lineWidth = Math.max(1.6, TRAIL_HALF_WIDTH * 2 * scale);
-  context.beginPath();
-  for (const trail of trails) traceTrail(context, trail, rect.left, rect.top, scale);
-  context.stroke();
   for (const [kind, color] of Object.entries(CANOPY)) blobs(color, own => own === kind, 1, 0);
   return canvas;
 }

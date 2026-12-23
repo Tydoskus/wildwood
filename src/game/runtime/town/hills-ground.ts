@@ -7,8 +7,8 @@ type Point = { readonly x: number; readonly y: number };
 
 /** The village ground's own colours (village-ground.webp): its darker grass, and its roads' earth and their rim. */
 export const DARK_GRASS = "#54783c";
-export const EARTH = "#b89474";
-export const EARTH_RIM = "#7c6044";
+const EARTH = "#b89474";
+const EARTH_RIM = "#7c6044";
 
 /** How far past a clearing's core the paint reaches: its earth, its rim and the darker grass round it. */
 const CLEARING_REACH = HILLS_CLEARING_ROUND + HILLS_ROUGH_MARGIN;

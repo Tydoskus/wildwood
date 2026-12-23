@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, chunkOf, clearingNear, FOREST_START, forestChunk, forestChunkTrees, forestWaysIn, type ForestProp, type ForestPropKind, type Rect, type Trail } from "../../shared/world-chunks";
+import { CHUNK_SIZE, chunkOf, clearingNear, FOREST_START, forestChunk, forestChunkTrees, type ForestProp, type ForestPropKind, type Rect } from "../../shared/world-chunks";
 import { atlasDecor, PROP_FRAMES } from "./town-world";
 import { SOUL_ATLAS, type SoulFrame } from "./town-village";
 import type { WorldDecor } from "./world";
@@ -79,27 +79,15 @@ export function clearOfForest(circle: Solid) {
   }
 }
 
-/** The trees, clearings and trails in a rectangle, for the ground and the maps. */
-export function forestPlan(rect: Rect, reach: number) {
+/** The trees that can reach into a rectangle, for the ground and the maps. */
+export function forestTreesIn(rect: Rect, reach: number) {
   const trees: ForestProp[] = [];
   for (let row = chunkOf(rect.top - reach); row <= chunkOf(rect.bottom + reach); row++) {
     for (let column = chunkOf(rect.left - reach); column <= chunkOf(rect.right + reach); column++) trees.push(...forestChunkTrees(FOREST_SEED, column, row));
   }
-  return { trees, ...forestWaysIn(FOREST_SEED, rect) };
+  return trees;
 }
 export { CHUNK_SIZE as FOREST_CHUNK };
 
 /** The clearing nearest the forest's middle, where a walk starts. */
 export const forestFirstClearing = () => clearingNear(FOREST_SEED, FOREST_START.x, FOREST_START.y);
-
-/** Adds a trail to the path being drawn, rounded through the middles of its steps. */
-export function traceTrail(context: CanvasRenderingContext2D, trail: Trail, left: number, top: number, scale: number) {
-  const at = (index: number) => ({ x: (trail[index].x - left) * scale, y: (trail[index].y - top) * scale });
-  const first = at(0), last = at(trail.length - 1);
-  context.moveTo(first.x, first.y);
-  for (let index = 1; index < trail.length - 1; index++) {
-    const point = at(index), next = at(index + 1);
-    context.quadraticCurveTo(point.x, point.y, (point.x + next.x) / 2, (point.y + next.y) / 2);
-  }
-  context.lineTo(last.x, last.y);
-}
