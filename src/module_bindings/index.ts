@@ -286,6 +286,7 @@ import * as GetMapIndexBalanceProcedure from "./get_map_index_balance_procedure"
 import * as GetModerationHistoryProcedure from "./get_moderation_history_procedure";
 import * as GetModerationLogProcedure from "./get_moderation_log_procedure";
 import * as GetNameChangeStatusProcedure from "./get_name_change_status_procedure";
+import * as GetOnlinePlayersProcedure from "./get_online_players_procedure";
 import * as GetOtherCharacterForLoginProcedure from "./get_other_character_for_login_procedure";
 import * as GetPatreonStatusProcedure from "./get_patreon_status_procedure";
 import * as GetPlayerDirectoryProcedure from "./get_player_directory_procedure";
@@ -2329,6 +2330,7 @@ const proceduresSchema = __procedures(
   __procedureSchema("get_moderation_history", GetModerationHistoryProcedure.params, GetModerationHistoryProcedure.returnType),
   __procedureSchema("get_moderation_log", GetModerationLogProcedure.params, GetModerationLogProcedure.returnType),
   __procedureSchema("get_name_change_status", GetNameChangeStatusProcedure.params, GetNameChangeStatusProcedure.returnType),
+  __procedureSchema("get_online_players", GetOnlinePlayersProcedure.params, GetOnlinePlayersProcedure.returnType),
   __procedureSchema("get_other_character_for_login", GetOtherCharacterForLoginProcedure.params, GetOtherCharacterForLoginProcedure.returnType),
   __procedureSchema("get_patreon_status", GetPatreonStatusProcedure.params, GetPatreonStatusProcedure.returnType),
   __procedureSchema("get_player_directory", GetPlayerDirectoryProcedure.params, GetPlayerDirectoryProcedure.returnType),

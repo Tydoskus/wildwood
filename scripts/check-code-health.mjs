@@ -91,7 +91,7 @@ function below(name, actual, limit, unit) {
 // surface, and the raise is that declaration alone. Growth without an
 // extraction first is the drift this guard stops.
 {
-  const MAX_LINES = 4_039;
+  const MAX_LINES = 4_041;
   const TARGET_LINES = 3_500;
   const index = measureSource("spacetimedb/src/index.ts");
   const at = "server module boundary (spacetimedb/src/index.ts)";

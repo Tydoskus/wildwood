@@ -34,6 +34,7 @@ import * as GetMapIndexBalanceProcedure from "../get_map_index_balance_procedure
 import * as GetModerationHistoryProcedure from "../get_moderation_history_procedure";
 import * as GetModerationLogProcedure from "../get_moderation_log_procedure";
 import * as GetNameChangeStatusProcedure from "../get_name_change_status_procedure";
+import * as GetOnlinePlayersProcedure from "../get_online_players_procedure";
 import * as GetOtherCharacterForLoginProcedure from "../get_other_character_for_login_procedure";
 import * as GetPatreonStatusProcedure from "../get_patreon_status_procedure";
 import * as GetPlayerDirectoryProcedure from "../get_player_directory_procedure";
@@ -102,6 +103,8 @@ export type GetModerationLogArgs = __Infer<typeof GetModerationLogProcedure.para
 export type GetModerationLogResult = __Infer<typeof GetModerationLogProcedure.returnType>;
 export type GetNameChangeStatusArgs = __Infer<typeof GetNameChangeStatusProcedure.params>;
 export type GetNameChangeStatusResult = __Infer<typeof GetNameChangeStatusProcedure.returnType>;
+export type GetOnlinePlayersArgs = __Infer<typeof GetOnlinePlayersProcedure.params>;
+export type GetOnlinePlayersResult = __Infer<typeof GetOnlinePlayersProcedure.returnType>;
 export type GetOtherCharacterForLoginArgs = __Infer<typeof GetOtherCharacterForLoginProcedure.params>;
 export type GetOtherCharacterForLoginResult = __Infer<typeof GetOtherCharacterForLoginProcedure.returnType>;
 export type GetPatreonStatusArgs = __Infer<typeof GetPatreonStatusProcedure.params>;

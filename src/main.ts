@@ -852,6 +852,7 @@ import { PLAYER_SPAWN } from "../shared/rules";
     showMessage,
     onOpenPlayer: (identity, name) => { void profileWindow.open(identity, name); },
     openReplay: (replayId) => { void duelRuntime.openReplay(replayId); },
+    mapName: mapNameForPresence,
     onLayoutChange: canvasRuntime.resize,
   });
   chatRuntime.init();

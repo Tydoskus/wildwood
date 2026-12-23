@@ -4,7 +4,7 @@ import { createChatAgeGate } from "./chat-age-gate";
 
 type ChatOptions = Parameters<typeof createChatController>[0];
 
-export function createChatRuntimeController(options: Pick<ChatOptions, "getCoop" | "showMessage" | "onOpenPlayer"> & {
+export function createChatRuntimeController(options: Pick<ChatOptions, "getCoop" | "showMessage" | "onOpenPlayer" | "mapName"> & {
   openReplay: (replayId: bigint) => void;
   onLayoutChange?: () => void;
 }) {
@@ -54,6 +54,7 @@ export function createChatRuntimeController(options: Pick<ChatOptions, "getCoop"
     showMessage: options.showMessage,
     onOpenReplay: options.openReplay,
     onOpenPlayer: options.onOpenPlayer,
+    mapName: options.mapName,
     onLayoutChange: options.onLayoutChange,
   });
 

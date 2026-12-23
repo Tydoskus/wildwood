@@ -18,7 +18,8 @@
 }
 @keyframes chat-history-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .chat-history-spinner, .profile-loading-spinner { animation: none; } }
-.chat-channel-navigation { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; }
+#chatPanel { --chat-online-width: 64px; }
+.chat-channel-navigation { display: grid; grid-template-columns: minmax(0, 1fr) var(--chat-online-width) 44px; align-items: center; }
 .chat-discord-link { display: grid; place-items: center; width: 44px; height: 44px; color: #5865f2; border-left: 1px solid rgba(255,255,255,.2); text-decoration: none; touch-action: manipulation; }
 .chat-discord-link svg { width: 22px; height: 22px; overflow: visible; }
 #chatPanel.is-large .chat-discord-link svg { animation: discord-open-hop .55s ease-in-out 2 both; }
@@ -101,3 +102,30 @@
 #chatForm { position: relative; }
 #chatForm #chatLatestBtn { position: absolute; right: 4px; bottom: calc(100% + 6px); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 44px; min-width: 44px; height: 36px; min-height: 36px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #fff; font: 22px/1 sans-serif; -webkit-text-stroke: 0; text-shadow: 0 1px 3px #000; }
 #chatForm #chatLatestBtn.has-unread { width: auto; height: 30px; min-height: 30px; padding: 0 10px; border: 2px solid #fff; border-radius: 6px; background: linear-gradient(#2d2d2d, #1b1b1b); box-shadow: 0 2px 6px #0008; font: 900 11px/1 var(--font-rounded); white-space: nowrap; }
+/* Players Online: a button beside the channels, and the list it opens in place of the messages. */
+.chat-online-button { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-width: 0; height: 44px; min-height: 44px; margin: 0; padding: 0 4px; border: 0; border-left: 1px solid rgba(255,255,255,.2); border-radius: 0; background: transparent; box-shadow: none; color: #fff; font-size: 14px; font-variant-numeric: tabular-nums; }
+.chat-online-button svg { flex: none; width: 20px; height: 20px; }
+.chat-online-button:hover, .chat-online-button:active { background: transparent; box-shadow: none; transform: none; }
+.chat-online-button[aria-expanded="true"] { background: rgba(255,255,255,.07); box-shadow: inset 0 -2px rgba(255,255,255,.35); }
+.chat-online-button:focus-visible, .chat-online-row:focus-visible { outline: 1px solid #fff; outline-offset: -3px; }
+.is-players-online .chat-channel-tabs button[aria-selected="true"] { background: transparent; box-shadow: none; }
+#chatPanel:not(.is-large) .chat-online { display: none; }
+#chatPanel.is-large .chat-online:not([hidden]) { grid-row: 2; display: flex; flex-direction: column; width: 100%; max-width: 600px; min-height: 0; margin: 0 auto; }
+#chatPanel.is-large.is-players-online :is(#chatMessages, .chat-conversations, .chat-guild-requests, .chat-channels > :not(.chat-channel-navigation)) { display: none; }
+#chatPanel.is-large.is-players-online #chatForm { grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: "back"; }
+#chatPanel.is-large.is-players-online #chatForm > :not(#chatBackBtn) { display: none; }
+.chat-online-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 10px 8px; }
+.chat-online-heading h3 { margin: 0; color: #fff; font-size: 16px; }
+.chat-online-heading span { color: #aaa; font-size: 13px; }
+.chat-online-status { margin: 0; padding: 8px 10px; color: #aaa; font-size: 13px; }
+.chat-online-list { display: flex; flex-direction: column; gap: 4px; min-height: 0; padding: 2px 4px 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.chat-online-list::-webkit-scrollbar { display: none; }
+.chat-online-row { display: flex; flex: 0 0 auto; align-items: center; gap: 12px; width: 100%; min-height: 58px; margin: 0; padding: 7px 10px 7px 7px; border: 0; border-radius: 6px; background: rgba(0,0,0,.24); box-shadow: none; color: #fff; text-align: left; }
+.chat-online-row:hover, .chat-online-row:active { background: rgba(255,255,255,.07); box-shadow: none; transform: none; }
+.chat-online-row.is-you { background: rgba(255,255,255,.12); }
+#chatPanel.is-large .chat-online-portrait { flex: 0 0 44px; width: 44px; height: 44px; }
+.chat-online-about { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.chat-online-name { min-width: 0; overflow: hidden; font-size: 15px; white-space: nowrap; }
+.chat-online-name .player-identity-core { display: block; overflow: hidden; text-overflow: ellipsis; }
+.chat-online-place { overflow: hidden; color: #b4b4b4; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; -webkit-text-stroke: 0; text-shadow: none; }
+.chat-online-power { flex: none; font-size: 15px; font-variant-numeric: tabular-nums; }

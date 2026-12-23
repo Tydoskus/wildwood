@@ -6,6 +6,7 @@ import type { ChatMessage } from "../contracts";
 import type { ReducerPort } from "../ports";
 import { withRequestDeadline } from "./request-deadline";
 import { parsePlayerDirectory, type PlayerDirectoryEntry } from "../../../shared/player-search";
+import { parseOnlinePlayers, type OnlinePlayer } from "../../../shared/online-players";
 
 type Dependencies = {
   reducers: ReducerPort; localIdentity: () => string; notify: () => void;
@@ -160,6 +161,12 @@ export function createSocialService(deps: Dependencies) {
         return directory.players;
       })().finally(() => { directoryRequest = null; });
       return directoryRequest;
+    },
+    /** Everyone online now and the map they are on, the strongest first. */
+    async loadOnlinePlayers(): Promise<OnlinePlayer[]> {
+      const result = await withRequestDeadline(request().connection.procedures.getOnlinePlayers({}))
+        .catch(error => { throw new Error(deps.reducers.errorMessage(error)); });
+      return parseOnlinePlayers(result);
     },
     sendGuildMessage: (message: string, replyToMessageId = 0n) => send("guild", "", message, replyToMessageId),
     sendPrivateMessage: (target: string, message: string, replyToMessageId = 0n) => send("dm", target, message, replyToMessageId),

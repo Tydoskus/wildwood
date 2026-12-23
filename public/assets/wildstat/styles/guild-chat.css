@@ -2,7 +2,7 @@
 .player-identity { font-family: var(--player-name-font); font-weight: 900; line-height: 1.25; }
 
 /* Guild chat keeps membership requests beside the conversation. */
-.chat-guild-tabs { display: flex; gap: 0; width: calc((100% - 44px) * 2 / 3); margin-left: calc((100% - 44px) / 6); padding: 0; }
+.chat-guild-tabs { display: flex; gap: 0; width: calc((100% - 44px - var(--chat-online-width)) * 2 / 3); margin-left: calc((100% - 44px - var(--chat-online-width)) / 6); padding: 0; }
 .chat-guild-tabs button { flex: 1; min-width: 0; min-height: 40px; margin: 0; padding: 6px 1px; font-size: 11px; background: transparent; box-shadow: none; border: 0; border-bottom: 2px solid transparent; color: #fff; }
 .chat-guild-tabs button[aria-selected="true"] { border-bottom-color: #d7c7eb; }
 #chatPanel.is-large .chat-guild-requests { grid-row: 2; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 8px; }

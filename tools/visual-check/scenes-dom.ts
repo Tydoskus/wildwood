@@ -41,6 +41,8 @@ import { mapWorldLayout } from "../../src/game/map-layout";
 import { mapArtReady, sharedAssets } from "./game-world";
 import { TOWN_ARRIVAL } from "../../shared/town";
 import { playPowerJump } from "../../src/ui/power-jump-effect";
+import { markEntered } from "../../src/app/after-entry";
+import { createChatRuntimeController } from "../../src/ui/chat-runtime-controller";
 
 let markup: Promise<Document> | null = null;
 
@@ -509,6 +511,34 @@ async function chatAnnouncement() {
   await settleCssImages();
 }
 
+/** Full chat with Players Online open: names and places long and short, and powers small and huge. */
+async function chatPlayersOnline() {
+  const doc = await gameMarkup();
+  document.body.style.background = GROUND;
+  for (const node of doc.body.children) document.body.append(document.importNode(node, true));
+  (await import("../../src/ui/game-shell")).installGameShell(document);
+  const names = ["Oogway", "Moss", "Lucky Badger 455", "Fern", "TheLongestNameAllowed", "Kiira", "Ann", "Zed", "Badger", "Snow", "Wren", "Ash", "Pip", "Sol"];
+  const { mapConfig } = createGameBootstrap();
+  const places = ["endless_108", "town", "guild_hall_2", "soul_dimension", "tutorial_forest", "dungeon_root_0123456789abcdef", "home_exterior"];
+  const players = names.map((name, index) => ({ identity: String(index + 1).padStart(64, "0"), name, profileIcon: index * 3, mapId: places[index % places.length], power: 10 ** (43 - index * 3) }));
+  const coop = {
+    localIdentity: () => players[3].identity, onlinePlayerCount: () => players.length, ageVerified: () => true, chatMessages: () => [], nameColor: () => 0,
+    social: { revision: () => 0, guildMessages: () => [], privateMessages: () => [], privateConversations: () => [], currentGuild: () => null,
+      loadSocial: async () => {}, loadOnlinePlayers: async () => players, sendGuildMessage: async () => ({ ok: true }), sendPrivateMessage: async () => ({ ok: true }), reportMessage: async () => ({ ok: true }) },
+  };
+  const chat = createChatRuntimeController({ getCoop: () => coop, showMessage: () => {}, openReplay: () => {}, mapName: mapId => (mapConfig as Record<string, { name: string }>)[mapId].name });
+  chat.init();
+  // Only the chat: the start screen would cover it.
+  for (const node of document.body.children) if (node instanceof HTMLElement && !node.contains(byId("chatPanel"))) node.style.display = "none";
+  byId("chatSizeToggle").click();
+  document.querySelector<HTMLButtonElement>(".chat-online-button")!.click();
+  await settleFrames();
+  // The portraits ask for their sheets once the player is in the world and they are on screen.
+  markEntered();
+  await new Promise(resolve => setTimeout(resolve, 600));
+  await settleCssImages();
+}
+
 /** The item window on a graded bow from the bag: its skills, Equip, and the trash can that sells it (greyed while worn). */
 async function itemWindow(worn: boolean) {
   const doc = await gameMarkup();
@@ -646,5 +676,5 @@ async function worldMapTown() {
 }
 
 export const DOM_SCENES: Record<string, () => Promise<void>> = { "world-map-town": worldMapTown, icons, hud, "hud-arrow": hudArrow, "hud-power-jump": hudPowerJump, "prestige-runs": prestigeRuns, "guild-hall": guildHallWindow, "settings-search": settingsSearch, wordmark, shops, "gem-shop": gemShop, "server-boost": serverBoost, "exchange-window": exchangeWindow, grades, "quest-tracker": questTracker, "dps-breakdown": dpsBreakdown, builds, "offline-choice": offlineChoice,
-  "chat-announcement": chatAnnouncement, "item-window": () => itemWindow(false), "card-window": cardWindow, "item-window-worn": () => itemWindow(true),
+  "chat-announcement": chatAnnouncement, "chat-players-online": chatPlayersOnline, "item-window": () => itemWindow(false), "card-window": cardWindow, "item-window-worn": () => itemWindow(true),
   "profile-own": () => profileWindow(true), "profile-other": () => profileWindow(false) };

@@ -1,4 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.936.5": [
+    "Full chat has a Players Online button: see who is on and where.",
+  ],
   "0.936.4": [
     "The Rootbound Crown sits lower on your head.",
   ],
@@ -4438,6 +4441,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.936.5": "2026-12-23",
   "0.936.4": "2026-12-23",
   "0.936.3": "2026-12-22",
   "0.936.2": "2026-12-22",

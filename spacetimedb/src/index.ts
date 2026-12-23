@@ -155,6 +155,7 @@ import { socialTables } from "./social-tables";
 import { pausedResearch, pauseActiveResearch, takePausedResearch } from "./research-pause";
 import { createSocialService, socialSnapshot, visibleSocialMessages, latestSocialMessages, socialHistoryPage } from "./social-service";
 import { playerDirectoryJson } from "./player-directory";
+import { onlinePlayersJson } from "./online-players";
 import { guildTables } from "./guild-tables";
 import { registerGuildJoinRequestView } from "./guild-admissions";
 import { createGuildService } from "./guild-service";
@@ -3633,6 +3634,10 @@ export const getSocialHub = spacetimedb.procedure({}, t.string(), ctx => ctx.wit
 /** Recently active players' names, for player search; built at most once every ten minutes for everyone. */
 export const getPlayerDirectory = spacetimedb.procedure({}, t.string(), ctx => ctx.withTx(tx => {
   requireSocialPlayer(tx); return playerDirectoryJson(tx, isVirtualPlayer);
+}));
+/** Who is online and where, for chat's Players Online list. */
+export const getOnlinePlayers = spacetimedb.procedure({}, t.string(), ctx => ctx.withTx(tx => {
+  requireSocialPlayer(tx); return onlinePlayersJson(tx, (at, id) => isVirtualPlayer(at, id) || !playerPresence(at, id).online);
 }));
 export const friendAction = spacetimedb.reducer({ action: t.string(), target: t.string() }, (ctx, { action, target }) => {
   requireSocialPlayer(ctx); socialService.friendAction(ctx, action, target);

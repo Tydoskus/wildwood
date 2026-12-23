@@ -196,5 +196,5 @@ export function createChatChannelPicker(
     setChatText(conversationHeader, peer);
   }
   update();
-  return { root, conversations: contacts, select, refresh, buttonFor: (channel: ChatChannel) => buttons.get(channel) };
+  return { root, conversations: contacts, select, refresh, addToNavigation: (button: HTMLElement) => navigation.insertBefore(button, discord), buttonFor: (channel: ChatChannel) => buttons.get(channel) };
 }

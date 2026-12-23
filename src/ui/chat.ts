@@ -37,6 +37,8 @@ import { createChatHistory, type ChatHistoryPage } from "./chat-history";
 import { conversationsWithInvites, createChatInviteCards, unreadWithInvites, type ChatGuildInvite } from "./chat-guild-invites";
 import { createChatChannelPicker, type ChatChannel, type ChatConversation } from "./chat-channels";
 import type { PlayerDirectoryEntry } from "../../shared/player-search";
+import type { OnlinePlayer } from "../../shared/online-players";
+import { createChatPlayersOnline } from "./chat-players-online";
 import { bindChatInput } from "./chat-input-size";
 import { createQuickChat } from "./chat-quick-send";
 import { createChatMuteDisplay } from "./chat-mute";
@@ -75,11 +77,13 @@ type CoopClient = {
     answerGuildInvite?: (invitationId: string, accept: boolean) => Promise<{ ok: boolean; error?: string }>;
     loadSocial: () => Promise<unknown>;
     loadPlayerDirectory?: () => Promise<PlayerDirectoryEntry[]>;
+    loadOnlinePlayers?: () => Promise<OnlinePlayer[]>;
     sendGuildMessage: (message: string, replyId?: bigint) => Promise<{ ok: boolean; error?: string }>;
     sendPrivateMessage: (username: string, message: string, replyId?: bigint) => Promise<{ ok: boolean; error?: string }>;
     reportMessage: (id: bigint, reason: ChatReportReason) => Promise<{ ok: boolean; error?: string }>;
   };
   localIdentity?: () => string;
+  onlinePlayerCount?: () => number | null;
   isGuest?: (identity: string) => boolean;
   /** Whether chat may open: a 13+ age has been given (legal-consent-service.ts). Missing reads as yes. */
   ageVerified?: () => boolean;
@@ -123,12 +127,14 @@ type ChatOptions = {
   showMessage: (text: string, color?: string) => void;
   onOpenReplay?: (replayId: bigint) => void;
   onOpenPlayer?: (identity: string, displayName: string) => void;
+  /** The name of a map a player is on, for Players Online. */
+  mapName?: (mapId: string) => string;
   onLayoutChange?: () => void;
   /** Opening chat before the age is given asks it instead (chat-age-gate.ts). */
   onAgeCheck?: () => void;
 };
 
-export function createChatController({ elements, getCoop, showMessage, onOpenReplay, onOpenPlayer, onLayoutChange, onAgeCheck }: ChatOptions) {
+export function createChatController({ elements, getCoop, showMessage, onOpenReplay, onOpenPlayer, mapName, onLayoutChange, onAgeCheck }: ChatOptions) {
   const ageOk = () => getCoop()?.ageVerified?.() ?? true;
   // Until then the mini chat shows this one line in place of messages.
   const ageLine = document.createElement("div");
@@ -235,7 +241,15 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     setChatText(latestButton, unreadBelow > 0 ? `↓ ${unreadBelow > 99 ? "99+" : unreadBelow} new` : "↓");
     setChatAttribute(latestButton, "aria-label", unreadBelow > 0 ? `Jump to ${unreadBelow} new messages` : "Jump to latest messages");
   }
+  const playersOnline = createChatPlayersOnline({
+    document: elements.panel.ownerDocument, load: () => getCoop()?.social?.loadOnlinePlayers?.(),
+    mapName: mapId => mapName?.(mapId) ?? "", nameColor: identity => getCoop()?.nameColor?.(identity),
+    localIdentity: () => getCoop()?.localIdentity?.() ?? "", openPlayer: onOpenPlayer,
+    paintPortrait: (portrait, icon, identity) => { applyAvatarFrame(portrait, identity); applyProfileIcon(portrait, icon, identity); },
+    changed: () => { messageActions.close(false); renderedRevision = ""; refresh(); },
+  });
   const channelPicker = createChatChannelPicker((nextChannel, username, identity) => {
+    playersOnline.close();
     scrollIdle.reset();
     scrolledUpSeenId = null;
     drafts.set(conversationKey(), elements.input.value);
@@ -532,6 +546,8 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     const waiting = coop?.guildJoinRequests?.() ?? 0;
     requestDot.render(waiting);
     if (waiting !== requestsWaiting) { requestsWaiting = waiting; if (guildRequests.isSelected()) guildRequests.reload(); }
+    playersOnline.refresh(coop?.onlinePlayerCount?.() ?? null, enabled && large);
+    elements.panel.classList.toggle("is-players-online", playersOnline.isOpen());
     elements.panel.classList.toggle("is-guild-requests", guildRequests.isSelected());
     elements.panel.classList.toggle("is-private-inbox", channel === "private" && !privatePeer);
     const now = Date.now();
@@ -539,7 +555,7 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     const historyState = history.state();
     setChatHidden(historySpinner, !large || !enabled || !historyState.loading);
 
-    const readingLatest = enabled && large && !guildRequests.isSelected() && document.visibilityState !== "hidden"
+    const readingLatest = enabled && large && !guildRequests.isSelected() && !playersOnline.isOpen() && document.visibilityState !== "hidden"
       && (renderedRevision === "" || (!historyState.frozen && atLatest));
     // The name tags' revision moves when Show Guild Tags is switched, which no chat row does.
     const revision = `${playerNameTagsRevision()}:${viewportRevision}:${Math.floor(now / 60_000)}:${reactions.revision()}:${pendingRevision}:${readingLatest}:${conversationKey()}:${coop?.chatRevision?.() ?? -1}:${coop?.chatAnnouncementRevision?.() ?? -1}:${coop?.social?.revision() ?? -1}:${coop?.localIdentity?.() ?? ""}:${enabled}:${large}:${historyState.revision}`;
@@ -766,6 +782,8 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
       elements.panel.addEventListener(event, noteInteraction, { capture: true, passive: true });
     }
     channelPicker.root.insertBefore(guildRequests.tabs, channelPicker.root.querySelector(".chat-channel-status"));
+    channelPicker.addToNavigation(playersOnline.button);
+    elements.panel.insertBefore(playersOnline.root, elements.messages);
     elements.panel.insertBefore(guildRequests.root, elements.messages);
     elements.panel.insertBefore(channelPicker.root, elements.messages);
     elements.panel.insertBefore(channelPicker.conversations, elements.messages);
@@ -851,6 +869,7 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
     elements.backButton.addEventListener("click", (event) => {
       event.stopPropagation();
       if (quick.active()) quick.close();
+      else if (playersOnline.isOpen()) playersOnline.close();
       else if (channel === "private" && privatePeer) channelPicker.select("private", "");
       else setLarge(false);
     });

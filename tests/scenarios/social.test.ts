@@ -475,6 +475,30 @@ describe("finding players", () => {
     expect(directory().map(([, name]) => name)).toContain("Zedd");
   });
 
+  it("Players Online in full chat lists who is on and where, leaves out a hidden developer, and a tap opens the profile", async () => {
+    const world = gameWorld({ start: SCENARIO_START_MS + 3 * 86_400_000 });
+    const named = (name: string, kind?: "developer") => {
+      const who = world.join(name, kind ? { kind } : undefined); who.patch("playerProfile", { displayName: name }); return who;
+    };
+    named("Zed").patch("player", { mapId: "town", powerLevel: 1e12 });
+    named("Dev", "developer");
+    named("Gone").disconnect();
+    named("Ann").disconnect();
+    const tab = await playAs(world, "Ann");
+    tab.tap("chatSizeToggle");
+    await tab.play(300);
+    tapNode(tab, tab.document.querySelector(".chat-online-button")!);
+    await tab.play(500);
+    const rows = () => [...tab.document.querySelectorAll<HTMLElement>(".chat-online-row")];
+    const text = (row: HTMLElement, part: string) => row.querySelector(`.chat-online-${part}`)!.textContent;
+    expect(rows().map(row => text(row, "name"))).toEqual(["Zed", "Ann"]);
+    expect(text(rows()[0], "place")).toBe("Town");
+    expect(text(rows()[0], "power")).toBe("1.00k");
+    tapNode(tab, rows()[0]);
+    await tab.play(500);
+    expect(tab.element("playerProfileName").textContent).toContain("Zed");
+  }, 60_000);
+
   it("player search lists the exact name first, then names starting with it, then later words; leaves out the searcher; a tap opens the conversation", async () => {
     const world = gameWorld({ start: SCENARIO_START_MS + 2 * 86_400_000 });
     const named = (name: string) => { const who = world.join(name); who.patch("playerProfile", { displayName: name }); return who; };
