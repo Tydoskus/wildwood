@@ -17,6 +17,8 @@ import { markCanvasChanged } from "./frozen-canvas";
 import { createChangeSignature } from "./change-signature";
 import { drawOtherPlayerMarker, drawSelfMarker } from "./minimap-markers";
 import { createTownMinimap } from "./town-minimap";
+import { isForestMap } from "../../client-maps";
+import { createForestMinimap } from "../forest/forest-minimap";
 import type { Portal, Viewport, WorldRendererOptions } from "./world-renderer";
 
 export type MinimapBounds = { left: number; top: number; width: number; height: number };
@@ -61,6 +63,9 @@ export function createWorldMinimap(options: WorldRendererOptions) {
   /** The Town's slides under the player, so it is looked at more often; it is redrawn only when it moves a whole pixel. */
   const TOWN_MINIMAP_FRAME_INTERVAL_MS = 40;
   const townMinimap = createTownMinimap(options);
+  const forestMinimap = createForestMinimap(options.player);
+  /** The minimap that slides under the player, on a map too big to show whole. */
+  const sliding = () => isTownMap(options.getMapId()) ? townMinimap : isForestMap(options.getMapId()) ? forestMinimap : null;
   let minimapCanvas = document.createElement("canvas");
   const displaySize = options.minimapButton ? mountMinimap(options.minimapButton, minimapCanvas) : null;
   let minimapCtx = minimapCanvas.getContext("2d");
@@ -154,8 +159,9 @@ export function createWorldMinimap(options: WorldRendererOptions) {
     minimapCtx.imageSmoothingEnabled = false;
     const draw = minimapCtx;
     draw.save(); minimapRoundedRect(draw, 0, 0, size, size, 4); draw.clip();
-    if (isTownMap(options.getMapId())) {
-      townMinimap.draw(draw, size, scale, remotePlayers);
+    const slides = sliding();
+    if (slides) {
+      slides.draw(draw, size, scale, remotePlayers);
       draw.restore();
       minimapCacheKey = cacheKey;
       return;
@@ -214,8 +220,9 @@ export function createWorldMinimap(options: WorldRendererOptions) {
   /** Whether anything renderMinimapFrame draws from changed since the last check. */
   function minimapMoved(remotePlayers: MapPlayerMarker[], view: Viewport, size: number) {
     const inputs = minimapInputs.begin();
-    if (isTownMap(options.getMapId())) {
-      townMinimap.sign(inputs, size, Math.round(size * options.getDevicePixelRatio()) / size, remotePlayers);
+    const slides = sliding();
+    if (slides) {
+      slides.sign(inputs, size, Math.round(size * options.getDevicePixelRatio()) / size, remotePlayers);
       return inputs.finish();
     }
     const frame = guildMinimapFrame();
@@ -255,7 +262,7 @@ export function createWorldMinimap(options: WorldRendererOptions) {
       // Redraw only when something on it moved or its backing resolution changed.
       const moved = minimapMoved(remotePlayers, view, size);
       if (moved || cacheKey !== minimapCacheKey) renderMinimapFrame(remotePlayers, size, view);
-      nextMinimapFrameAt = now + (isTownMap(options.getMapId()) ? TOWN_MINIMAP_FRAME_INTERVAL_MS : MINIMAP_FRAME_INTERVAL_MS);
+      nextMinimapFrameAt = now + (sliding() ? TOWN_MINIMAP_FRAME_INTERVAL_MS : MINIMAP_FRAME_INTERVAL_MS);
     }
     if (layout && minimapCanvas.width > 0 && minimapCanvas.height > 0) ctx.drawImage(minimapCanvas, layout.x, layout.y, size, size);
   }

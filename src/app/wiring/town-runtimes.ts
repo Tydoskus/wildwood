@@ -1,3 +1,5 @@
+import { isForestMap } from "../../game/client-maps";
+import { leaveForestTest } from "../../game/runtime/forest/forest-runtime";
 import { COOK_FIRES, FIRE_REACH } from "../../../shared/cooking";
 import { prestigeScholarSpeedBonus } from "../../../shared/prestige-perks";
 import { TOWN_FEET_OFFSET } from "../../../shared/town";
@@ -80,7 +82,7 @@ export function createTownRuntimes(deps: TownRuntimeDeps) {
       gearSellers.close();
       schools.close();
     },
-    teleport: () => deps.inTutorial() ? Promise.resolve(false) : gathering() ? toSquare() : deps.teleportHome(),
+    teleport: () => isForestMap(deps.currentMapId()) ? leaveForestTest() : deps.inTutorial() ? Promise.resolve(false) : gathering() ? toSquare() : deps.teleportHome(),
     showFailure: failed => showMessage(failed ? "TELEPORT FAILED · TRY AGAIN" : "TELEPORT UNAVAILABLE", "#ffbc91"),
     showBlocked: text => showMessage(text, "#ffbc91"),
   });

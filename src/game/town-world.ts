@@ -37,6 +37,11 @@ export const PROP_FRAMES: Readonly<Record<TownPropKind, { frames: readonly SoulF
  */
 const FLAT_HEIGHT = 30;
 export const lowEnough = (frame: SoulFrame, s: number) => SOUL_ATLAS.frames[frame].ay * s <= FLAT_HEIGHT;
+/** One of the atlas's props as decor, its shadow just before it. */
+export function atlasDecor(frame: SoulFrame, x: number, y: number, s: number, flip: boolean): WorldDecor[] {
+  const shadow = `${frame}__shadow`, prop: WorldDecor = { type: "soulProp", x, y, s, frame, flip, ground: lowEnough(frame, s) };
+  return shadow in SOUL_ATLAS.frames ? [{ type: "soulProp", x, y, s, frame: shadow, flip, shadow: true }, prop] : [prop];
+}
 
 /**
  * Home's three stations, in the Town's buildings (shared/town.ts places them): each stands where a piece of
@@ -495,11 +500,7 @@ export function townChunkDecor(cx: number, cy: number): readonly WorldDecor[] {
   let decor = chunkDecor.get(key);
   if (decor) return decor;
   const made: WorldDecor[] = [];
-  const add = (frame: SoulFrame, x: number, y: number, s: number, flip: boolean) => {
-    const shadow = `${frame}__shadow`;
-    if (shadow in SOUL_ATLAS.frames) made.push({ type: "soulProp", x, y, s, frame: shadow, flip, shadow: true });
-    made.push({ type: "soulProp", x, y, s, frame, flip, ground: lowEnough(frame, s) });
-  };
+  const add = (frame: SoulFrame, x: number, y: number, s: number, flip: boolean) => { made.push(...atlasDecor(frame, x, y, s, flip)); };
   for (const prop of townChunkProps(cx, cy)) {
     const look = PROP_FRAMES[prop.kind];
     const frame = look.frames[prop.variant % look.frames.length], s = look.s * prop.s;

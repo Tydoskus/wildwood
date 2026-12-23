@@ -8,6 +8,7 @@ import { drawOtherPlayerMarker, drawSelfMarker } from "../game/runtime/render/mi
 import { canvasRenderPixelRatio } from "../game/runtime/render/render-budget";
 import { drawTownMapNodes, signTownMapNodes, TOWN_MAP_AREA, TOWN_MAP_LARGE_SOURCE, TOWN_MAP_UNITS, townMapPoint } from "../game/runtime/town/town-map";
 import type { MapId } from "../game/world";
+import { installMapDrag } from "./map-drag";
 
 /** CSS pixels to a world unit when the page opens, unless filling the window takes more: about the village on a phone. */
 const OPEN_SCALE = .085;
@@ -42,7 +43,6 @@ export type TownWorldMapOptions = {
  */
 export function createTownWorldMap({ canvas, labels, image, portals, player, others }: TownWorldMapOptions) {
   const inputs = createChangeSignature();
-  const pointers = new Map<number, Point>();
   /** The sharper picture, asked for once, and used while its decoded copy is held: only while the page is open. */
   let large: HTMLImageElement | null = null;
   let frame = 0, width = 1, height = 1;
@@ -151,34 +151,7 @@ export function createTownWorldMap({ canvas, labels, image, portals, player, oth
     frame = requestAnimationFrame(tick);
   };
 
-  const local = (event: MouseEvent): Point => {
-    const bounds = canvas.getBoundingClientRect();
-    return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-  };
-  canvas.addEventListener("pointerdown", event => {
-    if (!frame) return;
-    pointers.set(event.pointerId, local(event));
-    canvas.setPointerCapture(event.pointerId);
-  });
-  canvas.addEventListener("pointermove", event => {
-    const from = pointers.get(event.pointerId);
-    if (!frame || !from) return;
-    const to = local(event);
-    const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
-    if (other) {
-      const between = (point: Point) => ({ x: (point.x + other.x) / 2, y: (point.y + other.y) / 2 });
-      const apart = (point: Point) => Math.max(20, Math.hypot(point.x - other.x, point.y - other.y));
-      move(between(from), between(to), apart(to) / apart(from));
-    } else move(from, to);
-    pointers.set(event.pointerId, to);
-  });
-  for (const type of ["pointerup", "pointercancel"] as const) canvas.addEventListener(type, event => pointers.delete(event.pointerId));
-  canvas.addEventListener("wheel", event => {
-    if (!frame) return;
-    event.preventDefault();
-    const at = local(event);
-    move(at, at, Math.exp(-Math.max(-120, Math.min(120, event.deltaY)) * .002));
-  }, { passive: false });
+  const drag = installMapDrag(canvas, () => frame !== 0, move);
 
   return {
     /** Shows the page at the canvas's size, or fits it to a new one. */
@@ -201,7 +174,7 @@ export function createTownWorldMap({ canvas, labels, image, portals, player, oth
       if (!frame) return;
       cancelAnimationFrame(frame);
       frame = 0;
-      pointers.clear();
+      drag.release();
       if (large) releaseDecoded(large);
     },
   };

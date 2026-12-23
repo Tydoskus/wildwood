@@ -53,6 +53,8 @@ import { createForestRoadPainter } from "./forest-road";
 import { mapVisualTheme } from "../../map-design";
 import { createSoulGroundPropPainter, createTownGroundTilePainter, soulGroundPropsIn, TOWN_GROUND_WORLD } from "../town/town-ground-tiles";
 import { isTownMap } from "../../../../shared/town";
+import { isForestMap } from "../../client-maps";
+import { createForestGroundPainter } from "../forest/forest-ground";
 import { drawOxSprite } from "./ox-sprite";
 import { isGuildHallMap } from "../../../../shared/guild-hall";
 import { isGuildCrossingMap } from "../../../../shared/guild-crossing";
@@ -256,6 +258,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       return true;
     },
   };
+  const endlessForestTiles = createForestGroundPainter(() => options.assets.soulAtlas);
   const paintDungeonGround = createDungeonGroundPainter();
   const dungeonStaticTiles = {
     world: { w: DUNGEON_WORLD.width, h: DUNGEON_WORLD.height },
@@ -325,7 +328,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       });
     },
     ...options.assets,
-    customStaticTiles: mapId => isTownMap(mapId) ? townStaticTiles : mapId === TUTORIAL_FOREST_MAP_ID ? forestStaticTiles : isDungeonMap(mapId) ? dungeonStaticTiles : null,
+    customStaticTiles: mapId => isTownMap(mapId) ? townStaticTiles : mapId === TUTORIAL_FOREST_MAP_ID ? forestStaticTiles : isDungeonMap(mapId) ? dungeonStaticTiles : isForestMap(mapId) ? endlessForestTiles : null,
   });
   const boss = createBossRenderer({
     ctx: options.ctx, camera: options.camera, devicePixelRatio: options.devicePixelRatio,

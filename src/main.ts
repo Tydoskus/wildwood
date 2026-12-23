@@ -16,7 +16,8 @@ import { createFullscreenMovementGate } from "./ui/fullscreen-movement";
 import { installPortalSkip, portalCutsceneBlocked } from "./ui/portal-cutscene-controls";
 import { createPersonalBosses } from "./game/runtime/boss/personal-bosses";
 import { createLocalCorpses } from "./game/runtime/enemies/local-corpses";
-import { ONBOARDING_MAP_ID, ONBOARDING_WORLD } from "../shared/onboarding";
+import { ONBOARDING_MAP_ID } from "../shared/onboarding";
+import { clientWorldBounds, isClientOnlyMap } from "./game/client-maps";
 import { createPlayerStatsRuntime } from "./game/runtime/player-stats-runtime";
 import { createPrestigeExpansionRuntime } from "./ui/prestige-expansion-runtime";
 import { createProceduralBossController } from "./game/runtime/boss/procedural-boss-controller";
@@ -24,7 +25,6 @@ import { bindPlayerNameTags } from "./app/player-name-tags";
 import { bindAvatarFrames } from "./app/avatar-frames";
 import { isSoulMap } from "../shared/soul-dimension";
 import { isDungeonMap } from "../shared/dungeon";
-import { worldBoundsFor } from "../shared/world-bounds";
 import { paintTownTeleportButton } from "./ui/town-teleport-button";
 import { isDeveloperIdentity } from "./app/developer";
 import { WORLD } from "./game/constants";
@@ -209,13 +209,14 @@ import { PLAYER_SPAWN } from "../shared/rules";
     return false;
   }
   let onboarding: ReturnType<typeof createOnboardingRuntime> | undefined;
-  const inTutorial = () => currentMapId === ONBOARDING_MAP_ID;
+  const inTutorial = () => isClientOnlyMap(currentMapId);
 
   function setCurrentMap(mapId: MapId) {
     currentMapId = mapId;
     setSoulCombat(player, isSoulMap(mapId), healthMultiplierBonus);
-    WORLD.w = mapId === ONBOARDING_MAP_ID ? ONBOARDING_WORLD.width : worldBoundsFor(mapId).width;
-    WORLD.h = mapId === ONBOARDING_MAP_ID ? ONBOARDING_WORLD.height : worldBoundsFor(mapId).height;
+    const bounds = clientWorldBounds(mapId);
+    WORLD.w = bounds.width;
+    WORLD.h = bounds.height;
     void mapAssets.prepare(mapId).catch(() => {});
     mapAssets.preloadAdjacent(mapId);
     // The button always leaves the current map, so it names the destination: Town, or Fight in the Town.
@@ -318,7 +319,7 @@ import { PLAYER_SPAWN } from "../shared/rules";
     stick: stickEl,
     running: () => session.isRunning(),
     onTapPlayer: (x, y) => !inTutorial() ? openPlayerAtScreenPoint(x, y) || guildHall.tapCrossing(x, y) || soulDimension.tapTown(x, y) : false,
-    onEscape: () => inTutorial() && playerProfileEl.hidden ? true : handleInputEscape(),
+    onEscape: () => currentMapId === ONBOARDING_MAP_ID && playerProfileEl.hidden ? true : handleInputEscape(),
     desktop: {
       canMove: () => Boolean(session?.isRunning()) && !session.isPaused() && player.hp > 0 && !isArenaScene()
         && !mapController.isMapTransitioning() && !mapController.isCutsceneActive() && !onboarding?.blocksInput() && !guildHall.blocksFreeMove(),
@@ -484,7 +485,7 @@ import { PLAYER_SPAWN } from "../shared/rules";
     onServerMove: (from, to) => onwardCue(coop?.activeCardStats?.().onward, from, to, showMessage),
   });
   installPortalSkip(gameElements.skipPortalCutscene, mapController.skipPortalCutscene, () => appShell.portalCutscenes.set(false));
-  const { questTracker, quests, travel, soulDimension, guildHall, dungeon, autoQuest } = createWorldPlaces({
+  const { questTracker, quests, travel, soulDimension, guildHall, dungeon, forest, autoQuest } = createWorldPlaces({
     playGameSound,
     coop: coopAccess, world: bootstrap, currentMapId: () => currentMapId, spawnFromSite, mapController, playerInput, playerCombat,
     research, regenerationPerSecond, autoFarm, logPickup, showMessage, spawnBurst, camera,
@@ -706,7 +707,8 @@ import { PLAYER_SPAWN } from "../shared/rules";
     mapBalanceReady, appShell, playerInput, autoFarm, duelSession, duelRuntime, profileWindow, hideStartScreen: () => startup.hideStart(),
     deathScreen, bossFightMemory, recordLocalDeath, clearLocalDeath: () => { localPlayerDeath = null; }, playerController,
     hasSavedProgress: () => progress.hasSavedProgress(), mapController, syncMapMusic, bossController, stations: town,
-    places: [soulDimension, guildHall, dungeon, autoQuest], enemySystems: [personalBosses, proceduralBoss, enemySimulation], playerCombat, updateRespawns,
+    places: [soulDimension, guildHall, dungeon, forest, autoQuest],
+    enemySystems: [personalBosses, proceduralBoss, enemySimulation], playerCombat, updateRespawns,
     effects, updateHud, runtimeHud, presentation,
     beforeRender: () => {
       progressNotices.poll(techTree, slotUpgrades);

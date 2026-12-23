@@ -24,6 +24,8 @@ import { recommendedMapPower } from "../game/runtime/auto-farm/auto-farm-power";
 import { formatCompactNumber, formatMultiplier } from "../../shared/compact-number";
 import { isTownMap } from "../../shared/town";
 import { DUNGEON_BOSS_INDEX, DUNGEON_DOOR_MAP_ID, DUNGEON_LOOK, DUNGEON_LOOT, DUNGEON_NAME, DUNGEON_SPAWNS, isDungeonMap } from "../../shared/dungeon";
+import { isForestMap } from "../game/client-maps";
+import { createForestWorldMap } from "./forest-world-map";
 import { createTownWorldMap } from "./town-world-map";
 import {
   ADVANCED_LAVA_WASTES_MAP_ID,
@@ -115,6 +117,7 @@ const MAP_GUIDE_THEMES: Record<MapId, { ground: string; path: string; glow: stri
   first_steps: { ground: "#31945b", path: "#8b6551", glow: "#65e889" },
   home_exterior: { ground: "#488761", path: "#b29a78", glow: "#82e9ff" },
   soul_dimension: { ground: "#1f1733", path: "#3b2b55", glow: "#c48cff" },
+  endless_forest: { ground: "#61864e", path: "#b89070", glow: "#ffd27a" },
   town: { ground: "#61864e", path: "#b89070", glow: "#ffd27a" },
   [TUTORIAL_FOREST_MAP_ID]: { ground: "#31945b", path: "#8b6551", glow: "#65e889" },
   [BEGINNER_DESERT_MAP_ID]: { ground: "#d9a95f", path: "#c48b4b", glow: "#ffe09a" },
@@ -411,9 +414,14 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
 
   const townMap = createTownWorldMap({ canvas, labels: zoneLabels, player: dependencies.player, image: () => dependencies.townMapImage?.(),
     portals: () => portalsOf("town"), others: () => dependencies.otherPlayers?.() ?? [] });
+  const forestMap = createForestWorldMap({ canvas, labels: zoneLabels, player: dependencies.player });
 
   function drawMap() {
     if (overlay.hidden) return;
+    if (isForestMap(shown())) {
+      forestMap.show();
+      return;
+    }
     if (isTownMap(shown())) {
       townMap.show();
       return;
@@ -503,11 +511,11 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
     const mapId = shown();
     const { maps, last } = browseRange();
     const index = maps.indexOf(mapId);
-    const town = isTownMap(mapId);
+    const forest = isForestMap(mapId), town = isTownMap(mapId) || forest;
     title.textContent = dependencies.mapName(mapId);
     const endless = proceduralMapNumber(mapId);
-    const place = town ? "Town" : endless ? `Endless ${endlessStageNumber(endless)}` : `Map ${CAMPAIGN_MAP_IDS.indexOf(mapId as never) + 1} of ${CAMPAIGN_MAP_IDS.length}`;
-    if (kicker) kicker.textContent = index > 0 && !unlocked(mapId) ? `${place} · Locked` : live() ? `${place} · You are here` : place;
+    const place = forest ? "Drag to Look Around" : town ? "Town" : endless ? `Endless ${endlessStageNumber(endless)}` : `Map ${CAMPAIGN_MAP_IDS.indexOf(mapId as never) + 1} of ${CAMPAIGN_MAP_IDS.length}`;
+    if (kicker) kicker.textContent = index > 0 && !unlocked(mapId) ? `${place} · Locked` : live() && !forest ? `${place} · You are here` : place;
     if (prev) prev.disabled = index <= 0;
     if (next) next.disabled = index < 0 || index >= last;
     renderTravel(mapId);
@@ -515,7 +523,9 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
     overlay.classList.toggle("is-town", town);
     if (enemySection) enemySection.hidden = town;
     if (enemyRows && !town) renderEnemyRows(mapId);
-    renderDrops(mapId);
+    const drops = dropItems.closest("section");
+    if (drops) drops.hidden = forest;
+    if (!forest) renderDrops(mapId);
     drawMap();
   }
 
@@ -557,7 +567,7 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
     // Always opens on the player's own map (the Town has its own page); Home has none, so the furthest open one.
     const { maps } = browseRange();
     // The cave opens on the map its door is on, where its drops are listed.
-    viewed = isDungeonMap(dependencies.currentMapId()) ? DUNGEON_DOOR_MAP_ID : maps.includes(dependencies.currentMapId()) ? null : maps.filter((mapId, index) => index === 0 || unlocked(mapId)).pop() ?? null;
+    viewed = isForestMap(dependencies.currentMapId()) ? null : isDungeonMap(dependencies.currentMapId()) ? DUNGEON_DOOR_MAP_ID : maps.includes(dependencies.currentMapId()) ? null : maps.filter((mapId, index) => index === 0 || unlocked(mapId)).pop() ?? null;
     overlay.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
     render();
@@ -569,6 +579,7 @@ export function createMapGuideController(elements: MapGuideElements, dependencie
     if (overlay.hidden) return;
     travelNote = null;
     townMap.hide();
+    forestMap.hide();
     overlay.hidden = true;
     trigger.setAttribute("aria-expanded", "false");
   }
