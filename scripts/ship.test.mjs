@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balanceVerdict, planShip } from "./ship.mjs";
+import { balanceVerdict, cutsOffClients, planShip } from "./ship.mjs";
 
 describe("npm run ship order", () => {
   it("ships a client-only release by pushing and waiting for the deploy", () => {
@@ -13,6 +13,13 @@ describe("npm run ship order", () => {
     expect(planShip({ clientAhead: true, server: "breaking", allowClientBreak: true }).steps).toEqual(["push", "wait-for-deploy", "publish-breaking", "announce"]);
     // Pushed already (the post-commit hook): it still waits until the sites serve it.
     expect(planShip({ clientAhead: false, server: "breaking", allowClientBreak: true }).steps).toEqual(["wait-for-deploy", "publish-breaking"]);
+  });
+  it("counts a server that refuses the live client's protocol as breaking", () => {
+    const rules = (version, compatible) => `export const PROTOCOL_VERSION = ${version};\nexport const COMPATIBLE_PROTOCOL_VERSIONS: readonly number[] = [${compatible}];`;
+    expect(cutsOffClients(rules(7, "PROTOCOL_VERSION"), rules(8, "PROTOCOL_VERSION"))).toBe(true);
+    expect(cutsOffClients(rules(7, "PROTOCOL_VERSION"), rules(8, "PROTOCOL_VERSION, 7"))).toBe(false);
+    expect(cutsOffClients(rules(7, "PROTOCOL_VERSION"), rules(7, "PROTOCOL_VERSION"))).toBe(false);
+    expect(() => cutsOffClients("", rules(8, "PROTOCOL_VERSION"))).toThrow();
   });
   it("tells open tabs about a new client unless asked not to", () => {
     expect(planShip({ clientAhead: true, server: "none", announce: false }).steps).toEqual(["push", "wait-for-deploy"]);

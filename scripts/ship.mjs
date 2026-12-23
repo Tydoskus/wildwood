@@ -97,13 +97,24 @@ async function publishedServerCommit() {
   } catch { return null; }
 }
 
+/** Whether a server built from `next` (shared/rules.ts's text) turns away the clients of the one built from `live`. */
+export function cutsOffClients(live, next) {
+  const protocol = text => Number(text.match(/PROTOCOL_VERSION = (\d+);/)?.[1]), listed = next.match(/COMPATIBLE_PROTOCOL_VERSIONS[^=]*= \[([^\]]*)\]/)?.[1];
+  if (!protocol(live) || !protocol(next) || listed === undefined) throw new Error("shared/rules.ts: could not read the protocol versions.");
+  return !listed.split(",").map(entry => entry.trim() === "PROTOCOL_VERSION" ? protocol(next) : Number(entry)).includes(protocol(live));
+}
+
 async function serverChange(head, offMain) {
   const published = await publishedServerCommit();
   const known = published && run("git", ["cat-file", "-e", `${published}^{commit}`], { capture: true, allowFailure: true }).ok;
   if (known && run("git", ["diff", "--quiet", published, head, "--", ...SERVER_INPUTS], { capture: true, allowFailure: true }).ok) return "none";
   // Asks Maincloud whether this module would disconnect everyone; publishes nothing.
   const preflight = run("node", ["scripts/publish-server-live.mjs", "--preflight", ...(offMain ? ["--allow-unreleased"] : [])], { capture: true, allowFailure: true });
-  if (preflight.ok) return "compatible";
+  if (preflight.ok) {
+    // Maincloud sees tables, not the protocol number: a server that refuses the live client goes last too.
+    const rules = commit => git("show", `${commit}:shared/rules.ts`);
+    return cutsOffClients(rules(known ? published : "origin/main"), rules(head)) ? "breaking" : "compatible";
+  }
   if (/client-compatibility release/.test(preflight.output)) return "breaking";
   throw new Error(`The server preflight failed:\n${preflight.output.split("\n").slice(-10).join("\n")}`);
 }
