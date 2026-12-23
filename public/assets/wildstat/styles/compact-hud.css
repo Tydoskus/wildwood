@@ -67,7 +67,6 @@
   max-width: calc(var(--compact-card-width) - var(--portrait-size) - var(--portrait-gap) - 16px);
   height: auto; padding: 1px 0; border-width: 1px; border-radius: 4px;
 }
-.compact-hud #hpFill { border-radius: 3px; }
 .compact-hud .bar #hpText { font-size: min(11px, 10cqw); letter-spacing: 0; text-align: center; white-space: normal; }
 .compact-hud .bar .hp-shield-text { display: inline-block; white-space: nowrap; }
 .compact-hud #playerHudProfileGear,

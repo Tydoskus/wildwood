@@ -7,7 +7,7 @@ import type { TextSegment } from "../../canvas";
 import { ENEMY_HP_LOSS_FLASH_SECONDS } from "../../constants";
 import { enemyHpNumbersEnabled } from "../enemy-hp-setting";
 import { liveRewardText, soulRewardCapped, type RewardLabelContext } from "../reward-labels";
-import { ENEMY_HEALTH_BAR_HEIGHT, ENEMY_HEALTH_FILL, ENEMY_NAME_GAP, createEnemyStatusPlates, drawPillImage, fillPill } from "../enemies/enemy-status-plate";
+import { ENEMY_HEALTH_BAR_HEIGHT, ENEMY_HEALTH_FILL, ENEMY_NAME_GAP, createEnemyStatusPlates, drawPillPart, fillPillPart } from "../enemies/enemy-status-plate";
 import type { EnemyState } from "../types";
 import type { Camera } from "./camera";
 import { cameraZoomPreference, isCameraZooming } from "./camera-zoom-preference";
@@ -163,25 +163,25 @@ export function createEnemyOverheadPlates(options: {
   }
 
   /**
-   * The green fill over an enemy's empty bar and, fading, the health just lost. `pixels`: the bar is in
-   * device pixels, so the fill's end is rounded to one too, and drawn from the pre-drawn pills.
+   * The green fill over an enemy's empty bar and, fading, the health just lost: both cut from the bar's own
+   * shape, so they fit its round ends at any health. `pixels`: the bar is in device pixels, so the cuts are too.
    */
   function drawEnemyHealthFill(x: number, y: number, width: number, height: number, ratio: number, lossFrom: number | null, lossAlpha: number, pixels: boolean) {
-    const at = (value: number) => !pixels ? width * value : value > 0 ? Math.max(1, Math.round(width * value)) : 0;
+    // The last of an enemy's health still shows: at least a fifth of the bar's height wide.
+    const least = Math.min(width, height / 5);
+    const at = (value: number) => value > 0 ? Math.max(pixels ? Math.ceil(least) : least, pixels ? Math.round(width * value) : width * value) : 0;
+    const fill = (color: string, from: number, to: number) => {
+      if (pixels && drawPillPart(ctx, statusPlates, color, x, y, width, height, from, to)) return;
+      ctx.fillStyle = color;
+      fillPillPart(ctx, x, y, width, height, from, to);
+    };
     const filled = at(ratio);
-    if (!pixels || !drawPillImage(ctx, statusPlates, ENEMY_HEALTH_FILL, x, y, filled, height, width)) {
-      ctx.fillStyle = ENEMY_HEALTH_FILL;
-      fillPill(ctx, x, y, filled, height);
-    }
+    fill(ENEMY_HEALTH_FILL, 0, filled);
     // Only the health just lost lights up, fading out, the way a boss's bar does.
     if (lossFrom === null) return;
     ctx.save();
     ctx.globalAlpha = lossAlpha;
-    const lost = Math.max(1, at(lossFrom) - filled);
-    if (!pixels || !drawPillImage(ctx, statusPlates, LOSS_COLOR, x + filled, y, lost, height, width)) {
-      ctx.fillStyle = LOSS_COLOR;
-      fillPill(ctx, x + filled, y, lost, height);
-    }
+    fill(LOSS_COLOR, filled, Math.min(width, Math.max(filled + 1, at(lossFrom))));
     ctx.restore();
   }
 

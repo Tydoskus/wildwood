@@ -22,7 +22,7 @@ const PLATE_CACHE_LIMIT = 512;
 const OUTLINE = 1;
 
 type PillContext = Pick<CanvasRenderingContext2D, "beginPath" | "moveTo" | "arcTo" | "closePath" | "fill">;
-/** A rounded bar, its ends as round as its height allows; a sliver narrower than that stays a sliver. */
+/** A rounded bar, its ends as round as its height allows. */
 export function fillPill(ctx: PillContext, x: number, y: number, width: number, height: number) {
   if (!(width > 0) || !(height > 0)) return;
   const radius = Math.min(height / 2, width / 2);
@@ -125,25 +125,37 @@ export function createEnemyStatusPlates(options: {
 }
 export type EnemyStatusPlates = ReturnType<typeof createEnemyStatusPlates>;
 
-/**
- * fillPill on whole device pixels from pre-drawn pills, under an untransformed context: a short one whole,
- * a longer one as the left of a `fullWidth` pill and its right end, which paints the same pixels.
- * False when the atlas had no room, and nothing was drawn.
- */
-export function drawPillImage(ctx: Pick<CanvasRenderingContext2D, "drawImage">, plates: EnemyStatusPlates, color: string,
-  x: number, y: number, width: number, height: number, fullWidth: number) {
-  if (!(width > 0) || !(height > 0)) return true;
-  const radius = height / 2, cap = Math.ceil(radius);
-  if (width < cap + radius || width > fullWidth) {
-    const image = plates.pill(color, width, height);
-    if (!image) return false;
-    drawAtlasImage(ctx, image, x, y, width, height);
-    return true;
+/** Points along each round end of a part of a pill: smooth at any size a bar is drawn. */
+const ROUND_END_STEPS = 10;
+/** The part of a `width` pill from `from` to `to`, cut straight across: a nearly empty bar keeps the pill's round end. */
+export function fillPillPart(ctx: Pick<CanvasRenderingContext2D, "beginPath" | "lineTo" | "closePath" | "fill">,
+  x: number, y: number, width: number, height: number, from: number, to: number) {
+  if (!(to > from) || !(height > 0)) return;
+  const radius = Math.min(height, width) / 2, middle = y + height / 2;
+  const cuts = [from, to];
+  for (let step = 0; step <= ROUND_END_STEPS; step++) {
+    const along = radius * (1 - Math.cos(step / ROUND_END_STEPS * Math.PI / 2));
+    for (const cut of [along, width - along]) if (cut > from && cut < to) cuts.push(cut);
   }
-  const strip = plates.pill(color, fullWidth, height);
+  cuts.sort((a, b) => a - b);
+  /** Half the pill's height at `cut`. */
+  const half = (cut: number) => Math.sqrt(Math.max(0, radius ** 2 - Math.max(0, radius - cut, cut - (width - radius)) ** 2));
+  ctx.beginPath();
+  for (const cut of cuts) ctx.lineTo(x + cut, middle - half(cut));
+  for (const cut of cuts.reverse()) ctx.lineTo(x + cut, middle + half(cut));
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * fillPillPart on whole device pixels, copied from one pre-drawn pill of the bar's size, under an untransformed
+ * context. False when the atlas had no room, and nothing was drawn.
+ */
+export function drawPillPart(ctx: Pick<CanvasRenderingContext2D, "drawImage">, plates: EnemyStatusPlates, color: string,
+  x: number, y: number, width: number, height: number, from: number, to: number) {
+  if (!(to > from) || !(height > 0)) return true;
+  const strip = plates.pill(color, width, height);
   if (!strip || !strip.canvas.width) return Boolean(strip);
-  const source = frozenCopyOf(strip.canvas), sx = strip.sx ?? 0, sy = strip.sy ?? 0;
-  ctx.drawImage(source, sx, sy, width - cap, height, x, y, width - cap, height);
-  ctx.drawImage(source, sx + fullWidth - cap, sy, cap, height, x + width - cap, y, cap, height);
+  ctx.drawImage(frozenCopyOf(strip.canvas), (strip.sx ?? 0) + from, strip.sy ?? 0, to - from, height, x + from, y, to - from, height);
   return true;
 }
