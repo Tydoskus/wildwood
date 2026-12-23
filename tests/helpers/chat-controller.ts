@@ -94,6 +94,15 @@ export function chatFixture(options: { publicMessages?: number; guildMessages?: 
   return { state, coop, counts, addPublicMessage, addGuildMessage, touchChatPresentation, touchSocial, resetCounts: () => counts.clear() };
 }
 
+const startTimer = setTimeout;
+const timers = new Set<ReturnType<typeof setTimeout>>();
+/** Stops every mounted chat's timers, then takes its page away: a send's cooldown would outlive the test. */
+export function closeChats() {
+  timers.forEach(clearTimeout);
+  timers.clear();
+  vi.unstubAllGlobals();
+}
+
 /** A chat controller mounted in linkedom. Layout reads return zero, so the
  * numbers measure script work only. */
 export function mountChat(coop: Coop) {
@@ -102,6 +111,7 @@ export function mountChat(coop: Coop) {
   let frames: FrameRequestCallback[] = [];
   vi.stubGlobal("document", document);
   vi.stubGlobal("window", window);
+  vi.stubGlobal("setTimeout", (run: () => void, ms?: number) => { const timer = startTimer(run, ms); timers.add(timer); return timer; });
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
   Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });

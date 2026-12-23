@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { chatFixture, mountChat } from "../../tests/helpers/chat-controller";
+import { chatFixture, closeChats, mountChat } from "../../tests/helpers/chat-controller";
 import { bindPlayerNameTags } from "../app/player-name-tags";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(closeChats);
 
 function setup() {
   const { coop } = chatFixture();
