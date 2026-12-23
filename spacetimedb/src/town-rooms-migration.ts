@@ -23,6 +23,6 @@ export function moveTownRooms(ctx: any) {
   }
   for (const row of [...ctx.db.playerMotion.iter()] as any[]) {
     const at = row.mapId === TOWN_MAP_ID && movedRoomPosition(row.x, row.y);
-    if (at) ctx.db.playerMotion.identity.update({ ...row, ...at, ...playerZone(at.x, at.y) });
+    if (at) ctx.db.playerMotion.networkId.update({ ...row, ...at, ...playerZone(at.x, at.y) });
   }
 }
