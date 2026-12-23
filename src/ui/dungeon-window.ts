@@ -83,6 +83,7 @@ export function createDungeonWindow(deps: {
     put("[data-current]", rootsText(record.rank));
     put("[data-next]", rootsText(record.rank + 1));
     for (const part of dialog.querySelectorAll<HTMLElement>("[data-more]")) part.hidden = mastered;
+    find(".soul-step").style.gridTemplateColumns = mastered ? "1fr" : "";
     find("[data-relic-row]").hidden = relic <= 0;
     put("[data-relic]", `${soulMultiplierText(relicMultiplier(relic))} Stats`);
     enter.disabled = pending;

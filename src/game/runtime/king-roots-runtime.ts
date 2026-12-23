@@ -22,8 +22,8 @@ export function createKingRootsRuntime(options: {
   let readyAt = 0, map = options.currentMapId();
   let strike: { x: number; y: number; landAt: number } | null = null;
 
-  /** A boss fills the ground round it, so it is struck whenever the roots come up at its edge. */
-  const isBig = (target: Target) => target.isBoss || Boolean(target.generatedBoss);
+  /** Too big to come up under: the roots would hide it. */
+  const isBig = (target: Target) => target.isBoss || Boolean(target.generatedBoss) || target.r > 45;
   function nearest() {
     let best: Target | null = null, distance = options.range();
     const consider = (target: Target) => {
@@ -63,8 +63,8 @@ export function createKingRootsRuntime(options: {
       if (now < readyAt) return;
       const target = nearest();
       if (!target) return;
-      // A boss's own point can be far under it: the roots come up on the side the player stands.
-      const dx = options.player.x - target.x, dy = options.player.y - target.y, far = Math.hypot(dx, dy) || 1, out = isBig(target) ? Math.min(far, target.r * .6) : 0;
+      // At a big one's edge, on the side the player stands.
+      const dx = options.player.x - target.x, dy = options.player.y - target.y, far = Math.hypot(dx, dy) || 1, out = isBig(target) ? Math.min(far, target.r) : 0;
       strike = { x: target.x + dx / far * out, y: target.y + dy / far * out, landAt: now + KING_ROOTS.warning };
       readyAt = now + KING_ROOTS.every;
       options.effects?.spawnKingRoots?.(strike.x, strike.y, KING_ROOTS.radius, KING_ROOTS.warning);

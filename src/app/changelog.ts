@@ -1,4 +1,13 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.936": [
+    "The Rootbound Hollow is now sized to you, so a run takes about as long on any map.",
+    "The Rootbound King has 10 ranks. Beat him to open the next, with a new trick each time.",
+    "Beat him and his roots fight for you: every 4 seconds they strike up to 8 enemies near your target. Each rank adds 5% of your damage to every enemy hit.",
+    "Your roots stay after Prestige. They are off in duels and challenges.",
+    "A new rank gives 5 Starshards. With Endless open, beating your best rank again gives 2, up to 5 times a day.",
+    "Depths are gone. If you have a relic, you keep its bonus.",
+    "The Leaderboard shows the highest King rank instead of the deepest clear.",
+  ],
   "0.935": [
     "The full Town map now fills the window: drag to look around, pinch or scroll to zoom.",
     "The full Town map updates while it is open and shows other players.",
@@ -4413,6 +4422,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.936": "2026-12-22",
   "0.935": "2026-12-22",
   "0.934": "2026-12-22",
   "0.933": "2026-12-21",

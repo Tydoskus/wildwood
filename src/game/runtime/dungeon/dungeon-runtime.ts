@@ -140,6 +140,9 @@ export function createDungeonRuntime(deps: {
       foe.moveFor = before.state === "wind" ? LEAP_SECONDS : STEP_SECONDS;
     }
     if (row.state === "return") foe.waiting = 0;
+    // A foe grows with a player who got stronger after walking in.
+    enemy.maxHp = row.maxHp;
+    enemy.damage = row.damage;
     enemy.hp = shownHp(foe);
     const attack = `${row.attackCount}:${row.attack}`;
     if (row.state !== "wind") foe.marked = "";
