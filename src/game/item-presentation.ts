@@ -120,9 +120,9 @@ export const ITEM_PRESENTATIONS: Partial<Record<ItemId, ItemPresentation>> = {
     inventory: { source: `${PLAYER_PARTS}/basic-paper-hat.webp`, equippedWidth: 30, equippedHeight: 27 },
     world: { kind: "SPRITE", source: `${PLAYER_PARTS}/basic-paper-hat.webp`, layer: "HEAD", bottom: 144 },
   },
-  // Dropped by the cave's boss (scripts/art/build-dungeon-foes.mjs).
+  // Dropped by the cave's boss (scripts/art/draw-rootbound-crown.mjs); its canvas is larger, for the antlers.
   [ROOTBOUND_CROWN]: {
-    inventory: { source: `${PLAYER_PARTS}/rootbound-crown.webp`, equippedWidth: 30, equippedHeight: 27 },
+    inventory: { source: `${PLAYER_PARTS}/rootbound-crown.webp`, equippedWidth: 37, equippedHeight: 33 },
     world: { kind: "SPRITE", source: `${PLAYER_PARTS}/rootbound-crown.webp`, layer: "HEAD", bottom: 144 },
   },
   [SUPERIOR_GOLDEN_HELMET]: {

@@ -118,16 +118,3 @@ for (const [name, w, h, art] of [["cave-mouth", 300, 250, mouth], ["root-gate", 
   const info = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><g transform="translate(${w * .04} ${h * .04}) scale(.92)">${art}</g></svg>`), { density: 144 }).webp({ lossless: true, effort: 6 }).toFile(`${PLACES}/${name}.webp`);
   console.log(`${name} ${info.width}x${info.height} ${Math.round(info.size / 1024)} KiB`);
 }
-
-/**
- * The Rootbound Crown as worn, on the other hats' 118 x 106 canvas. The head under it spans x 31 to 89 there, its eyes
- * start at y 55 and it faces right; the other hats are plain shapes with one thick outline. CROWN_DROP rests the band
- * on the brow, where their lower edges sit.
- */
-const inked = (d, fill, width = 4.8) => `<path d="${d}" fill="${fill}"${width ? ` stroke="${LINE}" stroke-width="${width}" stroke-linejoin="round"` : ""}/>`;
-const CROWN_DROP = 6;
-const crownShape = "M34 47L29 21L44 30L53 10L65 28L79 9L84 29L93 21L88 47Q62 56 34 47Z";
-const crown = inked(crownShape, "#ffd34d") + inked("M34 47L29 21L44 30L53 10L56 15Q49 34 50 51Q41 50 34 47Z", "#eda92f", 0) + inked(crownShape, "none")
-  + inked("M33 40Q62 50 90 40L89 48Q62 58 34 48Z", ROOT) + `<circle cx="70" cy="35" r="4.6" fill="#ff5a4d" stroke="${LINE}" stroke-width="3.6"/>`
-  + leaf(38, 44, 170, .8) + leaf(37, 43, 232, .75);
-await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="118" height="106"><g transform="translate(0 ${CROWN_DROP})">${crown}</g></svg>`)).webp({ lossless: true, effort: 6 }).toFile("public/assets/wildstat/player-parts/rootbound-crown.webp");
