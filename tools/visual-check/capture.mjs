@@ -43,6 +43,7 @@ const VIEWPORTS = {
   "exchange-window": [{ width: 1240, height: 700, full: true }],
   "chat-announcement": [{ width: 390, height: 844, full: true }, { width: 1280, height: 800, full: true }],
   "chat-players-online": [{ width: 390, height: 844, full: false }, { width: 320, height: 568, full: false }, { width: 1280, height: 800, full: false }],
+  "dev-window": [{ width: 390, height: 844, full: true }, { width: 1280, height: 800, full: true }],
   "profile-own": [{ width: 390, height: 844, full: false }],
   "item-window": [{ width: 390, height: 844, full: false }, { width: 360, height: 640, full: false }],
   "card-window": [{ width: 390, height: 844, full: false }],

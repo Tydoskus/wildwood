@@ -301,19 +301,18 @@ const afterUpdateGateShell = String.raw`
 <div id="devAudit" hidden>
   <div class="modal dev-audit-modal" role="dialog" aria-modal="true" aria-label="Developer tools">
     <p id="devAccessGate" class="dev-access-gate" role="status" hidden></p>
-    <div id="devOverview" class="dev-overview" aria-label="Moderation overview" hidden></div>
     <div id="devAuditTabs" class="dev-audit-tabs" role="tablist" aria-label="Developer tools">
-      <button id="devReportsTab" class="profile-tab is-active" type="button" role="tab" aria-selected="true">Reports</button>
-      <button id="devBugReportsTab" class="profile-tab" type="button" role="tab" aria-selected="false">Bugs</button>
-      <button id="devMutedTab" class="profile-tab" type="button" role="tab" aria-selected="false">Muted</button>
-      <button id="devBannedTab" class="profile-tab" type="button" role="tab" aria-selected="false">Banned</button>
-      <button id="devDeletionsTab" class="profile-tab" type="button" role="tab" aria-selected="false">Deletions</button>
-      <button id="devPlayersTab" class="profile-tab" type="button" role="tab" aria-selected="false">Players</button>
-      <button id="devModerationTab" class="profile-tab" type="button" role="tab" aria-selected="false">Log</button>
-      <button id="devControlsTab" class="profile-tab" type="button" role="tab" aria-selected="false">Controls</button>
-      <button id="devBalanceTab" class="profile-tab" type="button" role="tab" aria-selected="false">Balance</button>
-      <button id="devPerformanceTab" class="profile-tab" type="button" role="tab" aria-selected="false">Performance</button>
-      <button id="devAnalyticsTab" class="profile-tab" type="button" role="tab" aria-selected="false">Analytics</button>
+      <button id="devReportsTab" class="dev-tab is-active" type="button" role="tab" aria-selected="true">Reports</button>
+      <button id="devBugReportsTab" class="dev-tab" type="button" role="tab" aria-selected="false">Bugs</button>
+      <button id="devMutedTab" class="dev-tab" type="button" role="tab" aria-selected="false">Muted</button>
+      <button id="devBannedTab" class="dev-tab" type="button" role="tab" aria-selected="false">Banned</button>
+      <button id="devDeletionsTab" class="dev-tab" type="button" role="tab" aria-selected="false">Erase</button>
+      <button id="devPlayersTab" class="dev-tab" type="button" role="tab" aria-selected="false">Players</button>
+      <button id="devModerationTab" class="dev-tab" type="button" role="tab" aria-selected="false">Log</button>
+      <button id="devControlsTab" class="dev-tab" type="button" role="tab" aria-selected="false">Controls</button>
+      <button id="devBalanceTab" class="dev-tab" type="button" role="tab" aria-selected="false">Balance</button>
+      <button id="devPerformanceTab" class="dev-tab" type="button" role="tab" aria-selected="false">Perf</button>
+      <button id="devAnalyticsTab" class="dev-tab" type="button" role="tab" aria-selected="false">Analytics</button>
     </div>
     <section id="devReportsPanel" class="dev-review-panel" role="tabpanel" aria-labelledby="devReportsTab"></section>
     <section id="devBugReportsPanel" class="dev-review-panel" role="tabpanel" aria-labelledby="devBugReportsTab" hidden></section>
@@ -324,49 +323,38 @@ const afterUpdateGateShell = String.raw`
     <section id="devBalancePanel" role="tabpanel" aria-labelledby="devBalanceTab" hidden></section>
     <section id="devModerationPanel" role="tabpanel" aria-labelledby="devModerationTab" hidden></section>
     <section id="devControlsPanel" role="tabpanel" aria-labelledby="devControlsTab" hidden>
-      <div class="setting-row">
-        <span>DEVELOPER NAME TAG</span>
-        <button id="devNameTagToggle" class="secondary-button" type="button" aria-pressed="true">HIDE [dev]</button>
+      <div class="dev-control-row">
+        <span>Name Tag<small>The [dev] beside your name</small></span>
+        <button id="devNameTagToggle" class="secondary-button" type="button" aria-pressed="true">Hide</button>
       </div>
-      <p class="dev-audit-help">SESSION · SERVER-SAFE DEVELOPER CONTROLS</p>
-      <div class="dev-presence-control">
-        <div>
-          <strong>PLAYER PRESENCE</strong>
-          <small id="devPresenceStatus">INVISIBLE · NOT COUNTED ONLINE</small>
-        </div>
-        <button id="devPresenceToggle" class="secondary-button" type="button">APPEAR ONLINE</button>
+      <div class="dev-control-row">
+        <span>Presence<small id="devPresenceStatus">Invisible, not counted online</small></span>
+        <button id="devPresenceToggle" class="secondary-button" type="button">Appear Online</button>
       </div>
-      <div class="dev-presence-control dev-load-test-control">
-        <div>
-          <strong>VIRTUAL PLAYER LOAD</strong>
-          <small id="devVirtualPlayerStatus" aria-live="polite">OFF · REAL CLIENT TRAFFIC</small>
-        </div>
-        <div class="dev-load-test-actions">
-          <label for="devVirtualPlayerCount">BOTS</label>
-          <input id="devVirtualPlayerCount" type="number" min="1" max="200" step="1" value="10" inputmode="numeric" aria-label="Browser virtual player count, 1 to 200" />
-          <button id="devVirtualPlayerToggle" class="secondary-button" type="button">START TEST</button>
-        </div>
+      <div class="dev-control-row">
+        <span>Virtual Players<small id="devVirtualPlayerStatus" aria-live="polite">Off</small></span>
+        <input id="devVirtualPlayerCount" type="number" min="1" max="200" step="1" value="10" inputmode="numeric" aria-label="Browser virtual player count, 1 to 200" />
+        <button id="devVirtualPlayerToggle" class="secondary-button" type="button">Start</button>
       </div>
     </section>
     <section id="devPerformancePanel" class="dev-performance-panel" role="tabpanel" aria-labelledby="devPerformanceTab" hidden>
-      <p class="dev-audit-help">LOCAL · LIVE FRAME AND RUNTIME STATS</p>
       <dl class="dev-performance-stats" aria-live="polite">
         <div><dt>FPS</dt><dd id="perfFps">—</dd></div>
-        <div><dt>WORK FPS</dt><dd id="perfWorkFps">—</dd></div>
-        <div><dt>FRAME P50</dt><dd id="perfFrameP50">—</dd></div>
-        <div><dt>FRAME P95</dt><dd id="perfFrameP95">—</dd></div>
-        <div><dt>WORST FRAME</dt><dd id="perfFrameWorst">—</dd></div>
-        <div><dt>LONG FRAMES</dt><dd id="perfLongFrames">—</dd></div>
-        <div><dt>RENDER</dt><dd id="perfRenderMs">—</dd></div>
-        <div><dt>SCRIPT</dt><dd id="perfScriptMs">—</dd></div>
-        <div><dt>ENEMIES</dt><dd id="perfEnemies">—</dd></div>
-        <div><dt>PROJECTILES</dt><dd id="perfProjectiles">—</dd></div>
-        <div><dt>PARTICLES</dt><dd id="perfParticles">—</dd></div>
-        <div><dt>REMOTE PLAYERS</dt><dd id="perfRemotePlayers">—</dd></div>
-        <div><dt>CANVAS DPR</dt><dd id="perfCanvasDpr">—</dd></div>
-        <div><dt>CANVAS SIZE</dt><dd id="perfCanvasSize">—</dd></div>
-        <div><dt>MEMORY</dt><dd id="perfMemory">—</dd></div>
-        <div><dt>SUBSCRIPTIONS</dt><dd id="perfSubscriptions">—</dd></div>
+        <div><dt>Work FPS</dt><dd id="perfWorkFps">—</dd></div>
+        <div><dt>Frame P50</dt><dd id="perfFrameP50">—</dd></div>
+        <div><dt>Frame P95</dt><dd id="perfFrameP95">—</dd></div>
+        <div><dt>Worst Frame</dt><dd id="perfFrameWorst">—</dd></div>
+        <div><dt>Long Frames</dt><dd id="perfLongFrames">—</dd></div>
+        <div><dt>Render</dt><dd id="perfRenderMs">—</dd></div>
+        <div><dt>Script</dt><dd id="perfScriptMs">—</dd></div>
+        <div><dt>Enemies</dt><dd id="perfEnemies">—</dd></div>
+        <div><dt>Projectiles</dt><dd id="perfProjectiles">—</dd></div>
+        <div><dt>Particles</dt><dd id="perfParticles">—</dd></div>
+        <div><dt>Other Players</dt><dd id="perfRemotePlayers">—</dd></div>
+        <div><dt>Canvas Scale</dt><dd id="perfCanvasDpr">—</dd></div>
+        <div><dt>Canvas Size</dt><dd id="perfCanvasSize">—</dd></div>
+        <div><dt>Memory</dt><dd id="perfMemory">—</dd></div>
+        <div><dt>Subscriptions</dt><dd id="perfSubscriptions">—</dd></div>
       </dl>
     </section>
     <section id="devAnalyticsPanel" class="dev-analytics-panel" role="tabpanel" aria-labelledby="devAnalyticsTab" hidden></section>

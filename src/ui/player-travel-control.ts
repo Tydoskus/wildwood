@@ -6,10 +6,10 @@ export function createPlayerTravelControl(parent: HTMLElement, dependencies: {
   showMessage: (message: string, color: string) => void;
 }) {
   const form = document.createElement("form");
-  form.className = "setting-row dev-player-travel";
-  form.innerHTML = `<label for="devPlayerTravelName">Teleport to player</label>
-    <div class="dev-player-travel-actions"><input id="devPlayerTravelName" type="text" maxlength="80" placeholder="Username or account ID" autocomplete="off" required>
-    <button class="secondary-button" type="submit">Teleport</button></div>`;
+  form.className = "dev-control-row";
+  form.innerHTML = `<label for="devPlayerTravelName">Teleport to Player</label>
+    <input id="devPlayerTravelName" class="is-wide" type="text" maxlength="80" placeholder="Username or account ID" autocomplete="off" required>
+    <button class="secondary-button" type="submit">Teleport</button>`;
   const input = form.querySelector("input")!;
   const button = form.querySelector("button")!;
   let pending = false;

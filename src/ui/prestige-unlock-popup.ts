@@ -280,13 +280,13 @@ export function createPrestigeUnlockPreviewControl(parent: HTMLElement, dependen
 }) {
   const root = parent.ownerDocument;
   const row = root.createElement("div");
-  row.className = "setting-row";
+  row.className = "dev-control-row";
   const label = root.createElement("span");
-  label.textContent = "PRESTIGE UNLOCK POPUP";
+  label.textContent = "Prestige Popup";
   const button = root.createElement("button");
   button.type = "button";
   button.className = "secondary-button";
-  button.textContent = "PREVIEW";
+  button.textContent = "Preview";
   button.setAttribute("aria-label", "Preview prestige unlock popup");
   row.append(label, button);
   parent.append(row);

@@ -25,16 +25,15 @@ export function createBossHitboxOverlayControl(parent: HTMLElement, dependencies
   const row = document.createElement("div");
   row.className = "dev-control-row";
   const label = document.createElement("span");
-  label.className = "dev-control-label";
-  label.textContent = "Boss hitboxes";
+  label.textContent = "Boss Hitboxes";
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "dev-control-button";
+  button.className = "secondary-button";
   row.append(label, button);
   parent.append(row);
 
   function paint() {
-    button.textContent = enabled ? "Shown" : "Hidden";
+    button.textContent = enabled ? "Hide" : "Show";
     button.setAttribute("aria-pressed", String(enabled));
     button.setAttribute("aria-label", `Boss collision shapes: ${enabled ? "shown" : "hidden"}. Toggle`);
     row.hidden = !dependencies.allowed();

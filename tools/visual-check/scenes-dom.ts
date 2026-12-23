@@ -47,7 +47,7 @@ import { createChatRuntimeController } from "../../src/ui/chat-runtime-controlle
 let markup: Promise<Document> | null = null;
 
 /** public/index.html, parsed (scripts never run), with its stylesheets added to this page. */
-async function gameMarkup() {
+export async function gameMarkup() {
   markup ??= (async () => {
     const response = await fetch("index.html");
     if (!response.ok) throw new Error(`index.html: ${response.status}`);
@@ -84,7 +84,7 @@ const byId = <T extends HTMLElement = HTMLElement>(id: string) => {
 };
 
 /** Waits for every CSS background and mask image on the page, which the image tracker does not see. */
-async function settleCssImages() {
+export async function settleCssImages() {
   const urls = new Set<string>();
   for (const element of document.querySelectorAll<HTMLElement>("*")) {
     for (const pseudo of [null, "::before", "::after"]) {

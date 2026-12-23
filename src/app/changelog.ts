@@ -1,4 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.936.6": [
+    "The multiplayer eye stays on while you stand still.",
+  ],
   "0.936.5": [
     "Full chat has a Players Online button: see who is on and where.",
     "New rare fish: the Starfish, from Fishing Lv 45. Cook it and eat it for 1 to 10 Starshards.",
@@ -4443,6 +4446,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.936.6": "2026-12-23",
   "0.936.5": "2026-12-23",
   "0.936.4": "2026-12-23",
   "0.936.3": "2026-12-22",

@@ -5,14 +5,14 @@ export type ModerationHistoryLoader = (beforeId: string) => Promise<ModerationHi
 /** Evidence stays out of the DOM until the developer opens this tab. */
 export function createModerationHistoryPanel(container: HTMLElement, load: ModerationHistoryLoader) {
   const toolbar = document.createElement("div"); toolbar.className = "moderation-history-toolbar";
-  const title = document.createElement("strong"); title.textContent = "Moderation history";
+  const title = document.createElement("strong"); title.textContent = "Moderation History";
   const refresh = document.createElement("button"); refresh.type = "button";
   refresh.className = "secondary-button"; refresh.textContent = "Refresh";
   toolbar.append(title, refresh);
   const status = document.createElement("p"); status.setAttribute("role", "status");
   const rows = document.createElement("div"); rows.className = "moderation-history-rows";
   const older = document.createElement("button"); older.type = "button";
-  older.className = "secondary-button"; older.textContent = "Load older"; older.hidden = true;
+  older.className = "secondary-button"; older.textContent = "Load Older"; older.hidden = true;
   container.append(toolbar, status, rows, older);
   let generation = 0, busy = false, beforeId = "0";
 

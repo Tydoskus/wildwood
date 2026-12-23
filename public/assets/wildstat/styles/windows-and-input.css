@@ -25,8 +25,6 @@
     .leaderboard-row { min-height: 44px; padding: 0 7px; }
     .leaderboard-rank { font-size: 8px; }
     .leaderboard-name, .leaderboard-value { font-size: 9px; }
-    .modal.dev-audit-modal { padding: 9px; }
-    .dev-audit-tabs .profile-tab { flex: 0 0 auto; }
   }
 
   @media (max-width: 420px) {
@@ -190,14 +188,8 @@
   .leaderboard-guest,
   .leaderboard-value,
   .dev-audit-button,
-  .dev-performance-stats dt,
-  .dev-performance-stats dd,
-  .dev-presence-control strong,
-  .dev-presence-control small,
-  .dev-presence-control button,
   .dev-load-test-actions label,
   .dev-load-test-actions input,
-  .dev-audit-help,
   .profile-duel-button,
   .update-release-heading time,
   #hpText,

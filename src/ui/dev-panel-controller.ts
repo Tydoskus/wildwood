@@ -83,7 +83,6 @@ export function createDevPanelController(dependencies: DevPanelDependencies) {
   const closeButton = requiredElement("closeDevAuditBtn");
   const gate = requiredElement("devAccessGate");
   const tabList = requiredElement("devAuditTabs");
-  const overview = requiredElement("devOverview");
   const tabs: Record<DevPanelTab, HTMLElement> = {
     reports: requiredElement("devReportsTab"),
     bugs: requiredElement("devBugReportsTab"),
@@ -143,25 +142,17 @@ export function createDevPanelController(dependencies: DevPanelDependencies) {
   const bugDot = createDevBugDot({ targets: [...(settingsButton ? [settingsButton] : []), button], reports: dependencies.getBugReports, isDeveloper: dependencies.isDeveloper });
   let counts: DevConsoleOverview = { pendingReports: 0, openBugs: 0, muted: 0, banned: 0, deletions: 0 };
   const overviewTabs: [keyof DevConsoleOverview, DevPanelTab, string][] = [
-    ["pendingReports", "reports", "Reports"], ["openBugs", "bugs", "Bugs"], ["muted", "muted", "Muted"], ["banned", "banned", "Banned"], ["deletions", "deletions", "Deletions"],
+    ["pendingReports", "reports", "Reports"], ["openBugs", "bugs", "Bugs"], ["muted", "muted", "Muted"], ["banned", "banned", "Banned"], ["deletions", "deletions", "Erase"],
   ];
 
-  /** The headline counts, on the strip above the tabs and on the tabs themselves. */
+  /** How many wait on each of those tabs, beside its name. */
   function showOverview(next: DevConsoleOverview) {
     counts = next;
-    const chips = overviewTabs.map(([key, tab, label]) => {
-      tabs[tab].textContent = counts[key] ? `${label} (${counts[key]})` : label;
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = "dev-overview-chip";
-      chip.dataset.active = String(counts[key] > 0);
-      const value = document.createElement("strong");
-      value.textContent = String(counts[key]);
-      chip.append(value, document.createTextNode(label === "Reports" ? "pending" : label === "Bugs" ? "open bugs" : label.toLowerCase()));
-      chip.addEventListener("click", () => setTab(tab));
-      return chip;
-    });
-    overview.replaceChildren(...chips);
+    for (const [key, tab, label] of overviewTabs) {
+      const count = document.createElement("b");
+      count.textContent = String(counts[key]);
+      tabs[tab].replaceChildren(label, ...(counts[key] ? [" ", count] : []));
+    }
   }
 
   function openPlayer(identity: string, displayName: string) {
@@ -219,8 +210,6 @@ export function createDevPanelController(dependencies: DevPanelDependencies) {
       element.classList.toggle("is-active", selected);
       element.setAttribute("aria-selected", String(selected));
       tabPanels[name].hidden = !selected;
-      // The strip scrolls sideways on a phone; keep the chosen tab in view.
-      if (selected) element.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     }
     if (tab === "controls") renderControls();
     if (tab === "bugs") bugDot.markSeen();
@@ -230,25 +219,25 @@ export function createDevPanelController(dependencies: DevPanelDependencies) {
   }
 
   function renderControls() {
-    nameTagToggle.textContent = dependencies.getNameTagVisible() ? "HIDE [dev]" : "SHOW [dev]";
+    nameTagToggle.textContent = dependencies.getNameTagVisible() ? "Hide" : "Show";
     nameTagToggle.setAttribute("aria-pressed", String(dependencies.getNameTagVisible()));
     const visible = dependencies.getPresenceVisible();
-    presenceStatus.textContent = visible ? "VISIBLE · COUNTED ONLINE" : "INVISIBLE · NOT COUNTED ONLINE";
-    presenceToggle.textContent = visible ? "GO INVISIBLE" : "APPEAR ONLINE";
+    presenceStatus.textContent = visible ? "Visible, counted online" : "Invisible, not counted online";
+    presenceToggle.textContent = visible ? "Go Invisible" : "Appear Online";
     presenceToggle.setAttribute("aria-pressed", String(visible));
 
     const loadTest = dependencies.getVirtualPlayerLoadTest();
-    if (loadTest.phase === "idle") virtualPlayerStatus.textContent = `OFF · BROWSER MAX ${BROWSER_VIRTUAL_PLAYER_LIMIT} · CLI FOR LARGE TESTS`;
-    else if (loadTest.phase === "stopping") virtualPlayerStatus.textContent = "STOPPING · ERASING TEST DATA";
+    if (loadTest.phase === "idle") virtualPlayerStatus.textContent = `Off, up to ${BROWSER_VIRTUAL_PLAYER_LIMIT} from the browser`;
+    else if (loadTest.phase === "stopping") virtualPlayerStatus.textContent = "Stopping, erasing test data";
     else {
-      const failures = loadTest.failures ? ` · ${loadTest.failures} FAILED` : "";
+      const failures = loadTest.failures ? ` · ${loadTest.failures} failed` : "";
       const movementPerSecond = loadTest.connected * loadTest.movementHz;
       const savesPerSecond = loadTest.connected * 1_000 / loadTest.saveIntervalMs;
-      virtualPlayerStatus.textContent = `${loadTest.connected}/${loadTest.requested} · ${movementPerSecond} MOVE/S · ${savesPerSecond.toFixed(1)} SAVE/S${failures}`;
+      virtualPlayerStatus.textContent = `${loadTest.connected}/${loadTest.requested} · ${movementPerSecond} moves/s · ${savesPerSecond.toFixed(1)} saves/s${failures}`;
     }
     virtualPlayerCount.disabled = loadTest.phase !== "idle";
     virtualPlayerToggle.disabled = loadTest.phase === "stopping";
-    virtualPlayerToggle.textContent = loadTest.phase === "idle" ? "START TEST" : loadTest.phase === "stopping" ? "STOPPING…" : "STOP + ERASE";
+    virtualPlayerToggle.textContent = loadTest.phase === "idle" ? "Start" : loadTest.phase === "stopping" ? "Stopping…" : "Stop + Erase";
     virtualPlayerToggle.setAttribute("aria-pressed", String(loadTest.phase !== "idle"));
   }
 
@@ -257,7 +246,7 @@ export function createDevPanelController(dependencies: DevPanelDependencies) {
     const metrics = dependencies.getMetrics();
     const { performance } = metrics;
     const memory = (globalThis.performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
-    const megabytes = memory ? `${(memory.usedJSHeapSize / 1_048_576).toFixed(1)} MB` : "UNAVAILABLE";
+    const megabytes = memory ? `${(memory.usedJSHeapSize / 1_048_576).toFixed(1)} MB` : "—";
     setValue(performanceValues.fps, `${performance.fps} FPS`);
     setValue(performanceValues.workFps, `${performance.workFps} FPS`);
     setValue(performanceValues.frameP50, `${performance.frameP50Ms.toFixed(1)} ms`);
@@ -283,7 +272,7 @@ export function createDevPanelController(dependencies: DevPanelDependencies) {
     panel.replaceChildren();
     const loading = document.createElement("p");
     loading.className = "dev-audit-help";
-    loading.textContent = "LOADING UTC ANALYTICS…";
+    loading.textContent = "Loading…";
     panel.append(loading);
     const today = Math.floor(Date.now() / 86_400_000);
     try {
@@ -294,7 +283,7 @@ export function createDevPanelController(dependencies: DevPanelDependencies) {
       if (request !== analyticsRequest || panel.hidden) return;
       const failure = document.createElement("p");
       failure.className = "dev-audit-help dev-analytics-error";
-      failure.textContent = error instanceof Error ? error.message : "ANALYTICS UNAVAILABLE";
+      failure.textContent = error instanceof Error ? error.message : "Couldn't load. Try again.";
       panel.replaceChildren(failure);
     }
   }
@@ -302,7 +291,7 @@ export function createDevPanelController(dependencies: DevPanelDependencies) {
   function showGate(message: string | null) {
     gate.hidden = message === null;
     gate.textContent = message ?? "";
-    tabList.hidden = overview.hidden = message !== null;
+    tabList.hidden = message !== null;
     if (message !== null) for (const element of Object.values(tabPanels)) element.hidden = true;
   }
 
@@ -386,7 +375,7 @@ export function createDevPanelController(dependencies: DevPanelDependencies) {
     nameTagToggle.disabled = true;
     try {
       const result = await dependencies.setNameTagVisible(!dependencies.getNameTagVisible());
-      if (!result?.ok) dependencies.showMessage(result?.error || "NAME TAG UPDATE FAILED", "#ff9b91");
+      if (!result?.ok) dependencies.showMessage(result?.error || "Couldn't change the name tag.", "#ff9b91");
     } finally { nameTagToggle.disabled = false; renderControls(); }
   });
   presenceToggle.addEventListener("click", async () => {
@@ -397,7 +386,7 @@ export function createDevPanelController(dependencies: DevPanelDependencies) {
     presenceToggle.disabled = false;
     renderControls();
     dependencies.showMessage(
-      result?.ok ? (!visible ? "VISIBLE · NOW ONLINE" : "INVISIBLE · NOW OFFLINE") : result?.error || "PRESENCE UPDATE FAILED",
+      result?.ok ? (!visible ? "Visible, now online" : "Invisible, now offline") : result?.error || "Couldn't change presence.",
       result?.ok ? "#72ef58" : "#ff9b91",
     );
   });
@@ -411,7 +400,7 @@ export function createDevPanelController(dependencies: DevPanelDependencies) {
       const result = await pending;
       renderControls();
       dependencies.showMessage(
-        result?.ok ? "VIRTUAL PLAYERS STOPPED · TEST DATA ERASED" : result?.error || "VIRTUAL PLAYER CLEANUP FAILED",
+        result?.ok ? "Virtual players stopped, test data erased" : result?.error || "Couldn't clean up the virtual players.",
         result?.ok ? "#72ef58" : "#ff9b91",
       );
       return;
@@ -419,7 +408,7 @@ export function createDevPanelController(dependencies: DevPanelDependencies) {
 
     const count = normalizeVirtualPlayerCount(Number(virtualPlayerCount.value));
     if (count > BROWSER_VIRTUAL_PLAYER_LIMIT) {
-      dependencies.showMessage(`BROWSER LIMIT ${BROWSER_VIRTUAL_PLAYER_LIMIT} · USE npm run loadtest:virtual`, "#ffdb84");
+      dependencies.showMessage(`At most ${BROWSER_VIRTUAL_PLAYER_LIMIT} here. Use npm run loadtest:virtual for more.`, "#ffdb84");
       return;
     }
     virtualPlayerCount.value = String(count);
@@ -428,7 +417,7 @@ export function createDevPanelController(dependencies: DevPanelDependencies) {
     const result = await pending;
     renderControls();
     dependencies.showMessage(
-      result?.ok ? `${result.connected ?? count}/${result.requested ?? count} VIRTUAL PLAYERS RUNNING` : result?.error || "VIRTUAL PLAYER START FAILED",
+      result?.ok ? `${result.connected ?? count}/${result.requested ?? count} virtual players running` : result?.error || "Couldn't start the virtual players.",
       result?.ok ? "#72ef58" : "#ff9b91",
     );
   });
@@ -467,7 +456,7 @@ function renderAnalyticsDashboard(data: AnalyticsDashboard) {
   root.className = "dev-analytics-dashboard";
   const help = document.createElement("p");
   help.className = "dev-audit-help";
-  help.textContent = `UTC · ${data.fromDayKey} → ${data.toDayKey} · collection starts with this release`;
+  help.textContent = `${formatDay(data.fromDayKey)} to ${formatDay(data.toDayKey)}, UTC`;
   root.append(help);
   const latest = data.days[data.days.length - 1];
   if (latest) root.append(renderAnalyticsCards(latest, data.conversion.total));
@@ -479,21 +468,21 @@ function renderAnalyticsDashboard(data: AnalyticsDashboard) {
       root.append(alert);
     }
     const { groups } = data.android;
-    root.append(renderAnalyticsTable(groups.length ? "ANDROID PLAYERS · LAST 24H" : "ANDROID · NO REPORTS IN 24H",
-      ["BUILD", "GAME", "CURRENT", "RESTART", "INCOMPATIBLE", "FAILED", "ROLLBACK", "UNKNOWN", "LAST CHECK (UTC)"],
+    root.append(renderAnalyticsTable(groups.length ? "Android Players, Last 24h" : "Android, No Reports in 24h",
+      ["Build", "Game", "Current", "Restart", "Incompatible", "Failed", "Rollback", "Unknown", "Last Check"],
       groups.map(row => [row.build || "—", row.version, row.current, row.pending, row.incompatible, row.failed, row.rollback, row.unknown,
         row.lastCheck ? new Date(row.lastCheck).toISOString().slice(11, 16) : "—"])));
   }
-  root.append(renderAnalyticsTable("DAILY ACTIVE / NEW / RETURNING", ["DAY", "DAU", "WAU", "MAU", "NEW", "RETURNING", "SESSIONS/PLAYER", "AVG SESSION"], data.days.map(day => [day.dayKey, day.dau, day.wau, day.mau, day.newPlayers, day.returningPlayers, formatNumber(day.sessionsPerPlayer), formatSeconds(day.averageSessionSeconds)])));
-  root.append(renderAnalyticsTable("RETENTION COHORTS", ["COHORT", "SIZE", "D1", "D7", "D30"], data.retention.map(cohort => [cohort.cohortDayKey, cohort.size, formatRate(cohort.d1, cohort.d1Rate), formatRate(cohort.d7, cohort.d7Rate), formatRate(cohort.d30, cohort.d30Rate)])));
-  root.append(renderAnalyticsTable("MAP / RELEASE ACTIVITY", ["MAP", "VERSION", "PLAYERS", "SESSIONS", "AVG SESSION"], data.activity.slice(0, 40).map(row => [row.mapId, row.releaseVersion, row.players, row.sessions, formatSeconds(row.averageSessionSeconds)])));
+  root.append(renderAnalyticsTable("Daily Players", ["Day", "DAU", "WAU", "MAU", "New", "Returning", "Sessions Each", "Avg Session"], data.days.map(day => [formatDay(day.dayKey), day.dau, day.wau, day.mau, day.newPlayers, day.returningPlayers, formatNumber(day.sessionsPerPlayer), formatSeconds(day.averageSessionSeconds)])));
+  root.append(renderAnalyticsTable("Retention", ["Joined", "Players", "D1", "D7", "D30"], data.retention.map(cohort => [formatDay(cohort.cohortDayKey), cohort.size, formatRate(cohort.d1, cohort.d1Rate), formatRate(cohort.d7, cohort.d7Rate), formatRate(cohort.d30, cohort.d30Rate)])));
+  root.append(renderAnalyticsTable("Maps and Releases", ["Map", "Version", "Players", "Sessions", "Avg Session"], data.activity.slice(0, 40).map(row => [row.mapId, row.releaseVersion, row.players, row.sessions, formatSeconds(row.averageSessionSeconds)])));
   const conversion = document.createElement("p");
   conversion.className = "dev-analytics-note";
-  conversion.textContent = `GUEST → ACCOUNT CONVERSIONS · ${data.conversion.total} in range`;
+  conversion.textContent = `Guests who made an account: ${data.conversion.total}`;
   root.append(conversion);
   const milestone = document.createElement("p");
   milestone.className = "dev-analytics-note";
-  milestone.textContent = `MILESTONES · FIRST KILL ${sumCounts(data.milestones.firstKill)} · FIRST BOSS ${sumCounts(data.milestones.firstBoss)} · FIRST PRESTIGE ${sumCounts(data.milestones.firstPrestige)}`;
+  milestone.textContent = `First kill ${sumCounts(data.milestones.firstKill)} · First boss ${sumCounts(data.milestones.firstBoss)} · First prestige ${sumCounts(data.milestones.firstPrestige)}`;
   root.append(milestone);
   return root;
 }
@@ -501,7 +490,7 @@ function renderAnalyticsDashboard(data: AnalyticsDashboard) {
 function renderAnalyticsCards(day: AnalyticsDashboard["days"][number], conversions: number) {
   const cards = document.createElement("div");
   cards.className = "dev-analytics-cards";
-  for (const [label, value] of [["DAU", day.dau], ["WAU", day.wau], ["MAU", day.mau], ["AVG SESSION", formatSeconds(day.averageSessionSeconds)], ["CONVERSIONS", conversions]] as const) {
+  for (const [label, value] of [["DAU", day.dau], ["WAU", day.wau], ["MAU", day.mau], ["Avg Session", formatSeconds(day.averageSessionSeconds)], ["New Accounts", conversions]] as const) {
     const card = document.createElement("div");
     const title = document.createElement("span"); title.textContent = label;
     const number = document.createElement("strong"); number.textContent = String(value);
@@ -527,7 +516,11 @@ function renderAnalyticsTable(title: string, headings: string[], rows: Array<Arr
   return section;
 }
 
-function formatSeconds(value: number | null) { return value === null ? "—" : `${value.toFixed(1)}s`; }
+/** A UTC day number as a short date. */
+function formatDay(dayKey: string) {
+  return /^\d+$/.test(dayKey) ? new Date(Number(dayKey) * 86_400_000).toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" }) : dayKey;
+}
+function formatSeconds(value: number | null) { return value === null ? "—" : value < 60 ? `${Math.round(value)}s` : `${Math.round(value / 60)}m`; }
 function formatNumber(value: number | null) { return value === null ? "—" : value.toFixed(2); }
 function formatRate(count: number | null, percentage: number | null) { return count === null ? "—" : `${count} · ${percentage}%`; }
 function sumCounts(values: Record<string, number>) { return Object.values(values).reduce((sum, count) => sum + count, 0); }

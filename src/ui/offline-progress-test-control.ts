@@ -17,12 +17,10 @@ export function createOfflineProgressTestControl(parent: HTMLElement, dependenci
   showMessage: (message: string, color: string) => void;
 }) {
   const form = document.createElement("form");
-  form.className = "setting-row dev-offline-progress";
-  form.innerHTML = `<label for="devOfflineMinutes">Simulate time away</label>
-    <div class="dev-offline-progress-actions">
+  form.className = "dev-control-row";
+  form.innerHTML = `<label for="devOfflineMinutes">Time Away<small>Minutes to be paid for on reload</small></label>
       <input id="devOfflineMinutes" type="number" min="1" max="${OFFLINE_WINDOW_SECONDS / 60}" step="1" value="${OFFLINE_WINDOW_SECONDS / 60}" inputmode="numeric" aria-label="Minutes away" required>
-      <button class="secondary-button" type="submit">Apply</button>
-    </div>`;
+      <button class="secondary-button" type="submit">Apply</button>`;
   const input = form.querySelector("input")!;
   const button = form.querySelector("button")!;
   let pending = false;
@@ -42,18 +40,18 @@ export function createOfflineProgressTestControl(parent: HTMLElement, dependenci
     const minutes = Number(input.value);
     if (pending || !dependencies.allowed()) return;
     if (!Number.isSafeInteger(minutes) || minutes < 1) {
-      dependencies.showMessage("ENTER A WHOLE NUMBER OF MINUTES", "#ffbc91");
+      dependencies.showMessage("Enter a whole number of minutes.", "#ffbc91");
       return;
     }
     pending = true; render();
     try {
       const applied = await dependencies.simulate(Math.min(offlineWindowSecondsWithResearch(dependencies.offlineWindowRank?.() ?? 0), minutes * 60));
       dependencies.showMessage(
-        applied ? "TIME AWAY SET · RELOAD TO COLLECT" : "DEVELOPER CONNECTION REQUIRED",
+        applied ? "Time away set. Reload to collect." : "Developer connection required.",
         applied ? "#72ef58" : "#ffbc91",
       );
     } catch (error) {
-      dependencies.showMessage(error instanceof Error ? error.message : "COULD NOT SET TIME AWAY", "#ff9b91");
+      dependencies.showMessage(error instanceof Error ? error.message : "Couldn't set time away.", "#ff9b91");
     } finally { pending = false; render(); }
   });
 
