@@ -110,7 +110,7 @@ export async function mapView(options: MapViewOptions) {
   const state = createGameBootstrap();
   const { player, enemies, spawnSites, bosses, bossHazards, inventory, mapConfig, decor, paths } = state;
   const bounds = worldBoundsFor(mapId);
-  const useWorld = () => { WORLD.w = bounds.width; WORLD.h = bounds.height; };
+  const useWorld = () => { Object.assign(WORLD, { left: bounds.left, top: bounds.top, w: bounds.right, h: bounds.bottom }); };
   useWorld();
   applyMapBalance(resolveMapBalance(mapId, GAME_BALANCE.settings, GAME_BALANCE.revision));
   Object.assign(inventory, { equippedHead: LOCAL.headItem, equippedChest: LOCAL.chestItem, equippedFeet: LOCAL.feetItem, equippedRightHand: LOCAL.rightHandItem, equippedLeftHand: "" });

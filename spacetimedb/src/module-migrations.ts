@@ -48,8 +48,9 @@ import { touchAllCombatProfiles } from "./combat-profile";
 import { resetRunAttackSpeedAndCrit } from "./gear-rebalance-migration";
 import { clearAllIgnoredDrops } from "./ignored-drops";
 import { HP_REWARD_RAMP } from "../../shared/curve-steps";
+import { moveTownRooms } from "./town-rooms-migration";
 
-export const MODULE_MIGRATION_VERSION = 70;
+export const MODULE_MIGRATION_VERSION = 71;
 
 /**
  * Migration 50: the ranking snapshot moves to leaderboard_entry_v2,
@@ -580,6 +581,8 @@ export function createModuleMigrations(deps: ModuleMigrationDeps) {
     if (currentVersion < 70) {
       repinMapBalances(ctx, map => isProceduralMap(map) || MAP_IDS.indexOf(map) >= HP_REWARD_RAMP.start);
     }
+    // 71: the Town's rooms moved past the end of the forest laid round it.
+    if (currentVersion < 71) moveTownRooms(ctx);
     const next = { id: 0, version: MODULE_MIGRATION_VERSION };
     if (state) ctx.db.moduleMigrationState.id.update(next);
     else ctx.db.moduleMigrationState.insert(next);

@@ -26,13 +26,14 @@ export function staticWorldTileRange(
   visibleWidth: number,
   visibleHeight: number,
   padding = 1,
-  world: { w: number; h: number } = WORLD,
+  world: { left?: number; top?: number; w: number; h: number } = WORLD,
 ) {
+  const minimumTileX = Math.floor((world.left ?? 0) / STATIC_TILE_SIZE), minimumTileY = Math.floor((world.top ?? 0) / STATIC_TILE_SIZE);
   const maximumTileX = Math.ceil(world.w / STATIC_TILE_SIZE) - 1;
   const maximumTileY = Math.ceil(world.h / STATIC_TILE_SIZE) - 1;
   return {
-    startX: Math.max(0, Math.floor(cameraX / STATIC_TILE_SIZE) - padding),
-    startY: Math.max(0, Math.floor(cameraY / STATIC_TILE_SIZE) - padding),
+    startX: Math.max(minimumTileX, Math.floor(cameraX / STATIC_TILE_SIZE) - padding),
+    startY: Math.max(minimumTileY, Math.floor(cameraY / STATIC_TILE_SIZE) - padding),
     endX: Math.min(maximumTileX, Math.floor((cameraX + visibleWidth) / STATIC_TILE_SIZE) + padding),
     endY: Math.min(maximumTileY, Math.floor((cameraY + visibleHeight) / STATIC_TILE_SIZE) + padding),
   };

@@ -1,4 +1,5 @@
-import { CHUNK_SIZE, chunkOf, clearingNear, FOREST_START, forestChunk, forestChunkTrees, type ForestProp, type ForestPropKind, type Rect } from "../../shared/world-chunks";
+import { CHUNK_SIZE, chunkOf, forestChunk, forestChunkTrees, type ForestProp, type ForestPropKind, type Rect } from "../../shared/world-chunks";
+import { inTownInteriors, inTownWalkArea, isTownMap, TOWN_CENTER, TOWN_INTERIOR_MARGIN } from "../../shared/town";
 import { atlasDecor, PROP_FRAMES } from "./town-world";
 import { SOUL_ATLAS, type SoulFrame } from "./town-village";
 import type { WorldDecor } from "./world";
@@ -89,5 +90,8 @@ export function forestTreesIn(rect: Rect, reach: number) {
 }
 export { CHUNK_SIZE as FOREST_CHUNK };
 
-/** The clearing nearest the forest's middle, where a walk starts. */
-export const forestFirstClearing = () => clearingNear(FOREST_SEED, FOREST_START.x, FOREST_START.y);
+/** What stands where a map's name does, out in the forest: how far east and north of the Town's fountain. Null in the Town. */
+export function forestPlaceText(mapId: string, x: number, y: number) {
+  if (!isTownMap(mapId) || inTownWalkArea(x, y) || inTownInteriors(x, y, TOWN_INTERIOR_MARGIN)) return null;
+  return `X: ${Math.round((x - TOWN_CENTER.x) / 10)} Y: ${Math.round((TOWN_CENTER.y - y) / 10)}`;
+}

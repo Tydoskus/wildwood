@@ -104,7 +104,7 @@ import { createGemPurchaseService } from "./gem-purchase-service";
 import { HOME_EXTERIOR_MAP_ID } from "../../shared/home";
 import { registerTown, TOWN_ARRIVAL, TOWN_MAP_ID } from "./town";
 import { guildHallMemberLeft, guildHallTables, isGuildHallMap, registerGuildHall } from "./guild-hall";
-import { noteEnemyDefeats, registerSoulDimension, soulDimensionTables, wideMotionMap, worldBoundsFor } from "./soul-dimension";
+import { noteEnemyDefeats, registerSoulDimension, soulDimensionTables, wideMotionMap, crowdedArea, inWorld } from "./soul-dimension";
 import { insertSnapshotRow, updateSnapshotRow } from "./snapshot-row-writes";
 import { createPlayerMotionFrameSampler } from "../../shared/player-motion-sample";
 import { schema, SenderError, Router, table, t, type InferSchema, type ReducerCtx, type ViewCtx } from "spacetimedb/server";
@@ -1968,7 +1968,7 @@ export const publishMapFrames = spacetimedb.reducer(
       }
     }
     for (const [mapId, samples] of maps) {
-      const compacted = compactPlayerMapSamples(samples, worldBoundsFor(mapId).width, worldBoundsFor(mapId).height);
+      const compacted = compactPlayerMapSamples(samples, crowdedArea(mapId));
       ctx.db.playerMapFrame.insert({
         mapId,
         emittedAt: ctx.timestamp,
@@ -3424,7 +3424,7 @@ function requireOperator(ctx: any) {
 }
 export const prepareWorldActionPosition = spacetimedb.reducer({ x: t.f64(), y: t.f64() }, keepsCombatProfile((ctx: any, { x, y }: any) => {
   const player = requireControllingPlayer(ctx);
-  if (![x, y].every(Number.isFinite) || x < PLAYER_RADIUS || y < PLAYER_RADIUS || x > worldBoundsFor(player.mapId).width - PLAYER_RADIUS || y > worldBoundsFor(player.mapId).height - PLAYER_RADIUS) {
+  if (!inWorld(player.mapId, x, y)) {
     throw new SenderError("Invalid bench position");
   }
   if (activeDuelFor(ctx, ctx.sender)) throw new SenderError("Finish your duel first.");

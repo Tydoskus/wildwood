@@ -1,8 +1,9 @@
 import { decodedImage } from "../render/decoded-image";
-import { townChunkOf, townInteriorArea, TOWN_INTERIOR_MARGIN, TOWN_WORLD } from "../../../../shared/town";
+import { townChunkOf, townInteriorArea, TOWN_INTERIOR_MARGIN, TOWN_WALK_AREA, TOWN_WORLD } from "../../../../shared/town";
 import { SOUL_ATLAS, SOUL_INTERIOR_ROOMS, TOWN_VILLAGE_DECOR, TOWN_VILLAGE_GROUND } from "../../town-village";
 import { townChunkDecor, TOWN_INTERIOR_DECOR } from "../../town-world";
 import { TOWN_EXCHANGE_DECOR } from "../../town-exchange";
+import { forestDecorIn } from "../../town-forest";
 import type { WorldDecor } from "../../world";
 import { paintHillsGround } from "./hills-ground";
 import { createForestRoadPainter } from "../render/forest-road";
@@ -12,7 +13,10 @@ import { SOUL_SHADOW_STRENGTH, soulFrame, soulPropExtent, type SoulPropDecor } f
 type Rect = { left: number; top: number; right: number; bottom: number };
 
 /** The Town's whole world, for the baked ground's tile range (the campaign maps' is much smaller). */
-export const TOWN_GROUND_WORLD = Object.freeze({ w: TOWN_WORLD.width, h: TOWN_WORLD.height });
+export const TOWN_GROUND_WORLD = Object.freeze({ left: TOWN_WORLD.left, top: TOWN_WORLD.top, w: TOWN_WORLD.right, h: TOWN_WORLD.bottom });
+/** Whether any of a rectangle is on the Town's own ground, or so near that something of the Town's reaches into it. */
+const nearTown = (rect: Rect) => rect.right > TOWN_WALK_AREA.left - 600 && rect.left < TOWN_WALK_AREA.right + 600
+  && rect.bottom > TOWN_WALK_AREA.top - 600 && rect.top < TOWN_WALK_AREA.bottom + 600;
 
 const isGroundProp = (item: WorldDecor): item is SoulPropDecor => item.type === "soulProp" && Boolean(item.ground || item.shadow);
 const overlaps = (item: SoulPropDecor, rect: Rect) => {
@@ -27,7 +31,7 @@ let countrysideReach = 0;
 
 /**
  * Everything the Town draws flat on its ground in a rectangle: its flat props (in depth order) and its
- * shadows. The village, its rooms, the market square and the countryside are fixed, so this is the same
+ * shadows. The village, its rooms, the market square, the countryside and the forest are fixed, so this is the same
  * whenever it is asked: it does not depend on where the player is or which chunks are loaded.
  */
 export function townGroundPropsIn(rect: Rect) {
@@ -48,6 +52,7 @@ export function townGroundPropsIn(rect: Rect) {
       for (const item of townChunkDecor(cx, cy)) take(item);
     }
   }
+  for (const item of forestDecorIn(rect, reach)) take(item);
   // Stable: ties keep the village's own order.
   flat.sort((a, b) => a.y - b.y);
   return { flat, shadows };
@@ -75,7 +80,7 @@ const usable = (image: HTMLImageElement | undefined): image is HTMLImageElement 
  */
 /**
  * Lays a tile's flat soul props and its shadows: the props in the order given, then every shadow solid in one
- * layer, laid over at the pack's shadow strength, so overlapping shadows read as one. The Town's and the forest's.
+ * layer, laid over at the pack's shadow strength, so overlapping shadows read as one. The Town's and the Tutorial Forest's.
  */
 export function createSoulGroundPropPainter(images: Pick<Images, "villageProps" | "atlas">) {
   let scratch: HTMLCanvasElement | null = null;
@@ -168,7 +173,16 @@ export function createTownGroundTilePainter(images: Images) {
         }
       }
     }
-    paintHillsGround(context, rect, ox, oy);
+    if (nearTown(rect)) {
+      paintHillsGround(context, rect, ox, oy);
+      paintMarketRoad(context, rect, ox, oy, tileSize);
+      paintExchangeGround(context, rect, ox, oy);
+    }
+    const { flat, shadows } = townGroundPropsIn(rect);
+    paintGroundProps(context, flat, shadows, ox, oy, tileSize);
+    return true;
+  }
+  function paintMarketRoad(context: CanvasRenderingContext2D, rect: Rect, ox: number, oy: number, tileSize: number) {
     if (rect.right > TOWN_EXCHANGE_GROUND.join || rect.bottom > TOWN_EXCHANGE_GROUND.below) {
       context.save();
       context.beginPath();
@@ -178,10 +192,6 @@ export function createTownGroundTilePainter(images: Images) {
       paintRoads(context, TOWN_EXCHANGE_GROUND.paths, ox, oy, tileSize, TOWN_EXCHANGE_GROUND.grass);
       context.restore();
     }
-    paintExchangeGround(context, rect, ox, oy);
-    const { flat, shadows } = townGroundPropsIn(rect);
-    paintGroundProps(context, flat, shadows, ox, oy, tileSize);
-    return true;
   }
   return { ready, paint };
 }

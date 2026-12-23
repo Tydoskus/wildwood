@@ -1,15 +1,11 @@
-import { townRandom, type TownPropKind } from "./town";
+import { FOREST_EDGE, townRandom, TOWN_WALK_AREA, type TownPropKind } from "./town";
 
 /**
- * The endless forest, made a chunk at a time. A chunk comes from the world's seed and its own column and row alone,
- * with nothing but whole-number hashing and plain arithmetic, so every browser and the server make the same one.
+ * The forest round the Town, made a chunk at a time. A chunk comes from the world's seed and its own column and row
+ * alone, with nothing but whole-number hashing and plain arithmetic, so every browser and the server make the same one.
+ * Chunks are counted from the Town's 0, 0, and nothing of the forest's grows on the Town's own ground.
  */
 export const CHUNK_SIZE = 1_280;
-/** Chunks along each side: as far as a position still fits the player updates' widest form (tenths of a unit in 32 bits). */
-export const WORLD_CHUNKS = 335_000;
-export const FOREST_SIZE = CHUNK_SIZE * WORLD_CHUNKS;
-/** Where the forest starts: the middle, as positions are never negative. */
-export const FOREST_START = Object.freeze({ x: FOREST_SIZE / 2, y: FOREST_SIZE / 2 });
 export const chunkOf = (value: number) => Math.floor(value / CHUNK_SIZE);
 
 export type Point = { readonly x: number; readonly y: number };
@@ -74,8 +70,6 @@ export function clearingAt(seed: number, column: number, row: number): Clearing 
     r: Math.round(150 + random() * 150),
   };
 }
-/** The clearing of the square a point is in. */
-export const clearingNear = (seed: number, x: number, y: number) => clearingAt(seed, Math.floor(x / STOP_SIZE), Math.floor(y / STOP_SIZE));
 
 export type Rect = { left: number; top: number; right: number; bottom: number };
 /** The clearings that can reach into a rectangle. */
@@ -98,7 +92,17 @@ const TREE_SPACING = 160, TREES_ACROSS = CHUNK_SIZE / TREE_SPACING;
 const COVER_COUNT = 58;
 const chunkRect = (column: number, row: number): Rect =>
   ({ left: column * CHUNK_SIZE, top: row * CHUNK_SIZE, right: (column + 1) * CHUNK_SIZE, bottom: (row + 1) * CHUNK_SIZE });
-const inForest = (column: number, row: number) => column >= 0 && row >= 0 && column < WORLD_CHUNKS && row < WORLD_CHUNKS;
+/** How far a point is from the Town's own ground; 0 on it. */
+const townDistance = (x: number, y: number) => Math.hypot(
+  Math.max(TOWN_WALK_AREA.left - x, 0, x - TOWN_WALK_AREA.right), Math.max(TOWN_WALK_AREA.top - y, 0, y - TOWN_WALK_AREA.bottom));
+/** Trunks keep this far off the Town's ground, and the trees thicken over this much of the way out. */
+const TOWN_CLEAR = 40, TOWN_THINNING = 1_400;
+/** Whether any forest grows in a chunk: short of the world's end, and not all of it the Town's. */
+function inForest(column: number, row: number) {
+  const { left, top, right, bottom } = chunkRect(column, row);
+  if (left < -FOREST_EDGE || top < -FOREST_EDGE || right > FOREST_EDGE || bottom > FOREST_EDGE) return false;
+  return left < TOWN_WALK_AREA.left || top < TOWN_WALK_AREA.top || right > TOWN_WALK_AREA.right || bottom > TOWN_WALK_AREA.bottom;
+}
 
 /** One chunk's trees alone, which is all the full map draws of what stands in it. */
 export function forestChunkTrees(seed: number, column: number, row: number): ForestProp[] {
@@ -109,7 +113,9 @@ export function forestChunkTrees(seed: number, column: number, row: number): For
     // Every number is drawn whether or not the tree stands, so one tree never moves the next.
     const x = Math.round(rect.left + (across + .15 + random() * .7) * TREE_SPACING), y = Math.round(rect.top + (down + .15 + random() * .7) * TREE_SPACING);
     const chance = random(), pick = random(), s = .9 + random() * .2, flip = random() < .5, variant = Math.floor(random() * 1_000);
-    const thicket = noise(seed, 4, x, y, 900), growth = thicket < .32 ? .25 : thicket > .6 ? 1.3 : 1;
+    const town = townDistance(x, y);
+    if (town < TOWN_CLEAR) continue;
+    const thicket = noise(seed, 4, x, y, 900), growth = (thicket < .32 ? .25 : thicket > .6 ? 1.3 : 1) * Math.min(1, .25 + .75 * town / TOWN_THINNING);
     // The thickest land first: finding which land this is takes the longest.
     if (chance > DENSITY.pinewood * growth) continue;
     const land = forestLandAt(seed, x, y);
@@ -130,12 +136,13 @@ export function forestChunk(seed: number, column: number, row: number): ForestPr
   for (let index = 0; index < COVER_COUNT; index++) {
     const x = Math.round(rect.left + random() * CHUNK_SIZE), y = Math.round(rect.top + random() * CHUNK_SIZE);
     const pick = random(), s = .9 + random() * .2, flip = random() < .5, variant = Math.floor(random() * 1_000);
+    if (!townDistance(x, y)) continue;
     const kinds = COVER_KINDS[forestLandAt(seed, x, y)], kind = kinds[Math.floor(pick * kinds.length)];
     if (kind !== "grass" && kind !== "flower" && inClearing(clearings, x, y, 0)) continue;
     props.push({ kind, x, y, s, flip, variant });
   }
   for (const clearing of clearings) {
-    if (chunkOf(clearing.x) !== column || chunkOf(clearing.y) !== row) continue;
+    if (chunkOf(clearing.x) !== column || chunkOf(clearing.y) !== row || townDistance(clearing.x, clearing.y) < clearing.r) continue;
     // Off the middle, which stays open.
     const at = townRandom(seed, STOP, clearing.x, clearing.y), look = at(), side = at() < .5 ? -1 : 1;
     const x = Math.round(clearing.x + side * clearing.r * .55), y = Math.round(clearing.y - clearing.r * .35);

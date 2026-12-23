@@ -1,3 +1,4 @@
+import { ONBOARDING_MAP_ID } from "../../../shared/onboarding";
 import type { createAppShellController } from "../../ui/app-shell-controller";
 import type { createGameElements } from "../../ui/game-elements";
 import type { createGameRuntimeHud } from "../../ui/game-ui-runtime";
@@ -86,7 +87,7 @@ export function createGameSession(deps: GameSessionWiringDeps) {
     player, camera: deps.camera, viewport: deps.canvasRuntime.viewport,
     validMapIds: Object.keys(mapConfig) as MapId[],
     getMapId: currentMapId, setMapId: mapId => { deps.setCurrentMap(mapId as MapId); },
-    serverMapId: () => inTutorial() ? currentMapId() : coop.localState()?.mapId,
+    serverMapId: () => inTutorial() ? ONBOARDING_MAP_ID : coop.localState()?.mapId,
     serverPlayerState: () => inTutorial() ? undefined : coop.localState() ?? undefined,
     connected: coop.connected,
     accountInConflict: () => Boolean(client?.sessionConflict?.()),

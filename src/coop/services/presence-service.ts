@@ -1,9 +1,8 @@
 import { isSoulMap } from "../../../shared/soul-dimension";
-import { indoors } from "../../../shared/world-bounds";
+import { indoors, keepInWorld } from "../../../shared/world-bounds";
 import { isGuildHallMap } from "../../../shared/guild-hall";
 import { isGuildCrossingMap } from "../../../shared/guild-crossing";
 import { isDungeonMap } from "../../../shared/dungeon";
-import { worldBoundsFor } from "../../../shared/world-bounds";
 import { parseReleaseWindow } from "../../../shared/release-window";
 import { createRemoteCorpses } from "./remote-corpses";
 import { recordConnectionDiagnostic } from "./connection-diagnostic-runtime";
@@ -52,7 +51,7 @@ import {
 import { createSpeedSyncTracker } from "./speed-sync";
 import { startAfterSubscriptionEnds, unsubscribeIfActive } from "./subscription-handoff";
 import {
-  MAP_IDS, PLAYER_RADIUS, PLAYER_SPEED, TUTORIAL_FOREST_MAP_ID,
+  MAP_IDS, PLAYER_SPEED, TUTORIAL_FOREST_MAP_ID,
 } from "../../../shared/rules";
 import type {
   LocalPlayerState,
@@ -339,10 +338,7 @@ export function createPresenceService(dependencies: PresenceServiceDependencies)
     if (!localState || !lastSentMovement?.moving) return localState ? { x: localState.x, y: localState.y } : null;
     const consensusAt = now - REGULAR_ENEMY_CONSENSUS_DELAY_MS;
     const elapsedSeconds = Math.max(0, Math.min(1_500, consensusAt - lastSentMovement.sentAt)) / 1_000;
-    return {
-      x: Math.max(PLAYER_RADIUS, Math.min(worldBoundsFor(localState.mapId).width - PLAYER_RADIUS, localState.x + lastSentMovement.vx * elapsedSeconds)),
-      y: Math.max(PLAYER_RADIUS, Math.min(worldBoundsFor(localState.mapId).height - PLAYER_RADIUS, localState.y + lastSentMovement.vy * elapsedSeconds)),
-    };
+    return keepInWorld(localState.mapId, localState.x + lastSentMovement.vx * elapsedSeconds, localState.y + lastSentMovement.vy * elapsedSeconds);
   }
 
   function advanceLocalMotionEpoch() {

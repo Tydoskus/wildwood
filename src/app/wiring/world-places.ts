@@ -7,7 +7,6 @@ import type { CoopAccess } from "../../game/runtime/coop-access";
 import type { createGameBootstrap } from "../../game/runtime/game-bootstrap";
 import { proceduralMapId } from "../../../shared/procedural-map-core";
 import { kingRootsShare } from "../../../shared/king-ranks";
-import { createForestRuntime, forestTestStart } from "../../game/runtime/forest/forest-runtime";
 import { createDungeon } from "./dungeon";
 import { createGuildHall } from "./guild-hall";
 import type { createMapController } from "../../game/runtime/map-controller";
@@ -101,11 +100,6 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
     travel: mapController.travelFromHome, clearInput,
   });
 
-  const forest = createForestRuntime({
-    start: forestTestStart(globalThis.location?.search ?? "", import.meta.env.VITE_LOCAL_TESTING === "1"),
-    player, decor: world.decor, currentMapId, loadMap: mapController.loadMap, invalidateDepthOrder: later.invalidateDepthOrder,
-  });
-
   const autoQuest = createAutoQuestController({
     unlocked: () => autoQuestUnlockedFor(coop.client?.prestigePerks?.()),
     activeQuests: () => quests.trackerView(currentMapId())?.items ?? [],
@@ -120,5 +114,5 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
     showMessage: deps.showMessage,
   });
 
-  return { questTracker, quests, travel, soulDimension, guildHall, dungeon, forest, autoQuest };
+  return { questTracker, quests, travel, soulDimension, guildHall, dungeon, autoQuest };
 }

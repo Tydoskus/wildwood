@@ -20,7 +20,7 @@ import { endlessReturnFallback } from "./procedural-maps";
 import { updateSnapshotRow } from "./snapshot-row-writes";
 import { generateMap, isProceduralMap } from "../../shared/procedural-maps";
 import { HOME_EXTERIOR_MAP_ID } from "../../shared/home";
-import { worldBoundsFor } from "../../shared/world-bounds";
+import { keepInWorld, worldBoundsFor } from "../../shared/world-bounds";
 import { isSoulMap, SOUL_ARRIVAL } from "../../shared/soul-dimension";
 import { soulDimensionOpenFor } from "./soul-dimension";
 import { BLACK_BOOTS, BLACK_BOOTS_SPEED_BONUS } from "../../shared/items";
@@ -30,7 +30,6 @@ import { analyticalPlayerMotionAt } from "../../shared/analytical-player-motion"
 import { playerMotionSampleAt } from "../../shared/player-motion-sample";
 import {
   COMPATIBLE_PROTOCOL_VERSIONS,
-  PLAYER_RADIUS,
   PLAYER_SPAWN,
   PLAYER_SPEED,
   TUTORIAL_FOREST_MAP_ID,
@@ -456,13 +455,8 @@ export function createPresenceRuntime(deps: PresenceRuntimeDeps) {
     if (redirect) return redirect;
     const fallback = isProceduralMap(mapId) ? generateMap(mapId).arrival : isSoulMap(mapId) ? SOUL_ARRIVAL : isGuildHallMap(mapId) ? GUILD_HALL_ARRIVAL : isGuildCrossingMap(mapId) ? GUILD_CROSSING_ARRIVAL : isDungeonMap(mapId) ? DUNGEON_ARRIVAL : isTownMap(mapId) ? TOWN_ARRIVAL : mapId === TUTORIAL_FOREST_MAP_ID ? PLAYER_SPAWN : MAP_ARRIVALS[mapId as keyof typeof MAP_ARRIVALS];
     const useSavedPosition = mapId === requestedMap && saved?.mapId !== HOME_EXTERIOR_MAP_ID;
-    const bounds = worldBoundsFor(mapId);
-    const x = useSavedPosition && Number.isFinite(saved?.x)
-      ? Math.max(PLAYER_RADIUS, Math.min(bounds.width - PLAYER_RADIUS, saved.x))
-      : fallback.x;
-    const y = useSavedPosition && Number.isFinite(saved?.y)
-      ? Math.max(PLAYER_RADIUS, Math.min(bounds.height - PLAYER_RADIUS, saved.y))
-      : fallback.y;
+    const { x, y } = keepInWorld(mapId, useSavedPosition && Number.isFinite(saved?.x) ? saved.x : fallback.x,
+      useSavedPosition && Number.isFinite(saved?.y) ? saved.y : fallback.y);
     const at = isGuildCrossingMap(mapId) ? guildCrossingSpawnFor(ctx, mapId) : isDungeonMap(mapId) ? dungeonReturnPoint(ctx, mapId, x, y) : useSavedPosition && isGuildHallMap(mapId) ? guildHallReturnPointFor(ctx, mapId, x, y) : { x, y };
     return { mapId, x: at.x, y: at.y, facing: useSavedPosition && Number.isFinite(saved?.facing) ? saved.facing : 0 };
   }
@@ -563,9 +557,7 @@ export function createPresenceRuntime(deps: PresenceRuntimeDeps) {
     if (sequence <= current.lastInputSequence || ["countdown", "active", "finishing"].includes(activeDuelFor(ctx, ctx.sender)?.status)) return;
     if (![x, y, vx, vy, simulationTick, motionEpoch].every(Number.isFinite)) throw new SenderError("Movement state values must be finite");
 
-    const bounds = worldBoundsFor(current.mapId);
-    const clampedX = Math.max(PLAYER_RADIUS, Math.min(bounds.width - PLAYER_RADIUS, x));
-    const clampedY = Math.max(PLAYER_RADIUS, Math.min(bounds.height - PLAYER_RADIUS, y));
+    const { x: clampedX, y: clampedY } = keepInWorld(current.mapId, x, y);
     const boundedVx = Math.max(-MAX_PACKED_PLAYER_VELOCITY, Math.min(MAX_PACKED_PLAYER_VELOCITY, vx));
     const boundedVy = Math.max(-MAX_PACKED_PLAYER_VELOCITY, Math.min(MAX_PACKED_PLAYER_VELOCITY, vy));
     const moving = Math.abs(boundedVx) > 1e-6 || Math.abs(boundedVy) > 1e-6;

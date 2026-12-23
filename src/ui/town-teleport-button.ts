@@ -10,7 +10,7 @@ export const CHAT_CLOSED_EVENT = "wildwood:chat-closed";
 
 /**
  * The toolbar teleport names where it goes: the Town from anywhere else, Fight in the Town (back to the spot the
- * player left), and the Town's square from the Copper Hills or Timberwood, where a gatherer wants the shops.
+ * player left), and the Town's square from the Copper Hills, Timberwood or the forest round the Town.
  */
 export function townTeleportLook(mapId: string, gathering = false) {
   const inTown = mapId === "town";

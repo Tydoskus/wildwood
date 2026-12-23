@@ -3,6 +3,7 @@ import type { MapPlayerMarker } from "../../../wildstat-coop";
 import { mapVisualTheme } from "../../map-design";
 import { drawPortalMapMarker } from "../../portal-presentation";
 import { drawTownMapNodes, signTownMapNodes, TOWN_MAP_AREA, townMapPoint } from "../town/town-map";
+import { createForestMapTiles } from "../forest/forest-map-tiles";
 import type { createChangeSignature } from "./change-signature";
 import { decodedImage } from "./decoded-image";
 import { drawOtherPlayerMarker, drawSelfMarker } from "./minimap-markers";
@@ -11,17 +12,21 @@ import type { Portal, WorldRendererOptions } from "./world-renderer";
 
 /** How much of the Town the minimap shows, in world units: the village and its river, roofs still readable. */
 const TOWN_MINIMAP_SPAN = 3_200;
-/** Past the Town's walls. */
+/** Time a frame may spend painting new forest. */
+const PAINT_MS = 3;
+/** Past the forest's end. */
 const OUTSIDE = "#171717";
 /** How far in from the frame the travel portal's mark stays when the portal is off the map. */
 const EDGE_INSET = 8;
 
 /**
- * The Town's minimap: its baked picture (town-map.ts) sliding under the player, who is always in the middle, with
+ * The Town's minimap: its baked picture (town-map.ts) and the forest round it sliding under the player, who is always in the middle, with
  * what changes drawn over it. Whoever is in a building shows at its door.
  */
 export function createTownMinimap(options: Pick<WorldRendererOptions, "player" | "townMapImage" | "activePortal" | "secondaryPortal" | "cavePortal" | "portalIsUnlocked">) {
-  const shrunk = createShrunkImages();
+  const shrunk = createShrunkImages(), forest = createForestMapTiles();
+  /** Frames drawn while some of the forest in view was still to paint; 0 once it all is. */
+  let unfinished = 0;
 
   /** The picture's corner of the view, on whole device pixels so it slides cleanly. `scale` is device pixels to a CSS pixel. */
   function view(size: number, scale: number) {
@@ -40,6 +45,7 @@ export function createTownMinimap(options: Pick<WorldRendererOptions, "player" |
     const { x: left, y: top, perUnit } = view(size, scale);
     const at = (x: number, y: number) => [(x - left) * perUnit, (y - top) * perUnit] as const;
     target.fillStyle = OUTSIDE; target.fillRect(0, 0, size, size);
+    unfinished = forest.draw(target, left, top, size, size, perUnit, scale, PAINT_MS) ? 0 : unfinished + 1;
     const onDevice = (value: number) => Math.round(value * scale) / scale;
     const [x, y] = at(TOWN_MAP_AREA.x, TOWN_MAP_AREA.y);
     const width = onDevice(TOWN_MAP_AREA.w * perUnit), height = onDevice(TOWN_MAP_AREA.h * perUnit);
@@ -75,7 +81,7 @@ export function createTownMinimap(options: Pick<WorldRendererOptions, "player" |
   /** Adds all that `draw` draws from. */
   function sign(inputs: ReturnType<typeof createChangeSignature>, size: number, scale: number, others: readonly MapPlayerMarker[]) {
     const { x, y } = view(size, scale);
-    inputs.add(x).add(y).add(Number(Boolean(loaded())));
+    inputs.add(x).add(y).add(Number(Boolean(loaded()))).add(unfinished);
     signTownMapNodes(inputs);
     for (const portal of [options.activePortal(), options.secondaryPortal(), options.cavePortal?.()]) {
       if (portal) inputs.add(portal.x).add(portal.y).text(portal.destination).add(Number(options.portalIsUnlocked(portal)));

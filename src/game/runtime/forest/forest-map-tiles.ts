@@ -1,7 +1,7 @@
-import { FOREST_SIZE, type Rect } from "../../../../shared/world-chunks";
-import { FOREST_CHUNK, forestTreesIn } from "../../endless-forest";
+import { FOREST_EDGE, TOWN_MAP_ID } from "../../../../shared/town";
+import type { Rect } from "../../../../shared/world-chunks";
+import { FOREST_CHUNK, forestTreesIn } from "../../town-forest";
 import { mapVisualTheme } from "../../map-design";
-import { FOREST_MAP_ID } from "../../client-maps";
 import { DARK_GRASS } from "../town/hills-ground";
 
 const TILE_PIXELS = 256;
@@ -10,7 +10,8 @@ const LEVELS = 4;
 /** Pictures kept at least; a big window's own tiles are never pushed out by each other. */
 const KEPT_TILES = 96;
 
-const CANOPY: Readonly<Record<string, string>> = { pine: "#2f5a35", oldTree: "#38592b", birch: "#7fa052", smallTree: "#5f8c40", tree: "#467a38" };
+/** Each tree's own leaves, a little darker, as the Town's picture shows them. */
+const CANOPY: Readonly<Record<string, string>> = { pine: "#24866a", oldTree: "#34794f", birch: "#227c59", smallTree: "#247048", tree: "#337a4e" };
 const CANOPY_REACH: Readonly<Record<string, number>> = { oldTree: 96, smallTree: 44, pine: 54, birch: 60, tree: 70 };
 
 function paintTile(rect: Rect, scale: number) {
@@ -19,7 +20,7 @@ function paintTile(rect: Rect, scale: number) {
   const context = canvas.getContext("2d");
   if (!context) return canvas;
   const x = (value: number) => (value - rect.left) * scale, y = (value: number) => (value - rect.top) * scale;
-  context.fillStyle = mapVisualTheme(FOREST_MAP_ID).ground;
+  context.fillStyle = mapVisualTheme(TOWN_MAP_ID).ground;
   context.fillRect(0, 0, TILE_PIXELS, TILE_PIXELS);
   const trees = forestTreesIn(rect, 100);
   const blobs = (color: string, kinds: (kind: string) => boolean, grow: number, down: number) => {
@@ -41,7 +42,7 @@ function paintTile(rect: Rect, scale: number) {
 
 type Tile = { canvas: HTMLCanvasElement; used: number };
 
-/** The endless forest's map, painted a tile at a time from its chunks as it is looked at, and kept while there is room. */
+/** The map of the forest round the Town, painted a tile at a time from its chunks as it is looked at, and kept while there is room. */
 export function createForestMapTiles() {
   const tiles = new Map<string, Tile>();
   let frame = 0;
@@ -55,10 +56,10 @@ export function createForestMapTiles() {
   function draw(context: CanvasRenderingContext2D, left: number, top: number, width: number, height: number, scale: number, ratio: number, budgetMs: number) {
     frame++;
     const sharp = Math.log2(TILE_PIXELS / FOREST_CHUNK / (scale * ratio)), level = Math.max(0, Math.min(LEVELS - 1, Math.round(sharp)));
-    const size = span(level), last = Math.ceil(FOREST_SIZE / size) - 1, wanted: { column: number; row: number; away: number }[] = [];
+    const size = span(level), first = Math.floor(-FOREST_EDGE / size), last = Math.ceil(FOREST_EDGE / size) - 1, wanted: { column: number; row: number; away: number }[] = [];
     const endColumn = Math.min(last, Math.floor((left + width / scale) / size)), endRow = Math.min(last, Math.floor((top + height / scale) / size));
     const middleX = (left + width / scale / 2) / size - .5, middleY = (top + height / scale / 2) / size - .5;
-    for (let row = Math.max(0, Math.floor(top / size)); row <= endRow; row++) for (let column = Math.max(0, Math.floor(left / size)); column <= endColumn; column++) {
+    for (let row = Math.max(first, Math.floor(top / size)); row <= endRow; row++) for (let column = Math.max(first, Math.floor(left / size)); column <= endColumn; column++) {
       wanted.push({ column, row, away: (column - middleX) ** 2 + (row - middleY) ** 2 });
     }
     wanted.sort((a, b) => a.away - b.away);
@@ -94,11 +95,11 @@ export function createForestMapTiles() {
       const parts = 2 ** up, wide = tiles.get(keyOf(level + up, Math.floor(column / parts), Math.floor(row / parts)));
       if (!wide) continue;
       wide.used = frame;
-      const part = TILE_PIXELS / parts;
-      context.drawImage(wide.canvas, column % parts * part, row % parts * part, part, part, x, y, w, h);
+      const part = TILE_PIXELS / parts, within = (index: number) => (index - Math.floor(index / parts) * parts) * part;
+      context.drawImage(wide.canvas, within(column), within(row), part, part, x, y, w, h);
       return;
     }
-    context.fillStyle = mapVisualTheme(FOREST_MAP_ID).ground;
+    context.fillStyle = mapVisualTheme(TOWN_MAP_ID).ground;
     context.fillRect(x, y, w, h);
     for (let quarter = 0; quarter < 4; quarter++) {
       const right = quarter % 2, below = quarter >> 1, near = tiles.get(keyOf(level - 1, column * 2 + right, row * 2 + below));

@@ -109,7 +109,7 @@ export type WorldRendererOptions = {
    * colour, across its own world. Until it is ready (or when `paint` returns false) the tile is the ground colour, retried later.
    */
   customStaticTiles?: (mapId: MapId) => {
-    world: { w: number; h: number };
+    world: { left?: number; top?: number; w: number; h: number };
     /** Whether it can paint yet (its images have loaded). */
     ready: () => boolean;
     /**

@@ -1,5 +1,6 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
   "0.936.3": [
+    "Forest changes.",
     "Health bars keep their shape when nearly empty.",
   ],
   "0.936.2": [

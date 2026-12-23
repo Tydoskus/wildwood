@@ -21,7 +21,7 @@ function fixture() {
   const input = createPlayerInputController({ canvas, joystick: document.createElement("div"), stick: document.createElement("div"),
     running: () => true, onTapPlayer: profile, onEscape: () => false,
     desktop: { canMove: () => movable, player: () => player, speed: () => 300, view: () => camera,
-      bounds: () => ({ width: 1000, height: 1000, inset: 10 }) },
+      bounds: () => ({ left: 0, top: 0, right: 1000, bottom: 1000, inset: 10 }) },
   });
   function event(type: string, data: Record<string, unknown> = {}, target: EventTarget = canvas) {
     const e = new window.Event(type, { bubbles: true, cancelable: true });

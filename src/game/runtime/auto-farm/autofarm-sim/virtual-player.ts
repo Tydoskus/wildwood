@@ -316,8 +316,8 @@ export function createVirtualPlayer(profile: VirtualPlayerProfile, options: {
 
   function setCurrentMap(mapId: MapId) {
     currentMapId = mapId;
-    WORLD.w = worldBoundsFor(mapId).width;
-    WORLD.h = worldBoundsFor(mapId).height;
+    const { left, top, right, bottom } = worldBoundsFor(mapId);
+    Object.assign(WORLD, { left, top, w: right, h: bottom });
   }
 
   // As main.ts, with no slot tiers, refines or cards: the sim plays bare graded gear.

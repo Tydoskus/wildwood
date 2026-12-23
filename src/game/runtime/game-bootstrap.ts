@@ -6,8 +6,6 @@ import { GUILD_CROSSING_ARRIVAL, GUILD_CROSSING_EXIT_PAD } from "../../../shared
 import { CAMPAIGN_MAPS } from "../../../shared/campaign-registry";
 import { HOME_TRAVEL_PORTAL, HOME_EXTERIOR_SPAWN } from "../../../shared/home";
 import { ONBOARDING_MAP_ID, ONBOARDING_WORLD } from "../../../shared/onboarding";
-import { FOREST_START } from "../../../shared/world-chunks";
-import { FOREST_MAP_ID } from "../client-maps";
 import { generateMap, proceduralMapId, PROCEDURAL_ENTRY_MAP } from "../../../shared/procedural-maps";
 import { withGeneratedMaps } from "../procedural-maps";
 import { STARTER_STONE, type EquipmentSlot, type InventoryState } from "../inventory";
@@ -104,7 +102,6 @@ export function createGameBootstrap() {
     // Campaign portals and arrivals are shared with the server (shared/map-gateways.ts).
     ...Object.fromEntries(CAMPAIGN_MAPS.map(map => [map.id, campaignMapEntry(map.id as MapId)])) as Record<MapId, BootstrapMapEntry>,
     [ONBOARDING_MAP_ID]: { name: "First Steps", portal: null, arrival: ONBOARDING_WORLD.spawn },
-    [FOREST_MAP_ID]: { name: "Endless Forest", portal: null, arrival: FOREST_START },
     // Home is retired (the Town is the hub): nothing sends a player here; its pad leads to the Town.
     home_exterior: { name: "Home", portal: HOME_TRAVEL_PORTAL, arrival: HOME_EXTERIOR_SPAWN },
     // The travel portal opens the map picker (its destination is the picker's); the second, the Soul Dimension's,

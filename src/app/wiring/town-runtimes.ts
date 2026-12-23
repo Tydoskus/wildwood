@@ -1,5 +1,4 @@
-import { isForestMap } from "../../game/client-maps";
-import { leaveForestTest } from "../../game/runtime/forest/forest-runtime";
+import { forestPlaceText } from "../../game/town-forest";
 import { COOK_FIRES, FIRE_REACH } from "../../../shared/cooking";
 import { prestigeScholarSpeedBonus } from "../../../shared/prestige-perks";
 import { TOWN_FEET_OFFSET } from "../../../shared/town";
@@ -63,8 +62,8 @@ export function createTownRuntimes(deps: TownRuntimeDeps) {
   const { coop, e, player, inventory, clearInput, showMessage } = deps;
   const client = () => coop.client;
   const inTown = () => deps.currentMapId() === "town";
-  /** Out mining or chopping, where the Town button goes back to the square rather than to the fight. */
-  const gathering = () => inTown() && (inTownHills(player.x, player.y) || inTownGrove(player.x, player.y));
+  /** Out mining, chopping or in the forest, where the Town button goes back to the square rather than to the fight. */
+  const gathering = () => inTown() && (inTownHills(player.x, player.y) || inTownGrove(player.x, player.y) || forestPlaceText("town", player.x, player.y) !== null);
   const toSquare = () => deps.teleportToMap("town", async () =>
     await coop.client?.teleportToTownSquare?.() ? { mapId: "town", ...TOWN_ARRIVAL, facing: 0 } : false);
   let gatheringShown = false;
@@ -82,7 +81,7 @@ export function createTownRuntimes(deps: TownRuntimeDeps) {
       gearSellers.close();
       schools.close();
     },
-    teleport: () => isForestMap(deps.currentMapId()) ? leaveForestTest() : deps.inTutorial() ? Promise.resolve(false) : gathering() ? toSquare() : deps.teleportHome(),
+    teleport: () => deps.inTutorial() ? Promise.resolve(false) : gathering() ? toSquare() : deps.teleportHome(),
     showFailure: failed => showMessage(failed ? "TELEPORT FAILED · TRY AGAIN" : "TELEPORT UNAVAILABLE", "#ffbc91"),
     showBlocked: text => showMessage(text, "#ffbc91"),
   });

@@ -39,7 +39,6 @@ const NEUTRAL: BiomeGrade = [1, 1, 1, 0];
 
 const BIOME_GRADES: Partial<Record<MapId, BiomeGrade>> = {
   town: [1.04, 1.01, 0.94, 0.08],
-  endless_forest: [1.04, 1.01, 0.94, 0.08],
   home_exterior: [1.04, 1.01, 0.94, 0.08],
   first_steps: [1.03, 1.02, 0.95, 0.07],
   [TUTORIAL_FOREST_MAP_ID]: [1.02, 1.03, 0.94, 0.08],

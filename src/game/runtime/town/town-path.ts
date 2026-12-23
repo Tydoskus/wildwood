@@ -2,7 +2,7 @@ import { DUNGEON_DOOR } from "../../../../shared/dungeon";
 import { COOK_FIRES, FIRE_REACH } from "../../../../shared/cooking";
 import {
   TOWN_ARMOR_SELLER_POSITION, TOWN_BENCH_POSITION, TOWN_EXCHANGE_POSITION, TOWN_EXCHANGE_REACH, TOWN_CARD_SELLER_POSITION, TOWN_GEAR_SELLER_REACH, TOWN_WEAPON_SELLER_POSITION, TOWN_CARD_SELLER_REACH, TOWN_DOORS, TOWN_FEET_OFFSET, TOWN_OX_POSITION, TOWN_OX_REACH,
-  TOWN_QUEST_BOARD_POSITION, TOWN_RESEARCH_POSITION, TOWN_SCHOOL_POSITIONS, TOWN_SCHOOL_REACH, TOWN_SMITH_POSITION, TOWN_SMITH_REACH, TOWN_SOUL_PORTAL, TOWN_TRAVEL_PORTAL, TOWN_WALK_AREA, inTownWalkArea, townRoomAt,
+  TOWN_QUEST_BOARD_POSITION, TOWN_RESEARCH_POSITION, TOWN_SCHOOL_POSITIONS, TOWN_SCHOOL_REACH, TOWN_SMITH_POSITION, TOWN_SMITH_REACH, TOWN_SOUL_PORTAL, TOWN_TRAVEL_PORTAL, TOWN_WALK_AREA, inTownWalkArea, townRoomAt, townWalkClamp,
 } from "../../../../shared/town";
 import { TOWN_VILLAGE_PITS, type SoulSolid } from "../../town-village";
 import { TOWN_FEET_RADIUS, TOWN_SOLIDS } from "./town-runtime";
@@ -52,7 +52,7 @@ function overlaps(x: number, y: number, r: number, solid: SoulSolid) {
 
 /**
  * Whether feet can stand at (x, feetY), as the Town holds them (town-runtime.ts): clear of every building, fence,
- * river, railing and piece of furniture, inside the walls outside the rooms, and out of the wells.
+ * river, railing and piece of furniture, on the Town's own ground outside the rooms, and out of the wells.
  */
 export function townFeetClear(x: number, feetY: number, r = CLEARANCE) {
   if (!townRoomAt(x, feetY - TOWN_FEET_OFFSET, 400) && !inTownWalkArea(x, feetY)) return false;
@@ -246,5 +246,10 @@ function search(from: TownPoint, to: TownPoint, margin: number): TownPoint[] | n
  */
 export function planTownPath(from: TownPoint, to: TownPoint): TownPoint[] | null {
   if (Math.hypot(to.x - from.x, to.y - from.y) < 1) return [to];
+  // From out in the forest: straight to the Town's ground first.
+  if (!inTownWalkArea(from.x, from.y) && !townRoomAt(from.x, from.y - TOWN_FEET_OFFSET, 400)) {
+    const edge = townWalkClamp(from.x, from.y), onward = search(edge, to, MARGIN) ?? search(edge, to, WIDE_MARGIN);
+    return onward && [edge, ...onward];
+  }
   return search(from, to, MARGIN) ?? search(from, to, WIDE_MARGIN);
 }

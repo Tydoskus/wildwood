@@ -1,10 +1,12 @@
 import {
-  isTownMap, townChunkOf, townRoomAt, townWalkClamp, TOWN_ARRIVAL, TOWN_DOORS, TOWN_FEET_OFFSET, type TownDoor,
+  isTownMap, townChunkOf, townRoomAt, FOREST_EDGE, TOWN_ARRIVAL, TOWN_DOORS, TOWN_FEET_OFFSET, type TownDoor,
 } from "../../../../shared/town";
 import { isGuildHallMap } from "../../../../shared/guild-hall";
 import { guildHallShown } from "../../guild-hall";
 import { SOUL_DOORS_OPEN, SOUL_INTERIOR_SOLIDS, TOWN_VILLAGE_PITS, TOWN_VILLAGE_SOLIDS, type SoulSolid } from "../../town-village";
 import { furnishedInteriorSolids, townWindowDecor } from "../../town-world";
+import { chunkOf } from "../../../../shared/world-chunks";
+import { clearOfForest, forestWindowDecor } from "../../town-forest";
 import { TOWN_EXCHANGE_SOLIDS } from "../../town-exchange";
 import type { MapId, WorldDecor } from "../../world";
 import { WELL_RETURN_AT } from "../soul/well-interior";
@@ -116,9 +118,9 @@ export function pushOutOf(circle: { x: number; y: number; r: number }, solid: So
 }
 
 /**
- * Runs the Town on the client: streams the countryside's props in and out as
- * the player walks, keeps them out of its houses and water and inside its
- * walls, swings its doors open and takes them through, and drops them down a
+ * Runs the Town on the client: streams the countryside's and the forest's props
+ * in and out as the player walks, keeps them out of houses, water and trunks,
+ * swings its doors open and takes them through, and drops them down a
  * well that they walk into.
  */
 export function createTownRuntime(deps: {
@@ -160,17 +162,17 @@ export function createTownRuntime(deps: {
   /** Brings the props around the player up to date. */
   function refreshWindow(force = false) {
     const { player } = deps;
-    const key = `${townChunkOf(player.x)}:${townChunkOf(player.y)}`;
+    const key = [townChunkOf(player.x), townChunkOf(player.y), chunkOf(player.x), chunkOf(player.y)].join(":");
     if (!force && key === windowKey && deps.decor.length) return;
     windowKey = key;
-    deps.decor.splice(0, deps.decor.length, ...townWindowDecor(player.x, player.y));
+    deps.decor.splice(0, deps.decor.length, ...townWindowDecor(player.x, player.y), ...forestWindowDecor(player.x, player.y));
     deps.invalidateDepthOrder();
   }
 
   /**
    * Collision is at the player's feet, as the pack's colliders sit at the foot of each wall, tree and well:
    * a small circle where the body stands (the same point the world sorts the player by), not its middle.
-   * Outside the rooms, the countryside's walls hold the feet in too.
+   * The forest's trunks and stones count too, and its southern end, short of the rooms.
    */
   function resolveCollision() {
     const { player } = deps;
@@ -179,7 +181,8 @@ export function createTownRuntime(deps: {
       if (feet.x <= solid.left - feet.r || feet.x >= solid.right + feet.r || feet.y <= solid.top - feet.r || feet.y >= solid.bottom + feet.r) continue;
       pushOutOf(feet, solid);
     }
-    if (!townRoomAt(player.x, player.y, 400)) Object.assign(feet, townWalkClamp(feet.x, feet.y));
+    clearOfForest(feet);
+    if (!townRoomAt(player.x, player.y, 400)) feet.y = Math.min(FOREST_EDGE, feet.y);
     player.x = feet.x;
     player.y = feet.y - FEET_OFFSET;
   }

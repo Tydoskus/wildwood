@@ -9,9 +9,10 @@
  * The independent all-map minimap snapshot stays position-only at 8 bytes:
  *   network id u32 | x deci-units u16 | y deci-units u16
  *
- * The Soul Dimension is far wider than u16 deci-units reach, so its frames
- * carry x and y as u32 (motion samples 20 bytes, map samples 12). A decoder
- * tells the two apart by size: every other map keeps the narrow format.
+ * The Town and the forest round it reach far past u16 deci-units, and west and
+ * north of 0, so their frames carry x and y as i32 (motion samples 20 bytes, map
+ * samples 12). A decoder tells the two apart by size: every other map keeps the
+ * narrow format.
  *
  * Identity/profile/equipment data travels in a stable map presentation cache.
  * Keeping strings out of movement frames makes each publication cheap even
@@ -62,6 +63,10 @@ function boundedSignedInteger(value: number, minimum: number, maximum: number) {
   return Math.max(minimum, Math.min(maximum, Math.round(value)));
 }
 
+/** A position in tenths, as wide or narrow frames hold it. */
+const positionInteger = (value: number, wide: boolean) => wide
+  ? boundedSignedInteger(value * PLAYER_POSITION_SCALE, -0x80000000, 0x7fffffff) : boundedInteger(value * PLAYER_POSITION_SCALE, UINT16_MAX);
+
 function wrappedUint16(value: number) {
   if (!Number.isFinite(value)) return 0;
   return Math.round(value) & UINT16_MAX;
@@ -73,22 +78,27 @@ function wrappedUint16(value: number) {
  */
 export function compactPlayerMapSamples(
   samples: readonly PlayerMapSample[],
-  worldWidth: number,
-  worldHeight: number,
+  /** The part of the map they crowd in: past it, each keeps their own marker. */
+  area: { left: number; top: number; right: number; bottom: number },
   maximum = PLAYER_MAP_FRAME_MAX_SAMPLES,
 ): readonly PlayerMapSample[] {
   const limit = Number.isFinite(maximum) ? Math.max(1, Math.floor(maximum)) : PLAYER_MAP_FRAME_MAX_SAMPLES;
   if (samples.length <= limit) return samples;
+  const worldWidth = area.right - area.left, worldHeight = area.bottom - area.top;
   if (!(worldWidth > 0) || !(worldHeight > 0)) return samples.slice(0, limit);
 
   const aspect = worldWidth / worldHeight;
   const columns = Math.max(1, Math.min(limit, Math.floor(Math.sqrt(limit * aspect))));
   const rows = Math.max(1, Math.floor(limit / columns));
-  const buckets = new Map<number, MapSampleBucket>();
+  const buckets = new Map<number, MapSampleBucket>(), alone: PlayerMapSample[] = [];
 
   for (const sample of samples) {
-    const column = Math.max(0, Math.min(columns - 1, Math.floor(sample.x / worldWidth * columns)));
-    const row = Math.max(0, Math.min(rows - 1, Math.floor(sample.y / worldHeight * rows)));
+    if (sample.x < area.left || sample.x > area.right || sample.y < area.top || sample.y > area.bottom) {
+      if (alone.length < limit) alone.push({ networkId: sample.networkId, x: sample.x, y: sample.y });
+      continue;
+    }
+    const column = Math.max(0, Math.min(columns - 1, Math.floor((sample.x - area.left) / worldWidth * columns)));
+    const row = Math.max(0, Math.min(rows - 1, Math.floor((sample.y - area.top) / worldHeight * rows)));
     const key = row * columns + column;
     const bucket = buckets.get(key);
     if (!bucket) {
@@ -113,7 +123,8 @@ export function compactPlayerMapSamples(
       networkId: bucket.networkId,
       x: bucket.x / bucket.count,
       y: bucket.y / bucket.count,
-    }));
+    }))
+    .concat(alone);
 }
 
 function writeUint32(bytes: Uint8Array, offset: number, value: number) {
@@ -125,17 +136,16 @@ function writeUint32(bytes: Uint8Array, offset: number, value: number) {
 const readUint32 = (payload: Uint8Array, offset: number) => (
   payload[offset] | payload[offset + 1] << 8 | payload[offset + 2] << 16 | payload[offset + 3] << 24
 ) >>> 0;
+const readInt32 = (payload: Uint8Array, offset: number) => readUint32(payload, offset) | 0;
 
-/** `wide`: u32 positions, for a map wider than u16 deci-units reach (the Soul Dimension). */
+/** `wide`: i32 positions, for a map past u16 deci-units reach (the Town's). */
 export function encodePlayerMapFrame(samples: readonly PlayerMapSample[], wide = false) {
   const size = wide ? WIDE_PLAYER_MAP_SAMPLE_BYTES : PLAYER_MAP_SAMPLE_BYTES;
   const bytes = new Uint8Array(samples.length * size);
   let offset = 0;
   for (const sample of samples) {
     const networkId = boundedInteger(sample.networkId, UINT32_MAX) >>> 0;
-    const limit = wide ? UINT32_MAX : UINT16_MAX;
-    const x = boundedInteger(sample.x * PLAYER_POSITION_SCALE, limit);
-    const y = boundedInteger(sample.y * PLAYER_POSITION_SCALE, limit);
+    const x = positionInteger(sample.x, wide), y = positionInteger(sample.y, wide);
     writeUint32(bytes, offset, networkId);
     if (wide) {
       writeUint32(bytes, offset + 4, x);
@@ -163,14 +173,14 @@ export function decodePlayerMapFrame(payload: Uint8Array, playerCount: number): 
   for (let offset = 0; offset < payload.length; offset += size) {
     samples.push({
       networkId: readUint32(payload, offset),
-      x: (wide ? readUint32(payload, offset + 4) : payload[offset + 4] | payload[offset + 5] << 8) / PLAYER_POSITION_SCALE,
-      y: (wide ? readUint32(payload, offset + 8) : payload[offset + 6] | payload[offset + 7] << 8) / PLAYER_POSITION_SCALE,
+      x: (wide ? readInt32(payload, offset + 4) : payload[offset + 4] | payload[offset + 5] << 8) / PLAYER_POSITION_SCALE,
+      y: (wide ? readInt32(payload, offset + 8) : payload[offset + 6] | payload[offset + 7] << 8) / PLAYER_POSITION_SCALE,
     });
   }
   return samples;
 }
 
-/** `wide`: u32 positions, as encodePlayerMapFrame. */
+/** `wide`: i32 positions, as encodePlayerMapFrame. */
 export function encodePlayerMotionFrame(samples: readonly PlayerMotionSample[], wide = false) {
   const size = wide ? WIDE_PLAYER_MOTION_SAMPLE_BYTES : PLAYER_MOTION_SAMPLE_BYTES;
   // Wide samples put x and y in eight bytes; everything after them moves along by four.
@@ -179,9 +189,7 @@ export function encodePlayerMotionFrame(samples: readonly PlayerMotionSample[], 
   let offset = 0;
   for (const sample of samples) {
     const networkId = boundedInteger(sample.networkId, UINT32_MAX) >>> 0;
-    const limit = wide ? UINT32_MAX : UINT16_MAX;
-    const x = boundedInteger(sample.x * PLAYER_POSITION_SCALE, limit);
-    const y = boundedInteger(sample.y * PLAYER_POSITION_SCALE, limit);
+    const x = positionInteger(sample.x, wide), y = positionInteger(sample.y, wide);
     const vx = boundedSignedInteger(sample.vx * PLAYER_VELOCITY_SCALE, -0x8000, 0x7fff);
     const vy = boundedSignedInteger(sample.vy * PLAYER_VELOCITY_SCALE, -0x8000, 0x7fff);
     const simulationTick = wrappedUint16(sample.simulationTick);
@@ -225,8 +233,8 @@ export function decodePlayerMotionFrame(payload: Uint8Array, playerCount: number
   const samples: PlayerMotionSample[] = [];
   for (let offset = 0; offset < payload.length; offset += size) {
     const networkId = readUint32(payload, offset);
-    const x = wide ? readUint32(payload, offset + 4) : payload[offset + 4] | payload[offset + 5] << 8;
-    const y = wide ? readUint32(payload, offset + 8) : payload[offset + 6] | payload[offset + 7] << 8;
+    const x = wide ? readInt32(payload, offset + 4) : payload[offset + 4] | payload[offset + 5] << 8;
+    const y = wide ? readInt32(payload, offset + 8) : payload[offset + 6] | payload[offset + 7] << 8;
     const vx = (payload[offset + shift + 8] | payload[offset + shift + 9] << 8) << 16 >> 16;
     const vy = (payload[offset + shift + 10] | payload[offset + shift + 11] << 8) << 16 >> 16;
     const simulationTick = payload[offset + shift + 12] | payload[offset + shift + 13] << 8;

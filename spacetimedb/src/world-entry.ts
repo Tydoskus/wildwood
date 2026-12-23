@@ -12,7 +12,7 @@ import { lentLooksFor } from "./patreon";
 import { HOME_EXTERIOR_MAP_ID } from "../../shared/home";
 import { TOWN_ARRIVAL, TOWN_MAP_ID } from "./town";
 import { guildHallExists, guildHallReturnPointFor, memberEnteredWorld, isGuildHallMap } from "./guild-hall";
-import { isSoulMap, soulDimensionOpenFor, worldBoundsFor } from "./soul-dimension";
+import { isSoulMap, soulDimensionOpenFor, keepInWorld } from "./soul-dimension";
 import { insertSnapshotRow, updateSnapshotRow } from "./snapshot-row-writes";
 import { SenderError } from "spacetimedb/server";
 import { PLAYER_GENDER_UNSET } from "../../shared/player-gender";
@@ -228,10 +228,7 @@ export function createWorldEntry(deps: EntryServices) {
         : entryMapId === normalizedMapId && isGuildCrossingMap(entryMapId) ? guildCrossingSpawnFor(ctx, entryMapId)
         : entryMapId === normalizedMapId && isDungeonMap(entryMapId) ? dungeonReturnPoint(ctx, entryMapId, existing.x, existing.y)
         : isDungeonMap(normalizedMapId) ? DUNGEON_DOOR_OUTSIDE
-        : entryMapId === normalizedMapId ? {
-          x: Math.max(PLAYER_RADIUS, Math.min(worldBoundsFor(entryMapId).width - PLAYER_RADIUS, existing.x)),
-          y: Math.max(PLAYER_RADIUS, Math.min(worldBoundsFor(entryMapId).height - PLAYER_RADIUS, existing.y)),
-        }
+        : entryMapId === normalizedMapId ? keepInWorld(entryMapId, existing.x, existing.y)
         : fallbackPosition;
       updateSnapshotRow(ctx, "player", {
         ...existing,

@@ -4,7 +4,7 @@ export type DesktopMovementOptions = {
   player: () => Point;
   speed: () => number;
   view: () => { x: number; y: number; zoom: number; width: number; height: number };
-  bounds: () => { width: number; height: number; inset: number };
+  bounds: () => { left: number; top: number; right: number; bottom: number; inset: number };
 };
 
 /** Clicks keep a world destination; holding steers toward the cursor as the camera moves. */
@@ -25,8 +25,8 @@ export function createDesktopMovement(canvas: HTMLCanvasElement, options: Deskto
     const rect = canvas.getBoundingClientRect(), view = options.view(), bounds = options.bounds();
     if (!rect.width || !rect.height || view.zoom <= 0) return null;
     return {
-      x: Math.max(bounds.inset, Math.min(bounds.width - bounds.inset, view.x + (x - rect.left) * view.width / rect.width / view.zoom)),
-      y: Math.max(bounds.inset, Math.min(bounds.height - bounds.inset, view.y + (y - rect.top) * view.height / rect.height / view.zoom)),
+      x: Math.max(bounds.left + bounds.inset, Math.min(bounds.right - bounds.inset, view.x + (x - rect.left) * view.width / rect.width / view.zoom)),
+      y: Math.max(bounds.top + bounds.inset, Math.min(bounds.bottom - bounds.inset, view.y + (y - rect.top) * view.height / rect.height / view.zoom)),
     };
   }
 

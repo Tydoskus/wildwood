@@ -248,4 +248,4 @@ export function requireSoulDimensionOpen(ctx: any) {
 
 // index.ts has no lines to spare, so what it needs from these shared modules comes through here.
 export { isSoulMap, SOUL_ARRIVAL, SOUL_TOWN_PORTAL, withSoulStats } from "../../shared/soul-dimension";
-export { worldBoundsFor, wideMotionMap } from "../../shared/world-bounds";
+export { crowdedArea, inWorld, keepInWorld, wideMotionMap } from "../../shared/world-bounds";

@@ -154,7 +154,7 @@ export function createPlayerController(options: {
     if (applyDuelState()) return;
     if (duelWasActive) {
       const state = localState();
-      if (!state || state.x < player.r || state.y < player.r || state.x > WORLD.w - player.r || state.y > WORLD.h - player.r) return;
+      if (!state || state.x < WORLD.left + player.r || state.y < WORLD.top + player.r || state.x > WORLD.w - player.r || state.y > WORLD.h - player.r) return;
       duelReturnState = state;
       duelWasActive = false;
       duelResultHeld = true;
@@ -184,8 +184,8 @@ export function createPlayerController(options: {
     applyBossKnockback(dt);
     resolvePortalCollision();
     resolveBossCollision();
-    player.x = clamp(player.x, player.r, WORLD.w - player.r);
-    player.y = clamp(player.y, player.r, WORLD.h - player.r);
+    player.x = clamp(player.x, WORLD.left + player.r, WORLD.w - player.r);
+    player.y = clamp(player.y, WORLD.top + player.r, WORLD.h - player.r);
     if (worldSounds && player.hp > 0) {
       // Count only displacement along the requested movement, bounded by walking speed.
       const stride = player.moving ? Math.min(strength * movementSpeed * dt,

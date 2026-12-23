@@ -2,10 +2,10 @@
 // access, and the changeMap body that checks a portal is in reach before moving
 // the player. The changeMap declaration stays in index.ts.
 import type { ModuleReducerCtx } from "./index";
-import { WORLD_WIDTH, WORLD_HEIGHT, MAP_IDS, INTERMEDIATE_SNOWLANDS_MAP_ID, BOSS_REWARD_CLAIM_BITS, TUTORIAL_FOREST_MAP_ID, PLAYER_SPAWN, PLAYER_RADIUS, MAP_DISPLAY_NAMES } from "../../shared/rules";
+import { WORLD_WIDTH, WORLD_HEIGHT, MAP_IDS, INTERMEDIATE_SNOWLANDS_MAP_ID, BOSS_REWARD_CLAIM_BITS, TUTORIAL_FOREST_MAP_ID, PLAYER_SPAWN, MAP_DISPLAY_NAMES } from "../../shared/rules";
 import { HOME_EXTERIOR_MAP_ID, HOME_TRAVEL_PORTAL } from "../../shared/home";
 import { isProceduralMap, PROCEDURAL_ENTRY_BOSS, generateMap, PROCEDURAL_ENTRY_MAP, proceduralMapId } from "../../shared/procedural-maps";
-import { isSoulMap, soulReturnOpenFor, worldBoundsFor, requireSoulDimensionOpen, SOUL_TOWN_PORTAL, SOUL_ARRIVAL } from "./soul-dimension";
+import { isSoulMap, soulReturnOpenFor, inWorld, requireSoulDimensionOpen, SOUL_TOWN_PORTAL, SOUL_ARRIVAL } from "./soul-dimension";
 import { isGuildHallMap, guildHallExists, enterGuildHall, guildHallReturnPointFor } from "./guild-hall";
 import { isGuildCrossingMap, guildCrossingMember, enterGuildCrossing, guildCrossingSpawnFor } from "./guild-crossing";
 import { enterDungeon, leaveDungeon } from "./dungeon";
@@ -77,7 +77,7 @@ export function changePlayerMap(ctx: ModuleReducerCtx, { mapId, x, y }: { mapId:
   if (mapId === current.mapId) return;
   if (!VALID_MAP_IDS.has(mapId)) throw new SenderError("Unsupported map destination.");
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new SenderError("Portal position must be finite.");
-  if (x < PLAYER_RADIUS || x > worldBoundsFor(current.mapId).width - PLAYER_RADIUS || y < PLAYER_RADIUS || y > worldBoundsFor(current.mapId).height - PLAYER_RADIUS) {
+  if (!inWorld(current.mapId, x, y)) {
     throw new SenderError("Portal position is outside the world.");
   }
   if (isSoulMap(mapId)) requireSoulDimensionOpen(ctx);
@@ -109,7 +109,7 @@ export function changePlayerMap(ctx: ModuleReducerCtx, { mapId, x, y }: { mapId:
 
 /** The Town teleport from another map: remembers where Fight goes back to, then lands at `arrival`. */
 function enterTown(ctx: ModuleReducerCtx, current: any, x: number, y: number, arrival: { x: number; y: number }) {
-  if (![x, y].every(Number.isFinite) || x < PLAYER_RADIUS || y < PLAYER_RADIUS || x > worldBoundsFor(current.mapId).width - PLAYER_RADIUS || y > worldBoundsFor(current.mapId).height - PLAYER_RADIUS) throw new SenderError("Invalid teleport position.");
+  if (!inWorld(current.mapId, x, y)) throw new SenderError("Invalid teleport position.");
   const saved = { identity: ctx.sender, mapId: current.mapId, x, y, facing: current.facing };
   if (isGuildHallMap(current.mapId) || isGuildCrossingMap(current.mapId) || isDungeonMap(current.mapId) || current.mapId === HOME_EXTERIOR_MAP_ID) { /* "Fight" from the Town still goes back to where the fighting was */ } else if (ctx.db.homeReturnLocation.identity.find(ctx.sender)) ctx.db.homeReturnLocation.identity.update(saved);
   else ctx.db.homeReturnLocation.insert(saved);
@@ -130,7 +130,7 @@ export function teleportToResearchRoom(ctx: ModuleReducerCtx, { x, y }: { x: num
   persistWorldLocation(ctx, ctx.db.player.identity.find(ctx.sender));
 }
 
-/** The Town button from the Copper Hills or Timberwood: back to the square, inside the Town only. */
+/** The Town button from the Copper Hills, Timberwood or the forest: back to the square, inside the Town only. */
 export function teleportToTownSquare(ctx: ModuleReducerCtx) {
   const current = requireControllingPlayer(ctx);
   if (!isTownMap(current.mapId)) throw new SenderError("Teleport to the Town first.");

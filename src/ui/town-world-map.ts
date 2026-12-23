@@ -1,7 +1,8 @@
-import { TOWN_CENTER, TOWN_EXCHANGE, TOWN_EXCHANGE_CENTER, TOWN_GROVE, TOWN_HILLS, TOWN_MAP_ID, TOWN_VILLAGE_BOUNDS } from "../../shared/town";
+import { FOREST_EDGE, TOWN_CENTER, TOWN_EXCHANGE, TOWN_EXCHANGE_CENTER, TOWN_GROVE, TOWN_HILLS, TOWN_MAP_ID, TOWN_VILLAGE_BOUNDS } from "../../shared/town";
 import { DUNGEON_DOOR, DUNGEON_NAME } from "../../shared/dungeon";
 import { mapVisualTheme } from "../game/map-design";
 import { drawPortalMapMarker } from "../game/portal-presentation";
+import { createForestMapTiles } from "../game/runtime/forest/forest-map-tiles";
 import { createChangeSignature } from "../game/runtime/render/change-signature";
 import { decodedImage, decodeOffThread, releaseDecoded } from "../game/runtime/render/decoded-image";
 import { drawOtherPlayerMarker, drawSelfMarker } from "../game/runtime/render/minimap-markers";
@@ -10,10 +11,13 @@ import { drawTownMapNodes, signTownMapNodes, TOWN_MAP_AREA, TOWN_MAP_LARGE_SOURC
 import type { MapId } from "../game/world";
 import { installMapDrag } from "./map-drag";
 
-/** CSS pixels to a world unit when the page opens, unless filling the window takes more: about the village on a phone. */
-const OPEN_SCALE = .085;
-const CLOSEST_SCALE = .22;
-/** Past the Town's walls. */
+/** CSS pixels to a world unit: when the page opens (about the village on a phone), and as far as it zooms either way. */
+const OPEN_SCALE = .085, CLOSEST_SCALE = .22, FURTHEST_SCALE = .016;
+/** Further out than this the Town is too small for its places' names and its rocks, trees and fish. */
+const DETAIL_SCALE = .035;
+/** Time a frame may spend painting new forest, so dragging stays smooth while it fills in. */
+const PAINT_MS = 3;
+/** Past the forest's end. */
 const OUTSIDE = "#171717";
 
 /** The Town's named areas, labelled on the page. */
@@ -38,11 +42,13 @@ export type TownWorldMapOptions = {
 };
 
 /**
- * The World Map's Town page: a bigger, live minimap. It opens on the player and follows them until it is dragged;
- * a pinch or the mouse wheel zooms, from the whole Town to rooftops.
+ * The World Map's Town page: a bigger, live minimap. It opens on the player and follows them until it is dragged,
+ * as far out into the forest as anyone cares to look; a button brings it back. A pinch or the mouse wheel zooms.
  */
 export function createTownWorldMap({ canvas, labels, image, portals, player, others }: TownWorldMapOptions) {
-  const inputs = createChangeSignature();
+  const inputs = createChangeSignature(), forest = createForestMapTiles();
+  /** Whether all the forest in view was painted last time. */
+  let whole = false;
   /** The sharper picture, asked for once, and used while its decoded copy is held: only while the page is open. */
   let large: HTMLImageElement | null = null;
   let frame = 0, width = 1, height = 1;
@@ -60,27 +66,26 @@ export function createTownWorldMap({ canvas, labels, image, portals, player, oth
     return { place, label };
   });
 
-  const wholeScale = () => Math.min(width / TOWN_MAP_AREA.w, height / TOWN_MAP_AREA.h);
-  const openScale = () => Math.max(width / TOWN_MAP_AREA.w, height / TOWN_MAP_AREA.h, OPEN_SCALE);
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "map-guide-back-to-me";
+  back.textContent = "Back to Me";
+  back.hidden = true;
+  back.addEventListener("click", () => { drag.stop(); held = null; });
+  canvas.after(back);
 
-  /** The world point at the window's top left: never past the walls, or the Town in the middle when all of it fits. */
+  /** The world point at the window's top left. */
   function corner(): Point {
     const middle = held ?? townMapPoint(player.x, player.y);
-    const along = (centre: number, start: number, length: number, size: number) => {
-      const seen = size / scale;
-      return seen >= length ? start + (length - seen) / 2 : Math.max(start, Math.min(start + length - seen, centre - seen / 2));
-    };
-    return { x: along(middle.x, TOWN_MAP_AREA.x, TOWN_MAP_AREA.w, width), y: along(middle.y, TOWN_MAP_AREA.y, TOWN_MAP_AREA.h, height) };
+    return { x: middle.x - width / 2 / scale, y: middle.y - height / 2 / scale };
   }
 
   /** Zooms by `factor`, keeping the world point that was at `from` under `to` (both in the canvas). */
   function move(from: Point, to: Point, factor = 1) {
     const at = corner(), x = at.x + from.x / scale, y = at.y + from.y / scale;
-    scale = Math.max(wholeScale(), Math.min(Math.max(CLOSEST_SCALE, openScale()), scale * factor));
-    held = { x: x + (width / 2 - to.x) / scale, y: y + (height / 2 - to.y) / scale };
-    // Held inside the walls, so a drag back answers at once.
-    const inside = corner();
-    held = { x: inside.x + width / 2 / scale, y: inside.y + height / 2 / scale };
+    scale = Math.max(FURTHEST_SCALE, Math.min(CLOSEST_SCALE, scale * factor));
+    const inside = (value: number) => Math.max(-FOREST_EDGE, Math.min(FOREST_EDGE, value));
+    held = { x: inside(x + (width / 2 - to.x) / scale), y: inside(y + (height / 2 - to.y) / scale) };
   }
 
   function loadLarge() {
@@ -107,7 +112,8 @@ export function createTownWorldMap({ canvas, labels, image, portals, player, oth
     signTownMapNodes(inputs);
     for (const portal of shownPortals) inputs.add(portal.x).add(portal.y).text(portal.destination).add(Number(portal.unlocked));
     for (const other of shownOthers) inputs.add(other.x).add(other.y);
-    if (!inputs.finish()) return;
+    back.hidden = !held;
+    if (!inputs.finish() && whole) return;
 
     const context = canvas.getContext("2d");
     if (!context) return;
@@ -119,6 +125,7 @@ export function createTownWorldMap({ canvas, labels, image, portals, player, oth
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     context.fillStyle = OUTSIDE;
     context.fillRect(0, 0, width, height);
+    whole = forest.draw(context, left, top, width, height, scale, pixelRatio, PAINT_MS);
     const at = (x: number, y: number) => [(x - left) * scale, (y - top) * scale] as const;
     const [x, y] = at(TOWN_MAP_AREA.x, TOWN_MAP_AREA.y);
     context.fillStyle = mapVisualTheme(TOWN_MAP_ID).ground;
@@ -129,8 +136,8 @@ export function createTownWorldMap({ canvas, labels, image, portals, player, oth
       context.drawImage(source, x, y, TOWN_MAP_AREA.w * scale, TOWN_MAP_AREA.h * scale);
       context.imageSmoothingEnabled = false;
     }
-    const nodeSize = Math.max(2, Math.min(6, scale * 55));
-    drawTownMapNodes(context, at, nodeSize + 3, nodeSize);
+    const nodeSize = Math.max(2, Math.min(6, scale * 55)), detailed = scale >= DETAIL_SCALE;
+    if (detailed) drawTownMapNodes(context, at, nodeSize + 3, nodeSize);
     for (const portal of shownPortals) {
       const [px, py] = at(portal.x, portal.y);
       drawPortalMapMarker(context, Math.round(px), Math.round(py), portal.destination, portal.unlocked, 2);
@@ -142,6 +149,7 @@ export function createTownWorldMap({ canvas, labels, image, portals, player, oth
     drawSelfMarker(context, ...at(me.x, me.y), 1.6);
     for (const { place, label } of names) {
       const [px, py] = at(place.x, place.y);
+      label.hidden = !detailed || px < -200 || py < -40 || px > width + 200 || py > height + 40;
       label.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-50%, -50%)`;
     }
   }
@@ -159,9 +167,8 @@ export function createTownWorldMap({ canvas, labels, image, portals, player, oth
       const bounds = canvas.getBoundingClientRect();
       width = Math.max(1, Math.round(bounds.width));
       height = Math.max(1, Math.round(bounds.height));
-      if (frame) scale = Math.max(wholeScale(), scale);
-      else {
-        scale = openScale();
+      if (!frame) {
+        scale = OPEN_SCALE;
         held = null;
         labels.replaceChildren(...names.map(({ label }) => label));
         frame = requestAnimationFrame(tick);
@@ -174,6 +181,7 @@ export function createTownWorldMap({ canvas, labels, image, portals, player, oth
       if (!frame) return;
       cancelAnimationFrame(frame);
       frame = 0;
+      back.hidden = true;
       drag.release();
       if (large) releaseDecoded(large);
     },

@@ -9,8 +9,8 @@
  *   all round, so a door is the only way in or out. Fall in a well and you are
  *   back on the square.
  * - Round the village, the pack's countryside is laid chunk by chunk from the
- *   coordinates alone (every client builds the same), and walls keep everyone
- *   close enough to the village to matter.
+ *   coordinates alone (every client builds the same), and past it the forest
+ *   (world-chunks.ts) goes on every way.
  */
 import doorData from "./town-doors.json";
 import type { WeaponSchool } from "./weapon-mastery";
@@ -19,8 +19,10 @@ export const TOWN_MAP_ID = "town";
 export type TownMapId = typeof TOWN_MAP_ID;
 export const isTownMap = (mapId: unknown): mapId is TownMapId => mapId === TOWN_MAP_ID;
 
-/** The Town's world: the village and its countryside on the left, the row of rooms far below. Wider than the narrow motion format holds. */
-export const TOWN_WORLD = Object.freeze({ width: 30_000, height: 15_000 });
+/** How far the forest round the Town goes each way: over a hundred hours' walk. */
+export const FOREST_EDGE = 100_000_000;
+/** The Town's world: the forest on every side of it, and the row of rooms past the forest's southern end. */
+export const TOWN_WORLD = Object.freeze({ left: -FOREST_EDGE, top: -FOREST_EDGE, right: FOREST_EDGE, bottom: FOREST_EDGE + 30_000 });
 /** The village's fountain: everything in the village is placed from it. */
 export const TOWN_CENTER = Object.freeze({ x: 6_000, y: 5_000 });
 /** Where a traveller lands: the village square, east of the fountain. */
@@ -49,7 +51,7 @@ export const inTownGrove = (x: number, y: number, margin = 0) =>
 /**
  * The Town is laid out as a 3×3 grid of areas: Timberwood, the village and the Copper Hills across the middle row.
  * The Trade Chrysanthemum's cell is the bottom row's middle one: as wide as the village, right under it. Countryside
- * fills it round the market square, and the other cells; all nine are open, walled only round the grid's outside.
+ * fills it round the market square, and the other cells; all nine are open, and the forest starts at the grid's outside.
  */
 export const TOWN_EXCHANGE = Object.freeze({
   left: TOWN_CENTER.x + TOWN_VILLAGE_BOUNDS.left, right: TOWN_CENTER.x + TOWN_VILLAGE_BOUNDS.right,
@@ -102,7 +104,7 @@ export function onTownExchangeGround(x: number, y: number, margin = 0) {
 }
 /** The village's own stone bridge west of the square: the woodcutters' road leaves the village over it. Its middle. */
 export const TOWN_WEST_BRIDGE = Object.freeze({ x: TOWN_CENTER.x - 1_912, y: TOWN_CENTER.y + 226 });
-/** How far past an area's own ground its countryside reaches, and how far past the grid's outer cells the walls stand. */
+/** How far past an area's own ground its countryside reaches. */
 export const TOWN_WALK_MARGIN = 320;
 /** The village and the countryside round it: what the minimap shows from the village. */
 export const TOWN_VILLAGE_WALK_AREA = Object.freeze({
@@ -120,8 +122,8 @@ export const TOWN_EXCHANGE_WALK_AREA = Object.freeze({
 /** The grid's top row, as far above the village as the market's row is below it: countryside. */
 const TOWN_TOP_ROW = TOWN_CENTER.y + TOWN_VILLAGE_BOUNDS.top - (TOWN_EXCHANGE.bottom - TOWN_CENTER.y - TOWN_VILLAGE_BOUNDS.bottom);
 /**
- * Where anyone may walk: the whole 3×3 grid, walled only round its outside. Timberwood's, the village's and the
- * hills' columns, from the top row's countryside down to the market's row.
+ * The Town's own ground: the whole 3×3 grid, Timberwood's, the village's and the hills' columns, from the top
+ * row's countryside down to the market's row. The forest is all round it.
  */
 export const TOWN_WALK_AREAS = Object.freeze([
   Object.freeze({
@@ -129,14 +131,14 @@ export const TOWN_WALK_AREAS = Object.freeze([
     top: TOWN_TOP_ROW - TOWN_WALK_MARGIN, bottom: TOWN_EXCHANGE_WALK_AREA.bottom,
   }),
 ]);
-/** All the walls hold, in one rectangle (for grids and the minimap); inTownWalkArea says where inside it is open. */
+/** All of it in one rectangle (for grids and the minimap); inTownWalkArea says what inside it is the Town's. */
 export const TOWN_WALK_AREA = Object.freeze({
   left: Math.min(...TOWN_WALK_AREAS.map(area => area.left)), right: Math.max(...TOWN_WALK_AREAS.map(area => area.right)),
   top: Math.min(...TOWN_WALK_AREAS.map(area => area.top)), bottom: Math.max(...TOWN_WALK_AREAS.map(area => area.bottom)),
 });
 export const inTownWalkArea = (x: number, y: number) =>
   TOWN_WALK_AREAS.some(area => x >= area.left && x <= area.right && y >= area.top && y <= area.bottom);
-/** The nearest point inside the walls: the point itself when it is inside them. */
+/** The nearest point of the Town's own ground: the point itself when it is on it. */
 export function townWalkClamp(x: number, y: number) {
   let best = { x, y }, bestDistance = Infinity;
   for (const area of TOWN_WALK_AREAS) {
@@ -183,9 +185,9 @@ export function townRandom(...parts: number[]) {
 
 /**
  * The village's rooms, one behind each door (baked with the village into town-doors.json): they stand in a
- * row here, far from the village and walled all round, so a door is the only way in or out.
+ * row here, past the forest's end and walled all round, so a door is the only way in or out.
  */
-export const TOWN_INTERIORS = Object.freeze({ x: 3_000, y: 12_500 });
+export const TOWN_INTERIORS = Object.freeze({ x: 3_000, y: FOREST_EDGE + 20_000 });
 /** Where a player's feet are below their position: what doors, walls and wells are measured against. */
 export const TOWN_FEET_OFFSET = 29;
 /** How far from a door (or out of its room) the server still lets a player use it: their position lags a little. */
@@ -317,7 +319,7 @@ const TOWN_INTERIOR_AREA = Object.freeze({
   left: Math.min(...TOWN_DOORS.map(door => door.room.left)) - 200, right: Math.max(...TOWN_DOORS.map(door => door.room.right)) + 200,
   top: Math.min(...TOWN_DOORS.map(door => door.room.top)) - 400, bottom: Math.max(...TOWN_DOORS.map(door => door.room.bottom)) + 200,
 });
-/** Nothing grows this close to the rooms: from inside one there is only dark around it. Short of the market's cell. */
+/** Nothing grows this close to the rooms: from inside one there is only dark around it. */
 export const TOWN_INTERIOR_MARGIN = 1_800;
 export const inTownInteriors = (x: number, y: number, margin = 0) =>
   x > TOWN_INTERIOR_AREA.left - margin && x < TOWN_INTERIOR_AREA.right + margin && y > TOWN_INTERIOR_AREA.top - margin && y < TOWN_INTERIOR_AREA.bottom + margin;
@@ -351,14 +353,10 @@ export const TOWN_CHUNK_SIZE = 1_600;
 /** Chunks loaded around the player each way: a 5×5 window, 8,000 units across. */
 export const TOWN_CHUNK_RADIUS = 2;
 export const townChunkOf = (value: number) => Math.floor(value / TOWN_CHUNK_SIZE);
-/** Only chunks a screen could see from inside the walls hold anything. */
-const TOWN_PROP_AREA = Object.freeze({
-  left: TOWN_WALK_AREA.left - 2_000, right: TOWN_WALK_AREA.right + 2_000,
-  top: Math.max(0, TOWN_WALK_AREA.top - 2_000), bottom: TOWN_WALK_AREA.bottom + 2_000,
-});
+/** The chunks of the Town's own ground; the forest round it has its own (world-chunks.ts). */
 export const townChunkInWorld = (cx: number, cy: number) =>
-  (cx + 1) * TOWN_CHUNK_SIZE > TOWN_PROP_AREA.left && cx * TOWN_CHUNK_SIZE < TOWN_PROP_AREA.right
-  && (cy + 1) * TOWN_CHUNK_SIZE > TOWN_PROP_AREA.top && cy * TOWN_CHUNK_SIZE < TOWN_PROP_AREA.bottom;
+  (cx + 1) * TOWN_CHUNK_SIZE > TOWN_WALK_AREA.left && cx * TOWN_CHUNK_SIZE < TOWN_WALK_AREA.right
+  && (cy + 1) * TOWN_CHUNK_SIZE > TOWN_WALK_AREA.top && cy * TOWN_CHUNK_SIZE < TOWN_WALK_AREA.bottom;
 
 export type TownPropKind = "tree" | "smallTree" | "birch" | "bush" | "grass" | "flower" | "mushroom" | "stone" | "stoneSmall" | "log" | "stump";
 export type TownProp = { kind: TownPropKind; x: number; y: number; s: number; flip: boolean; variant: number };
@@ -381,7 +379,7 @@ export const TOWN_GROVE_BORDER = 150;
 const TOWN_EXCHANGE_CLEAR = 90;
 /** Where the portals stand: the countryside keeps clear of them. */
 const PORTAL_CLEARINGS = [TOWN_TRAVEL_PORTAL, TOWN_SOUL_PORTAL];
-/** A chunk's scattered props, clear of the village, its portals, the rooms, the Copper Hills, Timberwood and the market square. */
+/** A chunk's scattered props, clear of the village, its portals, the Copper Hills, Timberwood and the market square. */
 export function townChunkProps(cx: number, cy: number): TownProp[] {
   if (!townChunkInWorld(cx, cy)) return [];
   const random = townRandom(cx, cy, 2);
@@ -395,7 +393,7 @@ export function townChunkProps(cx: number, cy: number): TownProp[] {
     const s = .9 + random() * .2;
     const flip = random() < .5;
     const variant = Math.floor(random() * 1_000);
-    if (inTownVillage(x, y, 60) || inTownInteriors(x, y, TOWN_INTERIOR_MARGIN) || inTownHills(x, y, TOWN_HILLS_BORDER) || inTownGrove(x, y, TOWN_GROVE_BORDER)) continue;
+    if (!inTownWalkArea(x, y) || inTownVillage(x, y, 60) || inTownHills(x, y, TOWN_HILLS_BORDER) || inTownGrove(x, y, TOWN_GROVE_BORDER)) continue;
     if ((kind === "stone" || kind === "stoneSmall") && inTownHills(x, y, TOWN_HILLS_STONE_FREE)) continue;
     if (onTownExchangeGround(x, y, kind === "grass" || kind === "flower" ? 30 : TOWN_EXCHANGE_CLEAR)) continue;
     if (kind !== "grass" && PORTAL_CLEARINGS.some(portal => Math.hypot(portal.x - x, portal.y - y) < 260)) continue;

@@ -1,7 +1,8 @@
 import { DEFAULT_ATTACK_RANGE, PLAYER_PROJECTILE_SPEED, WORLD_HEIGHT, WORLD_WIDTH } from "../../shared/rules";
 
 export const TAU = Math.PI * 2;
-export const WORLD = { w: WORLD_WIDTH, h: WORLD_HEIGHT };
+/** The current map's edges: only the Town's world reaches left of, or above, 0. */
+export const WORLD = { left: 0, top: 0, w: WORLD_WIDTH, h: WORLD_HEIGHT };
 export const BOSS_AGGRO_RANGE = 575;
 export const SPIDER_AGGRO_RANGE = 575;
 export const BOSS_CONE_RANGE = 760;

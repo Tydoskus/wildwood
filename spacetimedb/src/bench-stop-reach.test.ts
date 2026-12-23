@@ -1,15 +1,13 @@
 import { expect, it, vi } from "vitest";
 import { crystalFixture, server } from "../../tests/helpers/crystal-hollows-fixture";
-import { TOWN_BENCH_POSITION } from "../../shared/town";
-import { worldBoundsFor } from "../../shared/world-bounds";
+import { TOWN_BENCH_POSITION, TOWN_WALK_AREA } from "../../shared/town";
 vi.mock("spacetimedb/server", () => import("../../tests/helpers/spacetime-module"));
 
 it("a bench stop only lands where the player could have walked, and an honest one still starts an upgrade", () => {
   const f = crystalFixture();
   const bench = TOWN_BENCH_POSITION;
-  const town = worldBoundsFor("town");
   // Far from the bench, across the town.
-  const far = { x: bench.x > town.width / 2 ? 200 : town.width - 200, y: bench.y };
+  const far = { x: TOWN_WALK_AREA.right, y: bench.y };
   f.patch("player", { mapId: "town", x: far.x, y: far.y });
 
   f.run(server.prepareWorldActionPosition, { x: bench.x, y: bench.y });

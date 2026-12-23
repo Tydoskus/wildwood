@@ -40,7 +40,7 @@ describe("player motion frames", () => {
       { networkId: 1, x: 100, y: 200, vx: 180, vy: 0, simulationTick: 60, motionEpoch: 1 },
       { networkId: 2, x: 300, y: 400, vx: 0, vy: 180, simulationTick: 61, motionEpoch: 1 },
     ];
-    expect(compactPlayerMapSamples(samples, 6_000, 6_000)).toBe(samples);
+    expect(compactPlayerMapSamples(samples, { left: 0, top: 0, right: 6_000, bottom: 6_000 })).toBe(samples);
   });
 
   it("uses a position-only minimap frame", () => {
@@ -66,7 +66,7 @@ describe("player motion frames", () => {
       simulationTick: index,
       motionEpoch: 1,
     }));
-    const compacted = compactPlayerMapSamples(samples, 6_000, 6_000);
+    const compacted = compactPlayerMapSamples(samples, { left: 0, top: 0, right: 6_000, bottom: 6_000 });
 
     expect(compacted).toHaveLength(PLAYER_MAP_FRAME_MAX_SAMPLES);
     expect(compacted[0]).toMatchObject({ networkId: 1, x: 93.75, y: 93.75 });

@@ -72,7 +72,7 @@ function targetPosition(
 ) {
   const visibleW = viewport.width / camera.zoom;
   const visibleH = viewport.height / camera.zoom;
-  const region = camera.keepTo?.(player.x, player.y) ?? { left: 0, top: 0, right: WORLD.w, bottom: WORLD.h };
+  const region = camera.keepTo?.(player.x, player.y) ?? { left: WORLD.left, top: WORLD.top, right: WORLD.w, bottom: WORLD.h };
   const regionW = region.right - region.left, regionH = region.bottom - region.top;
   return {
     x: duelCenter
@@ -125,7 +125,7 @@ export function updateCamera(
   if (Math.abs(target.x - camera.x) < 0.05) camera.x = target.x;
   if (Math.abs(target.y - camera.y) < 0.05) camera.y = target.y;
   // Clamp immediately when zoom expands near world edges so the camera never bounces past bounds.
-  const region = camera.keepTo?.(player.x, player.y) ?? { left: 0, top: 0, right: WORLD.w, bottom: WORLD.h };
+  const region = camera.keepTo?.(player.x, player.y) ?? { left: WORLD.left, top: WORLD.top, right: WORLD.w, bottom: WORLD.h };
   if (!duelCenter) {
     const visibleW = viewport.width / camera.zoom;
     const visibleH = viewport.height / camera.zoom;
