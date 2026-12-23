@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { kingWinPays, relicMultiplier, repeatsLeft, withRelic } from "./dungeon-depth";
+import { kingWinPays, repeatsLeft } from "./dungeon-depth";
 import { DUNGEON_SPAWNS } from "./dungeon";
 import { dungeonFoeReward, dungeonFoeSize, type FightStrength } from "./dungeon-stats";
 import { enteredKingRank, KING_MAX_RANK, kingRootsHit, kingRootsReach, KING_ROOTS } from "./king-ranks";
@@ -28,12 +28,6 @@ it("pays five repeats each UTC day", () => {
   expect(repeatsLeft({ repeatDay: day - 1, repeats: 5 }, midnight - 1)).toBe(0);
   expect(repeatsLeft({ repeatDay: day - 1, repeats: 5 }, midnight)).toBe(5);
   expect(repeatsLeft({ repeatDay: day, repeats: 2 }, midnight)).toBe(3);
-});
-
-it("keeps the old relic's share for those who have one", () => {
-  expect(withRelic(null, 0)).toBeNull();
-  expect(1 + withRelic(null, 2)!.damage).toBeCloseTo(relicMultiplier(2), 12);
-  expect(1 + withRelic({ damage: 1 }, 1)!.damage).toBeCloseTo(2.2, 12);
 });
 
 it("sizes every foe to the player: as long a fight and as hard a bite, weak or strong", () => {

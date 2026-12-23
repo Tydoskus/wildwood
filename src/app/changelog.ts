@@ -1,4 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.936.1": [
+    "The old Rootbound Hollow relic and its bonus are gone. The King's Roots replace it.",
+  ],
   "0.936": [
     "The Rootbound Hollow is now sized to you, so a run takes about as long on any map.",
     "The Rootbound King has 10 ranks. Beat him to open the next, with a new trick each time.",
@@ -4422,6 +4425,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.936.1": "2026-12-22",
   "0.936": "2026-12-22",
   "0.935": "2026-12-22",
   "0.934": "2026-12-22",

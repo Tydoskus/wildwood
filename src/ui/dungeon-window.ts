@@ -1,13 +1,12 @@
 import { DUNGEON_LOOK, DUNGEON_LOOT, DUNGEON_NAME } from "../../shared/dungeon";
-import { dungeonDayEndsAtMs, kingWinPays, relicMultiplier, repeatsLeft, type DungeonRepeats } from "../../shared/dungeon-depth";
+import { dungeonDayEndsAtMs, kingWinPays, repeatsLeft, type DungeonRepeats } from "../../shared/dungeon-depth";
 import { itemDefinition } from "../../shared/items";
 import { enteredKingRank, KING_MAX_RANK, KING_ROOTS, KING_TRICKS, kingRootsShare, nextKingRank } from "../../shared/king-ranks";
 import { formatRemaining } from "./format-remaining";
 import { bindNonModalEscape, closeNonModalDialog, mountNonModalSheet, openNonModalDialog } from "./non-modal-sheet";
-import { soulMultiplierText } from "./soul-level-hud";
 
-/** `relic`: the level someone has from the cave's first version. `endless`: repeats pay Starshards. */
-export type DungeonWindowState = { record: { rank: number } & DungeonRepeats; relic: number; endless: boolean };
+/** `endless`: repeats pay Starshards. */
+export type DungeonWindowState = { record: { rank: number } & DungeonRepeats; endless: boolean };
 const rootsText = (rank: number) => rank > 0 ? `+${Math.round(kingRootsShare(rank) * 100)}%` : "None";
 
 /** The cave's door: which of the King's ranks to fight, what beating it gives, and the roots learned so far. */
@@ -47,7 +46,6 @@ export function createDungeonWindow(deps: {
         </div>
         <p>The King's roots fight for you everywhere. Every ${KING_ROOTS.every} seconds they strike up to ${KING_ROOTS.targets} enemies near your target, adding this much of your damage to each. Your rank stays after prestige.</p>
         <p>He is always sized to you, so each rank is trickier but takes no longer.</p>
-        <div class="soul-pair" data-relic-row><span>Your Relic</span><strong data-relic></strong></div>
       </section>
     </div>
     <footer class="farm-footer"><p class="farm-selection" aria-live="polite" hidden></p>
@@ -66,7 +64,7 @@ export function createDungeonWindow(deps: {
   };
 
   function render() {
-    const { record, relic, endless } = deps.state();
+    const { record, endless } = deps.state();
     rank = enteredKingRank(record.rank, rank);
     const now = deps.nowMs(), left = repeatsLeft(record, now), pays = kingWinPays(rank, record.rank, endless, left), mastered = record.rank >= KING_MAX_RANK;
     put("[data-rank]", `King Rank ${rank}`);
@@ -84,8 +82,6 @@ export function createDungeonWindow(deps: {
     put("[data-next]", rootsText(record.rank + 1));
     for (const part of dialog.querySelectorAll<HTMLElement>("[data-more]")) part.hidden = mastered;
     find(".soul-step").style.gridTemplateColumns = mastered ? "1fr" : "";
-    find("[data-relic-row]").hidden = relic <= 0;
-    put("[data-relic]", `${soulMultiplierText(relicMultiplier(relic))} Stats`);
     enter.disabled = pending;
     status.hidden = !error;
     if (status.textContent !== error) status.textContent = error;

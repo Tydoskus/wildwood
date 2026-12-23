@@ -18,15 +18,12 @@ export type DungeonView = {
 /** The highest King's rank this player has beaten, and the repeats paid on their last day. */
 export type KingRecord = { rank: number } & DungeonRepeats;
 export const NO_KING: KingRecord = Object.freeze({ rank: 0, repeatDay: 0, repeats: 0 });
-/** The relic the cave's first version gave. */
-export type DungeonRelic = { level: number };
-const NO_RELIC: DungeonRelic = Object.freeze({ level: 0 });
 
 const EMPTY: DungeonView = { foes: [], cleared: false, loot: null, steppedAt: 0n, rank: 0 };
 
 /** The cave the player is in: its rows are followed only while they are inside. */
 export function createDungeonRows(connection: () => DbConnection | null, notify: () => void) {
-  let relic = NO_RELIC, king = NO_KING;
+  let king = NO_KING;
   let mapId: string | null = null, view = EMPTY;
   let subscription: SubscriptionHandle | null = null, followed: DbConnection | null = null;
 
@@ -57,17 +54,8 @@ export function createDungeonRows(connection: () => DbConnection | null, notify:
   return {
     watch(current: DbConnection, isCurrent: () => boolean) {
       onTableChange([current.db.dungeonRun, current.db.dungeonFoe, current.db.dungeonLoot], () => isCurrent() && followed === current, () => read(current));
-      relic = NO_RELIC; king = NO_KING;
+      king = NO_KING;
       const me = current.identity!;
-      watchTables(current, {
-        what: "dungeon relic", isCurrent, listen: [current.db.playerDungeonRelic], queries: [tables.playerDungeonRelic.where(row => row.identity.eq(me))],
-        read: () => {
-          const { level } = current.db.playerDungeonRelic.identity.find(me) ?? NO_RELIC;
-          if (level === relic.level) return;
-          relic = { level };
-          notify();
-        },
-      });
       watchTables(current, {
         what: "King's rank", isCurrent, listen: [current.db.playerKingRank], queries: [tables.playerKingRank.where(row => row.identity.eq(me))],
         read: () => {
@@ -84,7 +72,6 @@ export function createDungeonRows(connection: () => DbConnection | null, notify:
         follow(next);
         return view;
       },
-      dungeonRelic: () => relic,
       kingRecord: () => king,
       /** Which of the King's ranks to meet next, before walking in. */
       async pickKingRank(rank: number) {

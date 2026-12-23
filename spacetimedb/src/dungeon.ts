@@ -55,7 +55,7 @@ const playerKingRank = table({ name: "player_king_rank", public: true }, {
   repeatDay: t.u32().default(0),
   repeats: t.u32().default(0),
 });
-/** The relic the cave's first version gave: no longer raised, still worn by those who have one. */
+/** The relic the cave's first version gave. Nothing reads it: it goes in the next release that reloads every client. */
 const playerDungeonRelic = table({ name: "player_dungeon_relic", public: true }, {
   identity: t.identity().primaryKey(),
   level: t.u32(),
@@ -376,20 +376,13 @@ function joinedRepeats(one: any, two: any) {
   return { repeatDay, repeats: Math.max(...[one, two].filter(row => row.repeatDay === repeatDay).map(row => row.repeats)) };
 }
 
-/** A guest's King's rank and relic moving onto their account: the better of the two. */
+/** A guest's King's rank moving onto their account: the better of the two. */
 export function mergeDungeonProgress(ctx: Ctx, from: any, into: any) {
   const king = ctx.db.playerKingRank.identity.find(from), theirs = ctx.db.playerKingRank.identity.find(into);
   if (king) {
     ctx.db.playerKingRank.identity.delete(from);
     if (!theirs) ctx.db.playerKingRank.insert({ ...king, identity: into });
     else ctx.db.playerKingRank.identity.update({ ...(king.rank > theirs.rank ? king : theirs), identity: into, ...joinedRepeats(king, theirs) });
-  }
-  const relic = ctx.db.playerDungeonRelic.identity.find(from), target = ctx.db.playerDungeonRelic.identity.find(into);
-  if (!relic) return;
-  ctx.db.playerDungeonRelic.identity.delete(from);
-  if (!target) ctx.db.playerDungeonRelic.insert({ ...relic, identity: into });
-  else {
-    ctx.db.playerDungeonRelic.identity.update({ ...target, level: Math.max(relic.level, target.level), deepest: Math.max(relic.deepest, target.deepest), ...joinedRepeats(relic, target) });
   }
 }
 

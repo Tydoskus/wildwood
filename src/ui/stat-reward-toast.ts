@@ -147,7 +147,7 @@ export function createStatRewardToast(reward: StatRewardToastModel | string, col
 }
 
 export type ProgressCompletionKind = "Research" | "Slot Upgrade" | "Soul Level" | "King's Roots";
-/** Uses the enemy reward card for completed account progression, and a Soul or relic level reached. */
+/** Uses the enemy reward card for completed account progression, and a Soul level or roots rank reached. */
 export function createProgressCompletionToast(kind: ProgressCompletionKind, detail: string, iconText: string, color: string) {
   const title = kind === "Soul Level" || kind === "King's Roots" ? `${kind} Up` : `${kind} Complete`;
   const entry = document.createElement("div");

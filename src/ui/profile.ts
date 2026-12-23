@@ -70,12 +70,12 @@ export function profileStatInputs(
 /** A tier is the slot's, so resolve the item to its slot before looking up. */
 export const slotUpgradeLevelFor = (itemUpgradeLevels: Record<string, number>, itemId: string) => slotTierFor(itemUpgradeLevels, itemId);
 
-type ProfileStatRows = Partial<Pick<PlayerProfileData, "research" | "prestigePerks" | "soulStats" | "relic" | "activeCards" | "bonusOff"
+type ProfileStatRows = Partial<Pick<PlayerProfileData, "research" | "prestigePerks" | "soulStats" | "activeCards" | "bonusOff"
   | "prestigeChallenge" | "aggroChallenge" | "mastery">>;
 
 /** A profile's research, perks, soul, cards, cap and Mastery in play, as the server reads that player's own. */
 export function profileInPlay(profile: ProfileStatRows) {
-  return bonusesInPlay({ research: profile.research, perks: profile.prestigePerks, soul: profile.soulStats, relic: profile.relic, activeCards: profile.activeCards,
+  return bonusesInPlay({ research: profile.research, perks: profile.prestigePerks, soul: profile.soulStats, activeCards: profile.activeCards,
     bonusOff: profile.bonusOff, prestigeChallenge: profile.prestigeChallenge, aggroChallenge: profile.aggroChallenge, mastery: profile.mastery });
 }
 
@@ -125,7 +125,7 @@ export function profileStatDisplayRows(
   live: LiveBonuses = {},
 ) {
   // Use the boosted values in combat and show the multiplier separately in each equation.
-  const soul = cleanSoulStats(soulStats), relic = Math.max(1, soulStats?.relic ?? 1);
+  const soul = cleanSoulStats(soulStats);
   const progress = withSoulStats(profile.progress, soul, attackCap);
   const ranks = research ?? profile.research ?? createEmptyResearchRanks();
   const statValue = (value: number) => Math.abs(value) >= 1_000_000 ? formatCompactNumber(value) : Math.round(value).toLocaleString();
@@ -149,10 +149,7 @@ export function profileStatDisplayRows(
     const format = key === "regen" ? (value: number) => `${formatRate(value)}/s`
       : (value: number) => unrooted && value >= 100 ? statValue(value) : formatScore(value);
     const steps = statSteps(base, format, unrooted);
-    // The relic is in the soul's share; a relic alone leaves the soul nothing but rounding.
-    const soulOnly = (1 + soul[key]) / relic;
-    steps.multiply("Soul", soulOnly - 1 > 1e-9 ? soulOnly : 1);
-    steps.multiply("Relic", relic);
+    steps.multiply("Soul", 1 + soul[key]);
     steps.cap(MAX_PLAYER_STAT);
     steps.multiply("Tech", 1 + source.techPercent / 100);
     if ("boots" in source) steps.multiply("Boots", source.boots);

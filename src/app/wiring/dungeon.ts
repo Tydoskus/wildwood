@@ -15,7 +15,7 @@ export function createDungeon(deps: Omit<Parameters<typeof createDungeonRuntime>
 }) {
   const runtime = createDungeonRuntime(deps);
   const sheet = createDungeonWindow({
-    state: () => ({ record: deps.source()?.kingRecord?.() ?? NO_KING, relic: deps.source()?.dungeonRelic?.()?.level ?? 0, endless: deps.endlessOpen() }),
+    state: () => ({ record: deps.source()?.kingRecord?.() ?? NO_KING, endless: deps.endlessOpen() }),
     nowMs: () => deps.source()?.serverNowMs?.() ?? Date.now(),
     async enter(rank) {
       const source = deps.source(), identity = source?.localIdentity?.();

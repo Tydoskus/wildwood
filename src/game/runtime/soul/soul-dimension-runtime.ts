@@ -1,4 +1,3 @@
-import { withRelic } from "../../../../shared/dungeon-depth";
 import { hasPrestiged } from "../../../../shared/prestige";
 import { soulInPlayFor } from "../../../../shared/bonus-toggles";
 import {
@@ -27,7 +26,6 @@ export type SoulDimensionSource = {
   prestige?: () => { level: number; prestigedAtMs?: number } | null;
   soulStats?: () => SoulStats | null;
   soulLevel?: () => SoulLevel | null;
-  dungeonRelic?: () => { level: number };
   rewardKills?: () => RewardKillCounts;
   soulDimensionOpen?: () => boolean;
   prestigeChallenge?: () => { active?: boolean } | null;
@@ -164,11 +162,7 @@ export function createSoulDimensionRuntime(deps: {
   }
   const challenged = () => Boolean(source()?.prestigeChallenge?.()?.active || source()?.aggroChallenge?.()?.active);
   /** The soul stats in play: all of them in a normal run but those switched off, none during a challenge (Reflect Only or Aggro). */
-  const soulOnly = (): SoulStats => challenged() ? { ...EMPTY_SOUL_STATS } : soulInPlayFor(soulStats(), new Set(source()?.bonusOff?.() ?? []));
-  /** What combat adds: the soul in play with the dungeon relic on top, as the server counts it (soulStatsFor). */
-  function inPlay(): SoulStats {
-    return challenged() ? soulOnly() : withRelic(soulOnly(), source()?.dungeonRelic?.()?.level ?? 0)!;
-  }
+  const inPlay = (): SoulStats => challenged() ? { ...EMPTY_SOUL_STATS } : soulInPlayFor(soulStats(), new Set(source()?.bonusOff?.() ?? []));
   const rewardKills = () => source()?.rewardKills?.() ?? EMPTY_REWARD_KILLS;
   const tier = () => soulTier(rewardKills());
   function access() {
@@ -261,7 +255,6 @@ export function createSoulDimensionRuntime(deps: {
     playerDied: defenseForce.playerDied,
     afterRespawn: defenseForce.afterRespawn,
     inPlay,
-    soulOnly,
     soulStats,
     soulLevel,
     rewardMultiplier,
