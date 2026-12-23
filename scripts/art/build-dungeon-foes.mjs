@@ -119,8 +119,13 @@ for (const [name, w, h, art] of [["cave-mouth", 300, 250, mouth], ["root-gate", 
   console.log(`${name} ${info.width}x${info.height} ${Math.round(info.size / 1024)} KiB`);
 }
 
-/** The Rootbound Crown as worn, on the other hats' 118 x 106 canvas, just wider than the head. */
-const crown = `<path d="M24 62L18 33L36 46L45 22L59 42L73 20L82 45L100 31L95 62C74 72 44 72 24 62Z" fill="${GOLD}" stroke="${LINE}" stroke-width="7.4" stroke-linejoin="round"/>`
-  + `<circle cx="59" cy="50" r="5" fill="#ff6a5c" stroke="${LINE}" stroke-width="4"/>`
-  + roots([root([[18, 58], [58, 78], [101, 56]], 8, ROOT, 5.6), root([[22, 62], [14, 44], [24, 30]], 5, ROOT, 3.6), root([[97, 60], [108, 42], [96, 24]], 5, ROOT, 3.6)]) + leaf(24, 30, -50, .55) + leaf(96, 24, -10, .55);
-await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="118" height="106"><g transform="translate(58 56) scale(.66) translate(-59 -76)">${crown}</g></svg>`)).webp({ lossless: true, effort: 6 }).toFile("public/assets/wildstat/player-parts/rootbound-crown.webp");
+/**
+ * The Rootbound Crown as worn, on the other hats' 118 x 106 canvas. The head under it spans x 31 to 89 there, its eyes
+ * start at y 55 and it faces right; the other hats are plain shapes with one thick outline.
+ */
+const inked = (d, fill, width = 4.8) => `<path d="${d}" fill="${fill}"${width ? ` stroke="${LINE}" stroke-width="${width}" stroke-linejoin="round"` : ""}/>`;
+const crownShape = "M34 47L29 21L44 30L53 10L65 28L79 9L84 29L93 21L88 47Q62 56 34 47Z";
+const crown = inked(crownShape, "#ffd34d") + inked("M34 47L29 21L44 30L53 10L56 15Q49 34 50 51Q41 50 34 47Z", "#eda92f", 0) + inked(crownShape, "none")
+  + inked("M33 40Q62 50 90 40L89 48Q62 58 34 48Z", ROOT) + `<circle cx="70" cy="35" r="4.6" fill="#ff5a4d" stroke="${LINE}" stroke-width="3.6"/>`
+  + leaf(38, 44, 170, .8) + leaf(37, 43, 232, .75);
+await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="118" height="106">${crown}</svg>`)).webp({ lossless: true, effort: 6 }).toFile("public/assets/wildstat/player-parts/rootbound-crown.webp");

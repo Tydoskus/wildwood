@@ -1,6 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
   "0.936.2": [
     "Zooming and dragging the full Town map is smooth.",
+    "The Rootbound Crown has a new look that sits properly on your head.",
   ],
   "0.936.1": [
     "The old Rootbound Hollow relic and its bonus are gone. The King's Roots replace it.",
