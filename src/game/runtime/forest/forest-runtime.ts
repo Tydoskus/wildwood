@@ -1,4 +1,5 @@
 import { chunkOf, type Point } from "../../../../shared/world-chunks";
+import { ONBOARDING_MAP_ID } from "../../../../shared/onboarding";
 import { TOWN_FEET_OFFSET } from "../../../../shared/town";
 import { FOREST_MAP_ID, isForestMap } from "../../client-maps";
 import { clearOfForest, forestFirstClearing, forestWindowDecor } from "../../endless-forest";
@@ -38,7 +39,8 @@ export function createForestRuntime(deps: {
   let { start } = deps, shown = "";
   return {
     update() {
-      if (start) {
+      // A new character finishes the tutorial first.
+      if (start && deps.currentMapId() !== ONBOARDING_MAP_ID) {
         const { x, y } = start;
         start = null;
         deps.loadMap(FOREST_MAP_ID, x, y);
