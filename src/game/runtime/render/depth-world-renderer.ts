@@ -1,3 +1,4 @@
+import { createGatewayDepth, type Gateway } from "./gateway-depth";
 import type { RemotePlayer } from "../../../wildstat-coop";
 import { type MapId, type WorldDecor } from "../../world";
 import type { Camera } from "./camera";
@@ -15,7 +16,7 @@ type SnowPineDecor = Extract<WorldDecor, { type: "snowPine" }>;
 type StationDecor = Extract<WorldDecor, { type: "station" }>;
 type CharredTreeDecor = Extract<WorldDecor, { type: "charredTree" }>;
 type TallDecor = TreeDecor | CactusDecor | SnowPineDecor | StationDecor | CharredTreeDecor | SoulPropDecor | OreRockDecor | WoodTreeDecor | StarterChestDecor;
-type Portal = { depth: number; x?: number; width?: number; height?: number };
+type Portal = Gateway;
 type BootsPickup = { y: number; r: number; collected: boolean };
 type DepthLayerKind = "enemy" | "boss" | "boots" | "portal" | "secondaryPortal" | "cavePortal" | "remotePlayer" | "player";
 type DepthLayer = { depth: number; priority: number; kind: DepthLayerKind; entity?: WorldDecor | EnemyState | RemotePlayer; opacity: number };
@@ -187,6 +188,8 @@ export function createDepthWorldRenderer(options: {
     }
   }
 
+  const gatewayDepth = createGatewayDepth();
+
   function drawDepthSortedWorld(remotePlayers: RemotePlayer[], revealing: Portal | null = null) {
     let layerCount = 0;
     const queueLayer = (depth: number, priority: number, kind: DepthLayerKind, entity?: WorldDecor | EnemyState | RemotePlayer, opacity = 1) => {
@@ -234,17 +237,8 @@ export function createDepthWorldRenderer(options: {
     if (secondary) queueLayer(secondary.depth, 2, "secondaryPortal");
     const cave = options.cavePortal?.();
     if (cave) queueLayer(cave.depth, 2, "cavePortal");
-    // Someone standing still in a gateway draws over its swirl; walking, everyone sorts by their feet, so they
-    // sink into a portal and come out of it.
-    const inFront = (x: number, feet: number, standing: boolean) => {
-      let depth = feet;
-      if (!standing) return depth;
-      for (const gate of [portal, secondary]) {
-        if (!gate || gate.x === undefined || !gate.width || !gate.height) continue;
-        if (Math.abs(x - gate.x) <= gate.width * .32 && feet < gate.depth && feet > gate.depth - gate.height * .5) depth = Math.max(depth, gate.depth + .5);
-      }
-      return depth;
-    };
+    const gates = [portal, secondary];
+    gatewayDepth.begin();
     for (const remotePlayer of remotePlayers) {
       if (
         remotePlayer.x < camera.x - 65 ||
@@ -252,10 +246,10 @@ export function createDepthWorldRenderer(options: {
         remotePlayer.y < camera.y - 70 ||
         remotePlayer.y > camera.y + visibleH + 70
       ) continue;
-      queueLayer(inFront(remotePlayer.x, remotePlayer.y + 29, !remotePlayer.moving), 1, "remotePlayer", remotePlayer);
+      queueLayer(gatewayDepth.depth(remotePlayer.id, remotePlayer.x, remotePlayer.y + 29, !remotePlayer.moving, gates), 1, "remotePlayer", remotePlayer);
     }
     const local = options.player;
-    queueLayer(inFront(local.x, local.y + 29, !local.moving), 1, "player");
+    queueLayer(gatewayDepth.depth("", local.x, local.y + 29, !local.moving, gates), 1, "player");
     dynamicLayers.length = layerCount;
     dynamicLayers.sort((a, b) => a.depth - b.depth || a.priority - b.priority);
 

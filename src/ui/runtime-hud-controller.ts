@@ -85,6 +85,10 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
   let itemDropActive = false;
   let itemDropTimer: number | null = null;
   const pickups = createPickupLog(dependencies);
+  // Kept for the whole duel: a rebuilt icon blinks, so each second only changes the number.
+  const duelOpponent = document.createElement("span");
+  duelOpponent.className = "duel-status-name";
+  const duelSeconds = document.createElement("span");
 
   function showMessage(text: string, color = "#fff") {
     elements.message.textContent = text;
@@ -264,11 +268,12 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
     if (duel?.status === "active") {
       const remaining = Math.max(0, Math.ceil((duel.endsAtMs - Date.now()) / 1000));
       const opponentIsChallenger = duel.opponent === dependencies.localIdentity();
-      const opponentName = document.createElement("span");
-      opponentName.className = "duel-status-name";
-      opponentName.append(document.createTextNode(dependencies.duelOpponentName(duel)));
-      appendPlayerGenderIcon(opponentName, opponentIsChallenger ? duel.challengerGender : duel.opponentGender);
-      replaceChildrenIfChanged(elements.duelStatus, target => target.replaceChildren("DUEL · ", opponentName, ` · ${remaining}s`));
+      replaceChildrenIfChanged(duelOpponent, target => {
+        target.append(dependencies.duelOpponentName(duel));
+        appendPlayerGenderIcon(target, opponentIsChallenger ? duel.challengerGender : duel.opponentGender);
+      });
+      setText(duelSeconds, ` · ${remaining}s`);
+      if (duelOpponent.parentElement !== elements.duelStatus) elements.duelStatus.replaceChildren("DUEL · ", duelOpponent, duelSeconds);
       setHidden(elements.duelControls, false);
       return;
     }
