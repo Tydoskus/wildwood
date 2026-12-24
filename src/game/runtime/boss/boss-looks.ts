@@ -1,6 +1,7 @@
 import { campaignMapForBoss } from "../../../../shared/campaign-registry";
 import { carapaceAnglerSpriteFrame } from "./carapace-angler-sprite";
 import { BOSS_ART } from "./boss-art";
+import type { createDragonRenderer } from "./dragon-sprite";
 import { drawVoltwardenArt, VOLTWARDEN_ART_TOP } from "./neon-boss-art";
 import { drawGravebloomArt, GRAVEBLOOM_ART_TOP } from "./verdant-boss-art";
 import { drawAegisPrimeArt, AEGIS_PRIME_ART_TOP } from "./ion-boss-art";
@@ -17,7 +18,7 @@ import { dreadreaperSpriteFrame } from "./dreadreaper-sprite";
 import type { BossArtAssets, BossHazards, BossKind, BossStates } from "./boss-registry";
 import type { BossCone } from "../types";
 import {
-  AEGIS_PRIME_SPRITE_Y_OFFSET, DRAGON_ART_TOP, DRAGON_SPRITE_GROUND_OFFSET, DRAGON_SPRITE_Y_OFFSET, DREADREAPER_ART_TOP,
+  AEGIS_PRIME_SPRITE_Y_OFFSET, DREADREAPER_ART_TOP,
   CINDERJAW_SPRITE_Y_OFFSET, CINDERJAW_ART_TOP, BLOODTHORN_SPRITE_Y_OFFSET, BLOODTHORN_ART_TOP,
   ABYSSAL_MAW_SPRITE_Y_OFFSET, ABYSSAL_MAW_ART_TOP, TEMPEST_REX_SPRITE_Y_OFFSET, TEMPEST_REX_ART_TOP,
   ASTRAL_CROWN_SPRITE_Y_OFFSET, ASTRAL_CROWN_ART_TOP,
@@ -41,6 +42,7 @@ export type BossPaint = {
   time: number;
   art: BossArtAssets;
   drawShadow: (x: number, y: number, width: number, alpha?: number) => void;
+  dragon: ReturnType<typeof createDragonRenderer>;
   gloomrootSprites: ReturnType<typeof createGloomrootSpriteCache>;
 };
 
@@ -131,9 +133,8 @@ const WIDE_STATUS = { barGap: 34, barWidth: 330, barHeight: 23 };
 /** How each world boss is drawn: its art, layout, status bar and the few hooks where one differs. */
 export const BOSS_LOOKS: { [K in BossKind]: BossLook<BossStates[K], BossHazards[K]> } = {
   dragon: {
-    body: "sheet", sheetId: "DRAGON", yOffset: DRAGON_SPRITE_Y_OFFSET, groundOffset: DRAGON_SPRITE_GROUND_OFFSET,
-    shadowAlpha: .24, artTop: DRAGON_ART_TOP,
-    frame: (_state, _hazards, time) => Math.floor(time * 4) % 4,
+    body: "custom",
+    paint: ({ dragon, time }, state, rain, x, y) => dragon.drawBody(state, rain, time, x, y),
     status: { barGap: 20, barWidth: 220, barHeight: 20, fillColor: "#d8352d", name: campaignMapForBoss("dragon").bossName, nameColor: "#f5e9c4", rewardBottomOffsetY: -5 },
   },
   spider: {

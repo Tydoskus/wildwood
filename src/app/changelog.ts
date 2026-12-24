@@ -1,4 +1,8 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.937": [
+    "The Dragon turns to aim and its jaws glow before it breathes fire.",
+    "The wave of fire shows when it can hit you. Fireballs scatter embers on impact.",
+  ],
   "0.936.7": [
     "Players no longer blink while fighting in a gateway.",
     "The duel timer no longer blinks.",
@@ -4450,6 +4454,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.937": "2026-12-23",
   "0.936.7": "2026-12-23",
   "0.936.6": "2026-12-23",
   "0.936.5": "2026-12-23",

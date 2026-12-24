@@ -172,7 +172,7 @@ export const BOSSES = {
     body: { radius: DRAGON_RADIUS, verticalRadius: DRAGON_VERTICAL_RADIUS, hitboxOffsetY: DRAGON_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.DRAGON_MAX_HP,
     firstAttack: "cone", attackSlots: ["cone"],
-    assetGroup: "forestBoss", art: { sheet: sheet(BOSS_ART.DRAGON.sheet), chroma: { greenThreshold: 145, ratio: 1.45 } },
+    assetGroup: "forestBoss", art: { sheet: sheet(BOSS_ART.DRAGON.sheet) },
   },
   spider: {
     ...bossIdentity("spider"), minimapColor: "#e9ac4e", depthOffset: SPIDER_DEPTH_OFFSET,

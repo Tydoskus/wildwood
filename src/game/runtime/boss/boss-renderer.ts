@@ -1,4 +1,5 @@
 import { drawVerdantAttacks } from "./verdant-attack-art";
+import { createDragonRenderer } from "./dragon-sprite";
 import { decodedImage } from "../render/decoded-image";
 import { drawIonAttacks } from "./ion-attack-art";
 import { drawExpansionBossAttacks } from "./expansion-boss-art";
@@ -10,7 +11,7 @@ import { bossFrameCrop, drawBossSheetFrame } from "./boss-frame-crop";
 import { createGloomrootSpriteCache } from "./gloomroot-sprite-cache";
 import { bossVerticalRadius } from "../../../../shared/boss-hitbox";
 import {
-  BOSS_CONE_HALF_ANGLE, BOSS_CONE_RANGE, FROSTCLAW_RIFT_RANGE, FROSTCLAW_ROAR_RANGE, GLOOMROOT_SWEEP_HALF_ANGLE,
+  FROSTCLAW_RIFT_RANGE, FROSTCLAW_ROAR_RANGE, GLOOMROOT_SWEEP_HALF_ANGLE,
   GLOOMROOT_SWEEP_RANGE, MAGMALISK_BITE_HALF_ANGLE, MAGMALISK_BITE_RANGE, MIREMAW_TONGUE_HALF_ANGLE, MIREMAW_TONGUE_RANGE,
   PRISMSHELL_SHATTER_HALF_ANGLE, IRONHORN_SHATTER_HALF_ANGLE, DREADREAPER_SHATTER_HALF_ANGLE,
   PRISMSHELL_SHATTER_RANGE, IRONHORN_SHATTER_RANGE, DREADREAPER_SHATTER_RANGE, KOI_SHOGUN_SLASH_HALF_ANGLE,
@@ -184,15 +185,9 @@ export function createBossRenderer(options: {
       options.outlinedText(options_.name.text, 0, barY + labelOffsets.name, options_.name.color, 4);
     });
   }
+  const dragon = createDragonRenderer(ctx, art.dragon, options.drawShadow);
   function drawBossTelegraphs() {
-    if (boss.dead) return;
-    if (boss.cone) {
-      const x = screenX(boss.x); const y = screenY(boss.y); const cone = boss.cone;
-      ctx.save(); ctx.fillStyle = "rgba(255,52,42,.20)"; ctx.strokeStyle = "rgba(255,92,64,.92)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, BOSS_CONE_RANGE, cone.angle - BOSS_CONE_HALF_ANGLE, cone.angle + BOSS_CONE_HALF_ANGLE); ctx.closePath(); ctx.fill(); ctx.stroke();
-      if (cone.windup <= 0) { const waveRadius = boss.r + (BOSS_CONE_RANGE - boss.r) * clamp(1 - cone.timer / cone.duration, 0, 1); for (let index = 0; index < 9; index += 1) { const angle = cone.angle - BOSS_CONE_HALF_ANGLE + index / 8 * BOSS_CONE_HALF_ANGLE * 2; const fireX = x + Math.cos(angle) * waveRadius; const fireY = y + Math.sin(angle) * waveRadius; ctx.fillStyle = "#a83218"; options.pixelCircle(fireX, fireY, 15); ctx.fillStyle = "#ff6a28"; options.pixelCircle(fireX, fireY - 2, 11); ctx.fillStyle = "#ffd05c"; options.pixelCircle(fireX, fireY - 4, 6); } }
-      ctx.restore();
-    }
-    for (const strike of hazards.dragon) { const x = screenX(strike.x); const y = screenY(strike.y); const progress = 1 - clamp(strike.timer / strike.maxTimer, 0, 1); const fallY = y - 150 * (1 - progress); ctx.save(); ctx.strokeStyle = "rgba(255,70,54,.92)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, strike.r, 0, TAU); ctx.stroke(); ctx.fillStyle = "#ff5b36"; options.pixelCircle(x, fallY, 9); ctx.fillStyle = "#ffd05c"; options.pixelCircle(x, fallY, 5); ctx.restore(); }
+    dragon.drawGround(boss, hazards.dragon, options.gameTime(), screenX(boss.x), screenY(boss.y));
   }
   function drawSpiderTelegraphs() {
     if (spiderBoss.dead) return; const x = screenX(spiderBoss.x); const y = screenY(spiderBoss.y);
@@ -707,7 +702,7 @@ export function createBossRenderer(options: {
   }
 
   type CommonBoss = { dead: boolean; x: number; y: number; hp: number; maxHp: number; hpLossFlashTimer: number; hpLossFlashFrom: number; shatter?: BossCone | null; hurt: number };
-  const paint: BossPaint = { ctx, time: 0, art, drawShadow: options.drawShadow, gloomrootSprites: createGloomrootSpriteCache() };
+  const paint: BossPaint = { ctx, time: 0, art, drawShadow: options.drawShadow, dragon, gloomrootSprites: createGloomrootSpriteCache() };
 
   /** The art's status-line top for one boss after painting it, or null when it is not drawn yet. */
   function paintBossBody(kind: BossKind, look: BossLook<CommonBoss, { length: number }>, state: CommonBoss, x: number, y: number) {

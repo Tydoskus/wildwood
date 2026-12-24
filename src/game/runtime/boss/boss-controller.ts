@@ -9,6 +9,7 @@ import {
   SPIDER_AGGRO_RANGE,
   BOSS_CONE_HALF_ANGLE,
   BOSS_CONE_RANGE,
+  DRAGON_CONE_WINDUP,
   BOSS_RAIN_RANGE,
   FROSTCLAW_AGGRO_RANGE,
   FROSTCLAW_RIFT_HALF_ANGLE,
@@ -65,7 +66,6 @@ export function bossAreaKnockbackDistance(attackRange: number, bossRadius: numbe
   return Math.max(0, (attackRange - bossRadius) / 4);
 }
 
-const DRAGON_CONE_WINDUP = .75;
 const DRAGON_CONE_DURATION = 1.2;
 const DRAGON_CONTACT_DAMAGE_COOLDOWN = .75;
 const FROSTCLAW_ROAR_WINDUP = .85;

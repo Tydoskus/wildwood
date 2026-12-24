@@ -7,6 +7,7 @@ export const BOSS_AGGRO_RANGE = 575;
 export const SPIDER_AGGRO_RANGE = 575;
 export const BOSS_CONE_RANGE = 760;
 export const BOSS_CONE_HALF_ANGLE = 0.42;
+export const DRAGON_CONE_WINDUP = .75;
 export const BOSS_RAIN_RANGE = 135;
 export const FROSTCLAW_AGGRO_RANGE = 625;
 export const FROSTCLAW_ROAR_RANGE = 820;
@@ -163,7 +164,7 @@ export const ENEMY_HP_LOSS_FLASH_SECONDS = .35;
 
 // Presentation anchors shared with the boss tuner.
 export const DRAGON_SPRITE_Y_OFFSET = 0;
-export const DRAGON_ART_TOP = -200;
+export const DRAGON_ART_TOP = -158;
 export const DRAGON_SPRITE_GROUND_OFFSET = 93;
 export const PRISMSHELL_ART_TOP = -170;
 export const IRONHORN_ART_TOP = -170;
