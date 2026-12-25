@@ -1,5 +1,6 @@
 /* Keep imports in cascade order. The client build combines these files before hashing. */
 @import url("styles/trackers.css");
+@import url("styles/world-boss.css");
 @import url("styles/base.css");
 @import url("styles/hud.css");
 @import url("styles/windows.css");

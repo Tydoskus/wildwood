@@ -1459,6 +1459,9 @@ export type MyWeaponStats = __Infer<typeof MyWeaponStats>;
 export const MyWoodcutting = __t.object("MyWoodcutting", {});
 export type MyWoodcutting = __Infer<typeof MyWoodcutting>;
 
+export const MyWorldBoss = __t.object("MyWorldBoss", {});
+export type MyWorldBoss = __Infer<typeof MyWorldBoss>;
+
 export const NameChangeStatus = __t.object("NameChangeStatus", {
   cost: __t.u32(),
   availableAtMs: __t.f64(),
@@ -3252,6 +3255,95 @@ export const VirtualPlayerRun = __t.object("VirtualPlayerRun", {
   expiresAtMicros: __t.u64(),
 });
 export type VirtualPlayerRun = __Infer<typeof VirtualPlayerRun>;
+
+export const WorldBoss = __t.object("WorldBoss", {
+  id: __t.u8(),
+  round: __t.u32(),
+  hp: __t.f64(),
+  second: __t.u32(),
+  count: __t.u32(),
+  get leaders() {
+    return __t.array(WorldBossLeader);
+  },
+  gearWinner: __t.string(),
+  gearName: __t.string(),
+  inCollection: __t.bool(),
+});
+export type WorldBoss = __Infer<typeof WorldBoss>;
+
+export const WorldBossLeader = __t.object("WorldBossLeader", {
+  identity: __t.identity(),
+  damage: __t.f64(),
+  lane: __t.u8(),
+  hp: __t.u8(),
+});
+export type WorldBossLeader = __Infer<typeof WorldBossLeader>;
+
+export const WorldBossMember = __t.object("WorldBossMember", {
+  identity: __t.identity(),
+  round: __t.u32(),
+  lane: __t.u8(),
+  hp: __t.u8(),
+  recoverAt: __t.u32(),
+  damage: __t.f64(),
+  seconds: __t.u32(),
+  dodges: __t.u32(),
+  power: __t.f64(),
+  guard: __t.f64(),
+  heartbeat: __t.i64(),
+  gold: __t.u32(),
+  starshards: __t.u32(),
+  gems: __t.u32(),
+  wonGear: __t.bool(),
+});
+export type WorldBossMember = __Infer<typeof WorldBossMember>;
+
+export const WorldBossStanding = __t.object("WorldBossStanding", {
+  name: __t.string(),
+  damage: __t.f64(),
+  lane: __t.u8(),
+  hp: __t.u8(),
+  mine: __t.bool(),
+  networkId: __t.u32(),
+  skinTone: __t.u32(),
+  headItem: __t.string(),
+  chestItem: __t.string(),
+  feetItem: __t.string(),
+  rightHandItem: __t.string(),
+  leftHandItem: __t.string(),
+});
+export type WorldBossStanding = __Infer<typeof WorldBossStanding>;
+
+export const WorldBossState = __t.object("WorldBossState", {
+  round: __t.u32(),
+  hp: __t.f64(),
+  count: __t.u32(),
+  second: __t.u32(),
+  get leaders() {
+    return __t.array(WorldBossStanding);
+  },
+  joined: __t.bool(),
+  lane: __t.u8(),
+  health: __t.u8(),
+  recoverAt: __t.u32(),
+  damage: __t.f64(),
+  seconds: __t.u32(),
+  dodges: __t.u32(),
+  gold: __t.u32(),
+  starshards: __t.u32(),
+  gems: __t.u32(),
+  gearWinner: __t.string(),
+  gearName: __t.string(),
+  wonGear: __t.bool(),
+  inCollection: __t.bool(),
+});
+export type WorldBossState = __Infer<typeof WorldBossState>;
+
+export const WorldBossTick = __t.object("WorldBossTick", {
+  scheduledId: __t.u64(),
+  scheduledAt: __t.scheduleAt(),
+});
+export type WorldBossTick = __Infer<typeof WorldBossTick>;
 
 export const WorldStatus = __t.object("WorldStatus", {
   id: __t.u32(),

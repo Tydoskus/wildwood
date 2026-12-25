@@ -3,6 +3,7 @@ import { TOWN_CENTER, TOWN_EXCHANGE_ROAD, TOWN_EXCHANGE_ROAD_JOIN, TOWN_EAST_BRI
 import { MINING_TRACK_HALF_WIDTH, miningTrackDistanceSquared } from "../../shared/mining";
 import atlas from "./soul-atlas.json";
 import scene from "./town-village-scene.json";
+import winter from "./town-winter-scene.json";
 import type { WorldDecor } from "./world";
 
 /**
@@ -14,9 +15,9 @@ import type { WorldDecor } from "./world";
  */
 export type SoulFrame = keyof typeof atlas.frames;
 export const SOUL_ATLAS = atlas;
-export const TOWN_VILLAGE_SCENE = scene;
-export const TOWN_VILLAGE_PROPS_SOURCE = "assets/wildstat/soul-dimension/village-props.webp";
-export const TOWN_VILLAGE_GROUND_SOURCE = "assets/wildstat/soul-dimension/village-ground.webp";
+export const TOWN_VILLAGE_SCENE = { ...scene, frames: { ...scene.frames, ...winter.frames } };
+export const TOWN_VILLAGE_PROPS_SOURCE = "assets/wildstat/soul-dimension/village-winter-props.webp";
+export const TOWN_VILLAGE_GROUND_SOURCE = "assets/wildstat/soul-dimension/village-winter-ground.webp";
 export const SOUL_INTERIORS_SOURCE = "assets/wildstat/soul-dimension/village-interiors.webp";
 
 /** Where the scene's own origin lands in the world: the fountain on the Town's centre. */
@@ -57,21 +58,30 @@ const railing = (at: { x: number; y: number }, left: number, right: number, from
 /** The village's own stone bridge, west of the square, and its wooden one on the road to the Soul portal. */
 const WEST_BRIDGE = TOWN_WEST_BRIDGE;
 const SOUTH_BRIDGE = { x: TOWN_CENTER.x - 606, y: TOWN_CENTER.y + 1_224.5 };
+// The winter sheet keeps the original frames in place. Only the square changes, even for props reused elsewhere.
+const winterProps: Record<number, { frame: string; s: number } | undefined> = winter.replacements;
+const covered = new Set(winter.omit);
+const winterDecor = winter.decorations.map(({ frame, x, y, dy, s }): WorldDecor => ({
+  type: "soulProp", sheet: "village", frame, s, x: originX + x, y: originY + y, dy,
+}));
 const STONE_RAILINGS = (at: { x: number; y: number }) => [railing(at, -130, 130, -TOWN_EAST_BRIDGE.halfHeight, -34), railing(at, -130, 130, 33, TOWN_EAST_BRIDGE.halfHeight)];
 export const TOWN_VILLAGE_DECOR: readonly WorldDecor[] = [...scene.props.flatMap(([frame, x, y, depth, flags, open, door], index): WorldDecor[] => {
+  if (covered.has(index)) return [];
   if ((flags & 3) === 0 && CLEARED.some(area => inside(area, originX + x, originY + depth))) return [];
   if ((flags & 2) === 2 && CLEARINGS.some(area => inside(area, originX + x, originY + depth))) return [];
   if ((flags & 1) === 1 && onTrack(originX + x, originY + depth)) return [];
   if ((flags & 1) === 1 && onMarketBranch(originX + x, originY + depth)) return [];
   const clip = animations[index];
+  const replacement = winterProps[index];
   return [{
-    type: "soulProp", sheet: "village", frame: String(frame), s: 1, x: originX + x, y: originY + depth, dy: y - depth,
+    type: "soulProp", sheet: "village", frame: replacement?.frame ?? String(frame), s: replacement?.s ?? 1,
+    x: originX + x, y: originY + depth, dy: y - depth,
     ground: (flags & 1) === 1, shadow: (flags & 2) === 2,
     ...((flags & 4) === 4 ? { door, openFrame: String(open) } : {}),
     ...(clip?.frames ? { anim: { frames: clip.frames, times: clip.times ?? [], length: clip.length ?? 1 } } : {}),
     ...(clip?.spin ? { spin: clip.spin } : {}),
   }];
-}), ...EAST_BRIDGE_DECK];
+}), ...winterDecor, ...EAST_BRIDGE_DECK];
 
 export type SoulEmitter = (typeof scene.emitters)[number];
 /** The village's particle emitters (chimney smoke, campfire smoke and sparks), in world units. */

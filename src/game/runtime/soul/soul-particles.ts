@@ -3,6 +3,7 @@ import { freezeEntry, type FrozenImage } from "../render/frozen-canvas";
 import { TOWN_VILLAGE_EMITTERS, type SoulEmitter } from "../../town-village";
 import type { Camera } from "../render/camera";
 import { soulFrame } from "./soul-prop-renderer";
+import { drawTownSnow } from "../town/town-snow";
 
 type Particle = { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; rotation: number; spin: number; phase: number };
 type Running = { emitter: SoulEmitter; particles: Particle[]; owed: number };
@@ -136,6 +137,7 @@ export function createSoulParticles(options: {
     lastTime = now;
     const { ctx, camera } = options;
     const view = options.viewport();
+    drawTownSnow(ctx, decodedImage(image), camera, view, now);
     const left = camera.x - 400, right = camera.x + view.width / camera.zoom + 400;
     const top = camera.y - 600, bottom = camera.y + view.height / camera.zoom + 400;
     const viewLeft = camera.x, viewRight = camera.x + view.width / camera.zoom, viewTop = camera.y, viewBottom = camera.y + view.height / camera.zoom;

@@ -92,7 +92,8 @@ function rollOf(json: string): WeaponSkillRoll {
  * Puts resources (count > 0) or one gear piece (count 0) in a player's bag, whoever is acting, or says why it cannot
  * (a full bag). Bought things arrive this way without a trip to the clerk.
  */
-function deliver(ctx: Ctx, deps: ExchangeDeps, identity: Identity, itemId: string, count: number, rollJson: string, refine: number): string | null {
+type DeliveryDeps = Pick<ExchangeDeps, "inventoryForProgress" | "restoreItemToProgress" | "writeProgressAndPresentation">;
+function deliver(ctx: Ctx, deps: DeliveryDeps, identity: Identity, itemId: string, count: number, rollJson: string, refine: number): string | null {
   const progress = readPlayerProgress(ctx, identity);
   if (!progress) return "Player unavailable.";
   const inventory = deps.inventoryForProgress(progress);
@@ -116,9 +117,10 @@ function deliver(ctx: Ctx, deps: ExchangeDeps, identity: Identity, itemId: strin
 }
 
 /** Into the bag when it fits; otherwise, or during a challenge run (whose bag is put back after), the collection box. */
-function toCollect(ctx: Ctx, deps: ExchangeDeps, identity: Identity, itemId: string, count: number, rollJson = "", refine = 0) {
-  if (!challengeActive(ctx, identity) && deliver(ctx, deps, identity, itemId, count, rollJson, refine) === null) return;
+export function toCollect(ctx: Ctx, deps: DeliveryDeps, identity: Identity, itemId: string, count: number, rollJson = "", refine = 0) {
+  if (!challengeActive(ctx, identity) && deliver(ctx, deps, identity, itemId, count, rollJson, refine) === null) return "bag";
   ctx.db.exchangeCollect.insert({ id: 0n, identity, itemId, count, rollJson, refine, arrivedAt: ctx.timestamp });
+  return "collection";
 }
 
 function recordTrade(ctx: Ctx, itemId: string, price: bigint, quantity: number) {

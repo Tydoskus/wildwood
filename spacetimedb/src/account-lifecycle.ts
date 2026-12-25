@@ -138,7 +138,7 @@ const PLAYER_STATE_TABLES: ReadonlySet<string> = new Set([
   "playerMultiplayerPreference", "playerNameCooldown", "playerOnboarding",
   "playerUpgradeBench", "playerUpgradeBenchThirdSlot",
   "accountDeletionRequest", "accountEmail", "aggroChallengeRun", "chatMessageReportRateLimit", "chatModerator",
-  "connectionDiagnostic", "connectionDiagnosticRate", "dailyGemBonus", "developerPresencePreference", "dungeonLoot", "dungeonMember", "dungeonPick", "dungeonRun", "playerDungeonRelic", "playerKingRank",
+  "connectionDiagnostic", "connectionDiagnosticRate", "dailyGemBonus", "developerPresencePreference", "dungeonLoot", "dungeonMember", "dungeonPick", "dungeonRun", "playerDungeonRelic", "playerKingRank", "worldBossMember",
   "endlessTravelAccess", "exchangeCollect", "exchangeListing", "exchangeOffer",
   "gemKillDaily", "gemKillProgress", "gemTransaction", "guildCrossingAttempt", "guildMemberQuestWeek", "guildRejoin",
   "homeReturnLocation", "leaderboardDirty", "leaderboardPosition", "leaderboardPrestigePosition", "leaderboardStanding", "playerSkillStanding", "loginMove",
@@ -256,6 +256,13 @@ export function createAccountLifecycle(deps: AccountLifecycleDeps) {
     mergeFishingData(ctx, link.guest, ctx.sender);
     mergeWeaponMastery(ctx, link.guest, ctx.sender);
     mergeGold(ctx, link.guest, ctx.sender);
+    const raid = ctx.db.worldBossMember.identity.find(link.guest);
+    if (raid) {
+      ctx.db.worldBossMember.identity.delete(link.guest);
+      if (!ctx.db.worldBossMember.identity.find(ctx.sender)) {
+        ctx.db.worldBossMember.insert({ ...raid, identity: ctx.sender, heartbeat: 0n });
+      }
+    }
     mergeOldGearPayout(ctx, link.guest, ctx.sender);
     mergeStarterWeapon(ctx, link.guest, ctx.sender);
     mergeCraftSkills(ctx, link.guest, ctx.sender);

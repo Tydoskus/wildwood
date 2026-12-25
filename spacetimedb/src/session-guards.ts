@@ -200,3 +200,12 @@ export function backfillKnownAccessAudit(ctx: any) {
 export function sameIdentity(a: any, b: any) {
   return a?.toHexString?.() === b?.toHexString?.();
 }
+
+/** Online and where, for profiles and guilds: survives eye-off and autofarming; an invisible developer is offline. */
+export function playerPresence(ctx: any, identity: any) {
+  const active = ctx.db.player.identity.find(identity);
+  const online = Boolean(active)
+    && (!isDeveloperIdentity(identity) || (ctx.db.developerPresencePreference.identity.find(identity)?.visible ?? false));
+  return { online, mapId: online ? active.mapId as string : "",
+    lastSeenAtMs: Number(ctx.db.playerLifetime.identity.find(identity)?.sessionStartedAt.microsSinceUnixEpoch ?? 0n) / 1000 };
+}

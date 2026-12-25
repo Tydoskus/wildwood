@@ -1,3 +1,5 @@
+import { installWorldBoss, type WorldBossAssets } from "../../ui/world-boss-window";
+import { equipmentAppearance } from "../../game/inventory";
 import type { createGameRuntimeHud } from "../../ui/game-ui-runtime";
 import { createTravelController } from "../../ui/travel-controller";
 import { createQuestBoardRuntime } from "../../ui/quest-board-controller";
@@ -22,7 +24,11 @@ type RuntimeHud = ReturnType<typeof createGameRuntimeHud>;
 type FadeToWorld = (action: () => void | Promise<void>, durationMs?: number) => void;
 
 export type WorldPlacesDeps = {
-  playGameSound?: import("../../game/runtime/game-sounds").PlayGameSound;
+  toolbar: HTMLElement;
+  bossAssets: () => WorldBossAssets;
+  minimize: () => void;
+  lowPower: () => boolean;
+  playGameSound: import("../../game/runtime/game-sounds").PlayGameSound;
   coop: CoopAccess;
   world: ReturnType<typeof createGameBootstrap>;
   currentMapId: () => MapId;
@@ -100,6 +106,15 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
     travel: mapController.travelFromHome, clearInput,
   });
 
+  const worldBoss = installWorldBoss({
+    coop: coop.client, toolbar: deps.toolbar, assets: deps.bossAssets, serverTime: coop.serverNowMs,
+    announce: deps.showMessage, sound: deps.playGameSound, lowPower: deps.lowPower,
+    playing: () => !deps.isBusy() && player.hp > 0,
+    inTown: () => atHome() && !mapController.isMapTransitioning() && !mapController.isCutsceneActive(),
+    prepare: () => { clearInput(); deps.minimize(); deps.autoFarm.stop(); },
+    outfit: () => ({ ...equipmentAppearance(world.inventory), skinTone: coop.skinTone(coop.localIdentity()) }),
+  });
+
   const autoQuest = createAutoQuestController({
     unlocked: () => autoQuestUnlockedFor(coop.client?.prestigePerks?.()),
     activeQuests: () => quests.trackerView(currentMapId())?.items ?? [],
@@ -109,10 +124,10 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
       ? mapController.travelFromHome(mapId, true)
       : mapController.teleportToMap(mapId, async () => Boolean(await coop.client?.travelToMap?.(mapId))),
     isTraveling: () => mapController.isMapTransitioning() || mapController.isCutsceneActive() || mapController.isArrivalPending(),
-    isBusy: () => player.hp <= 0 || deps.isBusy(),
+    isBusy: () => player.hp <= 0 || deps.isBusy() || worldBoss.isOpen(),
     autoFarm: deps.autoFarm,
     showMessage: deps.showMessage,
   });
 
-  return { questTracker, quests, travel, soulDimension, guildHall, dungeon, autoQuest };
+  return { questTracker, quests, travel, soulDimension, guildHall, dungeon, autoQuest, worldBoss };
 }

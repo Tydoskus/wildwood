@@ -8,6 +8,7 @@ import { createRunTimingRows } from "./run-timing-service";
 import { createArrowRows } from "./arrow-service";
 import { createSoulDimensionRows } from "./soul-dimension-service";
 import { createGuildHallRows } from "./guild-hall-service";
+import { createWorldBossService } from "./world-boss-service";
 import { createDungeonRows } from "./dungeon-service";
 import { createItemRefineRows } from "./item-refine-service";
 import { createMiningRows } from "./mining-service";
@@ -165,6 +166,7 @@ export function createAccountRowServices(connection: () => DbConnection | null, 
       ...runTiming.api,
       ...soulDimension.api,
       ...guildHall.api,
+      ...createWorldBossService(connection),
       ...dungeon.api,
       ...itemRefine.api,
       ...arrows.api,

@@ -1,4 +1,10 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.939": [
+    "Snow has settled on Town Square. Visit the tree by the fountain and see the lights on the rooftops.",
+    "Tap Boss in Town to fight the Christmas Dragon together. It arrives every hour and stays for up to ten minutes.",
+    "Tap a safe spot to dodge poison breath and venom rain. Fight for 20 seconds to earn 24 Gold, 2 Starshards and 2 Gems on victory. Shorter fights earn a share.",
+    "Each win has a 1 in 5 chance to drop one Eternal item. Everyone who dealt damage has an equal shot. One in ten drops comes at ★10.",
+  ],
   "0.938": [
     "The Desert Scorpion raises its claws before slamming the ground. Watch the wave of sand to see when it hits.",
     "Venom flies from the stinger. Each green circle closes as its shot comes down.",
@@ -4458,6 +4464,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.939": "2026-12-25",
   "0.938": "2026-12-24",
   "0.937": "2026-12-23",
   "0.936.7": "2026-12-23",

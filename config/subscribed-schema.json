@@ -897,6 +897,26 @@
       "lastChopAt:timestamp",
       "lastTreeId:u32"
     ],
+    "my_world_boss": [
+      "round:u32",
+      "hp:f64",
+      "count:u32",
+      "second:u32",
+      "joined:bool",
+      "lane:u8",
+      "health:u8",
+      "recoverAt:u32",
+      "damage:f64",
+      "seconds:u32",
+      "dodges:u32",
+      "gold:u32",
+      "starshards:u32",
+      "gems:u32",
+      "gearWinner:string",
+      "gearName:string",
+      "wonGear:bool",
+      "inCollection:bool"
+    ],
     "patreon_ticker_supporters": [
       "identity:identity",
       "name:string",

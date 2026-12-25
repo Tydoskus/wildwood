@@ -467,7 +467,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       }
       return webGLParticleBatchState;
     };
-    const drawSoulProp = createSoulPropRenderer({ ctx: options.ctx, camera: options.camera, atlas: () => options.assets.soulAtlas,
+    const drawSoulProp = createSoulPropRenderer({ ctx: options.ctx, camera: options.camera, player: options.player, atlas: () => options.assets.soulAtlas,
       villageProps: () => options.assets.townVillageProps, devicePixelRatio: options.devicePixelRatio, time: options.gameTime,
       drawsOnCanvas: () => !worldSprites?.recording(),
       hallProps: () => options.assets.guildHallProps, marketProps: () => options.assets.townMarketSprites,

@@ -485,7 +485,8 @@ import { PLAYER_SPAWN } from "../shared/rules";
     onServerMove: (from, to) => onwardCue(coop?.activeCardStats?.().onward, from, to, showMessage),
   });
   installPortalSkip(gameElements.skipPortalCutscene, mapController.skipPortalCutscene, () => appShell.portalCutscenes.set(false));
-  const { questTracker, quests, travel, soulDimension, guildHall, dungeon, autoQuest } = createWorldPlaces({
+  const { questTracker, quests, travel, soulDimension, guildHall, dungeon, autoQuest, worldBoss } = createWorldPlaces({
+    toolbar, bossAssets: () => bootstrapAssets, minimize: () => chatRuntime.minimize(), lowPower: () => appShell.lowPerformanceMode(),
     playGameSound,
     coop: coopAccess, world: bootstrap, currentMapId: () => currentMapId, spawnFromSite, mapController, playerInput, playerCombat,
     research, regenerationPerSecond, autoFarm, logPickup, showMessage, spawnBurst, camera,
@@ -715,8 +716,9 @@ import { PLAYER_SPAWN } from "../shared/rules";
       progressNotices.poll(techTree, slotUpgrades);
       slotUpgrades.tick();
       guildPanel.tick();
+      worldBoss.tick();
     },
-    guildPanel, assets, renderWorld: () => { if (!mapGuide.isOpen()) renderController.render(); }, performanceMonitor, devPanel,
+    guildPanel, assets, renderWorld: () => { if (!mapGuide.isOpen() && !worldBoss.isOpen()) renderController.render(); }, performanceMonitor, devPanel,
     later: {
       chatInteracting: () => chatRuntime.isInteracting(), refreshReconnectOverlay: () => reconnectOverlay.refresh(),
       onboarding: () => onboarding,

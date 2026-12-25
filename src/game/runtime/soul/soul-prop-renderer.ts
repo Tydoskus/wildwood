@@ -10,6 +10,7 @@ import { snapWorldRenderCoordinate } from "../render/render-space";
 import { withWindSway } from "../render/gpu-fx-hint";
 import { createShrunkImages, deviceScale } from "../render/shrunk-image";
 import { createTownSignpostSprites, drawTownSignpost, TOWN_SIGNPOST_EXTENT, TOWN_SIGNPOST_EXTENT_MIRRORED } from "../town/town-signpost";
+import { winterTreeOpacity } from "../town/town-snow";
 
 export type SoulPropDecor = Extract<WorldDecor, { type: "soulProp" }>;
 export const SOUL_ATLAS_SOURCE = "assets/wildstat/soul-dimension/soul-atlas.webp";
@@ -51,6 +52,7 @@ export function createSoulPropRenderer(options: {
   camera: Camera;
   atlas: () => HTMLImageElement | undefined;
   villageProps: () => HTMLImageElement | undefined;
+  player?: { x: number; y: number };
   /** A guild hall's props. */
   hallProps?: () => HTMLImageElement | undefined;
   /** The Trade Chrysanthemum's sheet (market-sheet.ts). */
@@ -125,7 +127,12 @@ export function createSoulPropRenderer(options: {
       if (cut) ctx.drawImage(cut, x - frame.ax * item.s, y - frame.ay * item.s, w, h);
       else ctx.drawImage(sheet, frame.x, frame.y, frame.w, frame.h, x - frame.ax * item.s, y - frame.ay * item.s, w, h);
     };
-    if (foliageSway > 0) withWindSway(item.x, item.y, foliageSway, drawImage);
+    if (!target && options.player && (name === "YuleTree" || name.startsWith("Fir-"))) {
+      const alpha = ctx.globalAlpha;
+      ctx.globalAlpha = alpha * winterTreeOpacity(options.player, item, w, h);
+      drawImage();
+      ctx.globalAlpha = alpha;
+    } else if (foliageSway > 0) withWindSway(item.x, item.y, foliageSway, drawImage);
     else drawImage();
   };
 }

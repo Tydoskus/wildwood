@@ -151,6 +151,7 @@ import NockArrowReducer from "./nock_arrow_reducer";
 import PauseResearchReducer from "./pause_research_reducer";
 import PickDungeonDepthReducer from "./pick_dungeon_depth_reducer";
 import PlaceExchangeOfferReducer from "./place_exchange_offer_reducer";
+import PlayWorldBossReducer from "./play_world_boss_reducer";
 import PrepareWorldActionPositionReducer from "./prepare_world_action_position_reducer";
 import PrestigeAccountReducer from "./prestige_account_reducer";
 import PulseDuelReducer from "./pulse_duel_reducer";
@@ -401,6 +402,7 @@ import MyUpgradeBenchThirdSlotRow from "./my_upgrade_bench_third_slot_table";
 import MyWeaponMasteryRow from "./my_weapon_mastery_table";
 import MyWeaponStatsRow from "./my_weapon_stats_table";
 import MyWoodcuttingRow from "./my_woodcutting_table";
+import MyWorldBossRow from "./my_world_boss_table";
 import PatreonTickerSupportersRow from "./patreon_ticker_supporters_table";
 import PausedResearchRow from "./paused_research_table";
 import PlayerRow from "./player_table";
@@ -2058,6 +2060,13 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyWoodcuttingRow),
+  myWorldBoss: __table({
+    name: 'my_world_boss',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyWorldBossRow),
   patreonTickerSupporters: __table({
     name: 'patreon_ticker_supporters',
     indexes: [
@@ -2193,6 +2202,7 @@ const reducersSchema = __reducers(
   __reducerSchema("pause_research", PauseResearchReducer),
   __reducerSchema("pick_dungeon_depth", PickDungeonDepthReducer),
   __reducerSchema("place_exchange_offer", PlaceExchangeOfferReducer),
+  __reducerSchema("play_world_boss", PlayWorldBossReducer),
   __reducerSchema("prepare_world_action_position", PrepareWorldActionPositionReducer),
   __reducerSchema("prestige_account", PrestigeAccountReducer),
   __reducerSchema("pulse_duel", PulseDuelReducer),

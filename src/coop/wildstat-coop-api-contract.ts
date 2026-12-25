@@ -139,6 +139,7 @@ type ExpectedApiKey =
   | "fallIntoWell"
   | "useTownDoor"
   | "guildHall"
+  | "worldBoss" | "playWorldBoss"
   | "guildJoinRequests"
   | "upgradeGuildHall"
   | "useGuildHallDoor"

@@ -1,6 +1,7 @@
 import { playerPrestigeChallenge, playerPrestigeChallengeParked, prestigeChallengeBackup, prestigeChallengeRun, restorePrestigeChallenge } from "./prestige-challenge";
 import { standsAtResearch } from "./research-station";
 import { playerDailyQuest, guildQuestWeek, guildMemberQuestWeek, soloQuestWeek, playerQuestWeekTotal, ensureDailyQuests, pruneOldGuildQuestWeeks, recordDailyQuestKills, memberQuestStanding, questCollectStanding, collectMemberQuests, moveSoloQuestsToGuild, refreshQuestBonus, guildQuestBonusFor, creditGuildCrossingPoints } from "./daily-quests";
+import { worldBossTables, registerWorldBoss, stepWorldBoss } from "./world-boss";
 import { dungeonTables, pruneIdleDungeons, registerDungeon, stepDungeonRun } from "./dungeon";
 import { isDungeonMap } from "../../shared/dungeon";
 import { guildCrossingMemberLeft, guildCrossingSummaryFor, guildCrossingTables, isGuildCrossingMap, pruneOldGuildCrossingWeeks, registerGuildCrossing } from "./guild-crossing";
@@ -184,7 +185,7 @@ import {
 } from "../../shared/rules";
 import { readPlayerProgress, withDuelWide } from "./wide-stats";
 import { playerInventory, playerWideStats, duelWideStats, duelReplayWideStats, playerCombatRating } from "./wide-stats-table";
-import { LEGACY_CLIENT_ERRORS, sameConnection, sessionForContext, requireSession, blockedSession, isSupportedProtocol, requireChatAge, requireSupportedSessionProtocol, requireControllingPlayer, requireControllingPlayerRow, isDeveloperIdentity, isDatabaseOwnerIdentity, isVirtualPlayer, requireDeveloperSession, requireDeveloper, touchPlayerAccessAudit, sameIdentity, hasSpacetimeAuthAccount } from "./session-guards";
+import { LEGACY_CLIENT_ERRORS, sameConnection, sessionForContext, requireSession, blockedSession, isSupportedProtocol, requireChatAge, requireSupportedSessionProtocol, requireControllingPlayer, requireControllingPlayerRow, playerPresence, isDeveloperIdentity, isDatabaseOwnerIdentity, isVirtualPlayer, requireDeveloperSession, requireDeveloper, touchPlayerAccessAudit, sameIdentity, hasSpacetimeAuthAccount } from "./session-guards";
 import { defaultPlayerProgress, samePlayerProgressValues, resultIncludesContributor, contributedToLatestPrismshell, forestItemCountForProgress, inventoryForProgress, itemUpgradeLevelFor, itemLevelFor, playerOwnsItem, restoreItemToProgress, equippedHeadForProgress, equippedChestForProgress, equippedFeetForProgress, equippedRightHandForProgress, equippedLeftHandForProgress, equipmentPresentationForProgress, leaderboardAppearanceForProgress, maxHealthForProgress } from "./progress-helpers";
 import { researchForPlayer, assertResearchAvailable, activeResearchIsAvailable, removeResearchCompletionSchedules, completeActiveResearch, ensureResearchCompletionSchedule, reconcileActiveResearch } from "./research-runtime";
 import { ensurePlayerLifetime, finishLifetimeSession, markPlayerBalanceCurrent, playerBalanceProgress, effectivePowerStatsForProgress, effectivePowerForProgress, powerFieldsForProgress } from "./player-power";
@@ -1335,6 +1336,9 @@ const patreonSweepSchedule = table(
   { scheduled: (): any => sweepPatreonMemberships },
   { scheduledId: t.u64().primaryKey(), scheduledAt: t.scheduleAt() },
 );
+const worldBossTick = table({ name: "world_boss_tick", scheduled: (): any => pulseWorldBoss }, {
+  scheduledId: t.u64().primaryKey().autoInc(), scheduledAt: t.scheduleAt(),
+});
 const { dungeonTick, ...caveTables } = dungeonTables((): any => stepDungeons);
 const spacetimedb = schema({
   ...offlineProgressTables,
@@ -1355,7 +1359,7 @@ const spacetimedb = schema({
   homeReturnLocation,
   ...guildTables,
   ...guildCrossingTables,
-  ...caveTables, dungeonTick,
+  ...caveTables, dungeonTick, ...worldBossTables, worldBossTick,
   ...socialTables,
   pausedResearch,
   patreonSweepSchedule,
@@ -3446,14 +3450,6 @@ function requireGuildPlayer(ctx: ModuleReducerCtx) {
   requireGuildConnection(ctx);
 }
 
-/** Online and where, for profiles and guilds: survives eye-off and autofarming; an invisible developer is offline. */
-function playerPresence(ctx: any, identity: any) {
-  const active = ctx.db.player.identity.find(identity);
-  const online = Boolean(active)
-    && (!isDeveloperIdentity(identity) || (ctx.db.developerPresencePreference.identity.find(identity)?.visible ?? false));
-  return { online, mapId: online ? active.mapId as string : "",
-    lastSeenAtMs: Number(ctx.db.playerLifetime.identity.find(identity)?.sessionStartedAt.microsSinceUnixEpoch ?? 0n) / 1000 };
-}
 const guildService = createGuildService({
   onMemberRemoved: (ctx, identity, guildId, deleted) => { refreshQuestBonus(ctx, identity); guildHallMemberLeft(ctx, identity, guildId, deleted, { transitionPlayerMap, persistWorldLocation }); guildCrossingMemberLeft(ctx, identity, guildId, { transitionPlayerMap, persistWorldLocation }); },
   prestigeFor: (ctx, identity) => ctx.db.playerPrestige.identity.find(identity)?.level ?? 0,
@@ -3507,6 +3503,9 @@ export const { getGuildCrossing, stepGuildCrossing } = registerGuildCrossing(spa
   profileFor: (ctx, identity) => ctx.db.playerProfile.identity.find(identity) ?? null,
   creditCrossingPoints: creditGuildCrossingPoints,
 });
+export const { playWorldBoss, myWorldBoss } = registerWorldBoss(spacetimedb, { requireControllingPlayerRow, activeDuelFor, combatBoundForReport });
+export const pulseWorldBoss = spacetimedb.reducer({ schedule: worldBossTick.rowType },
+  ctx => stepWorldBoss(ctx, activeDuelFor));
 // The cave outside the Town (dungeon.ts, shared/dungeon.ts).
 export const { hitDungeonFoes, resumeDungeon, pickDungeonDepth } = registerDungeon(spacetimedb, { requireControllingPlayerRow, activeDuelFor, combatBoundForReport, playerWithMotion, syncPlayerMotionIdentity });
 export const stepDungeons = spacetimedb.reducer({ schedule: dungeonTick.rowType }, (ctx, { schedule }) => stepDungeonRun(ctx, schedule));

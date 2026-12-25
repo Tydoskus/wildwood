@@ -67,6 +67,7 @@ export const ERASURE_TARGETS: readonly ErasureTarget[] = [
   { table: "dungeonRun", columns: ["owner"], pk: "mapId", mode: "scan" },
   { table: "dungeonPick", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "playerDungeonRelic", columns: ["identity"], pk: "identity", mode: "key" },
+  { table: "worldBossMember", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "playerKingRank", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "dungeonMember", columns: ["identity"], pk: "identity", mode: "key" },
   { table: "dungeonLoot", columns: ["identity"], pk: "key", mode: "scan" },

@@ -8,8 +8,8 @@ import { itemStatLine } from "./item-stat-line";
 
 /**
  * The graded gear: a bow, sword, staff and dagger per grade, a helmet and armor per class and grade, and boots per style
- * and grade. Bought from the
- * Smith or crafted, never dropped, so no map's loot lists them. They are kept like the Smith's Starter Staff
+ * and grade. Bought, crafted or won from the world boss. Ordinary map loot excludes them.
+ * They are kept like the Smith's Starter Staff
  * (TOWN_DROP): in the bag, and can be thrown away.
  */
 export const GRADE_WEAPON_KINDS = ["bow", "sword", "staff", "dagger"] as const;
