@@ -1,4 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.945": [
+    "Your profile now opens on the stats you’re using. You can still switch between Unrooted and True stats on fighting maps.",
+  ],
   "0.944": [
     "Smoothed out uneven movement during fights on iPhone and iPad. Reduced hitches when trees and grass first appear.",
   ],
@@ -4483,6 +4486,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.945": "2026-12-25",
   "0.944": "2026-12-25",
   "0.943": "2026-12-25",
   "0.942": "2026-12-25",

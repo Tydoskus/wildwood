@@ -323,7 +323,7 @@ describe("combat in the booted game", { timeout: 60_000 }, () => {
     expect(acceptedKillReports(tab).map(report => report.mapId)).toContain("beginner_desert");
   });
 
-  it("research changes Map Power and profile True Power together, and stays locked during a challenge", async () => {
+  it("opens on map damage, keeps a manual True Stats comparison through refreshes and resets on reopen", async () => {
     const world = gameWorld();
     const ann = characterAt(world, "Ann", { x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y });
     ann.patch("playerResearch", { warcraft: 10, vitality: 10 });
@@ -334,18 +334,21 @@ describe("combat in the booted game", { timeout: 60_000 }, () => {
     tab.tap("playerHudProfileIcon");
     await tab.play(500);
     const mapPower = powerOf({ warcraft: 10, vitality: 10 });
-    expect(shown()).toEqual({ hud: mapPower, profile: truePowerScore(mapPower) });
+    expect(shown()).toEqual({ hud: mapPower, profile: mapPower });
     expect(ann.row("player")!.powerLevel).toBe(mapPower);
 
     expect(tab.element("profileStatViews").hidden).toBe(false);
+    expect(tab.element("profileUnrootedStats").getAttribute("aria-pressed")).toBe("true");
+    const damage = () => tab.element("profileStatGrid").querySelector(".profile-stat-damage .profile-stat-total")!.textContent;
+    expect(damage()).toBe("60");
     const maxHp = () => tab.element("profileStatGrid").querySelector(".profile-stat-health .profile-stat-total")!.textContent;
-    const rootedHp = maxHp();
-    tab.tap("profileUnrootedStats");
-    expect(shown()).toEqual({ hud: mapPower, profile: mapPower });
     expect(maxHp()).toBe("480");
     tab.tap("profileTrueStats");
-    expect(maxHp()).toBe(rootedHp);
-    expect(rootedHp).toBe("4.68");
+    expect(shown().profile).toBe(truePowerScore(mapPower));
+    expect(maxHp()).toBe("4.68");
+    tab.tap("profileUnrootedStats");
+    expect(damage()).toBe("60");
+    tab.tap("profileTrueStats");
 
     // Research off: everything shown drops to the bare stats, and the server keeps the choice.
     tab.tap("profileBonusesTab");
@@ -364,6 +367,12 @@ describe("combat in the booted game", { timeout: 60_000 }, () => {
     await tab.play(500);
     expect(() => tapSwitch(tab, "bonusToggle-research")).toThrow();
     expect(ann.row("playerBonusToggle")?.off ?? "").not.toContain("research.warcraft");
+
+    tab.tap("closePlayerProfileBtn");
+    tab.tap("playerHudProfileIcon");
+    await tab.play(500);
+    expect(tab.element("profileUnrootedStats").getAttribute("aria-pressed")).toBe("true");
+    expect(shown().profile).toBe(shown().hud);
   });
 
   it("kills made while the connection is down are kept through a reload and paid exactly once", async () => {

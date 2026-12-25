@@ -89,13 +89,18 @@ export function createProfileWindowController(elements: {
   let identity = "";
   let profileData: Profile | null = null;
   let unrooted = false;
+  let mapStatsAvailable = false;
   const views = elements.window.querySelector<HTMLElement>("#profileStatViews");
   const trueView = views?.querySelector<HTMLButtonElement>("#profileTrueStats");
   const mapView = views?.querySelector<HTMLButtonElement>("#profileUnrootedStats");
   const canViewMapStats = () => identity === api.localIdentity() && Boolean(api.showMapPower?.());
-  function showStats(useMapStats: boolean) {
+  function showStats(useMapStats?: boolean) {
     const available = canViewMapStats();
-    unrooted = available && useMapStats;
+    // Follow the HUD on open and on a change of activity. A profile refresh
+    // in the same activity keeps the player's comparison view.
+    const changed = available !== mapStatsAvailable;
+    mapStatsAvailable = available;
+    unrooted = available && (useMapStats ?? (changed || unrooted));
     if (views) views.hidden = !available;
     for (const button of [trueView, mapView]) {
       if (!button) continue;
@@ -217,8 +222,7 @@ export function createProfileWindowController(elements: {
     if (!elements.window.hidden) syncGuild();
     if (!elements.window.hidden && own) {
       bonuses?.render();
-      const hideViews = !canViewMapStats();
-      if (views && views.hidden !== hideViews) showStats(false);
+      if (mapStatsAvailable !== canViewMapStats()) showStats();
     }
     if (editor.isOpen()) editor.render();
     if (elements.duel.hidden || elements.window.hidden) return;
@@ -251,7 +255,7 @@ export function createProfileWindowController(elements: {
     if (elements.settings) elements.settings.hidden = !own;
     renderEquipment(profile);
     updatePreview(profile.identity, own);
-    showStats(unrooted);
+    showStats();
     elements.duel.hidden = own; elements.duel.dataset.identity = own ? "" : profile.identity; updateDuelButton();
     const lifetime = profile.lifetime;
     const hearts = elements.window.querySelector<HTMLElement>("#playerProfileHearts");
@@ -273,14 +277,13 @@ export function createProfileWindowController(elements: {
 
   async function open(nextIdentity: string, fallbackName = "PLAYER") {
     if (!nextIdentity) return;
-    unrooted = false;
-    if (views) views.hidden = true;
     if (identity && identity !== nextIdentity) closeProfileSkillGuide();
     const scroll = elements.window.querySelector<HTMLElement>(".player-profile-scroll");
     if (scroll) scroll.scrollTop = 0;
     const hearts = elements.window.querySelector<HTMLElement>("#playerProfileHearts");
     if (hearts) hearts.textContent = "0";
     identity = nextIdentity; profileData = null; elements.duel.hidden = nextIdentity === api.localIdentity(); elements.duel.dataset.identity = nextIdentity;
+    showStats(true);
     elements.window.hidden = false; updateDuelButton(); api.renderName(elements.name, nextIdentity, fallbackName, api.playerGender(nextIdentity)); elements.guest.hidden = !api.isGuest(nextIdentity);
     const online = api.isOnline(nextIdentity); elements.presence.textContent = online ? "Online" : "CHECKING LAST SEEN"; elements.presence.classList.toggle("is-online", online);
     const challengeLine = elements.window.querySelector<HTMLElement>("#playerProfileChallenge"); if (challengeLine) challengeLine.hidden = true;
