@@ -1,4 +1,8 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.938": [
+    "The Desert Scorpion raises its claws before slamming the ground. Watch the wave of sand to see when it hits.",
+    "Venom flies from the stinger. Each green circle closes as its shot comes down.",
+  ],
   "0.937": [
     "The Dragon turns to aim and its jaws glow before it breathes fire.",
     "The wave of fire shows when it can hit you. Fireballs scatter embers on impact.",
@@ -4454,6 +4458,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.938": "2026-12-24",
   "0.937": "2026-12-23",
   "0.936.7": "2026-12-23",
   "0.936.6": "2026-12-23",

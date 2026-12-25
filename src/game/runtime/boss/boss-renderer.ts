@@ -1,4 +1,5 @@
 import { drawVerdantAttacks } from "./verdant-attack-art";
+import { createScorpionRenderer } from "./scorpion-sprite";
 import { createDragonRenderer } from "./dragon-sprite";
 import { decodedImage } from "../render/decoded-image";
 import { drawIonAttacks } from "./ion-attack-art";
@@ -86,6 +87,8 @@ export function createBossRenderer(options: {
   showBossHitboxes?: () => boolean;
   hpLossFlashDuration: number;
   spiderWebRange: number;
+  player: { x: number; y: number };
+  viewport: () => { width: number; height: number };
 }) {
   const { ctx, camera, bosses, hazards, art } = options;
   const {
@@ -189,8 +192,17 @@ export function createBossRenderer(options: {
   function drawBossTelegraphs() {
     dragon.drawGround(boss, hazards.dragon, options.gameTime(), screenX(boss.x), screenY(boss.y));
   }
+  const scorpion = createScorpionRenderer(ctx, art.spider, spiderBoss, hazards.spider, options.player, options.spiderWebRange, options.drawShadow);
   function drawSpiderTelegraphs() {
-    if (spiderBoss.dead) return; const x = screenX(spiderBoss.x); const y = screenY(spiderBoss.y);
+    const x = screenX(spiderBoss.x), y = screenY(spiderBoss.y);
+    const view = options.viewport(), pad = options.spiderWebRange + 96;
+    if (x < -pad || x > view.width / camera.zoom + pad || y < -pad || y > view.height / camera.zoom + pad) return;
+    if (art.spider.ready()) {
+      scorpion.drawGround(options.gameTime(), x, y);
+      return;
+    }
+    // Preserve the hazard warnings even while the combat page is loading.
+    if (spiderBoss.dead) return;
     if (spiderBoss.web) { const radius = spiderBoss.r + (options.spiderWebRange - spiderBoss.r) * clamp(1 - spiderBoss.web.timer / spiderBoss.web.duration, 0, 1); ctx.save(); ctx.strokeStyle = "rgba(235,239,218,.9)"; ctx.lineWidth = 7; ctx.setLineDash([13, 10]); ctx.beginPath(); ctx.arc(x, y, radius, 0, TAU); ctx.stroke(); ctx.restore(); }
     for (const pool of hazards.spider) { const progress = 1 - clamp(pool.timer / pool.maxTimer, 0, 1); ctx.save(); ctx.fillStyle = `rgba(113,214,71,${.12 + progress * .18})`; ctx.strokeStyle = "rgba(155,238,88,.95)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(screenX(pool.x), screenY(pool.y), pool.r, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore(); }
   }
@@ -702,7 +714,7 @@ export function createBossRenderer(options: {
   }
 
   type CommonBoss = { dead: boolean; x: number; y: number; hp: number; maxHp: number; hpLossFlashTimer: number; hpLossFlashFrom: number; shatter?: BossCone | null; hurt: number };
-  const paint: BossPaint = { ctx, time: 0, art, drawShadow: options.drawShadow, dragon, gloomrootSprites: createGloomrootSpriteCache() };
+  const paint: BossPaint = { ctx, time: 0, art, drawShadow: options.drawShadow, dragon, scorpion, gloomrootSprites: createGloomrootSpriteCache() };
 
   /** The art's status-line top for one boss after painting it, or null when it is not drawn yet. */
   function paintBossBody(kind: BossKind, look: BossLook<CommonBoss, { length: number }>, state: CommonBoss, x: number, y: number) {
@@ -785,6 +797,7 @@ export function createBossRenderer(options: {
       jadefang: () => { if (!bosses.jadefang.dead) drawExpansionBossAttacks("JADEFANG", ctx, bosses.jadefang, hazards.jadefang, camera); },
       voidweaver: () => { if (!bosses.voidweaver.dead) drawExpansionBossAttacks("VOIDWEAVER", ctx, bosses.voidweaver, hazards.voidweaver, camera); },
     } satisfies Record<BossKind, () => void>,
+    drawScorpionFront: () => scorpion.drawFront(options.gameTime(), screenX(spiderBoss.x), screenY(spiderBoss.y)),
     drawBossHitboxes,
   };
 }

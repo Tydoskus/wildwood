@@ -48,7 +48,6 @@ import { IRONHORN_ATLAS, IRONHORN_USED_PAGES } from "./ironhorn-sprite";
 import type { MapArtAssetGroup } from "../render/map-asset-groups";
 import { VOLTWARDEN_ART_SOURCE } from "./neon-boss-art";
 import { PRISMSHELL_ATLAS, PRISMSHELL_USED_PAGES } from "./prismshell-sprite";
-import { SCORPION_SPRITE } from "./scorpion-sprite";
 import { GRAVEBLOOM_ART_SOURCE } from "./verdant-boss-art";
 import type {
   AegisPrimeBossState, AegisPrimeCrystalBurst, BossRainStrike, DragonBossState, DreadreaperBossState, DreadreaperCrystalBurst,
@@ -180,7 +179,8 @@ export const BOSSES = {
     body: { radius: SPIDER_RADIUS, verticalRadius: SPIDER_VERTICAL_RADIUS, hitboxOffsetY: SPIDER_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.SPIDER_MAX_HP,
     firstAttack: "web", attackSlots: ["web"],
-    assetGroup: "desertBoss", art: { sheet: SCORPION_SPRITE.source },
+    // Page zero preserves the intact portrait. Only the rig and effects load on the map.
+    assetGroup: "desertBoss", art: { pages: [sheet(BOSS_ART.SPIDER.sheet), sheet("desert-scorpion-combat-v3.webp")], used: [1] },
   },
   frostclaw: {
     ...bossIdentity("frostclaw"), minimapColor: "#67dcff", depthOffset: FROSTCLAW_DEPTH_OFFSET,

@@ -11,7 +11,7 @@ import {
 } from "./expansion-boss-art";
 import { bossFrameCrop, drawBossSheetFrame } from "./boss-frame-crop";
 import { createGloomrootSpriteCache, GLOOMROOT_SPRITE_FILTER, paintGloomrootAura } from "./gloomroot-sprite-cache";
-import { scorpionSpriteFrame } from "./scorpion-sprite";
+import type { createScorpionRenderer } from "./scorpion-sprite";
 import { prismshellSpriteFrame } from "./prismshell-sprite";
 import { ironhornSpriteFrame } from "./ironhorn-sprite";
 import { dreadreaperSpriteFrame } from "./dreadreaper-sprite";
@@ -31,8 +31,8 @@ import {
   GLOOMROOT_ART_TOP, GLOOMROOT_SPRITE_GROUND_OFFSET, GLOOMROOT_SPRITE_Y_OFFSET, GRAVEBLOOM_SPRITE_Y_OFFSET, IRONHORN_ART_TOP,
   IRONHORN_SPRITE_Y_OFFSET, KOI_SHOGUN_ART_TOP, KOI_SHOGUN_SPRITE_GROUND_OFFSET, KOI_SHOGUN_SPRITE_Y_OFFSET,
   MAGMALISK_ART_TOP, MAGMALISK_SPRITE_GROUND_OFFSET, MAGMALISK_SPRITE_Y_OFFSET, MIREMAW_ART_TOP, MIREMAW_SPRITE_GROUND_OFFSET,
-  MIREMAW_SPRITE_Y_OFFSET, PRISMSHELL_ART_TOP, PRISMSHELL_SPRITE_GROUND_OFFSET, PRISMSHELL_SPRITE_Y_OFFSET, SPIDER_ART_TOP,
-  SPIDER_SPRITE_GROUND_OFFSET, TAU, TEMPEST_KIRIN_ART_TOP, TEMPEST_KIRIN_SPRITE_GROUND_OFFSET, TEMPEST_KIRIN_SPRITE_Y_OFFSET,
+  MIREMAW_SPRITE_Y_OFFSET, PRISMSHELL_ART_TOP, PRISMSHELL_SPRITE_GROUND_OFFSET, PRISMSHELL_SPRITE_Y_OFFSET,
+  TAU, TEMPEST_KIRIN_ART_TOP, TEMPEST_KIRIN_SPRITE_GROUND_OFFSET, TEMPEST_KIRIN_SPRITE_Y_OFFSET,
   TIDEWYRM_SPRITE_Y_OFFSET, VOLTWARDEN_SPRITE_Y_OFFSET,
 } from "../../constants";
 
@@ -43,6 +43,7 @@ export type BossPaint = {
   art: BossArtAssets;
   drawShadow: (x: number, y: number, width: number, alpha?: number) => void;
   dragon: ReturnType<typeof createDragonRenderer>;
+  scorpion: ReturnType<typeof createScorpionRenderer>;
   gloomrootSprites: ReturnType<typeof createGloomrootSpriteCache>;
 };
 
@@ -139,23 +140,7 @@ export const BOSS_LOOKS: { [K in BossKind]: BossLook<BossStates[K], BossHazards[
   },
   spider: {
     body: "custom",
-    paint: ({ ctx, time, art, drawShadow }, _state, _hazards, x, y) => {
-      if (!art.spider.ready()) return null;
-      const canvas = art.spider.canvas;
-      const frame = scorpionSpriteFrame(time, canvas.width, canvas.height);
-      drawShadow(x, y + SPIDER_SPRITE_GROUND_OFFSET, BOSS_ART.SPIDER.shadowWidth, .24);
-      // Placed from its feet, hence the top.
-      ctx.save();
-      ctx.translate(x, 0);
-      drawBossSheetFrame(ctx, canvas, {
-        bossId: "SPIDER", frame: frame.index,
-        sourceX: frame.sourceX, sourceY: frame.sourceY,
-        cellWidth: frame.sourceWidth, cellHeight: frame.sourceHeight,
-        drawWidth: frame.drawWidth, drawHeight: frame.drawHeight, top: y + frame.topOffset,
-      });
-      ctx.restore();
-      return y + SPIDER_ART_TOP + (bossFrameCrop("SPIDER", frame.index).statusOffsetY ?? 0);
-    },
+    paint: ({ scorpion, time }, _state, _hazards, x, y) => scorpion.drawBody(time, x, y),
     status: { barGap: 32, barWidth: 250, barHeight: 22, fillColor: "#9f5c2f", name: campaignMapForBoss("spider").bossName, nameColor: "#f5e9c4", rewardBottomOffsetY: -5 },
   },
   frostclaw: {

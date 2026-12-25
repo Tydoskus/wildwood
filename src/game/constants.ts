@@ -106,7 +106,7 @@ export const ENEMY_HIT_SPEED_RECOVERY_SECONDS = 1.5;
 export const RANGED_PROJECTILE_SPEED = 165 * 3;
 
 /** Where Spider's pixels start, which the status bar hangs from. */
-export const SPIDER_ART_TOP = -294;
+export const SPIDER_ART_TOP = -310;
 
 export const SPIDER_SPRITE_GROUND_OFFSET = 3;
 

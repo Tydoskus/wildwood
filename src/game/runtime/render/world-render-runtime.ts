@@ -328,6 +328,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
     customStaticTiles: mapId => isTownMap(mapId) ? townStaticTiles : mapId === TUTORIAL_FOREST_MAP_ID ? forestStaticTiles : isDungeonMap(mapId) ? dungeonStaticTiles : null,
   });
   const boss = createBossRenderer({
+    player: options.player, viewport: options.viewport,
     ctx: options.ctx, camera: options.camera, devicePixelRatio: options.devicePixelRatio,
     bosses: options.bosses, hazards: options.bossHazards, art: options.assets.bossArt,
     gameTime: options.gameTime, pixelCircle: options.pixelCircle, outlinedText: options.outlinedText,
@@ -628,6 +629,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       drawDepthSortedWorld: (remotes, includePortal) => {
         rewards.begin();
         depth.drawDepthSortedWorld(remotes, includePortal ? null : options.cutscenePortal());
+        if (!frame.isDueling() && bossForMap(options.currentMapId())?.kind === "spider") boss.drawScorpionFront();
       },
       drawMinimap: world.drawMinimap,
       drawCutscenePortal: world.drawCutscenePortal,

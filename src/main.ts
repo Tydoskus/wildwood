@@ -497,6 +497,7 @@ import { PLAYER_SPAWN } from "../shared/rules";
   });
 
   const bossController = createBossController({
+    playGameSound,
     bosses,
     hazards: bossHazards,
     player,

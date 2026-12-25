@@ -328,6 +328,7 @@ export function createBossController(options: {
   /** The portal reveal a boss's first kill plays, for the bosses that open one. */
   portalCutscenes: Partial<Record<BossKind, PortalCutscene>>;
   spawnBurst: (x: number, y: number, color: string, count: number, speed: number) => void;
+  playGameSound?: (cue: "rock" | "cast" | "impact") => void;
   damagePlayer: (amount: number) => boolean;
   /** Lands an attack on the regular enemies inside it, once each; kills pay nothing. */
   damageEnemies?: (attack: object, amount: number, inside: (x: number, y: number, r: number) => boolean) => void;
@@ -796,6 +797,7 @@ export function createBossController(options: {
   }
 
   function startSpiderWeb(elapsedSeconds = 0) {
+    options.playGameSound?.("impact");
     spiderBoss.web = {
       timer: Math.max(0, 1.15 - Math.max(0, elapsedSeconds)),
       duration: 1.15,
@@ -805,6 +807,7 @@ export function createBossController(options: {
   }
 
   function startSpiderVenom(elapsedSeconds = 0, deterministicPatternIndex?: number, target: AbilityTarget = player) {
+    options.playGameSound?.("cast");
     startSeededHazards("spider", SPIDER_VENOM, elapsedSeconds, deterministicPatternIndex, target);
   }
 
@@ -823,7 +826,9 @@ export function createBossController(options: {
       },
       setAttackClock: (seconds) => { spiderBoss.attackClock = seconds; },
     });
+    const pending = spiderVenom.length;
     landHazards(spiderVenom, dt, () => BOSS_DAMAGE_PROFILES.spider.venom, ["#89e255", 22, 150]);
+    if (spiderVenom.length < pending) options.playGameSound?.("rock");
     if (spiderBoss.web) {
       const web = spiderBoss.web;
       const previousProgress = clamp(1 - web.timer / web.duration, 0, 1);

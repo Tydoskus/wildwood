@@ -63,7 +63,7 @@
       "walk 3",
       "walk 4"
     ],
-    "frameNote": "Walk cycle: every frame plays, always.",
+    "frameNote": "Portrait sheet. Combat uses the articulated scorpion atlas.",
     "preprocess": "none"
   },
   "FROSTCLAW": {

@@ -32,9 +32,9 @@ export async function bosses() {
   const camera: Camera = { x: 0, y: 0, zoom: ZOOM };
   let gameTime = 0;
   let hitboxes = false;
-  const { bosses: states, bossHazards } = createGameBootstrap();
+  const { bosses: states, bossHazards, player } = createGameBootstrap();
   const renderer = createBossRenderer({
-    ctx, camera, devicePixelRatio: () => scene.dpr, bosses: states, hazards: bossHazards, art, gameTime: () => gameTime,
+    ctx, camera, player, viewport: () => ({ width, height }), devicePixelRatio: () => scene.dpr, bosses: states, hazards: bossHazards, art, gameTime: () => gameTime,
     pixelCircle: primitives.pixelCircle, outlinedText: primitives.outlinedWorldText, drawShadow: () => {},
     showBossHitboxes: () => hitboxes, hpLossFlashDuration: BOSS_HP_LOSS_FLASH_DURATION, spiderWebRange: SPIDER_WEB_RANGE,
   });
