@@ -21,9 +21,9 @@ export function installCompactHud(doc: Document) {
   const find = (id: string) => doc.getElementById(id)!;
   const toolbar = find("toolbar"), shop = find("shopBtn"), wallet = find("hudGemWallet");
   const gold = find("hudGoldWallet"), mail = find("mailboxToggle"), visibility = find("playerVisibilityToggle");
-  const rank = find("leaderboardBtn"), guild = find("guildBtn");
+  const rank = find("leaderboardBtn"), guild = find("guildBtn"), boss = find("worldBossBtn");
   const inventory = find("inventoryBtn"), town = find("townBtn"), inventoryTitle = find("inventoryTitle");
-  if (![toolbar, shop, wallet, gold, mail, visibility, rank, guild, inventory, town, inventoryTitle].every(Boolean)) return;
+  if (![toolbar, shop, wallet, gold, mail, visibility, rank, guild, inventory, town, boss, inventoryTitle].every(Boolean)) return;
   const rankLabel = rank.querySelector(".toolbar-label");
   const originalRankLabel = rankLabel?.textContent;
   const players = doc.getElementById("minimapPlayers");
@@ -72,7 +72,7 @@ export function installCompactHud(doc: Document) {
   balances.setAttribute("aria-label", "Gold and Gems");
   inventoryHeader.append(balances);
   const parked = new Map<HTMLElement, Comment>();
-  for (const node of [inventory, shop, town, wallet, gold, mail, visibility, guild, rank, players, version]) {
+  for (const node of [inventory, shop, town, boss, wallet, gold, mail, visibility, guild, rank, players, version]) {
     if (!node) continue;
     const marker = doc.createComment(node.id);
     node.before(marker);
@@ -109,7 +109,7 @@ export function installCompactHud(doc: Document) {
         inventoryHeader.prepend(inventoryTitle);
       }
       balances.append(gold, wallet);
-      find("compactTimers").before(inventory, shop, town, guild, rank, mail);
+      find("compactTimers").before(inventory, shop, town, boss, guild, rank, mail);
       // Keep the live multiplayer control so its cooldown stays in sync.
       if (visibility.parentElement !== quick) quick.append(visibility);
       if (enabled.pinGuild) restore(guild);

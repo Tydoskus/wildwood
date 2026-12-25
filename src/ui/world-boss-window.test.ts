@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { parseHTML } from "linkedom";
+import { createGameDocument } from "../../tests/helpers/game-document";
 import { WORLD_BOSS } from "../../shared/world-boss";
 import type { WorldBossView } from "../coop/services/world-boss-service";
 import { installWorldBoss } from "./world-boss-window";
@@ -11,8 +11,10 @@ vi.mock("../game/runtime/boss/world-boss-arena", () => ({
 afterEach(() => vi.unstubAllGlobals());
 
 function fixture() {
-  const { document, window } = parseHTML("<html><body><nav></nav></body></html>");
-  const toolbar = document.querySelector("nav")!;
+  const document = createGameDocument();
+  const window = document.defaultView!;
+  const button = document.querySelector<HTMLButtonElement>("#worldBossBtn")!;
+  let inTown = true;
   const round = 5000;
   let now = round * WORLD_BOSS.periodMs - 301000;
   let data: WorldBossView | null = null;
@@ -34,10 +36,10 @@ function fixture() {
   };
   const ui = installWorldBoss({
     coop,
-    toolbar,
+    button,
     announce,
     playing: () => true,
-    inTown: () => true,
+    inTown: () => inTown,
     serverTime: () => now,
     sound: vi.fn(),
     prepare: vi.fn(),
@@ -45,7 +47,7 @@ function fixture() {
     assets: () => ({}) as never,
     outfit: () => ({}),
   });
-  const dialog = document.querySelector("dialog")!;
+  const dialog = document.querySelector<HTMLDialogElement>("dialog.world-boss")!;
   dialog.showModal = () => {
     dialog.open = true;
   };
@@ -54,13 +56,16 @@ function fixture() {
   };
   const canvas = dialog.querySelector("canvas")!;
   canvas.getContext = vi.fn(() => ({ setTransform: vi.fn() })) as never;
-  const click = () => toolbar.querySelector("button")!.click();
+  const click = () => button.click();
   const step = (ms: number) => {
     now += ms;
     ui.tick();
   };
   const action = dialog.querySelector<HTMLButtonElement>("[data-action]")!;
   return {
+    document,
+    button,
+    leaveTown: () => { inTown = false; },
     coop,
     announce,
     round,
@@ -74,6 +79,31 @@ function fixture() {
     },
   };
 }
+
+it("keeps the Town boss button in Menu on Compact and restores it to the Classic toolbar", () => {
+  const f = fixture();
+  const tap = (id: string) => f.document.getElementById(id)!.click();
+  expect(f.button.hidden).toBe(true);
+  f.step(0);
+  expect(f.button.hidden).toBe(false);
+  expect(f.button.parentElement?.id).toBe("compactLinks");
+  expect(f.button.querySelector(".toolbar-label")?.textContent).toBe("Boss");
+  expect(f.document.querySelector("#toolbar #worldBossBtn")).toBeNull();
+  tap("compactHudToggle");
+  expect(f.button.parentElement?.id).toBe("toolbar");
+  expect(f.button.nextElementSibling?.id).toBe("townBtn");
+  tap("compactHudToggle");
+  tap("compactMenuButton");
+  expect(f.button.parentElement?.id).toBe("compactLinks");
+  expect(f.document.getElementById("compactMenu")!.hidden).toBe(false);
+  f.click();
+  expect(f.ui.isOpen()).toBe(true);
+  expect(f.document.getElementById("compactMenu")!.hidden).toBe(true);
+  f.leaveTown();
+  f.step(1000);
+  expect(f.button.hidden).toBe(true);
+  expect(f.ui.isOpen()).toBe(false);
+});
 
 it("opens from Town, sends a five minute warning, accepts a dodge, and stops sending when closed", () => {
   const f = fixture();

@@ -20,6 +20,7 @@ export function createGameElements(skinTones: SkinToneOptions) {
     skipPortalCutscene: requiredElement<HTMLButtonElement>("skipPortalCutscene"),
     slotUpgradeNotice: requiredElement<HTMLButtonElement>("slotUpgradeNotice"),
     mailboxToggle: requiredElement<HTMLButtonElement>("mailboxToggle"),
+    worldBossButton: requiredElement<HTMLButtonElement>("worldBossBtn"),
     playerVisibilityToggle: requiredElement<HTMLButtonElement>("playerVisibilityToggle"),
     profileMoreBtn: requiredElement<HTMLButtonElement>("profileMoreBtn"), playerProfileGuild: requiredElement<HTMLButtonElement>("playerProfileGuild"),
     blockedPlayersSetting: requiredElement("blockedPlayersSetting"), blockedPlayersList: requiredElement("blockedPlayersList"),

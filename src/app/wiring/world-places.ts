@@ -24,7 +24,7 @@ type RuntimeHud = ReturnType<typeof createGameRuntimeHud>;
 type FadeToWorld = (action: () => void | Promise<void>, durationMs?: number) => void;
 
 export type WorldPlacesDeps = {
-  toolbar: HTMLElement;
+  worldBossButton: HTMLButtonElement;
   bossAssets: () => WorldBossAssets;
   minimize: () => void;
   lowPower: () => boolean;
@@ -107,7 +107,7 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
   });
 
   const worldBoss = installWorldBoss({
-    coop: coop.client, toolbar: deps.toolbar, assets: deps.bossAssets, serverTime: coop.serverNowMs,
+    coop: coop.client, button: deps.worldBossButton, assets: deps.bossAssets, serverTime: coop.serverNowMs,
     announce: deps.showMessage, sound: deps.playGameSound, lowPower: deps.lowPower,
     playing: () => !deps.isBusy() && player.hp > 0,
     inTown: () => atHome() && !mapController.isMapTransitioning() && !mapController.isCutsceneActive(),

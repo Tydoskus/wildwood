@@ -1,4 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.941": [
+    "In Town, open Menu and tap Boss to fight the Christmas Dragon. The Boss button stays on the bottom bar with Classic HUD.",
+  ],
   "0.940": [
     "When the Christmas Dragon drops gear, global chat announces who won it, the item name and its star level.",
     "The ground scrolls more smoothly on mobile. Nearby terrain loads ahead of you as you walk.",
@@ -4468,6 +4471,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.941": "2026-12-25",
   "0.940": "2026-12-25",
   "0.939": "2026-12-25",
   "0.938": "2026-12-24",

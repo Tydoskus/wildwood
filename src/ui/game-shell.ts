@@ -460,16 +460,23 @@ export function installGameShell(doc: Document = document) {
     doc.getElementById("hudArrowChip")?.insertAdjacentHTML("afterend", `<button id="hudFoodChip" class="hud-gem-wallet hud-food-chip" type="button" aria-label="Active food buff" hidden><img class="hud-gem-icon" alt="" aria-hidden="true" draggable="false"><strong class="hud-gem-balance"></strong></button>`);
   }
   const toolbar = doc.getElementById("toolbar");
-  for (const [id, label, icon] of [
-    ["guildBtn", "Guilds", "Icon_Guild.svg"],
+  for (const [id, label, icon, before] of [
+    ["guildBtn", "Guilds", "Icon_Guild.svg", "leaderboardBtn"],
+    ["worldBossBtn", "Boss", "Icon_Battle_Candy_v2.webp", "townBtn"],
   ]) {
     if (!toolbar || doc.getElementById(id)) continue;
     const button = doc.createElement("button");
     button.id = id;
     button.className = "settings-button";
     button.type = "button";
-    button.setAttribute("aria-label", `Open ${label.toLowerCase()}`);
-    button.setAttribute("aria-expanded", "false");
+    if (id === "worldBossBtn") {
+      button.hidden = true;
+      button.setAttribute("aria-label", "World Boss");
+      button.setAttribute("aria-haspopup", "dialog");
+    } else {
+      button.setAttribute("aria-label", `Open ${label.toLowerCase()}`);
+      button.setAttribute("aria-expanded", "false");
+    }
     const image = doc.createElement("img");
     image.className = "toolbar-icon";
     image.src = `assets/wildstat/icons/${icon}`;
@@ -479,7 +486,7 @@ export function installGameShell(doc: Document = document) {
     text.className = "toolbar-label";
     text.textContent = label;
     button.append(image, text);
-    toolbar.insertBefore(button, doc.getElementById("leaderboardBtn"));
+    toolbar.insertBefore(button, doc.getElementById(before));
   }
   if (!doc.getElementById("blockedPlayersSetting")) {
     doc.getElementById("accountStatus")?.insertAdjacentHTML("afterend", `

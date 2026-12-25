@@ -10,7 +10,7 @@ import { createWorldBossArena, selectedSpot, type RaidOutfit } from "../game/run
 export type WorldBossAssets = { playerAppearanceAssets: PlayerAppearanceAssets; actorShadowSprite: HTMLImageElement };
 type Options = {
   coop: ReturnType<typeof createWorldBossService> | null;
-  toolbar: HTMLElement;
+  button: HTMLButtonElement;
   inTown: () => boolean;
   playing: () => boolean;
   serverTime: () => number;
@@ -52,15 +52,7 @@ function showResults(list: HTMLElement, data: WorldBossView) {
 }
 
 export function installWorldBoss(options: Options) {
-  const { coop, toolbar } = options;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "settings-button";
-  button.setAttribute("aria-label", "World Boss");
-  button.hidden = true;
-  button.innerHTML =
-    '<img class="toolbar-icon" src="assets/wildstat/icons/Icon_Battle_Candy_v2.webp" alt=""><span class="toolbar-label">Boss</span>';
-  toolbar.insertBefore(button, toolbar.querySelector("#townBtn"));
+  const { coop, button } = options;
   const dialog = document.createElement("dialog");
   dialog.className = "world-boss";
   dialog.setAttribute("aria-label", "World Boss");
