@@ -1,14 +1,14 @@
 import { cameraZoomPreference, isCameraZooming } from "./camera-zoom-preference";
-import { isWebGPUSpriteRecording } from "./gpu-fx-hint";
+import { isGpuSpriteRecording } from "./gpu-fx-hint";
 
 /**
  * Aligns a world-space render coordinate to a physical display pixel on Canvas 2D.
- * On WebGPU (and during active zoom), returns exact float coordinates so ground tiles,
+ * On either GPU backend (and during active zoom), returns exact float coordinates so ground tiles,
  * buildings, shadows, water, and actors share one continuous camera space without
  * independent ±1px rounding shifts between layers.
  */
 export function snapWorldRenderCoordinate(value: number, zoom: number, devicePixelRatio: number) {
-  if (isWebGPUSpriteRecording() || isCameraZooming()) return value;
+  if (isGpuSpriteRecording() || isCameraZooming()) return value;
   const scale = zoom * devicePixelRatio;
   if (!Number.isFinite(scale) || scale <= 0) return Math.round(value);
   return Math.round(value * scale) / scale;

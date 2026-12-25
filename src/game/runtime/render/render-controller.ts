@@ -76,7 +76,7 @@ export function createRenderController(options: {
   webGLParticleBatch: () => { frames: readonly StaticWorldColorQuadFrame[]; complete: boolean };
   /** Sends the world's decor, actors, bosses, portals, effects and minimap to the GPU layer when it is drawing. */
   worldSprites?: WorldSpriteCapture | null;
-  /** True when WebGPU draws the world smoothly in float space without per-frame pixel-snapped camera jumps. */
+  /** Both GPU backends project the world in continuous camera coordinates. */
   smoothCamera?: () => boolean;
   /** Submits a staged single-pass GPU frame when worldSprites did not submit it (e.g. sprites off or fallback). */
   endGpuFrame?: () => void;
@@ -409,9 +409,8 @@ export function createRenderController(options: {
   function render() {
     vignetteWanted = false;
     const drawsBefore = options.canvasDraws?.() ?? -1;
-    // On Canvas 2D / non-WebGPU fallbacks (when not zooming), snap the drawn camera to a whole
-    // device pixel so software tile drawing avoids subpixel seams. On WebGPU, keep exact float
-    // coordinates so ground, buildings, shadows, water, and camera glide together without 1px jitter.
+    // Only the software canvas needs a snapped camera. The GPU tiles share exact edges,
+    // so keep the interpolated motion even when a frame travels less than a pixel.
     const { dpr } = viewport(), cameraX = camera.x, cameraY = camera.y, scale = camera.zoom * dpr;
     const keepSmooth = Boolean(options.smoothCamera?.()) || isCameraZooming();
     if (!keepSmooth && Number.isFinite(scale) && scale > 0) {

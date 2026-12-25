@@ -170,6 +170,23 @@ describe("WebGPU ground tile array pool", () => {
     return { fakeDevice, copies, createdLayers };
   }
 
+  it("prepares one neighboring tile per idle frame within the existing array", () => {
+    const { fakeDevice, copies, createdLayers } = makeFakeDevice();
+    const pool = createWebGPUTilePool(fakeDevice, 6, 3);
+    const tile = (key: string) => ({ key, left: 0, top: 0, width: 640, height: 640,
+      source: { width: 640, height: 640 } as HTMLCanvasElement });
+    const [a, b, c, d] = ["a", "b", "c", "d"].map(tile);
+    const floats = new Float32Array(24), uints = new Uint32Array(floats.buffer);
+    for (let i = 1; i <= 3; i++) {
+      expect(pool.sync([a], 390, 844, 1, floats, uints, [b, c, d]).count).toBe(1);
+      expect(copies).toHaveLength(i);
+    }
+    expect(pool.sync([a, b, c], 390, 844, 1, floats, uints, [d]).count).toBe(3);
+    expect(copies).toHaveLength(3);
+    expect(createdLayers).toEqual([3]);
+    pool.destroy();
+  });
+
   it("shares exact ground edges at fractional camera positions and zoom", () => {
     const pool = createWebGPUTilePool(makeFakeDevice().fakeDevice, 4, 4);
     const source = { width: 640, height: 640 } as HTMLCanvasElement;

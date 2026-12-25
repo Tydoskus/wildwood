@@ -29,6 +29,7 @@ type WebGLWorldLayer = StaticWorldLayer & { lost: () => boolean; destroy: () => 
 type TileTexture = {
   source: HTMLCanvasElement | ImageBitmap;
   texture: WebGLTexture;
+  size: number;
 };
 
 type SpriteGroup = {
@@ -395,6 +396,9 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
 
   const textures = new Map<string, TileTexture>();
+  const spareTiles: WebGLTexture[] = [];
+  const retainedKeys = new Set<string>();
+  let pooledSize = 0;
   const spriteTextures = new Map<StaticWorldSpriteSource, WebGLTexture>();
   const activeSpriteGroups = new Map<StaticWorldSpriteSource, SpriteGroup>();
   const spriteGroupPool: SpriteGroup[] = [];
@@ -428,6 +432,9 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
   function clearTextures() {
     for (const tile of textures.values()) destroyTexture(tile);
     textures.clear();
+    for (const texture of spareTiles) gl.deleteTexture(texture);
+    spareTiles.length = 0;
+    retainedKeys.clear();
     for (const texture of spriteTextures.values()) gl.deleteTexture(texture);
     spriteTextures.clear();
     activeSpriteGroups.clear();
@@ -463,6 +470,34 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
       gl.deleteTexture(texture);
       return null;
     }
+  }
+
+  function uploadTile(key: string, source: TileTexture["source"]) {
+    const previous = textures.get(key);
+    const size = source.width === source.height ? source.width : 0;
+    if (previous) {
+      textures.delete(key);
+      if (pooledSize && previous.size === pooledSize) spareTiles.push(previous.texture);
+      else destroyTexture(previous);
+    }
+    // A same-size update reuses storage already checked for allocation errors. Calling
+    // getError on every crossing would force the CPU to wait for queued GPU work.
+    let texture = pooledSize && size === pooledSize ? spareTiles.pop() : undefined;
+    if (texture) {
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      try {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      } catch (error) {
+        gl.deleteTexture(texture);
+        throw error;
+      }
+    } else {
+      texture = textureFor(source) ?? undefined;
+      if (!texture) throw new Error(`Could not upload static tile ${key}`);
+    }
+    const tile = { source, texture, size };
+    textures.set(key, tile);
+    return tile;
   }
 
   function spriteTextureFor(source: StaticWorldSpriteSource) {
@@ -598,42 +633,54 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
       gl.uniform2f(resolution, frame.width, frame.height);
       gl.activeTexture(gl.TEXTURE0);
 
-      const retainedKeys = new Set<string>();
+      const { groundWindow } = frame;
+      const size = groundWindow?.size ?? 0;
+      if (size !== pooledSize) {
+        for (const texture of spareTiles) gl.deleteTexture(texture);
+        spareTiles.length = 0;
+        pooledSize = size;
+      }
+      retainedKeys.clear();
       for (const tile of frame.tiles) {
-        const left = tile.left * frame.zoom;
-        const top = tile.top * frame.zoom;
-        if (left + tile.width * frame.zoom <= 0 || top + tile.height * frame.zoom <= 0
-          || left >= frame.width || top >= frame.height) continue;
+        // The clear color already covers any 1x1 placeholder.
+        if (tile.source.width === 1 && tile.source.height === 1) continue;
+        if ((tile.left + tile.width) * frame.zoom <= 0 || (tile.top + tile.height) * frame.zoom <= 0
+          || tile.left * frame.zoom >= frame.width || tile.top * frame.zoom >= frame.height) continue;
         retainedKeys.add(tile.key);
       }
-      // Release tiles left behind before uploading the next camera view, so
-      // walking does not temporarily keep two views' GPU allocations alive.
+      if (groundWindow) for (const tile of groundWindow.nearby) retainedKeys.add(tile.key);
+      // Recycle before allocating. A smaller viewport or a zoom-in immediately returns the excess.
       for (const [key, tile] of textures) {
         if (retainedKeys.has(key)) continue;
-        destroyTexture(tile);
+        if (size && tile.size === size) spareTiles.push(tile.texture);
+        else destroyTexture(tile);
         textures.delete(key);
       }
+      const capacity = groundWindow?.capacity ?? 0;
+      while (spareTiles.length && textures.size + spareTiles.length > capacity) gl.deleteTexture(spareTiles.pop()!);
+
+      let changed = false;
       for (const tile of frame.tiles) {
-        const left = tile.left * frame.zoom;
-        const top = tile.top * frame.zoom;
-        // Compute both edges before converting to GPU floats, as in the WebGPU tile pool.
-        const right = (tile.left + tile.width) * frame.zoom;
-        const bottom = (tile.top + tile.height) * frame.zoom;
-        // Callers may include a preload ring for smooth movement. Keep those
-        // sources warm, but do not allocate GPU textures until a tile actually
-        // intersects the viewport.
         if (!retainedKeys.has(tile.key)) continue;
         let rendered = textures.get(tile.key);
         if (!rendered || rendered.source !== tile.source) {
-          if (rendered) destroyTexture(rendered);
-          const texture = textureFor(tile.source);
-          if (!texture) throw new Error(`Could not upload static tile ${tile.key}`);
-          rendered = { source: tile.source, texture };
-          textures.set(tile.key, rendered);
+          rendered = uploadTile(tile.key, tile.source);
+          changed = true;
         }
+        // Compute both endpoints before converting to GPU floats, as in the WebGPU tile pool.
         gl.bindTexture(gl.TEXTURE_2D, rendered.texture);
-        gl.uniform4f(rect, left, top, right, bottom);
+        gl.uniform4f(rect, tile.left * frame.zoom, tile.top * frame.zoom,
+          (tile.left + tile.width) * frame.zoom, (tile.top + tile.height) * frame.zoom);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+      // Spread a new row over idle frames. Never draw an off-screen tile or delay a visible upload.
+      if (!changed && groundWindow) {
+        for (const tile of groundWindow.nearby) {
+          const resident = textures.get(tile.key);
+          if (resident?.source === tile.source || (!resident && textures.size >= capacity)) continue;
+          uploadTile(tile.key, tile.source);
+          break;
+        }
       }
       overlay.draw?.(gl, frame);
       drawSpriteBatches(frame);

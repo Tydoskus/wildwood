@@ -1,4 +1,4 @@
-import type { StaticWorldTileFrame } from "./world-gpu-types";
+import type { GroundTileWindow, StaticWorldTileFrame } from "./world-gpu-types";
 import { sourceDimensions } from "./webgpu-image-source";
 
 type TileSlot = {
@@ -67,6 +67,7 @@ const TILE_TEXTURE_USAGE = typeof GPUTextureUsage !== "undefined"
     zoom: number,
     outInstances: Float32Array,
     outLayers: Uint32Array,
+    nearby?: GroundTileWindow["nearby"],
   ): { count: number; viewChanged: boolean; view: GPUTextureView | null } {
     frame += 1;
     // Filter visible real tiles; 1x1 ground placeholders match the pass clear color and need no upload.
@@ -100,10 +101,10 @@ const TILE_TEXTURE_USAGE = typeof GPUTextureUsage !== "undefined"
       if (existing) existing.lastUsed = frame;
     }
 
-    let count = 0;
-    for (const entry of visible) {
-      const { tile, left, top, right, bottom } = entry;
+    let uploaded = false;
+    const acquire = (tile: Pick<StaticWorldTileFrame, "key" | "source">) => {
       let slot = slots.get(tile.key);
+      if (slot?.source === tile.source) return slot;
       if (!slot) {
         let layer = freeLayers.pop();
         if (layer === undefined) {
@@ -116,26 +117,28 @@ const TILE_TEXTURE_USAGE = typeof GPUTextureUsage !== "undefined"
               oldestKey = candidateKey;
             }
           }
-          if (oldestKey === null) break;
+          if (oldestKey === null) return undefined;
           layer = slots.get(oldestKey)!.layer;
           slots.delete(oldestKey);
         }
         slot = { layer, source: tile.source, lastUsed: frame };
         slots.set(tile.key, slot);
-        device.queue.copyExternalImageToTexture(
-          { source: tile.source },
-          { texture, origin: { x: 0, y: 0, z: layer } },
-          { width: expectedW, height: expectedH },
-        );
-      } else if (slot.source !== tile.source) {
-        slot.source = tile.source;
-        device.queue.copyExternalImageToTexture(
-          { source: tile.source },
-          { texture, origin: { x: 0, y: 0, z: slot.layer } },
-          { width: expectedW, height: expectedH },
-        );
       }
+      slot.source = tile.source;
       slot.lastUsed = frame;
+      device.queue.copyExternalImageToTexture(
+        { source: tile.source },
+        { texture: texture!, origin: { x: 0, y: 0, z: slot.layer } },
+        { width: expectedW, height: expectedH },
+      );
+      uploaded = true;
+      return slot;
+    };
+
+    let count = 0;
+    for (const { tile, left, top, right, bottom } of visible) {
+      const slot = acquire(tile);
+      if (!slot) break;
       // TileInstance layout: 8 x 4 bytes (32 bytes): rect(4f), layer(1u), pad(3u)
       const base = count * 8;
       outInstances[base] = left;
@@ -147,6 +150,21 @@ const TILE_TEXTURE_USAGE = typeof GPUTextureUsage !== "undefined"
       outLayers[base + 6] = 0;
       outLayers[base + 7] = 0;
       count += 1;
+    }
+
+    // Spare layers only. A neighbor never grows the backing array or adds a draw instance.
+    if (!uploaded && nearby && count < capacity) {
+      for (const tile of nearby) {
+        const slot = slots.get(tile.key);
+        if (slot) slot.lastUsed = frame;
+      }
+      for (const tile of nearby) {
+        if (slots.get(tile.key)?.source === tile.source) continue;
+        const [w, h] = sourceDimensions(tile.source);
+        if (w !== expectedW || h !== expectedH) continue;
+        acquire(tile);
+        break;
+      }
     }
 
     return { count, viewChanged, view };

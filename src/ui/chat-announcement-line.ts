@@ -2,6 +2,7 @@ import type { ChatAnnouncementKind } from "../../shared/chat-announcement";
 
 const LABELS: Record<ChatAnnouncementKind, string> = {
   "server-boost": "Server Boost",
+  "world-boss": "World Boss",
   patreon: "Patreon Supporter",
 };
 

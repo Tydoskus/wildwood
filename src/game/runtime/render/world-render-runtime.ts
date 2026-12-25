@@ -645,7 +645,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       webGLProjectileBatch,
       webGLParticleBatch,
       worldSprites,
-      smoothCamera: () => Boolean(options.staticWorldLayer?.active() && options.staticWorldLayer.activeRenderer?.() === "webgpu"),
+      smoothCamera: () => Boolean(options.staticWorldLayer?.active()),
       endGpuFrame: () => options.staticWorldLayer?.endFrame?.(),
       canvasDraws: options.worldContext?.realDraws,
     });

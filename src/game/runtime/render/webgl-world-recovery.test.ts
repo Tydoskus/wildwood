@@ -58,6 +58,40 @@ it("releases the old view before uploading movement tiles and checks only upload
   expect(f.gl.getError).toHaveBeenCalledTimes(2);
 });
 
+it("streams one neighbor per idle frame and reuses checked storage without waiting on the GPU", () => {
+  const f = fixture();
+  const tile = (key: string) => ({ ...f.frame.tiles[0], key, source: { width: 640, height: 640 } as HTMLCanvasElement });
+  const a = tile("a"), b = tile("b"), c = tile("c"), d = tile("d");
+  f.frame.tiles = [a];
+  f.frame.groundWindow = { size: 640, capacity: 3, nearby: [b, c] };
+  for (let i = 1; i <= 3; i++) {
+    expect(f.layer.render(f.frame)).toBe(true);
+    expect(f.gl.texImage2D).toHaveBeenCalledTimes(i);
+    expect(f.gl.drawArrays).toHaveBeenCalledTimes(i);
+  }
+  f.frame.tiles = [b, c];
+  f.frame.groundWindow.nearby = [d];
+  expect(f.layer.render(f.frame)).toBe(true);
+  expect(f.gl.texSubImage2D).toHaveBeenCalledOnce();
+  expect(f.gl.texSubImage2D.mock.calls[0].at(-1)).toBe(d.source);
+  f.frame.tiles = [c, d];
+  f.frame.groundWindow = { size: 640, capacity: 2, nearby: [] };
+  expect(f.layer.render(f.frame)).toBe(true);
+  expect(f.gl.createTexture).toHaveBeenCalledTimes(3);
+  expect(f.gl.getError).toHaveBeenCalledTimes(3);
+  expect(f.gl.deleteTexture).toHaveBeenCalledOnce();
+  f.layer.invalidate();
+  expect(f.gl.deleteTexture).toHaveBeenCalledTimes(3);
+});
+
+it("does not allocate a texture for the ground-color placeholder", () => {
+  const f = fixture();
+  f.frame.tiles[0].source = { width: 1, height: 1 } as HTMLCanvasElement;
+  expect(f.layer.render(f.frame)).toBe(true);
+  expect(f.gl.createTexture).not.toHaveBeenCalled();
+  expect(f.gl.drawArrays).not.toHaveBeenCalled();
+});
+
 it("isolates vertex attributes across terrain, projectiles, particles, and the next frame", () => {
   const f = fixture();
   f.frame.sprites = [{ source: f.document.createElement("canvas"), left: 10, top: 20, width: 10, height: 10 }];

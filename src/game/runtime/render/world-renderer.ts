@@ -1,6 +1,7 @@
 import { isGuildCrossingMap } from "../../../../shared/guild-crossing";
-import { createWorldTileCache, staticWorldTileRange, staticTilesToPreload, STATIC_TILE_SIZE } from "./world-tile-cache";
-export { staticWorldTileRange, staticTilesToPreload, nextStaticTileLimit } from "./world-tile-cache";
+import { createWorldTileCache, STATIC_TILE_SIZE } from "./world-tile-cache";
+export { staticWorldTileRange, nextStaticTileLimit } from "./world-tile-cache";
+import type { GroundTileWindow } from "./world-gpu-types";
 import { createWorldMinimap, type MinimapBounds } from "./world-minimap";
 export { minimapDrawLayout, type MinimapBounds } from "./world-minimap";
 import { createWorldPortals } from "./world-portals";
@@ -149,7 +150,7 @@ export function createWorldRenderer(options: WorldRendererOptions) {
   const { drawMinimap, invalidateMinimap } = createWorldMinimap(options);
   const { drawPortal, drawCutscenePortal, drawSecondaryPortal, drawCavePortal, drawArrivalCover } = createWorldPortals(options, sources, snapToWorldPixel);
   const tiles = createWorldTileCache(options, sources, invalidateStaticWorld, drawStaticWorld);
-  const { staticTile, tileKey, syncStaticTreeBounds, touchStaticTile, trimStaticTiles, warmStaticWorld } = tiles;
+  const { staticTile, tileKey, syncStaticTreeBounds, warmStaticWorld } = tiles;
   // Scanned once per rebuild of the world (or change in its decor count), not twice a frame.
   let lavaRocksKnown = { generation: -1, count: -1, found: false };
   const hasLavaRocks = () => {
@@ -164,7 +165,7 @@ export function createWorldRenderer(options: WorldRendererOptions) {
   }
 
   function renderGpuWorld(gpuTiles: StaticWorldTileFrame[], sprites: readonly StaticWorldSpriteFrame[],
-    colorQuads: readonly StaticWorldColorQuadFrame[]) {
+    colorQuads: readonly StaticWorldColorQuadFrame[], groundWindow?: GroundTileWindow) {
     const view = viewport();
     return Boolean(options.staticWorldLayer?.render({
       backgroundColor: mapColors().ground,
@@ -178,6 +179,7 @@ export function createWorldRenderer(options: WorldRendererOptions) {
       biomeTint: biomeGradeForMap(options.getMapId()),
       lowPerformance: options.lowPerformance?.() ?? false,
       tiles: gpuTiles,
+      groundWindow,
       sprites,
       colorQuads,
     }));
@@ -201,16 +203,9 @@ export function createWorldRenderer(options: WorldRendererOptions) {
     }
     const visible = visibleSize();
     const custom = options.customStaticTiles?.(options.getMapId());
-    const preloadRange = staticWorldTileRange(camera.x, camera.y, visible.width, visible.height, 1, custom?.world);
-    const visibleRange = staticWorldTileRange(camera.x, camera.y, visible.width, visible.height, 0, custom?.world);
-    // Keep every tile required by this camera view plus a small movement edge, and retain
-    // already-painted outer tiles up to STATIC_TILE_MAX_HIGH_WATER when zooming back in.
-    const preloadTileCount = (preloadRange.endX - preloadRange.startX + 1)
-      * (preloadRange.endY - preloadRange.startY + 1);
-    tiles.resize(preloadTileCount);
+    const visibleRange = tiles.prepareWindow(visible, custom?.world);
     const tileScale = camera.zoom * options.getDevicePixelRatio();
     const gpuTiles: (StaticWorldTileFrame & { tileX: number; tileY: number })[] = [];
-    const visibleTileKeys: string[] = [];
     let unpainted = false;
     const useGpu = Boolean(options.staticWorldLayer?.active());
     // Cap synchronous main-thread tile paints (custom maps / worker fallback) once the map
@@ -221,7 +216,6 @@ export function createWorldRenderer(options: WorldRendererOptions) {
     for (let tileY = visibleRange.startY; tileY <= visibleRange.endY; tileY += 1) {
       for (let tileX = visibleRange.startX; tileX <= visibleRange.endX; tileX += 1) {
         const key = tileKey(tileX, tileY);
-        visibleTileKeys.push(key);
         const source = staticTile(tileX, tileY, syncBudget);
         if (source === tiles.placeholder) unpainted = true;
         if (useGpu) {
@@ -240,27 +234,10 @@ export function createWorldRenderer(options: WorldRendererOptions) {
         }
       }
     }
-    // The edge ring is useful for movement, but it never needs a placeholder
-    // or GPU upload. Queue it only while the worker can fill it off-thread,
-    // or, for a map painted here, a tile or so a frame when visible work left budget.
-    if (custom && syncBudget.remaining > 0) {
-      const ahead = staticTilesToPreload(preloadRange, (tileX, tileY) => tiles.has(tileKey(tileX, tileY)),
-        tiles.size, tiles.limit, Math.min(CUSTOM_STATIC_TILE_PRELOADS_PER_FRAME, syncBudget.remaining));
-      for (const { tileX, tileY } of ahead) staticTile(tileX, tileY, syncBudget);
-    } else if (!custom && tiles.workerEnabled) {
-      for (let tileY = preloadRange.startY; tileY <= preloadRange.endY; tileY += 1) {
-        for (let tileX = preloadRange.startX; tileX <= preloadRange.endX; tileX += 1) {
-          if (tileX >= visibleRange.startX && tileX <= visibleRange.endX
-            && tileY >= visibleRange.startY && tileY <= visibleRange.endY) continue;
-          staticTile(tileX, tileY);
-        }
-      }
-    }
+    // Prioritize the viewport. The worker can queue the whole edge, while painting here
+    // shares the visible frame's one-tile budget. Keep the first cold frame visible-only.
+    if (syncBudget.remaining === CUSTOM_STATIC_TILE_PRELOADS_PER_FRAME) tiles.preload(syncBudget);
     if (unpainted) drawArrivalCover();
-    // Ring preloads run after visible work for request priority. Re-touch the
-    // visible set so asynchronous cache insertion still evicts distant tiles
-    // before anything needed by the current frame.
-    for (const key of visibleTileKeys) touchStaticTile(key);
     if (useGpu) {
       collectVisibleLavaRocks();
       gpuWorldSprites.length = 0;
@@ -269,15 +246,13 @@ export function createWorldRenderer(options: WorldRendererOptions) {
         if (sprite) gpuWorldSprites.push(sprite);
       }
       for (const sprite of extraSprites) gpuWorldSprites.push(sprite);
-      const rendered = renderGpuWorld(gpuTiles, gpuWorldSprites, colorQuads);
+      const rendered = renderGpuWorld(gpuTiles, gpuWorldSprites, colorQuads, tiles.groundWindow(visible, visibleRange, custom?.world));
       lavaRocksRenderedByGpu = Boolean(rendered);
       if (!rendered) {
         for (const tile of gpuTiles) drawPresizedTile(ctx, tile.source, tile.tileX, tile.tileY, tileScale);
       }
-      trimStaticTiles();
       return Boolean(rendered);
     }
-    trimStaticTiles();
     return false;
   }
 

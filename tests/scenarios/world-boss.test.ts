@@ -55,11 +55,21 @@ describe("server-wide Dragon", () => {
     expect(players.filter((p) => status(p).wonGear)).toHaveLength(kind === "none" ? 0 : 1);
     expect(players.every((p) => status(p).gearName === result.gearName && status(p).gold === 1)).toBe(true);
     const mail = players.flatMap((p) => p.rows("playerMail")).filter((m) => m.key === "world-boss-" + round);
+    const announcements = [...w.db.chatAnnouncement.iter()].filter((row) => row.kind === "world-boss");
     if (kind === "none") {
       expect(result.gearName).toBe("");
       expect(mail).toHaveLength(0);
+      expect(announcements).toHaveLength(0);
+      expect(w.db.chatMessage.count()).toBe(0n);
       return;
     }
+    expect(announcements).toHaveLength(1);
+    const line = w.db.chatMessage.id.find(announcements[0].messageId);
+    expect(line.sender.isEqual(winner.identity)).toBe(true);
+    expect(line.senderName).toBe(result.gearWinner);
+    expect(line.message).toBe(`Won ${result.gearName} from the Christmas Dragon!`);
+    expect(w.db.publicChatCursor.id.find(0).lastId).toBe(line.id);
+    expect(w.db.chatMessage.count()).toBe(1n);
     expect(result.wonGear).toBe(true);
     expect(result.gearName).toMatch(/^Eternal /);
     expect(result.gearName.endsWith(" ★10")).toBe(Boolean(refine));

@@ -18,6 +18,8 @@ import { inventoryForProgress, restoreItemToProgress } from "./progress-helpers"
 import { writeProgressAndPresentation } from "./player-power";
 import { luckInPlay } from "./luck-research";
 import { sendPersonalMail } from "./dev-review-mail";
+import { insertChatMessage } from "./chat-runtime";
+import { markChatAnnouncement } from "./chat-announcement";
 
 const leader = t.object("WorldBossLeader", {
   identity: t.identity(),
@@ -220,6 +222,9 @@ function awardGear(ctx: Ctx, round: number, identity: Identity, refine: number) 
     title: WORLD_BOSS.name,
     body: "You won " + gearName + "! " + where,
   });
+  // Use the awarded copy's name and the public chat sender field, including in compact chat.
+  const message = insertChatMessage(ctx, identity, gearWinner, `Won ${gearName} from the ${WORLD_BOSS.name}!`);
+  markChatAnnouncement(ctx, message.id, "world-boss");
   return { gearName, gearWinner, inCollection };
 }
 

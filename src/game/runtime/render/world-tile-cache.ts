@@ -34,31 +34,22 @@ export function staticWorldTileRange(
   return {
     startX: Math.max(minimumTileX, Math.floor(cameraX / STATIC_TILE_SIZE) - padding),
     startY: Math.max(minimumTileY, Math.floor(cameraY / STATIC_TILE_SIZE) - padding),
-    endX: Math.min(maximumTileX, Math.floor((cameraX + visibleWidth) / STATIC_TILE_SIZE) + padding),
-    endY: Math.min(maximumTileY, Math.floor((cameraY + visibleHeight) / STATIC_TILE_SIZE) + padding),
+    // Half-open view. A tile beginning exactly at the far edge has no visible pixels.
+    endX: Math.min(maximumTileX, Math.ceil((cameraX + visibleWidth) / STATIC_TILE_SIZE) - 1 + padding),
+    endY: Math.min(maximumTileY, Math.ceil((cameraY + visibleHeight) / STATIC_TILE_SIZE) - 1 + padding),
   };
 }
 
-/**
- * The tiles of the movement ring to build ahead this frame, for a map painted on the main thread: at most
- * `budget`, and only into room the cache has to spare. A tile ahead must never push out one in view (or one
- * just walked past), or walking back and forth rebuilds the same tiles over and over.
- */
-export function staticTilesToPreload(
-  range: { startX: number; startY: number; endX: number; endY: number },
-  cached: (tileX: number, tileY: number) => boolean,
-  cacheSize: number,
-  cacheLimit: number,
-  budget: number,
-) {
-  const tiles: { tileX: number; tileY: number }[] = [];
-  const room = Math.min(budget, cacheLimit - cacheSize);
-  for (let tileY = range.startY; tileY <= range.endY && tiles.length < room; tileY += 1) {
-    for (let tileX = range.startX; tileX <= range.endX && tiles.length < room; tileX += 1) {
-      if (!cached(tileX, tileY)) tiles.push({ tileX, tileY });
-    }
-  }
-  return tiles;
+type TileRange = ReturnType<typeof staticWorldTileRange>;
+type View = { width: number; height: number };
+type Bounds = Parameters<typeof staticWorldTileRange>[5];
+type PendingTile = { tileX: number; tileY: number; key: string; distance: number };
+
+/** An interval of length L touches at most ceil(L / tileSize) + 1 columns.
+ * Use half the unused span on each side to prepare neighbors without raising that peak. */
+export function groundUploadMargin(span: number) {
+  const spare = Math.ceil(span / STATIC_TILE_SIZE) * STATIC_TILE_SIZE - span;
+  return Math.min(96, spare / 2);
 }
 
 /**
@@ -113,14 +104,78 @@ export function createWorldTileCache(options: WorldRendererOptions, sources: Wor
     return cachedStaticScene;
   }
 
+  // The protected set changes only when a tile edge enters or leaves the movement window.
+  // A full cache can still stream forward by recycling only tiles behind this window.
+  const protectedKeys = new Set<string>();
+  const ahead: PendingTile[] = [];
+  let protectedRange: TileRange | null = null;
+
   function trimStaticTiles() {
-    while (staticTiles.size > staticTileLimit) {
-      const oldestKey = staticTiles.keys().next().value;
-      if (oldestKey === undefined) break;
-      const oldest = staticTiles.get(oldestKey);
-      staticTiles.delete(oldestKey);
-      if (oldest) closeStaticTile(oldest);
+    if (staticTiles.size <= staticTileLimit) return;
+    for (const [key, tile] of staticTiles) {
+      if (protectedKeys.has(key)) continue;
+      staticTiles.delete(key);
+      closeStaticTile(tile);
+      if (staticTiles.size <= staticTileLimit) break;
     }
+  }
+
+  function prepareWindow(view: View, world: Bounds) {
+    // At 250 units/s this gives 0.64 s (~38 frames at 60 Hz) to paint an approaching row.
+    const pad = STATIC_TILE_SIZE / 4;
+    const range = staticWorldTileRange(camera.x - pad, camera.y - pad, view.width + 2 * pad, view.height + 2 * pad, 0, world);
+    const visible = staticWorldTileRange(camera.x, camera.y, view.width, view.height, 0, world);
+    if (protectedRange && protectedRange.startX === range.startX && protectedRange.startY === range.startY
+      && protectedRange.endX === range.endX && protectedRange.endY === range.endY) return visible;
+    protectedRange = range;
+    protectedKeys.clear();
+    ahead.length = 0;
+    for (let y = range.startY; y <= range.endY; y++) {
+      const dy = Math.max(0, y * STATIC_TILE_SIZE - camera.y - view.height, camera.y - (y + 1) * STATIC_TILE_SIZE);
+      for (let x = range.startX; x <= range.endX; x++) {
+        const key = tileKey(x, y);
+        protectedKeys.add(key);
+        if (staticTiles.has(key)) {
+          touchStaticTile(key);
+          continue;
+        }
+        const dx = Math.max(0, x * STATIC_TILE_SIZE - camera.x - view.width, camera.x - (x + 1) * STATIC_TILE_SIZE);
+        ahead.push({ tileX: x, tileY: y, key, distance: dx * dx + dy * dy });
+      }
+    }
+    // Pop nearest first. Visible tiles are fetched directly before any of these.
+    ahead.sort((a, b) => b.distance - a.distance);
+    staticTileLimit = nextStaticTileLimit(staticTileLimit, protectedKeys.size, STATIC_TILE_MIN_LIMIT,
+      STATIC_TILE_CACHE_PADDING, STATIC_TILE_MAX_HIGH_WATER);
+    trimStaticTiles();
+    return visible;
+  }
+
+  function preload(syncBudget: { remaining: number }) {
+    if (queuedStaticTileRequests.length) dispatchStaticTileRequests();
+    while (ahead.length && syncBudget.remaining > 0) {
+      const { key, tileX, tileY } = ahead[ahead.length - 1];
+      if (!staticTiles.has(key) && !pendingStaticTiles.has(key)) {
+        if (staticTile(tileX, tileY, syncBudget) === staticTilePlaceholder && !pendingStaticTiles.has(key)) return;
+      }
+      ahead.pop();
+    }
+  }
+
+  /** Look up only ready sources. Uploading ahead must never trigger another paint. */
+  function groundWindow(view: View, visible: TileRange, world: Bounds) {
+    const padX = groundUploadMargin(view.width), padY = groundUploadMargin(view.height);
+    const range = staticWorldTileRange(camera.x - padX, camera.y - padY, view.width + 2 * padX, view.height + 2 * padY, 0, world);
+    const nearby: { key: string; source: CachedStaticTile }[] = [];
+    for (let y = range.startY; y <= range.endY; y++) {
+      for (let x = range.startX; x <= range.endX; x++) {
+        if (x >= visible.startX && x <= visible.endX && y >= visible.startY && y <= visible.endY) continue;
+        const key = tileKey(x, y), source = staticTiles.get(key);
+        if (source) nearby.push({ key, source });
+      }
+    }
+    const capacity = (Math.ceil(view.width / STATIC_TILE_SIZE) + 1) * (Math.ceil(view.height / STATIC_TILE_SIZE) + 1);
+    return { size: STATIC_TILE_SIZE, capacity, nearby };
   }
 
   function cacheStaticTile(key: string, tile: CachedStaticTile) {
@@ -142,6 +197,7 @@ export function createWorldTileCache(options: WorldRendererOptions, sources: Wor
   function disableStaticTileWorker() {
     if (!staticTileWorkerEnabled) return;
     staticTileWorkerEnabled = false;
+    protectedRange = null;
     staticTileWorker?.terminate();
     pendingStaticTiles.clear();
     queuedStaticTileRequests.length = 0;
@@ -158,6 +214,10 @@ export function createWorldTileCache(options: WorldRendererOptions, sources: Wor
     while (activeStaticTileRequests.size < STATIC_TILE_WORKER_CONCURRENCY && queuedStaticTileRequests.length > 0) {
       const request = queuedStaticTileRequests.shift();
       if (!request || request.generation !== staticTileGeneration) continue;
+      if (!protectedKeys.has(request.key)) {
+        pendingStaticTiles.delete(request.key);
+        continue;
+      }
       activeStaticTileRequests.add(staticTileRequestId(request.generation, request.key));
       staticTileWorker.postMessage({ type: "paint", ...request });
     }
@@ -238,10 +298,7 @@ export function createWorldTileCache(options: WorldRendererOptions, sources: Wor
   function staticTile(tileX: number, tileY: number, syncBudget?: { remaining: number }): CachedStaticTile {
     const key = tileKey(tileX, tileY);
     const cached = staticTiles.get(key);
-    if (cached) {
-      touchStaticTile(key);
-      return cached;
-    }
+    if (cached) return cached;
     const scene = staticScene();
     const custom = options.customStaticTiles?.(options.getMapId());
     if (custom) {
@@ -323,24 +380,16 @@ export function createWorldTileCache(options: WorldRendererOptions, sources: Wor
     const view = options.getViewport();
     const visible = { width: view.width / camera.zoom, height: view.height / camera.zoom };
     const world = options.customStaticTiles?.(options.getMapId())?.world;
-    const range = staticWorldTileRange(camera.x, camera.y, visible.width, visible.height, 1, world);
-    const visibleRange = staticWorldTileRange(camera.x, camera.y, visible.width, visible.height, 0, world);
+    const visibleRange = prepareWindow(visible, world);
     const keys: string[] = [];
-    const tileCount = (range.endX - range.startX + 1) * (range.endY - range.startY + 1);
-    staticTileLimit = Math.max(staticTileLimit, tileCount + STATIC_TILE_CACHE_PADDING);
     for (let tileY = visibleRange.startY; tileY <= visibleRange.endY; tileY += 1) {
       for (let tileX = visibleRange.startX; tileX <= visibleRange.endX; tileX += 1) {
         keys.push(tileKey(tileX, tileY));
         staticTile(tileX, tileY);
       }
     }
-    for (let tileY = range.startY; tileY <= range.endY; tileY += 1) {
-      for (let tileX = range.startX; tileX <= range.endX; tileX += 1) {
-        if (tileX >= visibleRange.startX && tileX <= visibleRange.endX
-          && tileY >= visibleRange.startY && tileY <= visibleRange.endY) continue;
-        staticTile(tileX, tileY);
-      }
-    }
+    // Only the worker can paint a whole border here without blocking entry.
+    if (staticTileWorkerEnabled && !options.customStaticTiles?.(options.getMapId())) preload({ remaining: 1 });
     await waitForStaticTiles(keys);
     // A failed/unsupported worker switches staticTile() to its synchronous
     // Canvas fallback here, still keeping the first gameplay frame warm.
@@ -354,6 +403,9 @@ export function createWorldTileCache(options: WorldRendererOptions, sources: Wor
   function invalidate() {
     for (const tile of staticTiles.values()) closeStaticTile(tile);
     staticTiles.clear();
+    protectedKeys.clear();
+    protectedRange = null;
+    ahead.length = 0;
     staticTileLimit = STATIC_TILE_MIN_LIMIT;
     pendingStaticTiles.clear();
     queuedStaticTileRequests.length = 0;
@@ -367,15 +419,9 @@ export function createWorldTileCache(options: WorldRendererOptions, sources: Wor
   }
 
   return {
-    staticTile, tileKey, syncStaticTreeBounds, touchStaticTile, trimStaticTiles, warmStaticWorld, invalidate,
-    resize(count: number) {
-      staticTileLimit = nextStaticTileLimit(staticTileLimit, count, STATIC_TILE_MIN_LIMIT, STATIC_TILE_CACHE_PADDING, STATIC_TILE_MAX_HIGH_WATER);
-    },
-    has: (key: string) => staticTiles.has(key),
+    staticTile, tileKey, syncStaticTreeBounds, warmStaticWorld, invalidate, prepareWindow, preload, groundWindow,
     get generation() { return staticTileGeneration; },
     get size() { return staticTiles.size; },
-    get limit() { return staticTileLimit; },
     get placeholder() { return staticTilePlaceholder; },
-    get workerEnabled() { return staticTileWorkerEnabled; },
   };
 }

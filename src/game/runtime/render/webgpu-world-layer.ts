@@ -606,7 +606,8 @@ export async function initializeWebGPUWorldLayer(
       device.queue.writeBuffer(frameUniformBuffer, 0, frameUniformData);
 
       ensureTileStorage(Math.max(1, frame.tiles.length));
-      const tiles = tilePool.sync(frame.tiles, frame.width, frame.height, frame.zoom, tileInstanceFloats, tileInstanceUints);
+      const tiles = tilePool.sync(frame.tiles, frame.width, frame.height, frame.zoom, tileInstanceFloats, tileInstanceUints,
+        frame.groundWindow?.nearby);
       if (tiles.count > 0 && tiles.view) {
         if (tiles.viewChanged || !groundBindGroup) rebuildGroundBindGroup(tiles.view);
         device.queue.writeBuffer(tileStorageBuffer, 0, tileInstanceFloats.buffer, 0, tiles.count * TILE_INSTANCE_WORDS * 4);

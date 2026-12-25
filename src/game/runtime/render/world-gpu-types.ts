@@ -13,6 +13,13 @@ export type StaticWorldTileFrame = {
   height: number;
 };
 
+/** Already painted neighbors within the peak visible tile budget at this zoom. */
+export type GroundTileWindow = {
+  size: number;
+  capacity: number;
+  nearby: readonly Pick<StaticWorldTileFrame, "key" | "source">[];
+};
+
 export type StaticWorldSpriteSource = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
 
 export type StaticWorldSpriteFrame = {
@@ -45,6 +52,7 @@ export type StaticWorldLayerFrame = {
   biomeTint?: readonly [number, number, number, number];
   lowPerformance?: boolean;
   tiles: StaticWorldTileFrame[];
+  groundWindow?: GroundTileWindow;
   sprites?: readonly StaticWorldSpriteFrame[];
   colorQuads?: readonly StaticWorldColorQuadFrame[];
 };

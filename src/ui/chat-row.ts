@@ -185,8 +185,8 @@ export function createChatRowElement(params: {
   }
   text.appendChild(messageBody);
 
-  // A Server Boost line leaves power out so its label fits beside the name on a phone.
-  const displayedPower = announcement === "server-boost" ? undefined : message.powerLevel;
+  // Leave room for the event label beside the player's name on phones.
+  const displayedPower = announcement === "server-boost" || announcement === "world-boss" ? undefined : message.powerLevel;
   const name = document.createElement("span");
   name.className = "chat-name";
   appendPlayerIdentity(name, {
