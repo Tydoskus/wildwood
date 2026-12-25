@@ -15,6 +15,8 @@ import {
   type WorldRendererKind,
 } from "./world-gpu-types";
 import type { SpriteRecording } from "./sprite-recorder";
+import { isAppleMobileBrowser } from "./apple-mobile";
+export { isAppleMobileBrowser } from "./apple-mobile";
 
 export type WorldGpuLayerDeps = {
   initWebGPU?: typeof initializeWebGPUWorldLayer;
@@ -25,18 +27,6 @@ export type WorldGpuLayerDeps = {
   /** Runs on a private backing canvas without mutating main-world body/document flags. */
   isolated?: boolean;
 };
-
-/**
- * Detects iOS / iPadOS browsers (all WebKit under the hood), where WebGPU
- * currently triggers WebKit GPUProcess crashes and black composited layers.
- */
-export function isAppleMobileBrowser(
-  browser: Pick<Navigator, "userAgent" | "maxTouchPoints"> & { platform?: string } | undefined = typeof navigator !== "undefined" ? navigator : undefined,
-): boolean {
-  if (!browser) return false;
-  const agent = browser.userAgent ?? "";
-  return /iPad|iPhone|iPod/.test(agent) || (browser.platform === "MacIntel" && (browser.maxTouchPoints ?? 0) > 1);
-}
 
 /**
  * Resolves the effective tier plan from the URL override (?renderer=...) and

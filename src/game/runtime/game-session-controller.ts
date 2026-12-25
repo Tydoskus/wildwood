@@ -5,6 +5,8 @@ import { isGuildCrossingMap } from "../../../shared/guild-crossing";
 import { isDungeonMap } from "../../../shared/dungeon";
 import { DUEL_ARENA } from "../duel";
 import { snapCameraToPlayer, updateCamera } from "./render/camera";
+import { isAppleMobileBrowser } from "./render/apple-mobile";
+import { createPresentationPacer } from "./render/presentation-pacer";
 import type { PlayerState } from "./types";
 import { frameDeadlineReached, nextPresentationDeadline } from "./render/render-budget";
 import { createGameClock, documentHidden, monotonicNowMs, nativeTimers, requestFrame, type GameClock } from "../../app/trusted-clock";
@@ -162,6 +164,7 @@ export function createGameSessionController(dependencies: SessionDependencies) {
   // Game time comes from the slowest of the browser's clocks, captured at boot,
   // so speeding up one of them (or the rAF timestamps) does not speed the game.
   const gameClock = dependencies.gameClock ?? createGameClock();
+  const pacer = isAppleMobileBrowser() ? createPresentationPacer() : null;
   // Frame cadence still compares rAF timestamps, which share performance.now's
   // origin; reading the captured copy keeps a hooked global out of that too.
   let lastRenderedAt = monotonicNowMs();
@@ -250,10 +253,11 @@ export function createGameSessionController(dependencies: SessionDependencies) {
       simulatedSeconds += SIMULATION_STEP_SECONDS;
     }
     if (clock.steps > 0) dependencies.updateHud();
-    return Math.min(1, simulationAccumulatorSeconds / SIMULATION_STEP_SECONDS);
+    return clock.steps;
   }
 
   function refreshFrameClock() {
+    pacer?.reset();
     const now = monotonicNowMs();
     lastRenderedAt = now;
     nextFrameAt = now;
@@ -303,10 +307,13 @@ export function createGameSessionController(dependencies: SessionDependencies) {
       && idlePresentationThrottleActive(activityActive, now, lastPresentationActivityAt);
     const reducedFrameRate = lowPerformanceMode || (!replayActive && !uiActive && (idleThrottled || paused || !running));
     fullFrameRate = !reducedFrameRate;
-    if (!presentationFrameDue(reducedFrameRate, now, nextFrameAt)) {
-      return;
+    if (pacer && fullFrameRate) {
+      if (!pacer.frameDue(now)) return;
+    } else {
+      pacer?.reset();
+      if (!presentationFrameDue(reducedFrameRate, now, nextFrameAt)) return;
+      nextFrameAt = nextPresentationDeadline(now, nextFrameAt, reducedFrameRate ? 30 : 60);
     }
-    nextFrameAt = nextPresentationDeadline(now, nextFrameAt, reducedFrameRate ? 30 : 60);
     // Sampled on every presented frame, simulating or not, so a pause is not
     // later mistaken for time the game still owes.
     const frameDeltaMs = gameClock.sample(now);
@@ -317,7 +324,9 @@ export function createGameSessionController(dependencies: SessionDependencies) {
     let interpolationAlpha = 1;
     if (running && !paused && !dependencies.accountInConflict() && !documentHidden()) {
       const updateStartedAt = performance.now();
-      interpolationAlpha = updateFixedSimulation(frameDeltaMs / 1_000);
+      const steps = updateFixedSimulation(frameDeltaMs / 1_000);
+      const alpha = Math.min(1, simulationAccumulatorSeconds / SIMULATION_STEP_SECONDS);
+      interpolationAlpha = pacer && fullFrameRate ? pacer.interpolate(alpha, steps, frameDeltaMs) : alpha;
       updateMs = performance.now() - updateStartedAt;
     } else {
       simulationAccumulatorSeconds = 0;
@@ -391,6 +400,7 @@ export function createGameSessionController(dependencies: SessionDependencies) {
       try { await onBlack(); }
       finally {
         snapCameraToPlayer(dependencies.camera, dependencies.player, dependencies.viewport());
+        pacer?.reset();
         dependencies.resetPresentationState();
         let revealed = false;
         const reveal = () => {
@@ -426,8 +436,8 @@ export function createGameSessionController(dependencies: SessionDependencies) {
     loop,
     pause: () => { paused = true; simulationAccumulatorSeconds = 0; dependencies.resetPresentationState(); },
     refreshFrameClock,
-    resetFrameSchedule: () => { nextFrameAt = monotonicNowMs(); },
-    resetGameTime: () => { gameTime = 0; simulationAccumulatorSeconds = 0; dependencies.resetPresentationState(); },
+    resetFrameSchedule: () => { nextFrameAt = monotonicNowMs(); pacer?.reset(); },
+    resetGameTime: () => { gameTime = 0; simulationAccumulatorSeconds = 0; pacer?.reset(); dependencies.resetPresentationState(); },
     setHasStarted: (started: boolean) => { hasStarted = started; },
     /** Monotonic seconds of fixed 60 Hz simulation actually run, never reset. */
     simulatedSeconds: () => simulatedSeconds,

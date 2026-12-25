@@ -1,4 +1,6 @@
+import { isAppleMobileBrowser } from "./apple-mobile";
 import { freezeCopy, frozenCopyOf, thawCopy } from "./frozen-canvas";
+import { isGpuSpriteRecording } from "./gpu-fx-hint";
 
 /**
  * A few large shared canvases ("pages") that many small pre-drawn images are packed onto, in place of
@@ -11,7 +13,7 @@ import { freezeCopy, frozenCopyOf, thawCopy } from "./frozen-canvas";
  * starts over at the next resetIfFull(): every page is cleared and every onReset listener drops what
  * it cached, so call resetIfFull() only where nothing from the atlas is held across the call. release()
  * does the same and also lets the pages go, so pages filled on earlier maps are not kept all session.
- * A page left unchanged for PAGE_SETTLE_MS is drawn from a frozen bitmap copy (frozen-canvas.ts) until it changes.
+ * Canvas 2D draws from a frozen bitmap copy once a page has settled. GPU renderers cache the page directly.
  */
 export type AtlasImage = {
   canvas: HTMLCanvasElement;
@@ -30,7 +32,11 @@ type Page = { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D | nul
 
 export function createCanvasAtlas(options: { pageSize?: number; maxPages?: number; createCanvas?: () => HTMLCanvasElement } = {}) {
   const pageSize = options.pageSize ?? 1024;
-  const maxPages = options.maxPages ?? 8;
+  // WebKit uploads the entire page after a single new label. Split the
+  // default 4 MiB square into 1 MiB strips with the same width and total budget.
+  const strips = options.pageSize === undefined && isAppleMobileBrowser() ? 4 : 1;
+  const pageHeight = pageSize / strips;
+  const maxPages = (options.maxPages ?? 8) * strips;
   const createCanvas = options.createCanvas ?? (() => document.createElement("canvas"));
   const pages: Page[] = [];
   const resetListeners: (() => void)[] = [];
@@ -42,7 +48,7 @@ export function createCanvasAtlas(options: { pageSize?: number; maxPages?: numbe
       page.shelfHeight = 0;
       page.cursorX = 0;
     }
-    if (page.shelfTop + height > pageSize) return null;
+    if (page.shelfTop + height > pageHeight) return null;
     const at = { x: page.cursorX, y: page.shelfTop };
     page.cursorX += width + GAP;
     page.shelfHeight = Math.max(page.shelfHeight, height);
@@ -52,7 +58,7 @@ export function createCanvasAtlas(options: { pageSize?: number; maxPages?: numbe
   /** Room for a width × height image (canvas pixels), or null: too big for a page, or the atlas is full. */
   function allocate(width: number, height: number): AtlasRegion | null {
     const w = Math.ceil(width), h = Math.ceil(height);
-    if (!(w > 0) || !(h > 0) || w > pageSize || h > pageSize) return null;
+    if (!(w > 0) || !(h > 0) || w > pageSize || h > pageHeight) return null;
     for (const page of pages) {
       const at = place(page, w, h);
       if (at) return { canvas: page.canvas, x: at.x, y: at.y, width: w, height: h };
@@ -60,7 +66,7 @@ export function createCanvasAtlas(options: { pageSize?: number; maxPages?: numbe
     if (pages.length < maxPages) {
       const canvas = createCanvas();
       canvas.width = pageSize;
-      canvas.height = pageSize;
+      canvas.height = pageHeight;
       const page: Page = { canvas, context: canvas.getContext("2d"), shelfTop: 0, shelfHeight: 0, cursorX: 0 };
       pages.push(page);
       const at = place(page, w, h);
@@ -86,7 +92,10 @@ export function createCanvasAtlas(options: { pageSize?: number; maxPages?: numbe
     ctx.translate(region.x, region.y);
     draw(ctx);
     ctx.restore();
-    page.settle = setTimeout(() => { page.settle = undefined; freezeCopy(page.canvas); }, PAGE_SETTLE_MS);
+    // Recording ends before the timer fires, so decide while the backend is known.
+    if (!isGpuSpriteRecording()) {
+      page.settle = setTimeout(() => { page.settle = undefined; freezeCopy(page.canvas); }, PAGE_SETTLE_MS);
+    }
     return true;
   }
 
@@ -103,7 +112,7 @@ export function createCanvasAtlas(options: { pageSize?: number; maxPages?: numbe
     full = false;
     for (const page of pages) {
       thaw(page);
-      page.context?.clearRect(0, 0, pageSize, pageSize);
+      page.context?.clearRect(0, 0, pageSize, pageHeight);
       page.shelfTop = 0; page.shelfHeight = 0; page.cursorX = 0;
     }
     for (const listener of resetListeners) listener();

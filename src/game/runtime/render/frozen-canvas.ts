@@ -1,3 +1,5 @@
+import { isGpuSpriteRecording } from "./gpu-fx-hint";
+
 /**
  * Finished cache canvases copied once into ImageBitmaps. Firefox kept many cache canvases on the GPU while the
  * game canvas drew on the CPU, and copied each one back on every single draw; a bitmap is copied once.
@@ -14,6 +16,9 @@ function isBitmap(image: unknown): image is ImageBitmap {
  * returns false when the cache let the canvas go meanwhile; the bitmap is then closed.
  */
 export function freezeCanvas(canvas: HTMLCanvasElement, install: (bitmap: ImageBitmap) => boolean) {
+  // The sprite pass already caches this canvas as a texture. Switching the
+  // source to a bitmap would upload the same pixels again on the next draw.
+  if (isGpuSpriteRecording()) return;
   if (typeof createImageBitmap !== "function" || !(canvas.width > 0) || !(canvas.height > 0)) return;
   createImageBitmap(canvas).then(bitmap => { if (!install(bitmap)) bitmap.close(); }, () => {});
 }

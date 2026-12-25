@@ -1,4 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.942": [
+    "The ground scrolls more evenly as you walk on iPhone and iPad. Enemy names and health bars take less time to load.",
+  ],
   "0.941": [
     "In Town, open Menu and tap Boss to fight the Christmas Dragon. The Boss button stays on the bottom bar with Classic HUD.",
   ],
@@ -4471,6 +4474,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.942": "2026-12-25",
   "0.941": "2026-12-25",
   "0.940": "2026-12-25",
   "0.939": "2026-12-25",
