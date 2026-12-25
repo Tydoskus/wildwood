@@ -1,4 +1,5 @@
 import { MAX_BATCH_QUADS, SPRITE_VERTEX_FLOATS, STENCIL, type SpriteRecording, type SpriteSource } from "./sprite-recorder";
+import { sourceDimensions } from "./webgpu-image-source";
 import { canvasVersion } from "./frozen-canvas";
 import { GPU_FX_MODE } from "./gpu-fx-hint";
 
@@ -117,7 +118,7 @@ void main() {
 }
 `;
 
-type SpriteTexture = { texture: WebGLTexture; smooth: boolean; straight: boolean; usedAt: number; version: number; bytes: number };
+type SpriteTexture = { texture: WebGLTexture; smooth: boolean; straight: boolean; usedAt: number; version: number; width: number; bytes: number };
 
 function isImageBitmap(source: SpriteSource): source is ImageBitmap {
   return typeof ImageBitmap !== "undefined" && source instanceof ImageBitmap;
@@ -225,8 +226,26 @@ export function createWebGLSpritePass(
   /** Binds a source's texture with the filter asked for, uploading it the first time. */
   function bindSource(source: SpriteSource, smooth: boolean) {
     let entry = textures.get(source);
-    // A shared canvas that says it changed (canvas-atlas.ts pages, the minimap) is uploaded again.
-    if (entry && entry.version !== canvasVersion(source)) {
+    const version = canvasVersion(source);
+    if (entry && entry.version !== version) {
+      const [width, height] = sourceDimensions(source);
+      if (entry.width === width && entry.bytes === width * height * 4) {
+        // Updating a label or the minimap shouldn't destroy and reallocate the
+        // whole texture, or force an allocation check on a moving frame.
+        gl.bindTexture(gl.TEXTURE_2D, entry.texture);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        try {
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+        } finally {
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        }
+        entry.usedAt = frame;
+        entry.version = version;
+        stats.uploads += 1;
+        stats.uploadedBytes += entry.bytes;
+        if (entry.smooth !== smooth) { setFilter(smooth); entry.smooth = smooth; }
+        return entry;
+      }
       forget(source, entry);
       entry = undefined;
     }
@@ -244,8 +263,8 @@ export function createWebGLSpritePass(
       } finally {
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       }
-      const [width, height] = source instanceof HTMLImageElement ? [source.naturalWidth, source.naturalHeight] : [source.width, source.height];
-      entry = { texture, smooth, straight: bitmap && !bitmapsPremultiplied, usedAt: frame, version: canvasVersion(source), bytes: width * height * 4 };
+      const [width, height] = sourceDimensions(source);
+      entry = { texture, smooth, straight: bitmap && !bitmapsPremultiplied, usedAt: frame, version, width, bytes: width * height * 4 };
       largestUpload = Math.max(largestUpload, entry.bytes);
       textures.set(source, entry);
       textureBytes += entry.bytes;
@@ -339,15 +358,24 @@ export function createWebGLSpritePass(
     let blend = "";
     let straightNow = -1, radialNow = -1, innerNow = -1, featherNow = -1;
     let scissorNow: readonly number[] | null = null;
+    let firstQuad = -MAX_BATCH_QUADS;
+    let bound: SpriteSource | null | undefined;
+    let smooth = false;
     for (const batch of recording.batches) {
       if (batch.blend !== blend) {
         blend = batch.blend;
         if (blend === "add") gl.blendFunc(gl.ONE, gl.ONE);
         else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       }
-      let straightBatch = 0;
-      if (batch.source) straightBatch = bindSource(batch.source, batch.smooth).straight ? 1 : 0;
-      else bindWhite();
+      // Shape, clip and blend changes often split runs of the same image.
+      // A texture cannot change between draws in a finished recording.
+      let straightBatch = straightNow;
+      if (bound !== batch.source || (bound && smooth !== batch.smooth)) {
+        bound = batch.source;
+        smooth = batch.smooth;
+        if (bound) straightBatch = bindSource(bound, smooth).straight ? 1 : 0;
+        else { bindWhite(); straightBatch = 0; }
+      }
       const portal = batch.fx?.mode === GPU_FX_MODE.portalVortex ? batch.fx : null;
       const radialBatch = portal ? portal.mode : batch.shape ? (batch.shape.kind === "ellipse" ? 8 : 7) : batch.linear ? 3 : batch.ring ? 2 : batch.radial === null ? 0 : 1;
       const innerBatch = portal?.extra ?? batch.shape?.rx ?? batch.ring?.[0] ?? batch.radial;
@@ -367,11 +395,16 @@ export function createWebGLSpritePass(
         }
       }
       if (batch.stencil !== stencilNow) { useStencil(batch.stencil); stencilNow = batch.stencil; }
-      // Each batch's vertices are read from its own first quad, so the 16-bit index never runs out.
-      const offset = batch.first * 4 * stride;
-      gl.vertexAttribPointer(positionUv, 4, gl.FLOAT, false, stride, offset);
-      gl.vertexAttribPointer(tint, 4, gl.FLOAT, false, stride, offset + 16);
-      gl.drawElements(gl.TRIANGLES, batch.count * 6, gl.UNSIGNED_SHORT, 0);
+      // Keep the vertex layout stable across sprites. Advancing the index
+      // offset avoids making WebKit validate two new pointers per batch.
+      // Rebase both pointers together before a 16-bit index would wrap.
+      if (batch.first + batch.count > firstQuad + MAX_BATCH_QUADS) {
+        firstQuad = batch.first;
+        const offset = firstQuad * 4 * stride;
+        gl.vertexAttribPointer(positionUv, 4, gl.FLOAT, false, stride, offset);
+        gl.vertexAttribPointer(tint, 4, gl.FLOAT, false, stride, offset + 16);
+      }
+      gl.drawElements(gl.TRIANGLES, batch.count * 6, gl.UNSIGNED_SHORT, (batch.first - firstQuad) * 6 * Uint16Array.BYTES_PER_ELEMENT);
     }
     if (stencilNow) useStencil(0);
     gl.disable(gl.BLEND);

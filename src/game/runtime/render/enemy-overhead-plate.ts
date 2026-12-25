@@ -1,3 +1,4 @@
+import { drawHealthDigits } from "./outlined-glyphs";
 import { SOUL_STAT_DETAILS, type SoulStatId } from "../../../../shared/soul-dimension";
 import { formatCompactNumber } from "../../../../shared/compact-number";
 import { SOUL_XP_REWARD_TEXT, soulRewardText, soulStatOfCampName } from "../../soul-world";
@@ -275,7 +276,10 @@ export function createEnemyOverheadPlates(options: {
       ctx.textAlign = "center";
       ctx.font = ENEMY_HP_FONT;
       ctx.textBaseline = "middle";
-      options.outlinedText(enemyHpLabel(enemy, displayedHp), centerX, healthBarTextY(barTop, barHeight), "#ffffff", ENEMY_HP_TEXT_STROKE);
+      const text = enemyHpLabel(enemy, displayedHp), textY = healthBarTextY(barTop, barHeight);
+      if (!drawHealthDigits(ctx, text, centerX, textY, "#ffffff", ENEMY_HP_TEXT_STROKE)) {
+        options.outlinedText(text, centerX, textY, "#ffffff", ENEMY_HP_TEXT_STROKE);
+      }
     }
     if (!rewardShown) return;
     const y = rewardY + rewardDrop();

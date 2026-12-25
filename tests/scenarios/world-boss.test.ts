@@ -5,22 +5,75 @@ import { EQUIPMENT_DROP_ITEM_IDS } from "../../shared/items";
 import { GRADE_EQUIPMENT_IDS, gradeOf } from "../../shared/grade-equipment";
 import { describe, expect, it, vi } from "vitest";
 import * as raid from "../../shared/world-boss";
-import { WORLD_BOSS, dragonAttack, worldBossClock } from "../../shared/world-boss";
+import { DRAGON_MAP, DRAGON_FIELD, dragonDanger } from "../../shared/dragon-field";
+import { TOWN_ARRIVAL } from "../../shared/town";
+import { WORLD_BOSS, RAID_ACTION, dragonAttack, worldBossClock } from "../../shared/world-boss";
 
 const start = Date.UTC(2026, 11, 24, 20, 0, 0);
 const round = worldBossClock(start).round;
-const join = (p: ScenarioPlayer, lane = 2) => p.call("playWorldBoss", { round, lane });
+function join(p: ScenarioPlayer, action: number = RAID_ACTION.strike) {
+  if (p.row("player").mapId === "town") p.call("changeMap", { mapId: DRAGON_MAP, ...TOWN_ARRIVAL });
+  p.call("playWorldBoss", { round, lane: action });
+}
+function move(p: ScenarioPlayer, second: number, exposed = false) {
+  const { marks } = dragonAttack(round, Math.ceil(second / WORLD_BOSS.beat));
+  for (const d of [130, 250]) for (let i = 0; i < 32; i++) {
+    const x = DRAGON_FIELD.boss.x + d * Math.sin(Math.PI * i / 16);
+    const y = DRAGON_FIELD.boss.y + d * Math.cos(Math.PI * i / 16);
+    if (dragonDanger(marks, { x, y }) !== exposed) continue;
+    p.patch("playerMotion", { x, y, moving: false, vx: 0, vy: 0 });
+    return;
+  }
+  throw new Error("Missing dodge point");
+}
 const gold = (p: ScenarioPlayer) => Number(p.view("my_gold")[0]?.gold ?? 0);
 const gems = (p: ScenarioPlayer) => p.row("playerGemWallet")?.balance ?? 0n;
 const shards = (p: ScenarioPlayer) => p.rows("playerOre").find((ore: { oreId: string }) => ore.oreId === "starshard")?.count ?? 0;
 const status = (p: ScenarioPlayer) => p.view("my_world_boss")[0];
 function town(world: ReturnType<typeof scenarioWorld>, name: string) {
   const p = world.join(name);
-  p.patch("player", { mapId: "town" });
+  p.patch("player", { mapId: "town", ...TOWN_ARRIVAL });
   return p;
 }
 
 describe("server-wide Dragon", () => {
+  it("requires Town and a live event, and keeps the previous Fight destination", () => {
+    const w = scenarioWorld({ start });
+    const p = w.join("Robin");
+    const campaign = p.row("player");
+    const request = { mapId: DRAGON_MAP, ...TOWN_ARRIVAL };
+    expect(p.refusal("changeMap", request)).toBeTruthy();
+    p.call("changeMap", { mapId: "town", x: campaign.x, y: campaign.y });
+    expect(p.refusal("playWorldBoss", { round, lane: RAID_ACTION.strike })).toBeTruthy();
+    join(p, RAID_ACTION.present);
+    expect(p.row("playerMotion")).toMatchObject({ mapId: DRAGON_MAP, ...DRAGON_FIELD.arrival });
+    p.call("changeMap", { mapId: "town", ...DRAGON_FIELD.arrival });
+    expect(p.row("homeReturnLocation")).toMatchObject({ mapId: campaign.mapId, x: campaign.x, y: campaign.y });
+    w.advance(601000);
+    expect(p.refusal("changeMap", request)).toBeTruthy();
+    p.call("changeMap", { mapId: "town", ...TOWN_ARRIVAL });
+    expect(p.row("player").mapId).toBe(campaign.mapId);
+  });
+
+  it("uses live player positions for poison and gives no damage for watching or attacking from the exit", () => {
+    const w = scenarioWorld({ start });
+    const p = town(w, "Birch"), q = town(w, "Oak");
+    join(p, RAID_ACTION.present);
+    join(q, RAID_ACTION.present);
+    move(p, 6);
+    move(q, 6, true);
+    w.advance(6000);
+    w.runDue(["worldBossTick"]);
+    expect(status(p)).toMatchObject({ health: 100, damage: 0, dodges: 1, seconds: 0 });
+    expect(status(q).health).toBeLessThan(100);
+    const { x, y } = DRAGON_FIELD.exit;
+    p.patch("playerMotion", { x, y });
+    join(p);
+    w.advance(1000);
+    w.runDue(["worldBossTick"]);
+    expect(status(p).hp).toBe(WORLD_BOSS.hp);
+  });
+
   it.each(["normal", "refined", "full", "duplicate", "none"])("settles exactly one gear draw even on a retry (%s)", (kind) => {
     const w = scenarioWorld({ start });
     const players = Array.from({ length: 10 }, (_, i) => town(w, "Raider" + i));
@@ -105,11 +158,11 @@ describe("server-wide Dragon", () => {
     expect(status(first).hp).toBe(WORLD_BOSS.hp);
     let seconds = 0;
     for (; seconds < 450 && status(first).hp > 0; seconds++) {
-      const beat = Math.ceil((seconds + 1) / WORLD_BOSS.beat);
-      const lane = [0, 1, 2, 3, 4].find((n) => !dragonAttack(round, beat).lanes.includes(n))!;
       w.advance(500);
-      join(first, lane);
-      join(last, lane);
+      for (const player of [first, last]) {
+        if ((seconds + 1) % WORLD_BOSS.beat === 0) move(player, seconds + 1);
+        join(player);
+      }
       w.advance(500);
       w.runDue(["worldBossTick"]);
     }
@@ -160,14 +213,14 @@ describe("server-wide Dragon", () => {
     const w = scenarioWorld({ start }),
       p = town(w, "Lin");
     join(p);
-    for (let i = 0; i < 60; i++) join(p, i % 5);
+    for (let i = 0; i < 60; i++) join(p);
     expect(p.refusal("pulseWorldBoss", {})).toBeTruthy();
     expect(status(p).hp).toBe(WORLD_BOSS.hp);
     w.advance(1000);
     w.runDue(["worldBossTick"]);
     const hp = status(p).hp;
     expect(hp).toBeLessThan(WORLD_BOSS.hp);
-    join(p, WORLD_BOSS.spots);
+    join(p, RAID_ACTION.leave);
     w.advance(1000);
     w.runDue(["worldBossTick"]);
     expect(status(p).hp).toBe(hp);
@@ -193,14 +246,14 @@ describe("server-wide Dragon", () => {
     const before = [gold(early), gold(late)];
     join(early);
     for (let i = 0; i < 25; i++) {
-      const lane = [0, 1, 2, 3, 4].find((n) => !dragonAttack(round, Math.ceil((i + 1) / 6)).lanes.includes(n))!;
-      join(early, lane);
+      if ((i + 1) % WORLD_BOSS.beat === 0) move(early, i + 1);
+      join(early);
       w.advance(1000);
       w.runDue(["worldBossTick"]);
     }
     const boss = w.db.worldBoss.id.find(1)!;
     w.storage.transaction(() => w.db.worldBoss.id.update({ ...boss, hp: 1 }));
-    join(early, WORLD_BOSS.spots);
+    join(early, RAID_ACTION.leave);
     join(late);
     expect(status(late).hp).toBe(1);
     w.advance(1000);

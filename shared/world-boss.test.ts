@@ -1,4 +1,15 @@
+function position(t: number, danger = false) {
+  const marks = dragonAttack(round, Math.ceil(t / WORLD_BOSS.beat)).marks;
+  for (const d of [130, 250]) for (let i = 0; i < 32; i++) {
+    const angle = Math.PI * i / 16;
+    const p = { x: DRAGON_FIELD.boss.x + d * Math.sin(angle), y: DRAGON_FIELD.boss.y + d * Math.cos(angle) };
+    if (dragonDanger(marks, p) === danger) return p;
+  }
+  throw new Error("No matching position for attack");
+}
+
 import { describe, expect, it } from "vitest";
+import { DRAGON_FIELD, dragonDanger } from "./dragon-field";
 import { WORLD_BOSS, advanceRaid, dragonAttack, newRaider, raidRewards, raidStrength, rollRaidGear } from "./world-boss";
 
 const stats = (dps: number) => ({ dps, maxHp: 30, regen: 0, armor: 0, bossDamage: 1 });
@@ -59,13 +70,12 @@ describe("World Boss balance", () => {
   it("speeds up for every party size and leaves time to participate", () => {
     let last = Number(WORLD_BOSS.duration);
     for (const n of [1, 2, 8, 50, 500]) {
-      const group = Array.from({ length: n }, (_, i) => newRaider(stats(i ? 1e12 : 1), 2));
+      const group = Array.from({ length: n }, (_, i) => newRaider(stats(i ? 1e12 : 1)));
       let hp = Number(WORLD_BOSS.hp),
         second = 0;
       while (hp && second < WORLD_BOSS.duration) {
-        const spot = safe(++second);
-        for (const p of group) p.lane = spot;
-        hp = advanceRaid(round, second, hp, group);
+        const point = position(++second);
+        hp = advanceRaid(round, second, hp, group.map(raider => ({ raider, ...point, attacking: true })));
       }
       expect(hp).toBe(0);
       expect(second).toBeLessThan(last);
@@ -77,19 +87,20 @@ describe("World Boss balance", () => {
   });
 
   it("holds earned credit through death, skips downed hits and gives partial credit near the end", () => {
-    const p = newRaider(stats(10), 0);
+    const p = newRaider(stats(10));
     p.hp = 1;
-    p.lane = dragonAttack(round, 1).lanes[0];
+    const hit = { raider: p, ...position(6, true), attacking: true };
     let hp = Number(WORLD_BOSS.hp);
-    for (let t = 6; t < 11; t++) hp = advanceRaid(round, t, hp, [p]);
+    for (let t = 6; t < 11; t++) hp = advanceRaid(round, t, hp, [hit]);
     expect(hp).toBe(WORLD_BOSS.hp);
     expect(raidRewards(p).gold).toBe(0);
-    hp = advanceRaid(round, 11, hp, [p]);
+    hp = advanceRaid(round, 11, hp, [hit]);
     expect(p.hp).toBe(100);
     expect(raidRewards(p).gold).toBe(1);
-    const late = newRaider(stats(1e12), safe(12));
-    const solo = advanceRaid(round, 12, hp, [{ ...p }]);
-    expect(advanceRaid(round, 12, hp, [p, late])).toBeLessThan(solo);
+    const late = newRaider(stats(1e12));
+    const safe = { ...position(12), attacking: true };
+    const solo = advanceRaid(round, 12, hp, [{ raider: { ...p }, ...safe }]);
+    expect(advanceRaid(round, 12, hp, [p, late].map(raider => ({ raider, ...safe })))).toBeLessThan(solo);
     expect(raidRewards(late).gold).toBeLessThan(raidRewards(p).gold);
   });
 });

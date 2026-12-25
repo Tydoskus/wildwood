@@ -9,7 +9,8 @@ import { ENEMY_TYPES, type EnemyDefinition, type LoadedEnemySprite, type LoadedS
 import { clamp } from "../../math";
 import type { RemotePlayer } from "../../../wildstat-coop";
 import type { PlayerGender } from "../../../../shared/player-gender";
-import type { Camera } from "./camera";
+import { TOWN_SCALE, type Camera } from "./camera";
+import { TOWN_FEET_OFFSET } from "../../../../shared/town";
 import { createEnemyOverheadPlates } from "./enemy-overhead-plate";
 import type { TextSegment } from "../../canvas";
 import type { RewardLabelContext } from "../reward-labels";
@@ -163,6 +164,7 @@ export function createActorRenderer(options: {
   enemySprites: Record<string, LoadedEnemySprite>;
   enemies: EnemyState[];
   activeBossTarget: () => BossTarget | null;
+  localHealth?: () => number | undefined;
   remoteAttackRange: number;
   duelPlatformArt: HTMLImageElement;
   player: PlayerState;
@@ -279,7 +281,8 @@ export function createActorRenderer(options: {
   /** Where an actor's plate starts: the top of its head, or of the helmet drawn on it. */
   function headTopY(actor: { y: number; headItem?: string; itemRefine?: (itemId: string) => number }) {
     const headItem = actor.headItem || undefined;
-    return actor.y + headArtTopOffsetY(headItem, options.itemSprite(headItem, headItem ? actor.itemRefine?.(headItem) : 0));
+    const offset = headArtTopOffsetY(headItem, options.itemSprite(headItem, headItem ? actor.itemRefine?.(headItem) : 0));
+    return actor.y + (options.camera.town ? TOWN_FEET_OFFSET + (offset - TOWN_FEET_OFFSET) / TOWN_SCALE : offset);
   }
 
   function drawPlayerSprite(
@@ -474,8 +477,9 @@ export function createActorRenderer(options: {
     if (death && drawDeadPlayer({ ...equipment, identity }, death, 1)) return;
     const x = screenX(player.x);
     const y = screenY(player.y);
-    if (!falling) options.drawShadow(x, y + 29, 34, .21);
-    drawPlayerSprite({ ...player, ...equipment, x, y, identity });
+    if (!falling) options.drawShadow(x, y + 29, options.camera.town ? 34 / TOWN_SCALE : 34, .21);
+    const raidHealth = options.localHealth?.();
+    drawPlayerSprite({ ...player, ...equipment, x, y, identity }, raidHealth === 0 ? .34 : 1);
     if (falling) return;
     const headTop = headTopY({ ...equipment, y });
     if (ownNamePlateEnabled()) options.drawStatus({
@@ -485,8 +489,8 @@ export function createActorRenderer(options: {
       identity,
       name,
       nameColor: "#ffffff",
-      hp: player.hp,
-      maxHp: player.maxHp,
+      hp: raidHealth ?? player.hp,
+      maxHp: raidHealth == null ? player.maxHp : 100,
       soulCombat: player.soulCombat,
       power,
       fillColor: "#46cf5a",
@@ -556,7 +560,7 @@ export function createActorRenderer(options: {
     const combatFacing = attack
       ? Math.atan2(attack.targetY - other.y, attack.targetX - other.x)
       : weaponItem ? clientCombatFacing(other) : null;
-    options.drawShadow(x, y + 29, 34, .16);
+    options.drawShadow(x, y + 29, options.camera.town ? 34 / TOWN_SCALE : 34, .16);
     drawPlayerSprite({ ...other, x, y, facing: combatFacing ?? other.facing, combatFacing }, 1);
     const headTop = headTopY({ ...other, y });
     if (regularEnemyCombat) {

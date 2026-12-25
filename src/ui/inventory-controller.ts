@@ -36,7 +36,7 @@ import { toolArtSource } from "../game/runtime/town/tool-sprites";
 import type { ToolId } from "../../shared/tools";
 import { fishById, type FishId } from "../../shared/fishing";
 import {
-  cookedFishSellPrice, fishForCookedId, formatFoodBuffSummary, givesStarshards, type CookedFishId,
+  cookedFishSellPrice, fishForCookedId, formatFoodBuffStats, formatFoodBuffSummary, givesStarshards, type CookedFishId,
 } from "../../shared/cooking";
 import { isArrowId, type ArrowId } from "../../shared/arrows";
 
@@ -82,7 +82,7 @@ type InventoryDependencies = {
   nockedArrow?: () => ArrowId | null;
   nockArrow?: (arrowId: ArrowId | null) => Promise<Result>;
   /** Eating a cooked fish for its temporary combat buff, or selling cooked fish for gold. */
-  eatFish?: (fishId: FishId) => Promise<Result>;
+  eatFish?: (fishId: FishId, expectedCount?: number) => Promise<Result>;
   sellCookedFish?: (oreId: CookedFishId, count: number) => Promise<Result>;
   afterFoodChanged?: () => void;
   equipBest?: () => boolean;
@@ -315,26 +315,30 @@ export function createInventoryController(dependencies: InventoryDependencies) {
     const actions: ItemInspectionAction[] = [];
     const unitPrice = cookedFishSellPrice(cooked.id);
     if (dependencies.eatFish) {
-      actions.push({
-        label: "Eat",
-        kind: "PRIMARY",
-        onActivate: async () => {
-          const shardsBefore = dependencies.ores?.().starshard ?? 0;
-          const result = await dependencies.eatFish!(cooked.id);
+      let eating = false;
+      const eat = async (all: boolean) => {
+        if (eating) return;
+        eating = true;
+        const before = dependencies.ores?.().starshard ?? 0;
+        try {
+          const result = all ? await dependencies.eatFish!(cooked.id, count) : await dependencies.eatFish!(cooked.id);
           if (result?.ok) {
             dependencies.afterFoodChanged?.();
-            const shards = (dependencies.ores?.().starshard ?? 0) - shardsBefore;
-            const gave = givesStarshards(cooked.id) && shards > 0 ? `+${shards} Starshard${shards === 1 ? "" : "s"}` : formatFoodBuffSummary(cooked.id);
-            dependencies.showMessage(`Ate Cooked ${cooked.name} · ${gave}`, "#ffd75e");
-          } else {
-            dependencies.showMessage(result?.error ?? "Not Connected", "#ff9b91");
-          }
-          render();
-          const left = dependencies.ores?.()[oreId] ?? 0;
-          if (left > 0 && dependencies.itemInspection.isOpen?.()) inspectOre(oreId);
-          else dependencies.itemInspection.close();
-        },
-      });
+            const shards = (dependencies.ores?.().starshard ?? 0) - before;
+            const gave = givesStarshards(cooked.id) && shards > 0 ? `+${shards.toLocaleString()} Starshard${shards === 1 ? "" : "s"}`
+              : all ? formatFoodBuffStats(cooked.id) : formatFoodBuffSummary(cooked.id);
+            const ate = `Ate ${all ? count.toLocaleString() + " " : ""}Cooked ${cooked.name}`;
+            dependencies.showMessage(gave ? `${ate} · ${gave}` : ate, "#ffd75e");
+          } else dependencies.showMessage(result?.error ?? "Not Connected", "#ff9b91");
+        } finally {
+          eating = false;
+        }
+        render();
+        if ((dependencies.ores?.()[oreId] ?? 0) > 0 && dependencies.itemInspection.isOpen?.()) inspectOre(oreId);
+        else dependencies.itemInspection.close();
+      };
+      actions.push({ label: "Eat", kind: "PRIMARY", onActivate: () => eat(false) });
+      if (count > 1) actions.push({ label: "Eat All", kind: "SECONDARY", onActivate: () => eat(true) });
     }
     if (dependencies.sellCookedFish) {
       const sell = async (qty: number) => {

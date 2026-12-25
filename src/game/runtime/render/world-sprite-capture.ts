@@ -1,3 +1,4 @@
+import { beginSpriteTextFrame } from "./outlined-glyphs";
 import { createSpriteRecorder, SpriteRecorderUnsupported } from "./sprite-recorder";
 import { setSpriteRecordingBackend } from "./gpu-fx-hint";
 import type { SwitchableContext } from "./switchable-context";
@@ -46,6 +47,7 @@ export function createWorldSpriteCapture(context: SwitchableContext | undefined,
       if (!worldSpritesWanted(window.location.search, navigator, backend)) { stats.canvas += 1; return false; }
       // From the facade, which keeps a font as it was set (see switchable-context.ts).
       recorder.begin(context.context, current.spritePaths?.() ?? false);
+      beginSpriteTextFrame();
       setSpriteRecordingBackend(backend);
       context.use(recorder.context);
       recording = true;

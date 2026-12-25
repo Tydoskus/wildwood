@@ -9,6 +9,14 @@ describe("iOS frame pacing", () => {
     expect(times.filter(pacer.frameDue)).toEqual(times);
   });
 
+  it.each([7, 8, 9])("recovers the 60 Hz cadence after starting %i ms late", delay => {
+    const pacer = createPresentationPacer();
+    const times = Array.from({ length: 600 }, (_, i) => Math.round(i * 1000 / 60 + (!i ? delay : i % 2 ? 1000 / 120 : 0)));
+    const draws = times.filter(pacer.frameDue);
+    expect(draws.length).toBeGreaterThanOrEqual(times.length - 1);
+    expect(draws.slice(-590)).toEqual(times.slice(-590));
+  });
+
   it.each([60, 90, 120])("limits a %i Hz screen to 60 draws per second", hz => {
     const pacer = createPresentationPacer();
     const times = Array.from({ length: hz * 10 }, (_, i) => Math.round(i * 1_000 / hz));

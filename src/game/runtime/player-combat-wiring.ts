@@ -76,6 +76,8 @@ export type PlayerCombatWiringDeps = {
     onboarding: () => { enemyDefeated: () => boolean } | undefined;
     /** Whether this was one of the cave's foes, which keep their own health (dungeon/). */
     dungeonHit: (enemy: EnemyState, damage: number) => boolean;
+    raidTarget: () => import("./types").DragonBossState | null;
+    raidHit: (critical: boolean) => void;
     quests: () => { noteKill: (mapId: string, enemy: string) => void };
   };
 };
@@ -152,7 +154,12 @@ export function createPlayerCombat(deps: PlayerCombatWiringDeps) {
       spawnBossDamage(enemy.x, enemy.y, damage, critical, reflected, enemy);
       return true;
     },
+    raidTarget: later.raidTarget,
     hitPersonalBoss: (damage, x, y, critical, reflected) => {
+      if (currentMapId() === "dragon_field") {
+        later.raidHit(!!critical);
+        return;
+      }
       deps.personalBosses.hit(currentMapId(), damage);
       spawnBossDamage(x, y, damage, critical, reflected, `boss:${currentMapId()}`);
     },

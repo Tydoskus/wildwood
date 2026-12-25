@@ -1,4 +1,5 @@
 import { SOUL_STAT_DETAILS } from "../../../../shared/soul-dimension";
+import { DRAGON_FIELD, DRAGON_MAP } from "../../../../shared/dragon-field";
 import { isTownMap } from "../../../../shared/town";
 import { soulStatOfCampName } from "../../soul-world";
 import { WORLD } from "../../constants";
@@ -192,6 +193,14 @@ export function createWorldMinimap(options: WorldRendererOptions) {
     const secondary = options.secondaryPortal();
     if (secondary) drawPortalMarker(secondary);
 
+    if (options.getMapId() === DRAGON_MAP) {
+      const bx = DRAGON_FIELD.boss.x * sx, by = DRAGON_FIELD.boss.y * sy;
+      draw.beginPath();
+      draw.arc(bx, by, DRAGON_FIELD.radius * sx, 0, Math.PI * 2);
+      draw.strokeStyle = "#99b5c9"; draw.lineWidth = 1; draw.stroke();
+      draw.fillStyle = "#101820"; draw.fillRect(bx - 5, by - 5, 10, 10);
+      draw.fillStyle = "#8bff54"; draw.fillRect(bx - 4, by - 4, 8, 8);
+    }
     const mapBoss = bossForMap(options.getMapId());
     if (mapBoss) {
       const state = options.bosses[mapBoss.kind];

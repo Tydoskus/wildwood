@@ -129,6 +129,7 @@ import DevWarnPlayerReducer from "./dev_warn_player_reducer";
 import DisconnectPatreonReducer from "./disconnect_patreon_reducer";
 import DonateGuildSupplyReducer from "./donate_guild_supply_reducer";
 import EatFishReducer from "./eat_fish_reducer";
+import EatFishStackReducer from "./eat_fish_stack_reducer";
 import EnterWorldReducer from "./enter_world_reducer";
 import EnterWorldWithTutorialReducer from "./enter_world_with_tutorial_reducer";
 import FallIntoWellReducer from "./fall_into_well_reducer";
@@ -2180,6 +2181,7 @@ const reducersSchema = __reducers(
   __reducerSchema("disconnect_patreon", DisconnectPatreonReducer),
   __reducerSchema("donate_guild_supply", DonateGuildSupplyReducer),
   __reducerSchema("eat_fish", EatFishReducer),
+  __reducerSchema("eat_fish_stack", EatFishStackReducer),
   __reducerSchema("enter_world", EnterWorldReducer),
   __reducerSchema("enter_world_with_tutorial", EnterWorldWithTutorialReducer),
   __reducerSchema("fall_into_well", FallIntoWellReducer),

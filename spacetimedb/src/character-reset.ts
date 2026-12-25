@@ -26,6 +26,7 @@ import { HOME_EXTERIOR_MAP_ID } from "../../shared/home";
 import { isTownMap } from "./town";
 import { isGuildHallMap } from "./guild-hall";
 import { isGuildCrossingMap } from "./guild-crossing";
+import { DRAGON_MAP } from "../../shared/dragon-field";
 import { isDungeonMap } from "../../shared/dungeon";
 import { pinMapBalance } from "./map-balance";
 import { recordAnalyticsMapVisit } from "./analytics";
@@ -183,7 +184,11 @@ export function transitionPlayerMap(
   ensureRealtimeFrameSchedules(ctx);
   // Home, the Town and guild halls have no enemies, and a cave's are the server's own: nothing reads a pin there, and the old pin still fits on the way back.
   // A scheduled restart moves other players. Pin their visit, never the scheduler's.
-  if (mapId !== HOME_EXTERIOR_MAP_ID && !isTownMap(mapId) && !isGuildHallMap(mapId) && !isGuildCrossingMap(mapId) && !isDungeonMap(mapId)) {
+  if (current.mapId === DRAGON_MAP && mapId !== DRAGON_MAP) {
+    const member = ctx.db.worldBossMember.identity.find(current.identity);
+    if (member?.heartbeat) ctx.db.worldBossMember.identity.update({ ...member, lane: 0, heartbeat: 0n });
+  }
+  if (mapId !== DRAGON_MAP && mapId !== HOME_EXTERIOR_MAP_ID && !isTownMap(mapId) && !isGuildHallMap(mapId) && !isGuildCrossingMap(mapId) && !isDungeonMap(mapId)) {
     pinMapBalance({ db: ctx.db, timestamp: ctx.timestamp, sender: current.identity }, mapId);
   }
   if (ctx.connectionId) recordAnalyticsMapVisit(ctx, mapId);

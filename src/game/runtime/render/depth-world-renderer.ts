@@ -18,7 +18,7 @@ type CharredTreeDecor = Extract<WorldDecor, { type: "charredTree" }>;
 type TallDecor = TreeDecor | CactusDecor | SnowPineDecor | StationDecor | CharredTreeDecor | SoulPropDecor | OreRockDecor | WoodTreeDecor | StarterChestDecor;
 type Portal = Gateway;
 type BootsPickup = { y: number; r: number; collected: boolean };
-type DepthLayerKind = "enemy" | "boss" | "boots" | "portal" | "secondaryPortal" | "cavePortal" | "remotePlayer" | "player";
+type DepthLayerKind = "enemy" | "boss" | "dragon" | "boots" | "portal" | "secondaryPortal" | "cavePortal" | "remotePlayer" | "player";
 type DepthLayer = { depth: number; priority: number; kind: DepthLayerKind; entity?: WorldDecor | EnemyState | RemotePlayer; opacity: number };
 
 /**
@@ -53,6 +53,7 @@ export function createDepthWorldRenderer(options: {
   drawEnemy: (enemy: EnemyState, opacity?: number) => void;
   enemyOpacity?: (enemy: EnemyState) => number;
   drawBoss: (kind: BossKind) => void;
+  dragon?: { depth: () => number | null; body: () => void };
   /** Developer overlay, drawn over the finished world. */
   drawBossHitboxes?: () => void;
   /** Drawn over the finished world, under the developer overlay: the Soul Dimension village's smoke and sparks. */
@@ -174,6 +175,7 @@ export function createDepthWorldRenderer(options: {
   function drawDynamicLayer(layer: DepthLayer) {
     switch (layer.kind) {
       case "enemy": options.drawEnemy(layer.entity as EnemyState, layer.opacity); break;
+      case "dragon": options.dragon?.body(); break;
       case "boss": if (queuedBoss) options.drawBoss(queuedBoss); break;
       case "boots": options.drawBootPickup(); break;
       case "portal": options.drawPortal(); break;
@@ -228,6 +230,8 @@ export function createDepthWorldRenderer(options: {
     const mapBoss = bossForMap(options.currentMapId());
     queuedBoss = mapBoss && bossVisible(options.bosses[mapBoss.kind]) ? mapBoss.kind : null;
     if (mapBoss && queuedBoss) queueLayer(options.bosses[mapBoss.kind].y + mapBoss.depthOffset, 1, "boss");
+    const dragonDepth = options.dragon?.depth();
+    if (dragonDepth != null) queueLayer(dragonDepth, 1, "dragon");
     // The reveal pass draws its own gate above the blackout. Either doorway
     // can be the one opening, so retain the other in the normal depth order.
     const primary = options.activePortal(), other = options.secondaryPortal();

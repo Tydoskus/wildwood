@@ -1,3 +1,5 @@
+import { ONBOARDING_MAP_ID, ONBOARDING_WORLD } from "../../../../shared/onboarding";
+import { worldBoundsFor } from "../../../../shared/world-bounds";
 import { ATTACK_RANGE_ZOOM_REFERENCE, BASE_ATTACK_RANGE, MIN_CAMERA_ZOOM, WORLD } from "../../constants";
 import { cameraZoomPreference } from "./camera-zoom-preference";
 import { clamp } from "../../math";
@@ -8,7 +10,17 @@ export type CameraRegion = { left: number; top: number; right: number; bottom: n
  * `keepTo`, when set, names the part of the world the camera stays inside for a player at (x, y) (a guild hall's
  * outdoors or its great hall), or null for the whole world.
  */
-export type Camera = { x: number; y: number; zoom: number; keepTo?: (x: number, y: number) => CameraRegion | null };
+// One projection scales the whole village. Actors stay anchored at their feet.
+export const TOWN_SCALE = 1.25;
+export type Camera = { x: number; y: number; zoom: number; town?: boolean; keepTo?: (x: number, y: number) => CameraRegion | null };
+
+/** Keep projection and the movement bounds on the same map through teleports. */
+export function setCameraMap(camera: Camera, mapId: string) {
+  camera.town = mapId === "town";
+  const { left, top, right, bottom } = worldBoundsFor(mapId);
+  const lesson = mapId === ONBOARDING_MAP_ID ? ONBOARDING_WORLD : null;
+  Object.assign(WORLD, { left, top, w: lesson?.width ?? right, h: lesson?.height ?? bottom });
+}
 
 type CameraPlayer = { x: number; y: number; attackRange: number };
 type Viewport = { width: number; height: number };
@@ -102,7 +114,7 @@ export function updateCamera(
 ) {
   const safeDt = Math.max(0, Math.min(0.25, Number.isFinite(dt) ? dt : 0));
   const prevZoom = camera.zoom;
-  const targetZoom = zoomForRegion(camera, player, viewport, targetCameraZoom(player.attackRange, viewport));
+  const targetZoom = zoomForRegion(camera, player, viewport, targetCameraZoom(player.attackRange, viewport) * (camera.town && !duelCenter ? TOWN_SCALE : 1));
   // Exponential damping in log-zoom space gives constant, natural visual speed at every zoom level.
   const zoomFollow = 1 - Math.exp(-11 * safeDt);
   if (prevZoom > 0 && targetZoom > 0) {
@@ -138,7 +150,7 @@ export function updateCamera(
 }
 
 export function snapCameraToPlayer(camera: Camera, player: CameraPlayer, viewport: Viewport) {
-  camera.zoom = zoomForRegion(camera, player, viewport, targetCameraZoom(player.attackRange, viewport));
+  camera.zoom = zoomForRegion(camera, player, viewport, targetCameraZoom(player.attackRange, viewport) * (camera.town ? TOWN_SCALE : 1));
   const target = targetPosition(camera, player, viewport, null);
   camera.x = target.x;
   camera.y = target.y;

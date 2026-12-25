@@ -42,9 +42,16 @@ function venomStrip() {
 export function venomDrop(g: Paint, tick: number, radius: number, length: number) {
   g.drawImage(venomStrip(), (tick % FRAMES) * SIZE, 0, SIZE, 96, -2 * radius, -3.75 * length, 4 * radius, 6 * length);
 }
+let glow: HTMLCanvasElement | undefined;
 export function venomLight(g: Paint, x: number, y: number, radius: number) {
-  light(g, x, y, radius, "#3dff4ece");
-  light(g, x, y, radius * 0.43, "#d5ff74c9");
+  if (!glow) {
+    glow = document.createElement("canvas");
+    glow.width = glow.height = 96;
+    const p = glow.getContext("2d")!;
+    light(p, 48, 48, 48, "#3dff4ece");
+    light(p, 48, 48, 21, "#d5ff74c9");
+  }
+  g.drawImage(glow, x - radius, y - radius, radius * 2, radius * 2);
 }
 
 /** Drawn from the head joint, so the charge and the first droplets move with the jaws. */

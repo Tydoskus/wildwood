@@ -1,10 +1,6 @@
+import { DRAGON_FIELD } from "../../../../shared/dragon-field";
 type Painter = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
-export const arenaWidth = 720,
-  arenaHeight = 632;
-export const spotX = (lane: number) => 360 + (lane - 2) * 136;
-export const spotY = (lane: number) => 548 - (lane - 2) ** 2 * 9;
-
 export function oval(g: Painter, x: number, y: number, rx: number, ry: number, color: string) {
   g.beginPath();
   g.ellipse(x, y, rx, ry, 0, 0, TAU);
@@ -21,57 +17,54 @@ export function light(g: Painter, x: number, y: number, r: number, color: string
   g.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
 
-/** A worn stone floor under a single pool of light. All surface detail stays still through camera impacts. */
-export function winterArena() {
-  const layer = document.createElement("canvas");
-  layer.width = arenaWidth * 1.5;
-  layer.height = arenaHeight * 1.5;
-  const g = layer.getContext("2d")!;
-  g.scale(1.5, 1.5);
-  let state = 1171;
-  const rnd = () => (state = (state * 16807) % 2147483647) / 2147483647;
-  const floor = g.createRadialGradient(360, 327, 40, 360, 330, 480);
-  floor.addColorStop(0, "#485969");
-  floor.addColorStop(0.7, "#324150");
-  floor.addColorStop(1, "#19232f");
-  g.fillStyle = floor;
-  g.fillRect(0, 0, 720, 632);
 
-  // Fine, low-contrast grain keeps the large empty area quiet at phone sizes.
-  const surface = g.getImageData(0, 0, layer.width, layer.height);
-  const pixels = surface.data;
-  for (let i = 0; i < pixels.length; i += 4) {
-    const amount = (rnd() + rnd() - 1) * 6;
-    for (let c = 0; c < 3; c++) pixels[i + c] += amount;
-  }
-  g.putImageData(surface, 0, 0);
-  g.save();
-  g.translate(360, 350);
-  g.scale(1, 0.65);
-  function arc(radius: number, start: number, end: number, width: number, color: string) {
-    g.beginPath();
-    g.arc(0, 0, radius, start, end);
-    g.lineWidth = width;
-    g.strokeStyle = color;
-    g.stroke();
-  }
-  arc(382, 0, TAU, 18, "#16223134");
-  arc(392, 0, TAU, 2, "#8595a43e");
-  arc(373, 0, TAU, 2, "#18222d8c");
-  arc(371, 0, TAU, 2, "#a6bacb45");
-  for (let i = 0; i < 68; i++) {
-    const a = TAU * rnd();
-    arc(371 + rnd() * 21, a, a + rnd() * 0.17, 0.6 + rnd() * 2, i % 2 ? "#c3d5e224" : "#12203530");
-  }
-  // A faint trace of frost collects beyond the edge, away from the five positions.
-  for (let i = 0; i < 3300; i++) {
-    const a = TAU * rnd(),
-      r = 393 + Math.pow(rnd(), 2) * 125;
-    const x = Math.cos(a) * r,
-      y = Math.sin(a) * r;
-    if (y > 180 || Math.sin(a * 7) + Math.cos(a * 13) < -0.45) continue;
-    oval(g, x, y, 0.6 + rnd() * 2, 0.45 + rnd() * 1.5, "#c3d7e921");
-  }
-  g.restore();
-  return layer;
-}
+/** A frost-covered stone floor. All cuts, grain and frost are seeded in world
+ * coordinates, so adjacent cached tiles meet on the same line at any zoom. */
+export const winterGround = {
+  world: { w: DRAGON_FIELD.width, h: DRAGON_FIELD.height },
+  ready: () => true,
+  paint(g: Painter, col: number, row: number, size: number) {
+    const { boss, radius } = DRAGON_FIELD;
+    const left = col * size - boss.x, top = row * size - boss.y - 29;
+    g.save();
+    g.translate(-left, -top);
+    const floor = g.createRadialGradient(0, -40, 24, 0, 0, radius * 1.43);
+    floor.addColorStop(0, "#465c6c");
+    floor.addColorStop(.63, "#334755");
+    floor.addColorStop(.74, "#2a3b4a");
+    floor.addColorStop(1, "#121d29");
+    g.fillStyle = floor;
+    g.fillRect(left, top, size, size);
+    let seed = 37219;
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const stroke = (r: number, line: number, color: string, a = 0, b = TAU) => {
+      g.beginPath();
+      g.arc(0, 0, r, a, b);
+      g.lineWidth = line;
+      g.strokeStyle = color;
+      g.stroke();
+    };
+    for (const r of [174, 358, radius]) {
+      stroke(r, r === radius ? 30 : 2, "#15263765");
+      stroke(r + (r === radius ? 16 : 2), 1.25, "#a8d3e839");
+    }
+    stroke(radius - 16, 2, "#acc9de95");
+    for (let i = 0; i < 56; i++) {
+      const a = TAU * i / 56;
+      stroke(radius, 25, i % 3 === 0 ? "#698aa241" : "#87aac926", a + .002, a + TAU / 56 - .002);
+      stroke(radius + 10, 2 + random() * 3, "#c6e8f463", a + .002, a + .077);
+    }
+    // Scuffed slate, with the bright snow confined to the outer bank.
+    for (let i = 0; i < 5400; i++) {
+      const a = random() * TAU, frost = i < 2300;
+      const r = frost ? radius + 19 + random() ** 2 * 162 : Math.sqrt(random()) * radius;
+      const x = r * Math.cos(a), y = r * Math.sin(a);
+      const length = random() ** 2 * (frost ? 13 : 5) + .7;
+      if (x < left - 15 || x > left + size + 15 || y < top - 15 || y > top + size + 15) continue;
+      if (frost && Math.sin(5 * a) + Math.sin(13 * a) < -.6) continue;
+      oval(g, x, y, length, length * .5, frost ? "#d4edff31" : i % 2 ? "#0d1d301b" : "#b2d4ec13");
+    }
+    g.restore();
+    return true;
+  },
+};

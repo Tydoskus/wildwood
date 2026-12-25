@@ -11,6 +11,7 @@ const cave: Landscape = ["step-stone", "air-cavern"];
 const coast: Landscape = ["step-water", "air-surf"];
 const night: Landscape = ["step-grass", "air-night"];
 const landscapes: Partial<Record<MapId, Landscape>> = {
+  dragon_field: snow,
   town: ["step-stone", "air-leaves"], tutorial_forest: forest, beginner_desert: desert,
   intermediate_snowlands: snow, advanced_lava_wastes: fires, infernal_depths: fires,
   water_reach: coast, samurai_garden: forest, cloudspire: ["step-stone", "air-ice"],

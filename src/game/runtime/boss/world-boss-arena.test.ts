@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { WORLD_BOSS, dragonAttack } from "../../../../shared/world-boss";
-import { TOWN_FEET_OFFSET } from "../../../../shared/town";
-import { formation, fighterPlacement } from "./world-boss-party";
-import { raidWarning, selectedSpot } from "./world-boss-arena";
+import { DRAGON_FIELD, resolveDragonCollision } from "../../../../shared/dragon-field";
+import { raidWarning } from "./dragon-field-effects";
+import { approach, TOUCHDOWN } from "./town-dragon-flight";
 
 it("keeps the same attack from the first warning through the flash and impact debris", () => {
   const round = 499492;
@@ -10,7 +10,7 @@ it("keeps the same attack from the first warning through the flash and impact de
     const attack = dragonAttack(round, beat);
     for (const offset of [-2.8, -0.6, -0.38, -0.08, 0, 0.23, 0.65, 0.85]) {
       const frame = raidWarning(attack.impact + offset, round);
-      expect(frame.lanes).toEqual(attack.lanes);
+      expect(frame.marks).toEqual(attack.marks);
       expect(frame.rain).toBe(attack.rain);
       expect(frame.age).toBeCloseTo(offset);
     }
@@ -18,44 +18,32 @@ it("keeps the same attack from the first warning through the flash and impact de
   }
 });
 
-it("maps each spot and both edges to a legal server position", () => {
-  expect([-0.1, 0, 0.12, 0.31, 0.5, 0.69, 0.88, 1, 1.15].map(selectedSpot)).toEqual([0, 0, 0, 1, 2, 3, 4, 4, 4]);
+it("keeps the shadow airborne until the landing and settles the Dragon at ground level", () => {
+  const first = approach(0), above = approach(1.21), end = approach(2.42);
+  expect(first.x).toBeLessThan(-600);
+  expect(above.shadow).toBe(1);
+  expect(Math.hypot(above.x, above.y)).toBeLessThan(90);
+  expect(end.x).toBeGreaterThan(600);
+  expect(end.shadow).toBe(0);
+  expect(end.altitude).toBeGreaterThan(450);
+  expect(approach(TOUCHDOWN).altitude).toBeCloseTo(0);
+  expect(approach(TOUCHDOWN + 1).brace).toBeCloseTo(0);
 });
 
-it("anchors each shadow to the feet, even through a dodge", () => {
-  for (const scale of [0.318, 0.342, 0.366, 0.39, 0.67]) {
-    const idle = fighterPlacement(125, 437, scale);
-    const hop = fighterPlacement(125, 437, scale, 8);
-    expect(idle.y + TOWN_FEET_OFFSET).toBe(437);
-    expect(idle.shadowY + idle.height / 2).toBe(437);
-    expect(idle.shadowX + idle.width / 2).toBe(125);
-    expect(hop.shadowY).toBe(idle.shadowY);
-    expect(hop.y).toBe(idle.y - 8);
-    expect(idle.width).toBe(Math.round((34 * scale) / 0.6));
-  }
-});
-
-it("holds all eight fighters in distinct stable positions through a rank change", () => {
-  const fighters = Array.from({ length: 8 }, (_, i) => ({
-    networkId: 1 + i,
-    name: String(i),
-    health: 100,
-    hp: 100,
-    lane: 2,
-    mine: false,
-    damage: i,
-    skinTone: i % 4,
-    headItem: "",
-    chestItem: "",
-    feetItem: "",
-    rightHandItem: "",
-    leftHandItem: "",
-  }));
-  const seats = formation(fighters);
-  expect(seats).toHaveLength(8);
-  expect(new Set(seats.map((s) => s.x + "," + s.y)).size).toBe(8);
-  expect(formation([...fighters].reverse())).toEqual(seats);
-  fighters[1].mine = true;
-  fighters[3].hp = 0;
-  expect(formation(fighters)).toHaveLength(6);
+it("leaves open ice alone and slides players off the body and inside the field", () => {
+  const { boss, radius, arrival } = DRAGON_FIELD;
+  const p = { x: Number(arrival.x), y: Number(arrival.y), r: 16 };
+  resolveDragonCollision(p);
+  expect(p).toMatchObject(arrival);
+  p.y = boss.y;
+  resolveDragonCollision(p);
+  expect(p.y).toBe(boss.y + boss.ry + p.r);
+  p.x = boss.x + 1;
+  p.y = boss.y;
+  resolveDragonCollision(p);
+  expect(p.x).toBe(boss.x + boss.r + p.r);
+  p.x = boss.x + 600;
+  p.y = boss.y + 800;
+  resolveDragonCollision(p);
+  expect(Math.hypot(p.x - boss.x, p.y - boss.y)).toBeCloseTo(radius - p.r);
 });

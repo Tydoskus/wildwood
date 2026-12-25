@@ -3,6 +3,7 @@ import { standsAtResearch } from "./research-station";
 import { playerDailyQuest, guildQuestWeek, guildMemberQuestWeek, soloQuestWeek, playerQuestWeekTotal, ensureDailyQuests, pruneOldGuildQuestWeeks, recordDailyQuestKills, memberQuestStanding, questCollectStanding, collectMemberQuests, moveSoloQuestsToGuild, refreshQuestBonus, guildQuestBonusFor, creditGuildCrossingPoints } from "./daily-quests";
 import { worldBossTables, registerWorldBoss, stepWorldBoss } from "./world-boss";
 import { dungeonTables, pruneIdleDungeons, registerDungeon, stepDungeonRun } from "./dungeon";
+import { DRAGON_MAP } from "../../shared/dragon-field";
 import { isDungeonMap } from "../../shared/dungeon";
 import { guildCrossingMemberLeft, guildCrossingSummaryFor, guildCrossingTables, isGuildCrossingMap, pruneOldGuildCrossingWeeks, registerGuildCrossing } from "./guild-crossing";
 import { duelCombatSnapshot } from "./duel-combat-snapshot";
@@ -2319,7 +2320,7 @@ function joinVirtualPlayer(ctx: ModuleReducerCtx, { owner, ticket, mapId, x, y }
     throw new SenderError("Developer cannot become a virtual player.");
   }
   if (session.enteredWorld) throw new SenderError("Virtual-player identity must be fresh.");
-  if (!VALID_MAP_IDS.has(mapId) || isGuildHallMap(mapId) || isGuildCrossingMap(mapId) || isDungeonMap(mapId)) throw new SenderError("Unsupported virtual-player map.");
+  if (!VALID_MAP_IDS.has(mapId) || mapId === DRAGON_MAP || isGuildHallMap(mapId) || isGuildCrossingMap(mapId) || isDungeonMap(mapId)) throw new SenderError("Unsupported virtual-player map.");
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new SenderError("Virtual-player position must be finite.");
 
   const run = ctx.db.virtualPlayerRun.owner.find(owner);
@@ -3532,7 +3533,7 @@ export const { buyGradeGear } = registerGradeShop(spacetimedb, { requireControll
 // The Starter Chest by the forest spawn (starter-chest.ts).
 export const { claimStarterWeapon, myStarterWeapon } = registerStarterChest(spacetimedb, { requireControllingPlayer, activeDuelFor });
 const craftingDeps = { requireControllingPlayer, activeDuelFor, inventoryForProgress, restoreItemToProgress, writeProgressAndPresentation };
-export const { beginCooking, cookFish, eatFish, sellCookedFish, craftGradeItem, reforgeWeapon, craftGradeGear, myCraftSkills, myFoodBuff } = registerCrafting(spacetimedb, craftingDeps);
+export const { beginCooking, cookFish, eatFish, eatFishStack, sellCookedFish, craftGradeItem, reforgeWeapon, craftGradeGear, myCraftSkills, myFoodBuff } = registerCrafting(spacetimedb, craftingDeps);
 export const { craftArrows, nockArrow, spendArrows, myNockedArrow } = registerArrows(spacetimedb, craftingDeps);
 export const setGatherPicks = registerGatherPicks(spacetimedb);
 export const { upgradeTool, myTools } = registerTools(spacetimedb, { requireControllingPlayer, activeDuelFor });

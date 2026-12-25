@@ -1,4 +1,5 @@
 import { guildCrossingMember, guildCrossingSpawnFor, isGuildCrossingMap } from "./guild-crossing";
+import { DRAGON_MAP } from "../../shared/dragon-field";
 import { DUNGEON_DOOR_OUTSIDE, isDungeonMap } from "../../shared/dungeon";
 import { dungeonOpenFor, dungeonReturnPoint } from "./dungeon-places";
 import { grantOfflineProgress, type OfflineGrantPorts } from "./offline-progress";
@@ -218,11 +219,11 @@ export function createWorldEntry(deps: EntryServices) {
       }
       const normalizedMapId = canonicalMapId(existing.mapId);
       const redirect = virtualRegistration ? null : endlessReturnFallback(ctx, ctx.sender, normalizedMapId, existingProgress);
-      const entryMapId = redirect?.mapId ?? (VALID_MAP_IDS.has(normalizedMapId) && normalizedMapId !== HOME_EXTERIOR_MAP_ID && (!isSoulMap(normalizedMapId) || soulDimensionOpenFor(ctx, ctx.sender))
+      const entryMapId = redirect?.mapId ?? (VALID_MAP_IDS.has(normalizedMapId) && normalizedMapId !== DRAGON_MAP && normalizedMapId !== HOME_EXTERIOR_MAP_ID && (!isSoulMap(normalizedMapId) || soulDimensionOpenFor(ctx, ctx.sender))
         && (!isGuildHallMap(normalizedMapId) || guildHallExists(ctx, normalizedMapId))
         && (!isDungeonMap(normalizedMapId) || dungeonOpenFor(ctx, ctx.sender, normalizedMapId))
         && (!isGuildCrossingMap(normalizedMapId) || guildCrossingMember(ctx, ctx.sender, normalizedMapId)) ? normalizedMapId // Home is retired: its players arrive in the Town.
-        : isSoulMap(normalizedMapId) || isGuildHallMap(normalizedMapId) || isGuildCrossingMap(normalizedMapId) || isDungeonMap(normalizedMapId) || normalizedMapId === HOME_EXTERIOR_MAP_ID ? TOWN_MAP_ID : TUTORIAL_FOREST_MAP_ID);
+        : normalizedMapId === DRAGON_MAP || isSoulMap(normalizedMapId) || isGuildHallMap(normalizedMapId) || isGuildCrossingMap(normalizedMapId) || isDungeonMap(normalizedMapId) || normalizedMapId === HOME_EXTERIOR_MAP_ID ? TOWN_MAP_ID : TUTORIAL_FOREST_MAP_ID);
       const fallbackPosition = redirect ?? (entryMapId === TOWN_MAP_ID ? TOWN_ARRIVAL : MAP_ARRIVALS[entryMapId as keyof typeof MAP_ARRIVALS] ?? PLAYER_SPAWN);
       const entryPosition = entryMapId === normalizedMapId && isGuildHallMap(entryMapId) ? guildHallReturnPointFor(ctx, entryMapId, existing.x, existing.y)
         : entryMapId === normalizedMapId && isGuildCrossingMap(entryMapId) ? guildCrossingSpawnFor(ctx, entryMapId)

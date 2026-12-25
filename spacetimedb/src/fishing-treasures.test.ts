@@ -142,4 +142,24 @@ it("level-locks fish, can burn at early levels, keeps cooked fish in inventory t
   expect(oreCount(f.ctx, who, "cooked_starfish")).toBe(0);
   expect(oreCount(f.ctx, who, "starfish")).toBe(1);
   expect(f.db.playerFoodBuff.identity.find(who)).toEqual(buff);
+  addOres(f.ctx, who, "cooked_minnow", 3);
+  for (const expectedCount of [0, 2, 4]) {
+    expect(() => f.run(server.eatFishStack, { fishId: "minnow", expectedCount })).toThrow(/stack changed/);
+  }
+  expect(oreCount(f.ctx, who, "cooked_minnow")).toBe(3);
+  f.run(server.eatFishStack, { fishId: "minnow", expectedCount: 3 });
+  const longer = f.db.playerFoodBuff.identity.find(who)!;
+  expect(longer.endsAtMs).toBe(buff!.endsAtMs + 3 * 300_000);
+  expect(oreCount(f.ctx, who, "cooked_minnow")).toBe(0);
+  expect(() => f.run(server.eatFishStack, { fishId: "minnow", expectedCount: 3 })).toThrow(/stack changed/);
+
+  addOres(f.ctx, who, "cooked_starfish", 3);
+  const rolls = [0, .75, .75];
+  f.ctx.random = Object.assign(() => rolls.shift()!, { integerInRange: (min: number) => min });
+  f.run(server.eatFishStack, { fishId: "starfish", expectedCount: 3 });
+  expect(rolls).toHaveLength(0);
+  expect(oreCount(f.ctx, who, "starshard")).toBe(10);
+  expect(oreCount(f.ctx, who, "cooked_starfish")).toBe(0);
+  expect(oreCount(f.ctx, who, "starfish")).toBe(1);
+  expect(f.db.playerFoodBuff.identity.find(who)).toEqual(longer);
 });

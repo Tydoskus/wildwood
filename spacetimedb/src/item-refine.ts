@@ -136,7 +136,7 @@ export function oreCountsFor(ctx: Ctx, identity: Identity): Partial<Record<OreId
   return counts;
 }
 
-const ORE_COUNT_MAX = 4_294_967_295;
+export const ORE_COUNT_MAX = 4_294_967_295;
 export function addOres(ctx: Ctx, identity: Identity, oreId: OreId, count: number) {
   const amount = Math.floor(count);
   if (!(amount > 0)) return;

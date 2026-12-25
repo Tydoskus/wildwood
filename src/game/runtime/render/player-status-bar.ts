@@ -1,4 +1,4 @@
-import { createCanvasAtlas, drawAtlasImage, type AtlasImage } from "./canvas-atlas";
+import { isCameraZooming } from "./camera-zoom-preference";
 
 /** A player's health bar in label pixels: the channel's box, its frame's pad, the fill's width and colour. */
 export type PlayerStatusBar = {
@@ -40,40 +40,41 @@ export function paintPlayerStatusBar(ctx: CanvasRenderingContext2D, bar: PlayerS
 }
 
 /**
- * Players' health bars drawn once per look and copied to the screen, instead of two rounded fills and a
- * rounded clip per player per frame. Each is drawn at the fraction of a device pixel it lands on, so the
- * copy is the pixels drawing it in place gives.
+ * Each colour needs just two rows, full and empty. Split them on one device pixel
+ * boundary as HP changes, without painting or uploading a new texture per hit.
  */
 export function createPlayerStatusBars() {
-  const atlas = createCanvasAtlas({ maxPages: 4 });
-  const bars = new Map<string, AtlasImage | null>();
-  atlas.onReset(() => bars.clear());
+  const bars = new Map<string, CanvasRenderingContext2D>();
 
-  /** Draws the bar under an unrotated transform and returns true; false where the caller must draw it. */
   return function drawPlayerStatusBar(ctx: CanvasRenderingContext2D, bar: PlayerStatusBar) {
     const m = typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
     if (!m || m.b !== 0 || m.c !== 0 || !(m.a > 0) || !(m.d > 0)) return false;
-    atlas.resetIfFull();
-    const left = m.a * (bar.x - bar.pad) + m.e, top = m.d * (bar.y - bar.pad) + m.f;
-    const pixelX = Math.floor(left), pixelY = Math.floor(top);
-    const offsetX = left - pixelX, offsetY = top - pixelY;
-    const width = Math.ceil(offsetX + m.a * (bar.width + bar.pad * 2)) + 1;
-    const height = Math.ceil(offsetY + m.d * (bar.height + bar.pad * 2)) + 1;
-    const key = `${m.a}|${m.d}|${offsetX.toFixed(4)}|${offsetY.toFixed(4)}|${bar.width}|${bar.height}|${bar.pad}|${bar.radius}|${bar.fillWidth}|${bar.fillColor}`;
-    let image = bars.get(key);
-    if (image === undefined) {
-      const region = atlas.allocate(width, height);
-      image = region && atlas.drawInto(region, target => {
-        target.transform(m.a, 0, 0, m.d, offsetX - m.a * (bar.x - bar.pad), offsetY - m.d * (bar.y - bar.pad));
-        paintPlayerStatusBar(target, bar);
-      }) ? { canvas: region.canvas, sx: region.x, sy: region.y, sw: width, sh: height } : null;
-      bars.set(key, image);
+    const outerWidth = bar.width + bar.pad * 2, outerHeight = bar.height + bar.pad * 2;
+    const x = Math.round(m.a * (bar.x - bar.pad) + m.e), y = Math.round(m.d * (bar.y - bar.pad) + m.f);
+    const width = Math.max(1, Math.round(m.a * outerWidth)), height = Math.max(1, Math.round(m.d * outerHeight));
+    const key = `${bar.fillColor}|${bar.width}|${bar.height}|${bar.pad}|${bar.radius}`;
+    let target = bars.get(key);
+    const resize = target && (target.canvas.width !== width || target.canvas.height !== height * 2);
+    if (!target || target.isContextLost?.() || (resize && !isCameraZooming())) {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height * 2;
+      target = canvas.getContext("2d") ?? undefined;
+      if (!target || target.isContextLost?.()) return false;
+      for (const row of [0, 1]) {
+        target.setTransform(width / outerWidth, 0, 0, height / outerHeight, 0, row * height);
+        paintPlayerStatusBar(target, { ...bar, x: bar.pad, y: bar.pad, fillWidth: row ? 0 : bar.width });
+      }
+      bars.set(key, target);
     }
-    if (!image) return false;
-    // Restored rather than set back: a read transform set again can move text on a half pixel by one.
+    const source = target.canvas, sw = source.width, sh = source.height / 2;
+    const split = bar.fillWidth <= 0 ? 0 : bar.fillWidth >= bar.width ? 1 : (bar.pad + bar.fillWidth) / outerWidth;
+    const cut = Math.round(split * width), sourceCut = Math.round(split * sw);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    drawAtlasImage(ctx, image, pixelX, pixelY, width, height);
+    ctx.imageSmoothingEnabled = width !== sw || height !== sh;
+    if (cut > 0) ctx.drawImage(source, 0, 0, sourceCut, sh, x, y, cut, height);
+    if (cut < width) ctx.drawImage(source, sourceCut, sh, sw - sourceCut, sh, x + cut, y, width - cut, height);
     ctx.restore();
     return true;
   };

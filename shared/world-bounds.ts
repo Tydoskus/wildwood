@@ -3,6 +3,7 @@ import { PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from "./rules";
 import { inTownInteriors, TOWN_MAP_ID, TOWN_WALK_AREA, TOWN_WORLD } from "./town";
 import { GUILD_HALL_INDOORS_LEFT, GUILD_HALL_WORLD, isGuildHallMap } from "./guild-hall";
 import { GUILD_CROSSING_WORLD, isGuildCrossingMap } from "./guild-crossing";
+import { DRAGON_MAP, DRAGON_FIELD } from "./dragon-field";
 import { DUNGEON_WORLD, isDungeonMap } from "./dungeon";
 
 /** A map's edges. All but the Town start at 0, 0. */
@@ -10,6 +11,7 @@ export type WorldBounds = { left: number; top: number; right: number; bottom: nu
 const sized = (width: number, height: number): WorldBounds => Object.freeze({ left: 0, top: 0, right: width, bottom: height });
 const CAMPAIGN_BOUNDS = sized(WORLD_WIDTH, WORLD_HEIGHT), HOME_BOUNDS = sized(HOME_WORLD_WIDTH, HOME_WORLD_HEIGHT);
 const HALL_BOUNDS = sized(GUILD_HALL_WORLD.width, GUILD_HALL_WORLD.height), CROSSING_BOUNDS = sized(GUILD_CROSSING_WORLD.width, GUILD_CROSSING_WORLD.height);
+const DRAGON_BOUNDS = sized(DRAGON_FIELD.width, DRAGON_FIELD.height);
 const CAVE_BOUNDS = sized(DUNGEON_WORLD.width, DUNGEON_WORLD.height);
 
 /**
@@ -22,6 +24,7 @@ export function worldBoundsFor(mapId: string | null | undefined): WorldBounds {
   if (mapId === TOWN_MAP_ID) return TOWN_WORLD;
   if (isGuildHallMap(mapId)) return HALL_BOUNDS;
   if (isGuildCrossingMap(mapId)) return CROSSING_BOUNDS;
+  if (mapId === DRAGON_MAP) return DRAGON_BOUNDS;
   if (isDungeonMap(mapId)) return CAVE_BOUNDS;
   return CAMPAIGN_BOUNDS;
 }

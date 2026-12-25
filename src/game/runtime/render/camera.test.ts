@@ -1,3 +1,4 @@
+import { TOWN_WORLD } from "../../../../shared/town";
 import { ONBOARDING_WORLD } from "../../../../shared/onboarding";
 import { WORLD } from "../../constants";
 import { HOME_WORLD_WIDTH, HOME_WORLD_HEIGHT } from "../../../../shared/home";
@@ -7,6 +8,23 @@ import { resetCameraZoomPreference, setCameraZoomPreference } from "./camera-zoo
 
 describe("runtime camera", () => {
   const player = { x: 900, y: 700, attackRange: 180 };
+
+  it.each([{ width: 390, height: 780 }, { width: 1440, height: 900 }])("scales both Town axes about the same player position", viewport => {
+    const camera = createCamera();
+    camera.keepTo = () => TOWN_WORLD;
+    const square = { ...player, x: 6000, y: 5100 };
+    snapCameraToPlayer(camera, square, viewport);
+    const normal = camera.zoom;
+    camera.town = true;
+    snapCameraToPlayer(camera, square, viewport);
+    updateCamera(camera, square, viewport, null, 1 / 60);
+    expect(camera.zoom).toBeCloseTo(normal * 1.25);
+    expect((square.x + 80 - camera.x) * camera.zoom).toBeCloseTo(viewport.width / 2 + 100 * normal);
+    expect((square.y - 80 - camera.y) * camera.zoom).toBeCloseTo(viewport.height / 2 - 100 * normal);
+    camera.town = false;
+    snapCameraToPlayer(camera, square, viewport);
+    expect(camera.zoom).toBeCloseTo(normal);
+  });
 
   it("centers Home when a desktop viewport is wider than the lawn", () => {
     const original = { ...WORLD };

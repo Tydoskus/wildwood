@@ -1,4 +1,10 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.943": [
+    "Watch the Christmas Dragon fly over Town and land by the fountain. Tap the Dragon or Boss to join the fight. Dodge the green marks and attack with your usual weapon.",
+    "Town is 25% larger. Your character stays the same size.",
+    "Tap Eat All on a cooked fish stack to add every portion to the timer. Each Cooked Starfish gives its own Starshard roll.",
+    "Reduced stutter on iPhone and iPad while moving and fighting on maps.",
+  ],
   "0.942": [
     "The ground scrolls more evenly as you walk on iPhone and iPad. Enemy names and health bars take less time to load.",
   ],
@@ -4474,6 +4480,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.943": "2026-12-25",
   "0.942": "2026-12-25",
   "0.941": "2026-12-25",
   "0.940": "2026-12-25",

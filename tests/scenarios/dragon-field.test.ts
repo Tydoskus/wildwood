@@ -1,0 +1,33 @@
+import { expect, it } from "vitest";
+import { gameWorld } from "./harness/game";
+import { gatherer } from "./harness/gather";
+import { TOWN_ARRIVAL } from "../../shared/town";
+import { DRAGON_MAP } from "../../shared/dragon-field";
+import { WORLD_BOSS } from "../../shared/world-boss";
+
+it("takes a player through the Town landing, fights on the map, moves and returns to Town", async () => {
+  const world = gameWorld({ start: Date.UTC(2026, 11, 24, 20, 0, 0) });
+  const { player, tab } = await gatherer(world, "Birch", { at: TOWN_ARRIVAL });
+  const map = () => player.row("player").mapId;
+  await tab.play(250);
+  expect(map()).toBe("town");
+  tab.tap("compactMenuButton");
+  tab.tap("worldBossBtn");
+  await tab.play(1000);
+  expect(map()).toBe("town");
+  expect(await tab.until(() => map() === DRAGON_MAP, 8000)).toBe(true);
+  expect(await tab.until(() => Boolean(player.row("worldBossMember")?.lane), 5000)).toBe(true);
+  await tab.play(1000);
+  world.runDue(["worldBossTick"]);
+  expect(world.db.worldBoss.id.find(1)!.hp).toBeLessThan(WORLD_BOSS.hp);
+  const before = player.row("playerMotion").x;
+  await tab.hold("KeyD", 650);
+  await tab.play(250);
+  expect(player.row("playerMotion").x).toBeGreaterThan(before);
+  expect(tab.document.querySelector<HTMLElement>(".dragon-hud")?.hidden).toBe(false);
+  tab.tap("townBtn");
+  expect(await tab.until(() => map() === "town")).toBe(true);
+  await tab.play(300);
+  expect(tab.document.querySelector<HTMLElement>(".dragon-hud")?.hidden).toBe(true);
+  expect(player.row("worldBossMember").heartbeat).toBe(0n);
+}, 30_000);

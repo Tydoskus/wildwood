@@ -10,6 +10,7 @@
 // arrive through createPresenceRuntime's deps so the moved code reads exactly
 // as it did.
 import { GUILD_HALL_ARRIVAL, guildHallExists, guildHallReturnPointFor, isGuildHallMap } from "./guild-hall";
+import { DRAGON_MAP } from "../../shared/dragon-field";
 import { DUNGEON_ARRIVAL, DUNGEON_DOOR_MAP_ID, DUNGEON_DOOR_OUTSIDE, isDungeonMap } from "../../shared/dungeon";
 import { dungeonOpenFor, dungeonReturnPoint } from "./dungeon-places";
 import { GUILD_CROSSING_ARRIVAL, guildCrossingMember, guildCrossingSpawnFor, isGuildCrossingMap } from "./guild-crossing";
@@ -447,6 +448,7 @@ export function createPresenceRuntime(deps: PresenceRuntimeDeps) {
     const requestedMap = !saved ? TUTORIAL_FOREST_MAP_ID : saved.mapId === HOME_EXTERIOR_MAP_ID ? TOWN_MAP_ID : VALID_MAP_IDS.has(saved.mapId) ? saved.mapId : TUTORIAL_FOREST_MAP_ID;
     let mapId = requestedMap;
     mapId = accessibleCampaignMap(mapId, progress);
+    if (mapId === DRAGON_MAP) return { mapId: TOWN_MAP_ID, ...TOWN_ARRIVAL, facing: 0 };
     if (isSoulMap(mapId) && !soulDimensionOpenFor(ctx, identity)) mapId = TOWN_MAP_ID;
     if (isGuildHallMap(mapId) && !guildHallExists(ctx, mapId)) mapId = TOWN_MAP_ID;
     if (isGuildCrossingMap(mapId) && !guildCrossingMember(ctx, identity, mapId)) mapId = TOWN_MAP_ID;

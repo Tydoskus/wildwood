@@ -16,7 +16,7 @@ import { createFullscreenMovementGate } from "./ui/fullscreen-movement";
 import { installPortalSkip, portalCutsceneBlocked } from "./ui/portal-cutscene-controls";
 import { createPersonalBosses } from "./game/runtime/boss/personal-bosses";
 import { createLocalCorpses } from "./game/runtime/enemies/local-corpses";
-import { ONBOARDING_MAP_ID, ONBOARDING_WORLD } from "../shared/onboarding";
+import { ONBOARDING_MAP_ID } from "../shared/onboarding";
 import { createPlayerStatsRuntime } from "./game/runtime/player-stats-runtime";
 import { createPrestigeExpansionRuntime } from "./ui/prestige-expansion-runtime";
 import { createProceduralBossController } from "./game/runtime/boss/procedural-boss-controller";
@@ -24,14 +24,13 @@ import { bindPlayerNameTags } from "./app/player-name-tags";
 import { bindAvatarFrames } from "./app/avatar-frames";
 import { isSoulMap } from "../shared/soul-dimension";
 import { isDungeonMap } from "../shared/dungeon";
-import { worldBoundsFor } from "../shared/world-bounds";
 import { paintTownTeleportButton } from "./ui/town-teleport-button";
 import { isDeveloperIdentity } from "./app/developer";
 import { WORLD } from "./game/constants";
 import { forestPlaceText } from "./game/town-forest";
 import { equipmentAppearance, patreonLooks } from "./game/inventory";
 import { createMapMusicController } from "./game/runtime/audio";
-import { createCamera } from "./game/runtime/render/camera";
+import { createCamera, setCameraMap } from "./game/runtime/render/camera";
 import { createCombatEffects } from "./game/runtime/combat-effects";
 import { createEnemyLifecycle } from "./game/runtime/enemies/enemy-lifecycle";
 import { createEnemySimulation } from "./game/runtime/enemies/enemy-simulation";
@@ -214,9 +213,8 @@ import { PLAYER_SPAWN } from "../shared/rules";
 
   function setCurrentMap(mapId: MapId) {
     currentMapId = mapId;
+    setCameraMap(camera, mapId);
     setSoulCombat(player, isSoulMap(mapId), healthMultiplierBonus);
-    const { left, top, right, bottom } = worldBoundsFor(mapId), lesson = mapId === ONBOARDING_MAP_ID ? ONBOARDING_WORLD : null;
-    Object.assign(WORLD, { left, top, w: lesson?.width ?? right, h: lesson?.height ?? bottom });
     void mapAssets.prepare(mapId).catch(() => {});
     mapAssets.preloadAdjacent(mapId);
     // The button always leaves the current map, so it names the destination: Town, or Fight in the Town.
@@ -318,7 +316,8 @@ import { PLAYER_SPAWN } from "../shared/rules";
     joystick: joystickEl,
     stick: stickEl,
     running: () => session.isRunning(),
-    onTapPlayer: (x, y) => !inTutorial() ? openPlayerAtScreenPoint(x, y) || guildHall.tapCrossing(x, y) || soulDimension.tapTown(x, y) : false,
+    onTapPlayer: (x, y) => !inTutorial() && (worldBoss.tapTown(x, y) || openPlayerAtScreenPoint(x, y)
+      || guildHall.tapCrossing(x, y) || soulDimension.tapTown(x, y)),
     onEscape: () => inTutorial() && playerProfileEl.hidden ? true : handleInputEscape(),
     desktop: {
       canMove: () => Boolean(session?.isRunning()) && !session.isPaused() && player.hp > 0 && !isArenaScene()
@@ -423,6 +422,7 @@ import { PLAYER_SPAWN } from "../shared/rules";
     gameBridge, autoFarm, incrementKills: () => { totalKills += 1; }, logPickup, saveProgress, endGame,
     later: {
       soul: () => soulDimension, onboarding: () => onboarding, quests: () => quests,
+      raidTarget: () => worldBoss.target(), raidHit: critical => worldBoss.hit(critical),
       dungeonHit: (enemy, damage) => dungeon.hit(enemy, damage),
     },
   });
@@ -486,8 +486,8 @@ import { PLAYER_SPAWN } from "../shared/rules";
   });
   installPortalSkip(gameElements.skipPortalCutscene, mapController.skipPortalCutscene, () => appShell.portalCutscenes.set(false));
   const { questTracker, quests, travel, soulDimension, guildHall, dungeon, autoQuest, worldBoss } = createWorldPlaces({
-    worldBossButton: gameElements.worldBossButton, bossAssets: () => bootstrapAssets,
-    minimize: () => chatRuntime.minimize(), lowPower: () => appShell.lowPerformanceMode(),
+    worldBossButton: gameElements.worldBossButton, canvas, spawnDamageNumber,
+    minimize: () => chatRuntime.minimize(),
     playGameSound,
     coop: coopAccess, world: bootstrap, currentMapId: () => currentMapId, spawnFromSite, mapController, playerInput, playerCombat,
     research, regenerationPerSecond, autoFarm, logPickup, showMessage, spawnBurst, camera,
@@ -545,7 +545,7 @@ import { PLAYER_SPAWN } from "../shared/rules";
   const worldRenderRuntime = createWorldRendering({
     coop: coopAccess, canvasRuntime, staticWorldLayer, camera, minimapButton, world: bootstrap,
     currentMapId: () => currentMapId, gameTime: () => session.gameTime(), localDeath: () => localPlayerDeath, localCorpses,
-    isArenaScene, remoteEnemies: enemySimulation.remoteCombatGhosts, mapController, proceduralBoss, dungeon, bootstrapAssets,
+    isArenaScene, remoteEnemies: enemySimulation.remoteCombatGhosts, mapController, proceduralBoss, dungeon, bootstrapAssets, dragonScene: worldBoss.scene,
     stationStatus: {
       slotUpgrades: () => slotUpgrades.worldStatus() ?? null, research: () => techTree.worldStatus() ?? null, questBoard: quests.worldStatus,
     },
@@ -567,7 +567,7 @@ import { PLAYER_SPAWN } from "../shared/rules";
       runtimeHud.clearTransientUi();
       updateHud(true);
     },
-    inputBlocked: () => Boolean(onboarding?.blocksInput()) || guildHall.blocksFreeMove(),
+    inputBlocked: () => Boolean(onboarding?.blocksInput()) || guildHall.blocksFreeMove() || worldBoss.blocksInput(),
   });
 
   function saveProgress(immediate = false) {
@@ -676,7 +676,8 @@ import { PLAYER_SPAWN } from "../shared/rules";
   });
 
   const { runtimeHud, rewardedRespawnAd } = createHudRuntime({
-    coop: coopAccess, e: gameElements, player, duelSession, applyProfileIcon, playerPower, showMapPower, playerShield: () => playerCombat?.cardShield(),
+    coop: coopAccess, e: gameElements, player, duelSession, applyProfileIcon, playerPower, showMapPower,
+    playerShield: () => playerCombat?.cardShield(), raidHealth: worldBoss.health,
     setDeveloperAccess: devPanel.setDeveloperAccess, applyVitalityResearch, techTree, appShell,
     updateProfileDuelButton: profileWindow.updateDuelButton, mapMusic, setGameplayPause, inTown: () => currentMapId === "town", showMessage,
     goToResearch: town.goToResearch, powerJump: powerForEquipment.watchJumps(inventory),
@@ -719,7 +720,7 @@ import { PLAYER_SPAWN } from "../shared/rules";
       guildPanel.tick();
       worldBoss.tick();
     },
-    guildPanel, assets, renderWorld: () => { if (!mapGuide.isOpen() && !worldBoss.isOpen()) renderController.render(); }, performanceMonitor, devPanel,
+    guildPanel, assets, renderWorld: () => { if (!mapGuide.isOpen()) worldBoss.render(renderController.render); }, performanceMonitor, devPanel,
     later: {
       chatInteracting: () => chatRuntime.isInteracting(), refreshReconnectOverlay: () => reconnectOverlay.refresh(),
       onboarding: () => onboarding,

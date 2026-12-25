@@ -60,6 +60,7 @@ const AUTHORED_MAP_ASSET_GROUPS = {
   [ONBOARDING_MAP_ID]: { art: ["forestDecor"], enemies: ["Spitter", "Brood"] },
   home_exterior: { art: ["forestDecor", "snowDecor"], enemies: [] },
   // The Town's Slot Upgrades station is the snow set's workbench sprite.
+  dragon_field: { art: ["forestBoss"], enemies: [] },
   town: { art: ["townVillage", "snowDecor", "forestRoad", "dungeon"], enemies: [] },
   // The soul camps, and the Soul Defense Force that comes every thousand of them.
   soul_dimension: { art: ["nightDecor"], enemies: [...SOUL_ENEMY_KINDS, SOUL_DEFENSE_FORCE_KIND] },
@@ -163,6 +164,7 @@ export const MAP_ENEMY_SPRITE_GROUPS = withGeneratedMaps<readonly EnemyKind[]>({
   home_exterior: [],
   soul_dimension: AUTHORED_MAP_ASSET_GROUPS.soul_dimension.enemies,
   town: [],
+  dragon_field: [],
   [TUTORIAL_FOREST_MAP_ID]: MAP_ASSET_GROUPS[TUTORIAL_FOREST_MAP_ID].enemies,
   [BEGINNER_DESERT_MAP_ID]: MAP_ASSET_GROUPS[BEGINNER_DESERT_MAP_ID].enemies,
   [INTERMEDIATE_SNOWLANDS_MAP_ID]: MAP_ASSET_GROUPS[INTERMEDIATE_SNOWLANDS_MAP_ID].enemies,

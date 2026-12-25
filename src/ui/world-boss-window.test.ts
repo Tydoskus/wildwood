@@ -1,20 +1,23 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createGameDocument } from "../../tests/helpers/game-document";
-import { WORLD_BOSS } from "../../shared/world-boss";
+import { TOWN_ARRIVAL } from "../../shared/town";
+import { DRAGON_MAP } from "../../shared/dragon-field";
+import { WORLD_BOSS, RAID_ACTION } from "../../shared/world-boss";
 import type { WorldBossView } from "../coop/services/world-boss-service";
 import { installWorldBoss } from "./world-boss-window";
 
-vi.mock("../game/runtime/boss/world-boss-arena", () => ({
-  createWorldBossArena: () => vi.fn(),
-  selectedSpot: (x: number) => Math.min(4, Math.floor(x * 5)),
-}));
 afterEach(() => vi.unstubAllGlobals());
 
 function fixture() {
   const document = createGameDocument();
   const window = document.defaultView!;
   const button = document.querySelector<HTMLButtonElement>("#worldBossBtn")!;
-  let inTown = true;
+  let map = "town";
+  const player = { x: Number(TOWN_ARRIVAL.x), y: Number(TOWN_ARRIVAL.y), hp: 100 };
+  const enter = vi.fn(async () => { map = DRAGON_MAP; return true; });
+  const square = vi.fn(async () => { Object.assign(player, TOWN_ARRIVAL); return true; });
+  const returnToTown = vi.fn(async () => { map = "town"; return true; });
+  const camera = { x: 261, y: 516, zoom: 1 };
   const round = 5000;
   let now = round * WORLD_BOSS.periodMs - 301000;
   let data: WorldBossView | null = null;
@@ -23,6 +26,8 @@ function fixture() {
   vi.stubGlobal(
     "Image",
     class {
+      complete = true;
+      naturalWidth = 1344;
       onload?: () => void;
       set src(_url: string) {
         this.onload?.();
@@ -39,13 +44,12 @@ function fixture() {
     button,
     announce,
     playing: () => true,
-    inTown: () => inTown,
+    map: () => map, traveling: () => false, player: player as never,
+    enter, square, returnToTown, camera, damage: vi.fn(), burst: vi.fn(),
+    canvas: { clientWidth: 390, clientHeight: 780 } as HTMLCanvasElement,
     serverTime: () => now,
     sound: vi.fn(),
     prepare: vi.fn(),
-    lowPower: () => false,
-    assets: () => ({}) as never,
-    outfit: () => ({}),
   });
   const dialog = document.querySelector<HTMLDialogElement>("dialog.world-boss")!;
   dialog.showModal = () => {
@@ -54,8 +58,6 @@ function fixture() {
   dialog.close = () => {
     dialog.open = false;
   };
-  const canvas = dialog.querySelector("canvas")!;
-  canvas.getContext = vi.fn(() => ({ setTransform: vi.fn() })) as never;
   const click = () => button.click();
   const step = (ms: number) => {
     now += ms;
@@ -65,7 +67,8 @@ function fixture() {
   return {
     document,
     button,
-    leaveTown: () => { inTown = false; },
+    player, enter, square, returnToTown, camera,
+    leaveTown: () => { map = "tutorial_forest"; },
     coop,
     announce,
     round,
@@ -105,7 +108,7 @@ it("keeps the Town boss button in Menu on Compact and restores it to the Classic
   expect(f.ui.isOpen()).toBe(false);
 });
 
-it("opens from Town, sends a five minute warning, accepts a dodge, and stops sending when closed", () => {
+it("plays the flyover, lands and enters normal combat only on request", async () => {
   const f = fixture();
   f.step(0);
   f.step(1000);
@@ -120,25 +123,56 @@ it("opens from Town, sends a five minute warning, accepts a dodge, and stops sen
   expect(f.dialog.textContent).toContain("24 Gold · 2 Starshards · 2 Gems");
   expect(f.dialog.textContent).toContain("20% Eternal drop");
   f.action.click();
-  expect(f.coop.playWorldBoss).toHaveBeenCalledWith(f.round, 2);
-  f.dialog.onkeydown!({ key: "5", stopPropagation: vi.fn(), preventDefault: vi.fn() } as unknown as KeyboardEvent);
-  f.step(170);
-  expect(f.coop.playWorldBoss).toHaveBeenLastCalledWith(f.round, 4);
-  f.step(2700);
-  expect(f.coop.playWorldBoss).toHaveBeenCalledTimes(3);
-  f.action.click();
-  expect(f.coop.playWorldBoss).toHaveBeenLastCalledWith(f.round, WORLD_BOSS.spots);
-  expect(f.coop.worldBoss).toHaveBeenLastCalledWith(false);
   expect(f.ui.isOpen()).toBe(false);
-  f.step(5000);
-  expect(f.coop.playWorldBoss).toHaveBeenCalledTimes(4);
+  expect(f.ui.blocksInput()).toBe(true);
+  f.step(1400);
+  const camera = { ...f.camera };
+  f.ui.render(() => expect(f.camera.zoom).toBeLessThan(1));
+  expect(f.camera).toEqual(camera);
+  f.step(2500);
+  expect(f.ui.scene()?.field).toBe(false);
+  expect(f.enter).not.toHaveBeenCalled();
+  f.step(1100);
+  await Promise.resolve();
+  expect(f.enter).toHaveBeenCalledOnce();
+  f.step(1);
+  expect(f.ui.blocksInput()).toBe(false);
+  expect(f.ui.target()?.hp).toBe(WORLD_BOSS.hp);
+  expect(f.coop.playWorldBoss).toHaveBeenLastCalledWith(f.round, RAID_ACTION.present);
+  await vi.waitFor(() => { f.ui.hit(true); expect(f.coop.playWorldBoss).toHaveBeenLastCalledWith(f.round, RAID_ACTION.strike); });
+  f.leaveTown();
+  f.step(3000);
+  expect(f.coop.worldBoss).toHaveBeenLastCalledWith(false);
+  expect(f.ui.target()).toBeNull();
+  expect(f.coop.playWorldBoss).toHaveBeenCalledTimes(2);
 });
 
-it("lets the death animation finish before displaying the server's final standings", () => {
+it("leaves bystanders in Town and brings distant players to the square before flying in", async () => {
+  const f = fixture();
+  f.step(301000);
+  f.step(5600);
+  expect(f.ui.scene()?.flight).toBeCloseTo(5.6);
+  expect(f.ui.blocksInput()).toBe(false);
+  expect(f.enter).not.toHaveBeenCalled();
+  const distant = fixture();
+  distant.player.x += 1500;
+  distant.step(301000);
+  expect(distant.ui.scene()).toBeNull();
+  distant.click();
+  await vi.waitFor(() => { distant.step(1); expect(distant.ui.scene()?.flight).toBe(0); });
+  expect(distant.square).toHaveBeenCalledOnce();
+  expect(distant.enter).not.toHaveBeenCalled();
+  distant.step(5000);
+  expect(distant.enter).toHaveBeenCalledOnce();
+});
+
+it("lets the death animation finish before displaying the server's final standings", async () => {
   const f = fixture();
   f.step(301000);
   f.click();
-  f.action.click();
+  f.step(5000);
+  await Promise.resolve();
+  f.step(1);
   f.update({
     round: f.round,
     hp: 0,
@@ -185,5 +219,5 @@ it("lets the death animation finish before displaying the server's final standin
   expect(results.textContent).toContain("Collect at the Trade Chrysanthemum");
   expect(f.dialog.querySelector("[role=status]")!.textContent).toBe("+24 Gold · 2 Starshards · 2 Gems");
   f.action.click();
-  expect(f.coop.playWorldBoss).toHaveBeenCalledTimes(1);
+  expect(f.returnToTown).toHaveBeenCalledOnce();
 });

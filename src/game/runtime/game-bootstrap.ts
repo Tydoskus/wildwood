@@ -20,6 +20,7 @@ import { createLeaderboardPodiumPreview } from "./leaderboard-podium-preview";
 import { createInventoryCharacterPreview } from "./inventory-character-preview";
 import { createProfileSnapshotRenderer } from "./profile-snapshot-render";
 import { setProfileSnapshotRenderer } from "../../app/profile-snapshot-portraits";
+import { DRAGON_FIELD, DRAGON_MAP } from "../../../shared/dragon-field";
 import { updateCamera } from "./render/camera";
 import type { EnemyState, PlayerState } from "./types";
 import { BOSSES, perBoss, type BossHazards, type BossKind, type BossStates } from "./boss/boss-registry";
@@ -106,6 +107,7 @@ export function createGameBootstrap() {
     home_exterior: { name: "Home", portal: HOME_TRAVEL_PORTAL, arrival: HOME_EXTERIOR_SPAWN },
     // The travel portal opens the map picker (its destination is the picker's); the second, the Soul Dimension's,
     // is set by the soul runtime for players who may use it.
+    [DRAGON_MAP]: { name: "Dragon Field", portal: DRAGON_FIELD.exit, arrival: DRAGON_FIELD.arrival },
     [TOWN_MAP_ID]: { name: "Town", portal: { ...TOWN_TRAVEL_PORTAL, destination: TUTORIAL_FOREST_MAP_ID }, arrival: TOWN_ARRIVAL },
     [SOUL_MAP_ID]: { name: "Soul Dimension", portal: SOUL_TOWN_PORTAL, arrival: SOUL_ARRIVAL },
   };

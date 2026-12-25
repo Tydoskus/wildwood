@@ -1,6 +1,8 @@
 // Map travel: valid map ids, portal use points and arrival points, Endless
 // access, and the changeMap body that checks a portal is in reach before moving
 // the player. The changeMap declaration stays in index.ts.
+import { DRAGON_MAP, DRAGON_FIELD } from "../../shared/dragon-field";
+import { worldBossClock } from "../../shared/world-boss";
 import type { ModuleReducerCtx } from "./index";
 import { WORLD_WIDTH, WORLD_HEIGHT, MAP_IDS, INTERMEDIATE_SNOWLANDS_MAP_ID, BOSS_REWARD_CLAIM_BITS, TUTORIAL_FOREST_MAP_ID, PLAYER_SPAWN, MAP_DISPLAY_NAMES } from "../../shared/rules";
 import { HOME_EXTERIOR_MAP_ID, HOME_TRAVEL_PORTAL } from "../../shared/home";
@@ -28,7 +30,7 @@ import { cardStatFactors, type CardTotals } from "../../shared/card-effects";
 
 export const WORLD = { width: WORLD_WIDTH, height: WORLD_HEIGHT };
 
-export const VALID_MAP_IDS = { has: (id: string) => MAP_IDS.includes(id) || id === HOME_EXTERIOR_MAP_ID || isProceduralMap(id) || isSoulMap(id) || isGuildHallMap(id) || isGuildCrossingMap(id) || isDungeonMap(id) || isTownMap(id) };
+export const VALID_MAP_IDS = { has: (id: string) => MAP_IDS.includes(id) || id === DRAGON_MAP || id === HOME_EXTERIOR_MAP_ID || isProceduralMap(id) || isSoulMap(id) || isGuildHallMap(id) || isGuildCrossingMap(id) || isDungeonMap(id) || isTownMap(id) };
 
 export const LEGACY_FROSTWIND_EXPANSE_MAP_ID = "frostwind_expanse";
 
@@ -62,7 +64,7 @@ export function changePlayerMap(ctx: ModuleReducerCtx, { mapId, x, y }: { mapId:
       const savedMapIndex = saved ? MAP_IDS.indexOf(saved.mapId) : -1;
       // Fight only goes back to a map this run has open: a challenge run (or a reset) must not land on the main run's map 15, or its Soul Dimension.
       const permitted = (!isSoulMap(saved?.mapId) || soulReturnOpenFor(ctx, ctx.sender)) && (!isGuildHallMap(saved?.mapId) || guildHallExists(ctx, saved!.mapId)) && (!isGuildCrossingMap(saved?.mapId) || guildCrossingMember(ctx, ctx.sender, saved!.mapId)) && (savedMapIndex <= 0 || campaignMapUnlocked(savedMapIndex, progress ?? {}));
-      const destination = fallback ?? (permitted && saved && saved.mapId !== HOME_EXTERIOR_MAP_ID && !isTownMap(saved.mapId) && VALID_MAP_IDS.has(saved.mapId)
+      const destination = fallback ?? (permitted && saved && saved.mapId !== DRAGON_MAP && saved.mapId !== HOME_EXTERIOR_MAP_ID && !isTownMap(saved.mapId) && VALID_MAP_IDS.has(saved.mapId)
         && [saved.x, saved.y, saved.facing].every(Number.isFinite)
         ? saved : { mapId: TUTORIAL_FOREST_MAP_ID, ...PLAYER_SPAWN, facing: 0 });
       const landing = isGuildHallMap(destination.mapId) ? guildHallReturnPointFor(ctx, destination.mapId, destination.x, destination.y) : isGuildCrossingMap(destination.mapId) ? guildCrossingSpawnFor(ctx, destination.mapId) : destination;
@@ -79,6 +81,14 @@ export function changePlayerMap(ctx: ModuleReducerCtx, { mapId, x, y }: { mapId:
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new SenderError("Portal position must be finite.");
   if (!inWorld(current.mapId, x, y)) {
     throw new SenderError("Portal position is outside the world.");
+  }
+  if (mapId === DRAGON_MAP) {
+    const now = worldBossClock(Number(ctx.timestamp.microsSinceUnixEpoch / 1000n));
+    const boss = ctx.db.worldBoss.id.find(1);
+    if (!isTownMap(current.mapId) || current.hp <= 0) throw new SenderError("Join the Dragon fight from Town.");
+    if (!now.open || (boss?.round === now.round && !boss.hp)) throw new SenderError("The Dragon fight has ended.");
+    transitionPlayerMap(ctx, current, mapId, DRAGON_FIELD.arrival, -Math.PI / 2);
+    return;
   }
   if (isSoulMap(mapId)) requireSoulDimensionOpen(ctx);
   if (isGuildHallMap(mapId)) return enterGuildHall(ctx, current, mapId, x, y, { transitionPlayerMap, persistWorldLocation });
@@ -111,7 +121,7 @@ export function changePlayerMap(ctx: ModuleReducerCtx, { mapId, x, y }: { mapId:
 function enterTown(ctx: ModuleReducerCtx, current: any, x: number, y: number, arrival: { x: number; y: number }) {
   if (!inWorld(current.mapId, x, y)) throw new SenderError("Invalid teleport position.");
   const saved = { identity: ctx.sender, mapId: current.mapId, x, y, facing: current.facing };
-  if (isGuildHallMap(current.mapId) || isGuildCrossingMap(current.mapId) || isDungeonMap(current.mapId) || current.mapId === HOME_EXTERIOR_MAP_ID) { /* "Fight" from the Town still goes back to where the fighting was */ } else if (ctx.db.homeReturnLocation.identity.find(ctx.sender)) ctx.db.homeReturnLocation.identity.update(saved);
+  if (current.mapId === DRAGON_MAP || isGuildHallMap(current.mapId) || isGuildCrossingMap(current.mapId) || isDungeonMap(current.mapId) || current.mapId === HOME_EXTERIOR_MAP_ID) { /* "Fight" from the Town still goes back to where the fighting was */ } else if (ctx.db.homeReturnLocation.identity.find(ctx.sender)) ctx.db.homeReturnLocation.identity.update(saved);
   else ctx.db.homeReturnLocation.insert(saved);
   transitionPlayerMap(ctx, current, TOWN_MAP_ID, arrival);
 }

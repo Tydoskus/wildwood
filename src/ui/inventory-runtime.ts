@@ -66,7 +66,7 @@ export function createInventoryRuntime(deps: InventoryRuntimeDeps) {
     ores: () => client?.ores?.() ?? {},
     nockedArrow: () => client?.nockedArrow?.() ?? null,
     nockArrow: async arrowId => client?.nockArrow?.(arrowId),
-    eatFish: async fishId => client?.eatFish?.(fishId),
+    eatFish: async (fishId, count) => client?.eatFish?.(fishId, count),
     sellCookedFish: async (oreId, count) => client?.sellCookedFish?.(oreId, count),
     afterFoodChanged: () => { deps.applyEquipmentStats(); refreshFoodChip(); },
     cards: cardsPort(() => client),

@@ -1220,7 +1220,7 @@ export function createPresenceService(dependencies: PresenceServiceDependencies)
     // While our puppet plays for us, movement drops to the hidden player's checkpoints.
     // In the cave the server's enemies go by where the player stands, seen by others or not.
     if (!movementUpdateReason({ now, velocity, inputKind, lastSent: lastSentMovement, force, position: { x, y },
-      multiplayerEnabled: isDungeonMap(localState?.mapId) || (dependencies.multiplayerEnabled?.() ?? true) && !(farmIntent && puppetLive) })) {
+      multiplayerEnabled: localState?.mapId === "dragon_field" || isDungeonMap(localState?.mapId) || (dependencies.multiplayerEnabled?.() ?? true) && !(farmIntent && puppetLive) })) {
       if (farm) syncAutoFarmPuppet(now, false, x, y);
       return;
     }
@@ -1331,7 +1331,7 @@ export function createPresenceService(dependencies: PresenceServiceDependencies)
           !connection ||
           !Number.isFinite(x) ||
           !Number.isFinite(y) ||
-          !isProceduralMap(mapId) && !isSoulMap(mapId) && !isGuildHallMap(mapId) && !isGuildCrossingMap(mapId) && !isDungeonMap(mapId) && mapId !== "home_exterior" && mapId !== "town" && !MAP_IDS.includes(mapId)
+          !isProceduralMap(mapId) && !isSoulMap(mapId) && !isGuildHallMap(mapId) && !isGuildCrossingMap(mapId) && !isDungeonMap(mapId) && mapId !== "home_exterior" && mapId !== "town" && mapId !== "dragon_field" && !MAP_IDS.includes(mapId)
         ) return false;
         return sendMapChange(mapId, () => connection.reducers.changeMap({ mapId, x, y }));
       },

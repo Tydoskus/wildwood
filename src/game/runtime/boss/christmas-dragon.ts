@@ -150,6 +150,21 @@ export function createChristmasDragon(ctx: Context, sheet: CanvasImageSource) {
     roar = false;
   let jawMatrix: DOMMatrix;
   const hats = new Map<number, HTMLCanvasElement>();
+  const jaws = new Map<number, HTMLCanvasElement>();
+  function mouth(amount: number) {
+    const key = Math.round(amount * 10);
+    if (!key) return;
+    let image = jaws.get(key);
+    if (!image) {
+      image = document.createElement("canvas");
+      image.width = 36; image.height = 46;
+      const paint = image.getContext("2d")!;
+      paint.translate(18, -24);
+      openJaws(paint, poses.get(7)!, key / 10);
+      jaws.set(key, image);
+    }
+    ctx.drawImage(image, -18, 24);
+  }
   function hat(y: number, offset: number) {
     // Match the resolution of the scales beneath the hat, including the white trim.
     const key = Math.round(offset + 2.5 * (1 - fall) * Math.sin(time * 3.93));
@@ -180,7 +195,7 @@ export function createChristmasDragon(ctx: Context, sheet: CanvasImageSource) {
     if (frame === 2) ctx.translate(0, lift + fall * 115);
     ctx.drawImage(poses.get(frame)!, -CELL / 2, -CELL / 2);
     if (frame === 2) {
-      openJaws(ctx, poses.get(7)!, opening);
+      mouth(opening);
       hat(-18, 4 * opening + fall * 3);
       ctx.translate(0, 32 + 10 * opening);
       jawMatrix = ctx.getTransform();
@@ -189,14 +204,14 @@ export function createChristmasDragon(ctx: Context, sheet: CanvasImageSource) {
     ctx.restore();
   }
   const rig = createDragonRig(ctx, pose);
-  return (t: number, impact: number, dead: number, fighting: boolean, rain: boolean) => {
+  return (t: number, impact: number, dead: number, fighting: boolean, rain: boolean, wingLift = 0, hitAge = 1) => {
     time = t;
     age = fighting ? impact : -3;
     roar = rain;
     const charge = ease((age + 1.15) / 0.8) * (1 - ease((age - 0.17) / 0.58));
     opening = ease((age + 1.03) / 0.54) * (1 - ease((age - 0.13) / 0.41));
     fall = dead < 0 ? 0 : ease((dead - 0.17) / 0.31);
-    spread = charge * 0.39 + fall * 0.42;
+    spread = wingLift + charge * 0.39 + fall * 0.42;
     lift = (rain ? -5 : -3) * charge + 8 * Math.sin(Math.PI * clamp((age + 0.31) / 0.55));
     const root = ctx.getTransform();
     ctx.save();
@@ -208,7 +223,7 @@ export function createChristmasDragon(ctx: Context, sheet: CanvasImageSource) {
       hat(32, 4);
       venomFall(ctx, dead - 0.48);
     } else {
-      const recoil = dead >= 0 ? dead : fighting && charge === 0 ? (t + 0.23) % 1 : 1;
+      const recoil = dead >= 0 ? dead : fighting && charge === 0 ? hitAge : 1;
       rig(t, recoil, null);
     }
     ctx.restore();

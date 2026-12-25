@@ -14,6 +14,7 @@ import type { createEnemySimulation } from "./enemies/enemy-simulation";
 import type { createGameBootstrap } from "./game-bootstrap";
 import type { createMapController } from "./map-controller";
 import type { PlayerCombatController } from "./player-combat-controller";
+import { resolveDragonCollision } from "../../../shared/dragon-field";
 import { createPlayerController } from "./player-controller";
 import type { createPlayerInputController } from "./player-input-controller";
 import type { createPlayerStatsRuntime } from "./player-stats-runtime";
@@ -83,7 +84,10 @@ export function createLocalPlayer(deps: LocalPlayerDeps) {
     },
     isMapTransitioning: () => mapController.isMapTransitioning(),
     resolvePortalCollision: () => mapController.resolvePortalCollision(),
-    resolveBossCollision: () => bossController.forMap(currentMapId())?.resolveCollision(),
+    resolveBossCollision: () => {
+      if (currentMapId() === "dragon_field") resolveDragonCollision(player);
+      else bossController.forMap(currentMapId())?.resolveCollision();
+    },
     applyBossKnockback: dt => bossController.applyBossKnockback(dt),
     viewport: () => ({ ...deps.canvasRuntime.viewport(), zoom: deps.camera.zoom }),
     cameraPosition: () => deps.camera,

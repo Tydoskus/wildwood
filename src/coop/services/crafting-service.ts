@@ -66,11 +66,12 @@ export function createCraftingRows(notify: () => void) {
           return { ok: false, error: reducerErrorMessage(error) };
         }
       },
-      async eatFish(fishId: FishId): Promise<CraftResult> {
+      async eatFish(fishId: FishId, expectedCount?: number): Promise<CraftResult> {
         const current = target;
         if (!current?.isCurrent() || !current.connection.isActive) return { ok: false, error: "NOT CONNECTED" };
         try {
-          await withRequestDeadline(current.connection.reducers.eatFish({ fishId }));
+          const reducers = current.connection.reducers;
+          await withRequestDeadline(expectedCount === undefined ? reducers.eatFish({ fishId }) : reducers.eatFishStack({ fishId, expectedCount }));
           return { ok: true };
         } catch (error) {
           return { ok: false, error: reducerErrorMessage(error) };

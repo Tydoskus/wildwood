@@ -13,15 +13,26 @@ const EARLY_MS = FRAME_MS * 0.4;
 export function createPresentationPacer() {
   let next: number | undefined;
   let previousAlpha: number | undefined;
+  let lastCallback = -Infinity, twoBack = -Infinity;
 
   function reset() {
     next = undefined;
     previousAlpha = undefined;
+    lastCallback = twoBack = -Infinity;
   }
 
   function frameDue(now: number) {
+    const pair = now - twoBack;
+    twoBack = lastCallback;
+    lastCallback = now;
     if (next === undefined || now - next >= 4 * FRAME_MS) next = now;
-    if (now < next - EARLY_MS) return false;
+    if (now < next - EARLY_MS) {
+      // A late initial callback can leave the deadline between two real
+      // refreshes indefinitely. Two callbacks spanning 33 ms (e.g. 25 + 8)
+      // are a full 60 Hz pair. At 90/120 Hz the pair is only 22/17 ms.
+      if (Math.abs(pair - 2 * FRAME_MS) > 3 || now - twoBack < 4) return false;
+      next = now;
+    }
     // WebKit can round a missed refresh from 33.333 ms to 33 ms. Count
     // that slot too, or a 120 Hz screen gets a pair of catch-up draws.
     const missed = Math.max(0, Math.floor((now - next + FRAME_DEADLINE_TOLERANCE_MS) / FRAME_MS));

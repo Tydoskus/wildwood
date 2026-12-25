@@ -1,10 +1,8 @@
 .world-boss {
   position: fixed;
   inset: 0;
-  width: min(100vw, 640px);
-  max-width: 100vw;
-  height: min(100dvh, calc(87.8vw + 220px), 784px);
-  max-height: 100dvh;
+  width: min(92vw, 430px);
+  max-height: 85dvh;
   margin: auto;
   padding: 0;
   border: 1px solid var(--ui-outline);
@@ -13,59 +11,75 @@
   background: var(--window-surface-green);
   touch-action: manipulation;
 }
-.world-boss::backdrop { background: #080a0dee; }
-.world-boss .guild-window {
-  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
-  font: 900 clamp(12px, 3.4vw, 16px)/1.22 var(--font-rounded);
+.world-boss::backdrop { background: #080a0dbb; }
+.world-boss .guild-window, .dragon-hud {
+  font: 900 clamp(12px, 3.4vw, 16px)/1.3 var(--font-rounded);
+  color: #fff;
   -webkit-text-stroke: 3px #000;
   paint-order: stroke fill;
+  font-variant-numeric: tabular-nums;
 }
-.world-boss header, .world-boss-controls, .world-boss-totals {
+.world-boss .guild-window { max-height: 85dvh; height: auto; }
+.world-boss header, .world-boss-controls {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  min-height: 40px;
-  padding: 4px 12px;
+  min-height: 44px;
+  padding: 6px 12px;
+}
+.world-boss header { padding-right: 6px; border-bottom: 1px solid var(--guild-line); }
+.world-boss h2 { margin: 0; font-size: clamp(16px, 4.5vw, 20px); }
+.world-boss [data-time] { margin-left: auto; }
+.world-boss section { min-height: 0; text-align: center; padding: 16px; overflow-y: auto; }
+.world-boss p { margin: 8px 0; overflow-wrap: anywhere; }
+.world-boss-brief strong { font-weight: 900; }
+.world-boss-results div {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 6px;
+  padding: 8px 0;
+  text-align: left;
   border-bottom: 1px solid var(--guild-line);
 }
-.world-boss header { padding: 0 4px 0 12px; }
-.world-boss header h2 { font-size: clamp(16px, 4.5vw, 22px); }
-.world-boss [data-time] { margin-left: auto; font-variant-numeric: tabular-nums; }
-.world-boss-stage { position: relative; container-type: size; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.world-boss-results { position: absolute; inset: 0; padding: 12px; overflow-y: auto; background: var(--window-surface-green); }
-.world-boss .world-boss-results h2 { text-align: center; margin-bottom: 8px; }
-.world-boss-results p { margin: 0 0 8px; text-align: center; overflow-wrap: anywhere; }
-.world-boss-results div { display: grid; grid-template-columns: 44px 1fr auto; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--guild-line); font-variant-numeric: tabular-nums; }
 .world-boss-results div:first-of-type span:first-child { color: var(--gold); }
 .world-boss-results span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.world-boss-controls { border-top: 1px solid var(--guild-line); padding-block: 10px; }
+.world-boss-controls button { flex: none; min-width: 80px; font-size: 14px; }
+
+.dragon-hud {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(42%, 400px);
+  text-align: center;
+  pointer-events: none;
+  font-size: clamp(12px, 1.7vw, 15px);
+}
 .world-boss-bar {
   position: relative;
-  flex: none;
-  width: calc(100% - 20px);
-  margin: 7px 10px;
   border: 3px solid #070809;
   border-radius: 6px;
   overflow: hidden;
   background: #461d21;
-  text-align: center;
-  line-height: 24px;
-  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+  margin-bottom: 2px;
 }
-.world-boss-bar i { position: absolute; inset: 0 auto 0 0; background: #c72f38; box-shadow: inset 0 3px #ee5b61; transition: width .22s linear; }
-.world-boss-bar strong { position: relative; font-weight: 900; white-space: pre; }
-.world-boss canvas { display: block; position: static; flex: none; width: min(100%, calc((100cqh - 44px) * 720 / 632)); height: auto; image-rendering: auto; aspect-ratio: 720 / 632; max-height: calc(100% - 44px); object-fit: contain; touch-action: none; cursor: pointer; }
-.world-boss footer { flex: none; border-top: 1px solid var(--guild-line); }
-.world-boss .world-boss-controls { padding: 8px 12px; border: none; min-height: 66px; font-variant-numeric: tabular-nums; }
-.world-boss .world-boss-controls button { flex: none; min-width: 80px; font-size: 14px; }
-@media (orientation: landscape) and (max-height: 540px) {
-  .world-boss { width: 100vw; height: 100dvh; }
-  .world-boss .guild-window { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 29%); grid-template-rows: auto 1fr; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); font-size: 12px; }
-  .world-boss-stage { grid-column: 1; grid-row: 1/3; }
-  .world-boss header, .world-boss footer { grid-column: 2; }
-  .world-boss header { flex-wrap: wrap; gap: 0; }
-  .world-boss header h2 { width: 100%; margin-top: 6px; }
-  .world-boss [data-time] { margin: 0; }
-  .world-boss .world-boss-controls, .world-boss .world-boss-totals { flex-direction: column; align-items: stretch; text-align: center; padding: 7px; }
+.world-boss-bar i {
+  position: absolute;
+  inset: 0;
+  background: #c72f38;
+  box-shadow: inset 0 3px #ee5b61;
+  transform-origin: left;
+  transition: transform .22s linear;
+}
+.world-boss-bar strong { position: relative; font-weight: 900; white-space: nowrap; }
+@media (max-width: 720px) and (orientation: portrait) {
+  .dragon-hud { top: calc(env(safe-area-inset-top) + 106px); width: min(78%, 320px); }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .dragon-hud { top: env(safe-area-inset-top); width: min(40%, 300px); font-size: 11px; }
+  .world-boss-bar { line-height: 18px; }
 }

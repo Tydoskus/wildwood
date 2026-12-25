@@ -1,25 +1,32 @@
-import { WORLD_BOSS, raidRewards, raidRewardText, worldBossClock } from "../../shared/world-boss";
+import { RAID_ACTION, WORLD_BOSS, raidRewardText, worldBossClock } from "../../shared/world-boss";
+import { DRAGON_FIELD, DRAGON_MAP } from "../../shared/dragon-field";
 import { EXCHANGE_NAME } from "../../shared/exchange";
 import type { createWorldBossService, WorldBossView } from "../coop/services/world-boss-service";
-import type { PlayerAppearanceAssets } from "../game/player-appearance";
 import type { PlayGameSound } from "../game/runtime/game-sounds";
+import type { DragonScene } from "../game/runtime/boss/world-boss-arena";
+import type { DragonBossState, PlayerState } from "../game/runtime/types";
+import type { Camera } from "../game/runtime/render/camera";
+import { FLYOVER_SECONDS, LANDING, TOUCHDOWN } from "../game/runtime/boss/town-dragon-flight";
 import { BOSS_ART } from "../game/runtime/boss/boss-art";
-import { arenaHeight, arenaWidth } from "../game/runtime/boss/winter-arena";
-import { createWorldBossArena, selectedSpot, type RaidOutfit } from "../game/runtime/boss/world-boss-arena";
 
-export type WorldBossAssets = { playerAppearanceAssets: PlayerAppearanceAssets; actorShadowSprite: HTMLImageElement };
 type Options = {
   coop: ReturnType<typeof createWorldBossService> | null;
   button: HTMLButtonElement;
-  inTown: () => boolean;
+  map: () => string;
   playing: () => boolean;
+  traveling: () => boolean;
   serverTime: () => number;
+  player: PlayerState;
+  camera: Camera;
+  canvas: HTMLCanvasElement;
   prepare: () => void;
+  square: () => Promise<boolean>;
+  enter: () => Promise<boolean>;
+  returnToTown: () => Promise<boolean>;
   announce: (s: string) => void;
   sound: PlayGameSound;
-  assets: () => WorldBossAssets;
-  outfit: () => RaidOutfit;
-  lowPower: () => boolean;
+  burst: (x: number, y: number, color: string, count?: number, speed?: number) => void;
+  damage: (x: number, y: number, amount: number, critical?: boolean, taken?: boolean) => void;
 };
 
 const countdown = (s: number) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -52,7 +59,9 @@ function showResults(list: HTMLElement, data: WorldBossView) {
 }
 
 export function installWorldBoss(options: Options) {
-  const { coop, button } = options;
+  const { coop, button, player, camera } = options;
+  // A dialog is only needed for the schedule and final standings. The
+  // battlefield and everyone on it use the same canvas as the campaign.
   const dialog = document.createElement("dialog");
   dialog.className = "world-boss";
   dialog.setAttribute("aria-label", "World Boss");
@@ -61,254 +70,294 @@ export function installWorldBoss(options: Options) {
       <header><h2>World Boss</h2><span data-time></span>
         <button type="button" class="guild-button guild-button--icon" aria-label="Close" data-close>×</button>
       </header>
-      <div class="world-boss-stage">
-        <div class="world-boss-bar"><i></i><strong></strong></div>
-        <canvas aria-label="Dodge by tapping a spot or pressing 1 to 5"></canvas>
-        <section class="world-boss-results" aria-label="Top damage" hidden></section>
-      </div>
-      <footer>
-        <div class="world-boss-totals"><span data-count></span><span data-damage></span><span data-dodges></span></div>
-        <div class="world-boss-controls"><span role="status"></span>
-        <button class="guild-button" data-action type="button">Join</button></div>
+      <section class="world-boss-brief"><h2>Christmas Dragon</h2>
+        <p>Every hour in Town · 10 minutes</p>
+        <p>Fight for 20s for full rewards</p><strong>${raidRewardText(WORLD_BOSS)}</strong>
+        <p>20% Eternal drop · 1 winner</p>
+      </section>
+      <section class="world-boss-results" aria-label="Top damage" hidden></section>
+      <footer class="world-boss-controls"><span role="status"></span>
+        <button class="guild-button" data-action type="button">Close</button>
       </footer>
     </div>`;
+  const hud = document.createElement("div");
+  hud.className = "dragon-hud";
+  hud.hidden = true;
+  hud.innerHTML = `<div class="world-boss-bar"><i></i><strong></strong></div><span></span>`;
   document.body.append(dialog);
-  const element = (selector: string) => dialog.querySelector<HTMLElement>(selector)!;
-  const timer = element("[data-time]"),
-    bar = element("i"),
-    label = element("strong");
-  const count = element("[data-count]"),
-    damage = element("[data-damage]"),
-    dodges = element("[data-dodges]");
-  const hint = element("[role=status]"),
-    action = dialog.querySelector<HTMLButtonElement>("[data-action]")!;
-  const canvas = dialog.querySelector("canvas")!;
-  const results = element(".world-boss-results");
-  let paint: ReturnType<typeof createWorldBossArena> | null = null;
-  let lane: number | null = null,
-    round = -1,
-    sent = -1,
-    lastSend = 0,
-    lastFrame = -1,
-    lastRead = -1;
-  let seenSecond = -1,
-    lastNotice = -1,
-    lastSound = -1,
-    victory = -1,
-    generation = 0;
-  let error = "",
-    view: WorldBossView | null | undefined;
-  const set = (el: HTMLElement, value: string) => {
-    if (el.textContent !== value) el.textContent = value;
+  (document.getElementById("hud") ?? document.body).append(hud);
+  const timer = dialog.querySelector<HTMLElement>("[data-time]")!;
+  const brief = dialog.querySelector<HTMLElement>(".world-boss-brief")!;
+  const results = dialog.querySelector<HTMLElement>(".world-boss-results")!;
+  const hint = dialog.querySelector<HTMLElement>("[role=status]")!;
+  const action = dialog.querySelector<HTMLButtonElement>("[data-action]")!;
+  const bar = hud.querySelector("i")!, label = hud.querySelector("strong")!, totals = hud.querySelector("span")!;
+
+  const target: DragonBossState = {
+    ...DRAGON_FIELD.boss, isBoss: true, hp: WORLD_BOSS.hp, maxHp: WORLD_BOSS.hp, dead: false,
+    hurt: 0, contactDamageClock: 0, hpLossFlashFrom: WORLD_BOSS.hp, hpLossFlashTimer: 0,
+    attackClock: 0, nextAttack: "cone", encounter: null, cone: null,
   };
   const clock = () => worldBossClock(options.serverTime());
-
-  function leave() {
-    if (lane !== null && view?.hp !== 0) void coop?.playWorldBoss(round, WORLD_BOSS.spots).catch(() => {});
-    generation++;
-    lane = null;
-    sent = -1;
-  }
+  const field = () => options.map() === DRAGON_MAP;
+  const town = () => options.map() === "town";
+  const near = () => Math.hypot(player.x - LANDING.x, player.y - LANDING.y) < 360;
+  let round = -1, previousMap = "", seenSecond = -1, lastRead = -Infinity, lastSend = -Infinity;
+  let flightStart = -1, victory = -1, lastHit = -10, nextAttempt = 0;
+  let joining = false, traveling = false, landed = false, resultsSeen = false;
+  let sheet: HTMLImageElement | undefined;
+  let view: WorldBossView | null | undefined;
+  let scene: DragonScene | null = null;
+  let pending = false, critical = false, lastStrike = -Infinity;
+  let generation = 0;
   function close() {
-    leave();
     if (dialog.open) dialog.close();
-    coop?.worldBoss(false);
-    view = undefined;
-    paint = null;
-    canvas.width = canvas.height = 1;
   }
-  function send(now: number) {
-    if (lane === null || !coop || view?.hp === 0 || document.hidden) return;
-    // Coalesce quick swipes. Always send the last selection, including after a burst of input.
-    if (sent !== -1 && now - lastSend < (sent === lane ? 2500 : 155)) return;
-    const token = generation;
-    lastSend = now;
-    sent = lane;
-    void coop.playWorldBoss(round, lane).catch(() => {
-      if (generation !== token) return;
-      lane = null;
-      sent = -1;
-      error = "Couldn’t join. Check your connection and try again.";
-      lastRead = -1;
-    });
-  }
-  function choose(i: number) {
-    if (lane === null || view?.hp === 0) return;
-    const next = Math.max(0, Math.min(WORLD_BOSS.spots - 1, i));
-    if (next !== lane) options.sound("step-snow");
-    lane = next;
-    send(options.serverTime());
-  }
-  function aim(e: PointerEvent) {
-    const rect = canvas.getBoundingClientRect();
-    choose(selectedSpot((e.clientX - rect.left) / rect.width));
-  }
-  canvas.onpointerdown = (e) => {
-    canvas.setPointerCapture(e.pointerId);
-    aim(e);
-  };
-  canvas.onpointermove = (e) => {
-    if (canvas.hasPointerCapture(e.pointerId)) aim(e);
-  };
-  dialog.onkeydown = (e) => {
-    e.stopPropagation();
-    if (e.key === "Escape") {
-      e.preventDefault();
-      close();
-      return;
-    }
-    if (lane === null) return;
-    if (/^[1-5]$/.test(e.key)) choose(Number(e.key) - 1);
-    else if (["ArrowLeft", "a", "A"].includes(e.key)) choose(lane - 1);
-    else if (["ArrowRight", "d", "D"].includes(e.key)) choose(lane + 1);
-    else return;
-    e.preventDefault();
-  };
-  dialog.onkeyup = (e) => e.stopPropagation();
-  dialog.oncancel = (e) => {
-    e.preventDefault();
-    close();
-  };
-  element("[data-close]").onclick = close;
-  action.onclick = () => {
-    const c = clock();
-    if (lane !== null || view?.hp === 0 || !c.open) {
-      close();
-      return;
-    }
-    if (view === undefined || !paint) return;
+  function reset() {
     generation++;
-    error = "";
-    lane = view?.lane ?? 2;
-    send(options.serverTime());
-    lastRead = -1;
-  };
-  button.onclick = () => {
-    if (!options.inTown() || !options.playing() || dialog.open) return;
-    options.prepare();
+    view = scene = null;
+    lastRead = lastStrike = lastSend = -Infinity;
+    victory = flightStart = -1;
+    lastHit = -10;
+    resultsSeen = joining = pending = critical = landed = false;
     results.hidden = true;
-    error = "";
-    victory = -1;
-    lastFrame = lastRead = lastSound = -1;
-    round = clock().round;
+    brief.hidden = false;
+    hud.hidden = true;
+    target.dead = false;
+    target.hp = WORLD_BOSS.hp;
+  }
+  function prepareArt(now: number) {
+    if (sheet || now < nextAttempt) return;
+    const image = new Image();
+    sheet = image;
+    image.onerror = () => {
+      if (sheet !== image) return;
+      sheet = undefined;
+      nextAttempt = options.serverTime() + 5000;
+      if (joining) options.announce("Couldn’t load the Dragon. Tap Boss to retry.");
+      joining = false;
+    };
+    image.src = "assets/wildstat/" + BOSS_ART.DRAGON.sheet;
+  }
+  function request(action: number) {
+    if (!coop || pending || !field() || document.hidden || view?.hp === 0) return;
+    const token = generation;
+    pending = true;
+    lastSend = options.serverTime();
+    void coop.playWorldBoss(round, action).catch(() => {
+      if (token === generation) lastRead = -Infinity;
+    }).finally(() => { if (token === generation) pending = false; });
+  }
+  function hit(isCritical: boolean) {
+    if (!field() || target.dead || !scene || !scene.health) return;
+    critical ||= isCritical;
+    lastHit = scene.time;
+    const now = options.serverTime();
+    if (now - lastStrike < 450 || pending) return;
+    lastStrike = now;
+    request(RAID_ACTION.strike);
+  }
+  async function travel(move: () => Promise<boolean>) {
+    if (traveling || options.traveling()) return false;
+    traveling = true;
+    try {
+      return await move();
+    } catch {
+      return false;
+    } finally {
+      traveling = false;
+    }
+  }
+  async function join() {
+    if (!town() || !options.playing() || joining || traveling || options.traveling()) return;
+    const c = clock();
+    if (!c.open || view?.hp === 0) return;
+    close();
+    options.prepare();
+    joining = true;
+    const token = generation;
+    if (!near() && !await travel(options.square)) {
+      if (token === generation) { joining = false; options.announce("Couldn’t reach Town Square."); }
+      return;
+    }
+    if (token === generation && flightStart < 0) prepareArt(options.serverTime());
+  }
+
+  button.onclick = () => {
+    if (!town() || !options.playing() || options.traveling() || dialog.open) return;
+    if (clock().open && view?.hp !== 0) { void join(); return; }
+    options.prepare();
     dialog.showModal();
-    const token = ++generation;
-    const sheet = new Image();
-    sheet.onload = () => {
-      if (token !== generation || !dialog.open) return;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        error = "Couldn’t open the arena.";
-        return;
-      }
-      const { playerAppearanceAssets, actorShadowSprite } = options.assets();
-      paint = createWorldBossArena(ctx, sheet, playerAppearanceAssets, options.outfit(), actorShadowSprite);
-      lastRead = -1;
-    };
-    sheet.onerror = () => {
-      if (token === generation) error = "Couldn’t load the Dragon. Reopen to retry.";
-    };
-    sheet.src = "assets/wildstat/" + BOSS_ART.DRAGON.sheet;
+    lastRead = -Infinity;
     tick();
   };
+  function tapTown(clientX: number, clientY: number) {
+    if (!scene || scene.field || !landed || !town()) return false;
+    const bounds = options.canvas.getBoundingClientRect();
+    const x = (clientX - bounds.left) / camera.zoom + camera.x - LANDING.x;
+    const y = (clientY - bounds.top) / camera.zoom + camera.y - LANDING.y + 85;
+    if (Math.hypot(x / 152, y / 126) > 1) return false;
+    void join();
+    return true;
+  }
+  function leave() {
+    close();
+    if (field()) void travel(options.returnToTown);
+  }
+  dialog.querySelector<HTMLButtonElement>("[data-close]")!.onclick = leave;
+  dialog.oncancel = e => { e.preventDefault(); leave(); };
+  dialog.onkeydown = e => e.stopPropagation();
+  action.onclick = () => {
+    if (town() && clock().open && view?.hp !== 0) void join();
+    else leave();
+  };
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && dialog.open) close();
+    if (document.hidden) {
+      joining = false;
+      if (field() && view?.hp !== 0) void coop?.playWorldBoss(round, RAID_ACTION.leave).catch(() => {});
+    }
+    lastRead = lastSend = -Infinity;
   });
 
   function read(now: number, c: ReturnType<typeof clock>) {
     lastRead = now;
     const data = coop?.worldBoss(c.open);
-    view = data && data.round === c.round ? data : data === undefined && c.open ? undefined : null;
+    const before = view;
+    if (data !== undefined || !c.open) view = data?.round === c.round ? data : null;
     const won = view?.hp === 0;
+    const seconds = Math.ceil(c.open ? WORLD_BOSS.duration - c.elapsed : (c.next - now) / 1000);
+    if (field() && view && before) {
+      const dealt = view.damage - before.damage;
+      if (dealt > 0) {
+        options.damage(target.x, target.y - 141, Math.max(1, Math.round(dealt)), critical);
+        critical = false;
+      }
+      if (view.health < before.health) {
+        player.hurtClock = .32;
+        options.sound("impact");
+        options.burst(player.x, player.y, "#88ff53", 12, 118);
+        options.damage(player.x, player.y - 36, before.health - view.health, false, true);
+      } else if (view.health && !before.health) {
+        options.burst(player.x, player.y, "#edfaff", 20, 98);
+        options.sound("portal");
+      }
+    }
     if (won && victory < 0) {
-      victory = lane === null ? c.elapsed - 5 : c.elapsed;
-      if (lane !== null) options.sound("portal");
+      victory = field() ? c.elapsed : c.elapsed - 5;
+      if (field()) options.sound("portal");
+      if (joining) { options.announce("Dragon defeated"); joining = false; }
     }
-    if (!won) {
-      victory = -1;
-      results.hidden = true;
-    } else if (view && results.hidden && c.elapsed - victory >= 4.3) {
-      showResults(results, view);
+    target.hp = view?.hp ?? WORLD_BOSS.hp;
+    target.dead = won;
+    hud.hidden = !field() || won;
+    if (field() && !won) {
+      bar.style.transform = "scaleX(" + target.hp / WORLD_BOSS.hp + ")";
+      label.textContent = WORLD_BOSS.name + "  " + amount(Math.ceil(target.hp)) + " / " + amount(WORLD_BOSS.hp);
+      const wait = Math.ceil((view?.recoverAt ?? 0) - c.elapsed);
+      const count = view?.count ?? 0;
+      const text = wait > 0 ? "Reviving in " + wait : countdown(seconds) + " · " + count + (count === 1 ? " player" : " players") +
+        " · " + amount(view?.damage ?? 0) + " damage";
+      if (text !== totals.textContent) totals.textContent = text;
     }
-    const seconds = c.open ? Math.ceil(WORLD_BOSS.duration - c.elapsed) : Math.ceil((c.next - now) / 1000);
-    const hp = Math.ceil(view?.hp ?? WORLD_BOSS.hp);
-    set(timer, won ? "Defeated" : (c.open ? "Ends in " : "Starts in ") + countdown(seconds));
-    bar.style.width = (100 * hp) / WORLD_BOSS.hp + "%";
-    set(label, WORLD_BOSS.name + "   " + amount(hp) + " / " + amount(WORLD_BOSS.hp));
-    const n = view?.count ?? 0;
-    set(count, n + (n === 1 ? " player" : " players"));
-    const preview = !won && lane === null && !view?.seconds;
-    set(damage, preview ? WORLD_BOSS.gearChance * 100 + "% Eternal drop" : amount(view?.damage ?? 0) + " damage");
-    set(dodges, preview ? "1 winner" : (view?.dodges ?? 0) + " dodges");
-    const join = lane === null && c.open && !won;
-    const rewards = raidRewards({ seconds: view?.seconds ?? 0 });
-    set(
-      hint,
-      won
-        ? view?.gold
-          ? "+" + raidRewardText(view)
-          : "Dragon defeated"
-        : error ||
-            (!c.open
-              ? "Starts every hour in Town"
-              : !paint || view === undefined
-                ? "Connecting…"
-                : join
-                  ? WORLD_BOSS.fullCredit + "s to earn " + raidRewardText(WORLD_BOSS) + " on victory"
-                  : "Tap to dodge · " + raidRewardText(rewards) + " on victory"),
-    );
-    set(action, join ? "Join" : !won && c.open ? "Leave" : "Close");
-    action.classList.toggle("guild-button--primary", join);
-    action.disabled = join && (view === undefined || !paint);
-    if (lane !== null && view?.hp && view.second !== lastSound) {
-      if (lastSound >= 0) options.sound(view.second % 6 === 0 ? "impact" : view.second % 6 === 4 ? "cast" : "hit");
-      lastSound = view.second;
+    if (won && view && c.elapsed - victory >= 4.3 && (dialog.open || field() && !resultsSeen)) {
+      if (results.hidden) showResults(results, view);
+      brief.hidden = true;
+      resultsSeen = true;
+      if (!dialog.open) dialog.showModal();
+    }
+    if (dialog.open) {
+      timer.textContent = won ? "Defeated" : (c.open ? "Ends in " : "Starts in ") + countdown(seconds);
+      hint.textContent = won && view?.gold ? "+" + raidRewardText(view) : "";
+      action.textContent = field() ? "Town" : c.open && !won ? "Join" : "Close";
+      action.classList.toggle("guild-button--primary", field() || c.open && !won);
     }
   }
+
   function tick() {
-    const now = options.serverTime();
+    const now = options.serverTime(), c = worldBossClock(now);
     const second = Math.floor(now / 1000);
+    const canPlay = !!coop && options.playing();
     if (second !== seenSecond) {
-      const canPlay = Boolean(coop && options.playing());
-      button.hidden = !canPlay || !options.inTown();
       if (canPlay && seenSecond >= 0) {
-        const c = worldBossClock(now);
-        const early = c.next - now <= WORLD_BOSS.notice * 1000;
-        if (
-          (early || c.elapsed < 3) &&
-          lastNotice !== second &&
-          (early ? c.next - seenSecond * 1000 > WORLD_BOSS.notice * 1000 : seenSecond * 1000 < c.start)
-        ) {
-          options.announce(early ? "World Boss in 5 min · Town" : "World Boss started in Town");
-          lastNotice = second;
-        }
+        const warning = c.next - WORLD_BOSS.notice * 1000;
+        if (now >= warning && seenSecond * 1000 < warning) options.announce("World Boss in 5 min · Town");
+        if (c.elapsed < 3 && seenSecond * 1000 < c.start) options.announce("The Christmas Dragon is landing in Town!");
       }
       seenSecond = second;
     }
-    if (!dialog.open) return;
-    if (!options.inTown() || !options.playing()) {
-      close();
+    if (round !== c.round || previousMap !== options.map()) {
+      if (previousMap && previousMap !== options.map()) close();
+      round = c.round;
+      previousMap = options.map();
+      reset();
+    }
+    button.hidden = !canPlay || !town();
+    if (!coop || (!field() && !town())) {
+      if (scene || dialog.open) close();
+      if (lastRead === -Infinity) { coop?.worldBoss(false); lastRead = now; }
+      sheet = undefined;
       return;
     }
-    const c = worldBossClock(now);
-    if (round !== c.round || (!c.open && lane !== null)) {
-      leave();
-      round = c.round;
-      victory = -1;
-      lastRead = -1;
+    if (!canPlay || document.hidden) { scene = null; hud.hidden = true; lastRead = -Infinity; return; }
+    if (!c.open && field()) {
+      scene = null;
+      hud.hidden = true;
+      if (now >= nextAttempt && !traveling) {
+        nextAttempt = now + 5000;
+        options.announce("The Dragon has left.");
+        leave();
+      }
+      return;
     }
-    if (now - lastRead >= 100 || now < lastRead || lastRead === -1) read(now, c);
-    if (c.open) send(now);
-    const low = options.lowPower();
-    if (!paint || !results.hidden || (now >= lastFrame && now - lastFrame < (low ? 48 : 30))) return;
-    lastFrame = now;
-    const scale = Math.min(low ? 1 : 1.75, Math.max(0.5, (canvas.clientWidth * window.devicePixelRatio) / arenaWidth));
-    if (canvas.width !== Math.round(arenaWidth * scale)) {
-      canvas.width = Math.round(arenaWidth * scale);
-      canvas.height = Math.round(arenaHeight * scale);
-      canvas.getContext("2d")!.setTransform(canvas.width / arenaWidth, 0, 0, canvas.height / arenaHeight, 0, 0);
+    if (now - lastRead >= (field() ? 100 : dialog.open || c.open ? 250 : 1000) || now < lastRead) read(now, c);
+    if (!c.open || (town() && view?.hp === 0)) {
+      joining = false;
+      scene = null;
+      sheet = undefined;
+      return;
     }
-    paint(c.elapsed, c.round, view ?? null, lane, c.open, victory < 0 ? -1 : c.elapsed - victory);
+    if (field() && now - lastSend >= 2400) request(RAID_ACTION.present);
+    if (!field() && !joining && !near() && flightStart < 0) return;
+    prepareArt(now);
+    if (!sheet?.complete || !sheet.naturalWidth) return;
+    if (town() && flightStart < 0 && near() && !traveling) flightStart = c.elapsed;
+    if (town() && flightStart < 0) return;
+    const flight = c.elapsed - flightStart;
+    if (town() && flight >= TOUCHDOWN && !landed) {
+      landed = true;
+      if (near() && flight < TOUCHDOWN + .5) options.sound("impact");
+    }
+    if (town() && joining && !traveling && flight >= FLYOVER_SECONDS) {
+      joining = false;
+      options.sound("portal");
+      void travel(options.enter).then(ok => { if (!ok && town()) options.announce("Couldn’t enter. Tap Boss to retry."); });
+    }
+    scene ??= { field: field(), time: 0, round, flight: 0, death: -1, hit: 1, health: 100, target, sheet };
+    scene.time = c.elapsed;
+    scene.flight = flight;
+    scene.death = victory < 0 ? -1 : c.elapsed - victory;
+    scene.hit = Math.max(0, c.elapsed - lastHit);
+    scene.health = view?.health ?? 100;
   }
-  return { tick, isOpen: () => dialog.open };
+  // Reframe the square just during the entrance. Keep the simulation camera
+  // untouched so teleportation and normal movement can resume without a jump.
+  function render(draw: () => void) {
+    if (!joining || !scene || scene.field || scene.flight >= FLYOVER_SECONDS) return draw();
+    const { clientWidth: width, clientHeight: height } = options.canvas;
+    if (!width || !height) return draw();
+    const { x, y, zoom } = camera;
+    const t = Math.min(1, Math.max(0, Math.min(scene.flight, FLYOVER_SECONDS - scene.flight) / .72));
+    const focus = t * t * (3 - 2 * t);
+    camera.zoom += (Math.min(zoom, width / 650, height / 540) - zoom) * focus;
+    camera.x += (LANDING.x - width / camera.zoom / 2 - x) * focus;
+    camera.y += (LANDING.y - 75 - height / camera.zoom / 2 - y) * focus;
+    try { draw(); } finally { camera.x = x; camera.y = y; camera.zoom = zoom; }
+  }
+  return {
+    tick, tapTown, hit, render, scene: () => scene,
+    health: () => field() ? scene?.health : undefined,
+    isOpen: () => dialog.open,
+    blocksInput: () => joining || field() && (!scene || !scene.health || target.dead),
+    target: () => field() && scene?.health && !target.dead ? target : null,
+  };
 }

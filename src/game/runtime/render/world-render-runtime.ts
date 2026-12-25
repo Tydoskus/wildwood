@@ -1,5 +1,9 @@
+import { createDragonRenderer, type DragonScene } from "../boss/world-boss-arena";
+import { winterGround } from "../boss/winter-arena";
 import { DUNGEON_WORLD, isDungeonMap } from "../../../../shared/dungeon";
 import { createDungeonGroundPainter } from "../dungeon/dungeon-ground";
+import { PLAYER_WORLD_SCALE } from "../../player-render-scale";
+import { TOWN_SCALE } from "./camera";
 import { TOWN_FEET_OFFSET } from "../../../../shared/town";
 import { createFrameRewards } from "../reward-display";
 import { createWorldSpriteCapture } from "./world-sprite-capture";
@@ -83,6 +87,7 @@ export type WorldRenderRuntimeOptions = {
   minimapButton?: HTMLElement;
   devicePixelRatio: () => number;
   drawMapHazards?: () => void;
+  dragonScene?: () => DragonScene | null;
   currentMapId: () => MapId;
   gameTime: () => number;
   nowMs: () => number;
@@ -305,28 +310,33 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
     // Ox is the game's original player sprite, standing still facing down, grounded by the same shadow
     // as a player.
     drawOx: (x, y) => {
-      drawEntityShadow(x, y, 34, .17);
-      drawOxSprite(options.ctx, x, y);
+      drawEntityShadow(x, y, 34 / TOWN_SCALE, .17);
+      options.ctx.save();
+      options.ctx.translate(x, y);
+      options.ctx.scale(1 / TOWN_SCALE, 1 / TOWN_SCALE);
+      drawOxSprite(options.ctx, 0, 0);
+      options.ctx.restore();
     },
     // The Smith is a villager in the game's own gear: a fire-forged helm, magma plate and a sword, facing the room.
     drawSmith: (x, y) => {
-      drawEntityShadow(x, y, 30, .17);
+      drawEntityShadow(x, y, 30 / TOWN_SCALE, .17);
       drawStartingPlayer(options.ctx, options.playerAppearanceAssets, {
-        x, y: y - TOWN_FEET_OFFSET, facing: Math.PI / 2, gameTime: options.gameTime(), skinTone: 5,
+        x, y: y - TOWN_FEET_OFFSET, scale: PLAYER_WORLD_SCALE / TOWN_SCALE, facing: Math.PI / 2, gameTime: options.gameTime(), skinTone: 5,
         headItem: "fire_metal_helmet", chestItem: "magma_armor", rightHandItem: "wooden_sword", leftHandItem: "",
       });
     },
     // The Trade Chrysanthemum's clerk: a villager in white gold and a straw hat, empty-handed, facing the square.
     drawExchangeClerk: (x, y) => {
-      drawEntityShadow(x, y, 30, .17);
+      drawEntityShadow(x, y, 30 / TOWN_SCALE, .17);
       drawStartingPlayer(options.ctx, options.playerAppearanceAssets, {
-        x, y: y - TOWN_FEET_OFFSET, facing: Math.PI / 2, gameTime: options.gameTime(), skinTone: 2,
+        x, y: y - TOWN_FEET_OFFSET, scale: PLAYER_WORLD_SCALE / TOWN_SCALE, facing: Math.PI / 2, gameTime: options.gameTime(), skinTone: 2,
         headItem: "samurai_hat", chestItem: "legendary_white_gold_armor", rightHandItem: "", leftHandItem: "",
       });
     },
     ...options.assets,
-    customStaticTiles: mapId => isTownMap(mapId) ? townStaticTiles : mapId === TUTORIAL_FOREST_MAP_ID ? forestStaticTiles : isDungeonMap(mapId) ? dungeonStaticTiles : null,
+    customStaticTiles: mapId => isTownMap(mapId) ? townStaticTiles : mapId === TUTORIAL_FOREST_MAP_ID ? forestStaticTiles : isDungeonMap(mapId) ? dungeonStaticTiles : mapId === "dragon_field" ? winterGround : null,
   });
+  const dragon = options.dragonScene && createDragonRenderer(options.ctx, options.camera, options.dragonScene, drawEntityShadow);
   const boss = createBossRenderer({
     player: options.player, viewport: options.viewport,
     ctx: options.ctx, camera: options.camera, devicePixelRatio: options.devicePixelRatio,
@@ -352,6 +362,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       const world = fishing ? options.ctx.getTransform() : null;
       drawStartingPlayer(options.ctx, options.playerAppearanceAssets, {
         ...rendered,
+        scale: options.camera.town && !options.isArenaScene() ? PLAYER_WORLD_SCALE / TOWN_SCALE : PLAYER_WORLD_SCALE,
         // Mining in the Copper Hills: the Smith's pickaxe in hand, swinging on the mining's own clock.
         ...(rendered.rightHandItem === MINING_PICKAXE ? { throwClock: miningScene.swingClock, presentationOverrides: PICKAXE_OVERRIDES } : {}),
         // Chopping in Timberwood: the hatchet's axe, held at its own grip (hatchet-sprite.ts).
@@ -374,7 +385,8 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
     itemSprite: (itemId, refineLevel) => equipmentSprite(options.playerAppearanceAssets, itemId, refineLevel),
     enemySprites: options.enemySprites,
     enemies: options.enemies,
-    activeBossTarget: () => bossStateForMap(options.bosses, options.currentMapId()),
+    activeBossTarget: () => options.currentMapId() === "dragon_field" ? options.dragonScene?.()?.target ?? null
+      : bossStateForMap(options.bosses, options.currentMapId()),
     remoteAttackRange: BASE_ATTACK_RANGE,
     duelPlatformArt: options.assets.duelPlatformArt,
     player: options.player,
@@ -386,6 +398,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
     outlinedSegments: options.outlinedSegments,
     drawShadow: drawEntityShadow,
     drawStatus: options.drawStatus,
+    localHealth: () => options.currentMapId() === "dragon_field" ? options.dragonScene?.()?.health : undefined,
     drawIdentity: options.drawIdentity,
     drawSpeechBubble: options.drawSpeechBubble,
     // Over the player's own plate while fishing, mining, chopping or cooking: unified skill badge and rising gains.
@@ -565,6 +578,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       enemyOpacity: (enemy) => options.currentMapId() === options.infernalMapId
         ? nightEnemyOpacity(Math.hypot(enemy.x - options.player.x, enemy.y - options.player.y), options.player.attackRange, enemy.r)
         : 1,
+      dragon,
       drawBoss: (kind) => boss.drawBoss[kind](),
       drawBossHitboxes: boss.drawBossHitboxes,
       drawOverWorld: () => { drawTownParticles(); drawCrossingOverlay(); },
@@ -615,7 +629,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       drawProfileCharacterPreview: frame.drawProfileCharacterPreview,
       worldOccluded: frame.worldOccluded,
       updateSpeechBubbles: frame.updateSpeechBubbles,
-      drawMapHazards: options.drawMapHazards,
+      drawMapHazards: () => { options.drawMapHazards?.(); dragon?.floor(); },
       drawGround: world.drawGround,
       drawStaticWorld: world.drawStaticWorld,
       drawDuelArena: actor.drawDuelArena,
@@ -629,6 +643,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       drawDepthSortedWorld: (remotes, includePortal) => {
         rewards.begin();
         depth.drawDepthSortedWorld(remotes, includePortal ? null : options.cutscenePortal());
+        if (!frame.isDueling()) dragon?.overhead();
         if (!frame.isDueling() && bossForMap(options.currentMapId())?.kind === "spider") boss.drawScorpionFront();
       },
       drawMinimap: world.drawMinimap,

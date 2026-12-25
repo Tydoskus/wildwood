@@ -1,5 +1,7 @@
+import { markCanvasChanged } from "./frozen-canvas";
 import { afterEach, expect, it, vi } from "vitest";
 import { parseHTML } from "linkedom";
+import { MAX_BATCH_QUADS, SPRITE_VERTEX_FLOATS, type SpriteBatch } from "./sprite-recorder";
 import { createWebGLStaticWorldLayer, type StaticWorldLayerFrame } from "./webgl-static-world-layer";
 
 // Falling back to Canvas on a GPU allocation failure is covered by tests/scenarios/rendering.test.ts.
@@ -24,6 +26,7 @@ function fixture() {
     createTexture: vi.fn(() => { const id = ++textureNumber; operations.push(`allocate:${id}`); return { id }; }),
     deleteTexture: vi.fn(texture => operations.push(`release:${texture.id}`)),
     getError: vi.fn(() => 0),
+    getParameter: vi.fn(() => 8192),
     drawArrays: vi.fn(() => {
       const expected = currentProgram === 0 ? [0] : currentProgram === 1 ? [1, 2] : [3, 4];
       expect([...attributes].sort()).toEqual(expected);
@@ -46,6 +49,49 @@ function fixture() {
   };
   return { layer, frame, gl, document, operations };
 }
+
+it("scans each WebGL vertex layout once, including at the 16-bit limit", () => {
+  const f = fixture();
+  const source = { width: 128, height: 64 } as HTMLCanvasElement;
+  const batches: SpriteBatch[] = [];
+  let quads = 0;
+  function add(count: number) {
+    batches.push({ source, smooth: true, blend: batches.length % 2 ? "add" : "normal",
+      radial: null, ring: null, linear: false, stencil: 0, scissor: null, first: quads, count });
+    quads += count;
+  }
+  for (let i = 0; i < 400; i++) add(1);
+  add(MAX_BATCH_QUADS - 400);
+  add(3);
+  add(1);
+  const vertices = new Float32Array(quads * 4 * SPRITE_VERTEX_FLOATS);
+  expect(f.layer.render(f.frame)).toBe(true);
+  f.gl.vertexAttribPointer.mockClear();
+  f.gl.bindTexture.mockClear();
+  expect(f.layer.drawSprites!({ batches, quads, vertices })).toBe(true);
+  const bytes = 4 * SPRITE_VERTEX_FLOATS * Float32Array.BYTES_PER_ELEMENT;
+  expect(f.gl.vertexAttribPointer.mock.calls.map((c: number[]) => c[5])).toEqual([0, 16, MAX_BATCH_QUADS * bytes, MAX_BATCH_QUADS * bytes + 16]);
+  expect(f.gl.drawElements.mock.calls.map((c: number[]) => c[3])).toEqual(batches.map(b => (b.first % MAX_BATCH_QUADS) * 12));
+  expect(f.gl.bindTexture).toHaveBeenCalledOnce();
+});
+
+it("updates a 1 MiB iOS label strip without allocating or waiting for another GPU error check", () => {
+  const f = fixture();
+  const source = { width: 1024, height: 256 } as HTMLCanvasElement;
+  const batch: SpriteBatch = { source, smooth: true, blend: "normal", radial: null, ring: null, linear: false,
+    stencil: 0, scissor: null, first: 0, count: 1 };
+  const draw = () => {
+    expect(f.layer.render(f.frame)).toBe(true);
+    expect(f.layer.drawSprites!({ batches: [batch], quads: 1, vertices: new Float32Array(32) })).toBe(true);
+  };
+  draw();
+  f.gl.getError.mockClear();
+  for (let i = 0; i < 20; i++) { markCanvasChanged(source); draw(); }
+  expect(f.gl.createTexture).toHaveBeenCalledTimes(2);
+  expect(f.gl.texSubImage2D).toHaveBeenCalledTimes(20);
+  expect(f.gl.deleteTexture).not.toHaveBeenCalled();
+  expect(f.gl.getError).not.toHaveBeenCalled();
+});
 
 it("releases the old view before uploading movement tiles and checks only upload frames", () => {
   const f = fixture();

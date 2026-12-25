@@ -1,3 +1,4 @@
+import { dragonSurfaceDistance } from "../../../shared/dragon-field";
 import { createKingRootsRuntime, type KingRootsEffects } from "./king-roots-runtime";
 import { SOUL_STAT_DETAILS, soulDamageTakenFactor, soulScaledReward, soulEnemyId, type SoulStatId, type SoulStats } from "../../../shared/soul-dimension";
 import { addAttackSpeedRating, attackCapInterval, attackIntervalWithGear, cleanRating, type AttackCapArg } from "../../../shared/stat-rating";
@@ -175,6 +176,7 @@ export function createPlayerCombatController(options: {
   scheduleEnemyRespawn: (site: SpawnSite) => void;
   recordRegularEnemyDefeat: (mapId: string, enemy: string) => void;
   incrementKills: () => void;
+  raidTarget?: () => BossTarget | null;
   hitPersonalBoss?: (damage: number, x: number, y: number, critical: boolean, reflected?: boolean) => void;
   hitGeneratedBoss?: (enemy: EnemyState, damage: number, critical: boolean, reflected?: boolean) => boolean;
   /** The King's rank whose roots fight for the player (king-roots-runtime.ts); 0 without, or in a challenge. */
@@ -329,6 +331,7 @@ export function createPlayerCombatController(options: {
   let nextAttackAtSeconds = 0;
 
   function activeMapBoss(): BossTarget | null {
+    if (options.currentMapId() === "dragon_field") return options.raidTarget?.() ?? null;
     return bossStateForMap(bosses, options.currentMapId());
   }
 
@@ -369,6 +372,7 @@ export function createPlayerCombatController(options: {
     // A boss is an ellipse when it carries one; everything else is a circle.
     // Prediction has to agree with the server or a shot the client counts is rejected.
     if (target.isBoss) {
+      if (options.currentMapId() === "dragon_field") return dragonSurfaceDistance(dx, dy);
       const boss = target as BossTarget & { ry?: number; hitboxOffsetY?: number };
       return Math.max(0, bossSurfaceDistance(dx, dy, boss.r, boss.ry, boss.hitboxOffsetY));
     }
@@ -823,7 +827,14 @@ export function createPlayerCombatController(options: {
 
   /** `fromCard` is card damage (burn, splash, chain lightning): no crit, slayer or card of its own. */
   function applyPlayerHit(target: EnemyState | BossTarget, damage: number, critical: boolean, angle: number, source: DamageSource, reflected = false, fromCard = false) {
-    if (!reflected && options.reflectOnly?.()) return;
+    if (!reflected && options.reflectOnly?.()) {
+      // The shared Dragon scores defensive builds on the server. A weapon
+      // connection signals participation, without dealing local damage.
+      if (!fromCard && target.isBoss && target === options.raidTarget?.()) {
+        options.hitPersonalBoss?.(0, target.x, target.y, false);
+      }
+      return;
+    }
     const weaponHit = !reflected && !fromCard;
     // The share of this hit that Iaido's forced critical added, for the DPS breakdown.
     let iaidoShare = 0;

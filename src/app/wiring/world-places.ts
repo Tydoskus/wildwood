@@ -1,5 +1,6 @@
-import { installWorldBoss, type WorldBossAssets } from "../../ui/world-boss-window";
-import { equipmentAppearance } from "../../game/inventory";
+import { installWorldBoss } from "../../ui/world-boss-window";
+import { TOWN_ARRIVAL } from "../../../shared/town";
+import { DRAGON_MAP } from "../../../shared/dragon-field";
 import type { createGameRuntimeHud } from "../../ui/game-ui-runtime";
 import { createTravelController } from "../../ui/travel-controller";
 import { createQuestBoardRuntime } from "../../ui/quest-board-controller";
@@ -25,9 +26,9 @@ type FadeToWorld = (action: () => void | Promise<void>, durationMs?: number) => 
 
 export type WorldPlacesDeps = {
   worldBossButton: HTMLButtonElement;
-  bossAssets: () => WorldBossAssets;
+  canvas: HTMLCanvasElement;
+  spawnDamageNumber: (x: number, y: number, amount: number, critical?: boolean, taken?: boolean) => void;
   minimize: () => void;
-  lowPower: () => boolean;
   playGameSound: import("../../game/runtime/game-sounds").PlayGameSound;
   coop: CoopAccess;
   world: ReturnType<typeof createGameBootstrap>;
@@ -107,12 +108,16 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
   });
 
   const worldBoss = installWorldBoss({
-    coop: coop.client, button: deps.worldBossButton, assets: deps.bossAssets, serverTime: coop.serverNowMs,
-    announce: deps.showMessage, sound: deps.playGameSound, lowPower: deps.lowPower,
+    coop: coop.client, button: deps.worldBossButton, map: currentMapId, player, camera: deps.camera, canvas: deps.canvas,
+    serverTime: coop.serverNowMs, announce: deps.showMessage, sound: deps.playGameSound,
+    burst: deps.spawnBurst, damage: deps.spawnDamageNumber,
     playing: () => !deps.isBusy() && player.hp > 0,
-    inTown: () => atHome() && !mapController.isMapTransitioning() && !mapController.isCutsceneActive(),
+    traveling: () => mapController.isMapTransitioning() || mapController.isCutsceneActive() || mapController.isArrivalPending(),
     prepare: () => { clearInput(); deps.minimize(); deps.autoFarm.stop(); },
-    outfit: () => ({ ...equipmentAppearance(world.inventory), skinTone: coop.skinTone(coop.localIdentity()) }),
+    square: () => mapController.teleportToMap("town", async () => await coop.client?.teleportToTownSquare?.()
+      ? { mapId: "town", ...TOWN_ARRIVAL, facing: 0 } : false),
+    enter: () => mapController.travelFromHome(DRAGON_MAP),
+    returnToTown: mapController.teleportHome,
   });
 
   const autoQuest = createAutoQuestController({
@@ -124,7 +129,7 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
       ? mapController.travelFromHome(mapId, true)
       : mapController.teleportToMap(mapId, async () => Boolean(await coop.client?.travelToMap?.(mapId))),
     isTraveling: () => mapController.isMapTransitioning() || mapController.isCutsceneActive() || mapController.isArrivalPending(),
-    isBusy: () => player.hp <= 0 || deps.isBusy() || worldBoss.isOpen(),
+    isBusy: () => player.hp <= 0 || deps.isBusy() || worldBoss.isOpen() || worldBoss.blocksInput() || currentMapId() === DRAGON_MAP,
     autoFarm: deps.autoFarm,
     showMessage: deps.showMessage,
   });

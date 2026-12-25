@@ -1,3 +1,4 @@
+import { drawHealthDigits } from "./outlined-glyphs";
 import { replaceChildrenIfChanged } from "../../replace-children-if-changed";
 import { drawPlayerPowerLabel } from "../player-power-label";
 import { residentImage } from "./resident-image";
@@ -402,7 +403,10 @@ export function createPlayerIdentityRenderer(options: {
       ctx.font = PLATE_TEXT_FONT;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      options.outlinedText(pool.text, centerX, healthBarTextY(barY, barH), "#ffffff", HEALTH_TEXT_STROKE);
+      const textY = healthBarTextY(barY, barH);
+      if (!drawHealthDigits(ctx, pool.text, centerX, textY, "#ffffff", HEALTH_TEXT_STROKE)) {
+        options.outlinedText(pool.text, centerX, textY, "#ffffff", HEALTH_TEXT_STROKE);
+      }
       ctx.restore();
       paintPlayerIdentity(identity, name, power, centerX, barY - framePad, nameColor, gender);
     });

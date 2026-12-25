@@ -115,6 +115,7 @@ const MAP_GUIDE_THEMES: Record<MapId, { ground: string; path: string; glow: stri
   first_steps: { ground: "#31945b", path: "#8b6551", glow: "#65e889" },
   home_exterior: { ground: "#488761", path: "#b29a78", glow: "#82e9ff" },
   soul_dimension: { ground: "#1f1733", path: "#3b2b55", glow: "#c48cff" },
+  dragon_field: { ground: "#526574", path: "#bacdd6", glow: "#88ff53" },
   town: { ground: "#61864e", path: "#b89070", glow: "#ffd27a" },
   [TUTORIAL_FOREST_MAP_ID]: { ground: "#31945b", path: "#8b6551", glow: "#65e889" },
   [BEGINNER_DESERT_MAP_ID]: { ground: "#d9a95f", path: "#c48b4b", glow: "#ffe09a" },

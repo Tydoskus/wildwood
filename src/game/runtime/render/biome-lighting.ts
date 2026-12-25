@@ -38,6 +38,7 @@ export type BiomeGrade = readonly [number, number, number, number];
 const NEUTRAL: BiomeGrade = [1, 1, 1, 0];
 
 const BIOME_GRADES: Partial<Record<MapId, BiomeGrade>> = {
+  dragon_field: [1, 1, 1, 0],
   town: [1.04, 1.01, 0.94, 0.08],
   home_exterior: [1.04, 1.01, 0.94, 0.08],
   first_steps: [1.03, 1.02, 0.95, 0.07],

@@ -13,7 +13,7 @@ import { TOWN_FEET_OFFSET, TOWN_SCHOOL_POSITIONS, TOWN_SCHOOL_SERVER_REACH, isTo
 import type { OreId } from "../../shared/refine";
 import { isSkillWeapon, mergeSkillRolls, rollWeaponSkills } from "../../shared/weapon-skills";
 import { withinStationReach } from "./door-reach";
-import { addOres, oreCount, oreCountsFor, setRefineLevel, standsAtTheSmith, takeOres } from "./item-refine";
+import { addOres, ORE_COUNT_MAX, oreCount, oreCountsFor, setRefineLevel, standsAtTheSmith, takeOres } from "./item-refine";
 import { readPlayerProgress } from "./wide-stats";
 import { collectItem, extraCopiesOf, freeBagSlots, insertKeptCopy, reforgeCopySkills, setFirstCopyRoll } from "./equipment-copies";
 import { activeItemUpgradeEntriesFor } from "./upgrade-bench-slots";
@@ -310,23 +310,32 @@ export function registerCrafting(spacetimedb: typeof spacetimedbType, deps: Craf
     addOres(ctx, ctx.sender, cookedFishId(fish.id), reward.portions + bonusPortion);
     addCraftExperience(ctx, ctx.sender, "cooking", reward.experience);
   }
-  function eatFishFor(ctx: Ctx, args: { fishId: string }) {
+  function eatFishFor(ctx: Ctx, args: { fishId: string; expectedCount?: number }) {
     deps.requireControllingPlayer(ctx);
     if (deps.activeDuelFor(ctx, ctx.sender)) throw new SenderError("Finish your duel first.");
     const fish = fishForCookedId(args.fishId) ?? fishById(args.fishId);
     if (!fish) throw new SenderError("Unknown cooked fish.");
     const cookedId = cookedFishId(fish.id);
-    if (givesStarshards(fish.id)) requireBagRoom(ctx, "starshard", cookedId, 1);
-    if (!takeOres(ctx, ctx.sender, { [cookedId]: 1 })) throw new SenderError(`You have no Cooked ${fish.name}.`);
+    const count = args.expectedCount ?? 1;
+    if (args.expectedCount !== undefined && (!Number.isSafeInteger(count) || count < 1 || oreCount(ctx, ctx.sender, cookedId) !== count)) {
+      throw new SenderError("Your cooked fish stack changed. Try again.");
+    }
+    if (givesStarshards(fish.id)) requireBagRoom(ctx, "starshard", cookedId, count);
+    if (!takeOres(ctx, ctx.sender, { [cookedId]: count })) throw new SenderError(`You have no Cooked ${fish.name}.`);
     // Starshards at once, and any food buff already running stays.
     if (givesStarshards(fish.id)) {
-      addOres(ctx, ctx.sender, "starshard", rollStarfishShards(ctx.random()));
+      let shards = 0;
+      for (let i = 0; i < count; i++) shards += rollStarfishShards(ctx.random());
+      if (oreCount(ctx, ctx.sender, "starshard") + shards > ORE_COUNT_MAX) throw new SenderError("Your Starshard stack is full.");
+      addOres(ctx, ctx.sender, "starshard", shards);
       return;
     }
     const nowMs = Number(ctx.timestamp.microsSinceUnixEpoch / 1000n);
     const durationMult = foodDurationMultiplierWithResearch(researchRankFor(ctx, ctx.sender, "foodDuration"));
-    const endsAtMs = nowMs + Math.round(COOKED_FISH_PROFILES[fish.id].durationSeconds * 1000 * durationMult);
     const existing = ctx.db.playerFoodBuff.identity.find(ctx.sender);
+    const start = existing?.fishId === fish.id ? Math.max(existing.endsAtMs, nowMs) : nowMs;
+    const portionMs = Math.round(COOKED_FISH_PROFILES[fish.id].durationSeconds * 1000 * durationMult);
+    const endsAtMs = start + portionMs * count;
     const row = { identity: ctx.sender, fishId: fish.id, endsAtMs };
     if (existing) ctx.db.playerFoodBuff.identity.update(row);
     else ctx.db.playerFoodBuff.insert(row);
@@ -346,6 +355,7 @@ export function registerCrafting(spacetimedb: typeof spacetimedbType, deps: Craf
   const beginCooking = spacetimedb.reducer({ fishId: t.string(), recipeId: t.string() }, (ctx, args) => cooking(ctx, args, true));
   const cookFish = spacetimedb.reducer({ fishId: t.string(), recipeId: t.string() }, (ctx, args) => cooking(ctx, args, false));
   const eatFish = spacetimedb.reducer({ fishId: t.string() }, (ctx, args) => eatFishFor(ctx, args));
+  const eatFishStack = spacetimedb.reducer({ fishId: t.string(), expectedCount: t.u32() }, (ctx, args) => eatFishFor(ctx, args));
   const sellCookedFish = spacetimedb.reducer({ oreId: t.string(), count: t.u32() }, (ctx, args) => sellCookedFishFor(ctx, args));
   const craftGradeItem = spacetimedb.reducer({ itemId: t.string(), expectedMaterials: t.string() },
     (ctx: any, args: CraftArgs) => craftGradeItemFor(ctx, args, deps));
@@ -358,5 +368,5 @@ export function registerCrafting(spacetimedb: typeof spacetimedbType, deps: Craf
     (ctx: any) => [...ctx.db.playerCraftSkill.identity.filter(ctx.sender)]);
   const myFoodBuff = spacetimedb.view({ name: "my_food_buff", public: true }, t.array(playerFoodBuff.rowType),
     (ctx: any) => { const row = ctx.db.playerFoodBuff.identity.find(ctx.sender); return row ? [row] : []; });
-  return { beginCooking, cookFish, eatFish, sellCookedFish, craftGradeItem, reforgeWeapon, craftGradeGear, myCraftSkills, myFoodBuff };
+  return { beginCooking, cookFish, eatFish, eatFishStack, sellCookedFish, craftGradeItem, reforgeWeapon, craftGradeGear, myCraftSkills, myFoodBuff };
 }

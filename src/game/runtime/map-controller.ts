@@ -240,7 +240,7 @@ export function createMapController(options: {
         } else loadMap(latest.mapId as MapId, latest.x, latest.y, latest.facing);
         snapCameraToPlayer(camera, player, viewport()); resetPresentationState();
         beginTownTeleport(true);
-        if ((!destination || destination === "town") && !returning) homeDeparture = departure;
+        if ((!destination || destination === "town") && !returning && departure !== "dragon_field") homeDeparture = departure;
         return true;
       };
       return await withMapDeadline(travel());

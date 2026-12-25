@@ -1,3 +1,4 @@
+import { dragonDanger, dragonMarks } from "./dragon-field";
 import type { FightStrength } from "./dungeon-stats";
 
 /** UTC hours are also unique round ids. Only the server decides which round accepts actions. */
@@ -7,7 +8,6 @@ export const WORLD_BOSS = {
   duration: 600,
   notice: 300,
   hp: 36_000,
-  spots: 5,
   beat: 6,
   fullCredit: 20,
   gold: 24,
@@ -21,7 +21,6 @@ export const WORLD_BOSS = {
 } as const;
 
 export type Raider = {
-  lane: number;
   hp: number;
   power: number;
   guard: number;
@@ -60,19 +59,19 @@ export function raidStrength(stats: FightStrength) {
   };
 }
 
-export function newRaider(stats: FightStrength, lane: number): Raider {
-  return { ...raidStrength(stats), lane, hp: 100, recoverAt: 0, damage: 0, seconds: 0, dodges: 0 };
+export function newRaider(stats: FightStrength): Raider {
+  return { ...raidStrength(stats), hp: 100, recoverAt: 0, damage: 0, seconds: 0, dodges: 0 };
 }
 
-/** The same aimed breath and venom rain alternate on every client. */
+// Preserve the existing one-byte reducer argument for clients already connected.
+export const RAID_ACTION = { present: 0, strike: 1, leave: 5 } as const;
+
 export function dragonAttack(round: number, beat: number) {
-  const center = (round + Math.floor(beat / 2) * 3) % WORLD_BOSS.spots;
-  const rain = beat % 2 === 0;
-  const lanes = rain
-    ? [center, (center + 2) % 5, (center + 4) % 5]
-    : [0, 1, 2, 3, 4].filter((i) => Math.abs(i - Math.max(1, Math.min(3, center))) <= 1);
-  return { lanes, rain, impact: beat * WORLD_BOSS.beat };
+  const marks = dragonMarks(round, beat);
+  return { marks, rain: marks[0].kind === "pool", impact: beat * WORLD_BOSS.beat };
 }
+
+export type FieldFighter = { raider: Raider; x: number; y: number; attacking: boolean };
 
 /** Every currency uses the same time share, rounded down to whole items. */
 export function raidRewards(fighter: Pick<Raider, "seconds">) {
@@ -104,18 +103,19 @@ export function rollRaidGear<T>(contributors: readonly T[], random: () => number
 }
 
 /** Every additional fighter speeds up the kill. Never raise HP on a late join. */
-export function advanceRaid(round: number, second: number, hp: number, players: readonly Raider[]) {
+export function advanceRaid(round: number, second: number, hp: number, players: readonly FieldFighter[]) {
   const attack = second % WORLD_BOSS.beat === 0 ? dragonAttack(round, second / WORLD_BOSS.beat) : null;
   let sum = 0,
     best = 0;
-  for (const p of players) {
+  for (const actor of players) {
+    const p = actor.raider;
     if (p.recoverAt > second) continue;
     if (p.recoverAt) {
       p.hp = 100;
       p.recoverAt = 0;
     }
     if (attack) {
-      if (attack.lanes.includes(p.lane)) {
+      if (dragonDanger(attack.marks, actor)) {
         p.hp = Math.max(0, p.hp - Math.ceil((attack.rain ? 32 : 44) / p.guard));
         if (!p.hp) {
           p.recoverAt = second + WORLD_BOSS.revive;
@@ -126,6 +126,7 @@ export function advanceRaid(round: number, second: number, hp: number, players: 
         p.dodges++;
       }
     }
+    if (!actor.attacking) continue;
     p.seconds++;
     sum += p.power;
     best = Math.max(best, p.power);
@@ -133,6 +134,6 @@ export function advanceRaid(round: number, second: number, hp: number, players: 
   if (!sum) return hp;
   // Let groups push harder without letting a packed server skip all the attacks.
   const applied = Math.min(hp, best + 14 * Math.log2(1 + (sum - best) / 40));
-  for (const p of players) if (p.recoverAt <= second) p.damage += applied * (p.power / sum);
+  for (const { raider: p, attacking } of players) if (attacking && p.recoverAt <= second) p.damage += applied * (p.power / sum);
   return hp - applied;
 }

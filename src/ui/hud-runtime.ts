@@ -28,6 +28,7 @@ export type HudRuntimeDeps = {
   showMapPower: () => boolean;
   /** Rises in the HUD's power an upgrade made (power-jump.ts). */
   powerJump?: () => PowerJump | null;
+  raidHealth?: () => number | undefined;
   playerShield: () => ReturnType<PlayerCombatController["cardShield"]> | undefined;
   setDeveloperAccess: (developer: boolean) => void;
   applyVitalityResearch: () => void;
@@ -50,7 +51,7 @@ export function createHudRuntime(deps: HudRuntimeDeps) {
     e, coop: client, player: deps.player, setPlayerZoom: deps.mapMusic.setPlayerZoom,
     activeDuel: deps.duelSession.activeDuel, duelOpponentName: deps.duelSession.duelOpponentName,
     applyProfileIcon: deps.applyProfileIcon, playerPower: deps.playerPower, showMapPower: deps.showMapPower,
-    powerJump: deps.powerJump, playerShield: deps.playerShield,
+    powerJump: deps.powerJump, playerShield: deps.playerShield, raidHealth: deps.raidHealth,
     setDeveloperAccess: deps.setDeveloperAccess, applyVitalityResearch: deps.applyVitalityResearch,
     updateTechNotice: deps.techTree.updateNotice, tickTechTree: deps.techTree.tick,
     refreshAppStatus: appShell.refreshStatus, updateProfileDuelButton: deps.updateProfileDuelButton,

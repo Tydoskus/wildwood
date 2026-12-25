@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { DRAGON_FIELD, DRAGON_MAP } from "../../../shared/dragon-field";
 import { STEEL_ARROW_DAMAGE } from "../../../shared/arrows";
 import { soulEnemyStats, SOUL_SECONDS_TO_KILL } from "../../../shared/soul-dimension";
 import { setSoulCombat } from "./player-health";
@@ -694,6 +695,32 @@ it("aims at Miremaw's body instead of the anchor above it", () => {
   state.controller.attackNearest();
 
   expect(state.player.combatFacing).toBeCloseTo(Math.atan2(63, 200));
+});
+
+it.each([
+  ["starter_stone", false], ["wooden_sword", false], ["wooden_sword", true],
+] as const)("hits the shared Dragon with %s only in range and leaves HP to the server (Reflect Only %s)", (weapon, reflectOnly) => {
+  let now = 0;
+  const hit = vi.fn();
+  const dragon = { ...createGameBootstrap().bosses.dragon, ...DRAGON_FIELD.boss, hitboxOffsetY: 0, dead: false, hp: 36000 };
+  const state = createCombatHarness({ currentMapId: () => DRAGON_MAP, raidTarget: () => dragon, nowSeconds: () => now,
+    equippedWeapon: () => weapon, reflectOnly: () => reflectOnly, hitPersonalBoss: hit });
+  state.enemies.length = 0;
+  Object.assign(state.player, { x: dragon.x, y: dragon.y + 550, attackRange: 200, hp: 100 });
+  const run = () => {
+    for (let i = 0; i < 100; i++) {
+      now += 1 / 60;
+      state.controller.attackNearest();
+      state.controller.updateProjectiles(1 / 60);
+    }
+  };
+  run();
+  expect(hit).not.toHaveBeenCalled();
+  state.player.y = dragon.y + (weapon === "starter_stone" ? 224 : 86);
+  run();
+  expect(hit).toHaveBeenCalled();
+  if (reflectOnly) expect(hit).toHaveBeenCalledWith(0, dragon.x, dragon.y, false);
+  expect(dragon.hp).toBe(36000);
 });
 
 it.each(personalBossCases)('applies ranged and sword criticals to %s', (mapId, kind) => {

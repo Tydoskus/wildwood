@@ -63,6 +63,7 @@ type RuntimeHudDependencies = {
   /** A rise in that power an upgrade made, not kills (power-jump.ts); asked once a HUD update. */
   powerJump?: () => PowerJump | null;
   /** A card shield in play (card-combat.ts), shown on the health bar. */
+  raidHealth?: () => number | undefined;
   playerShield?: () => { amount: number } | null | undefined;
   setDeveloperAccess: (enabled: boolean) => void;
   applyVitalityResearch: () => void;
@@ -319,9 +320,12 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
     const identity = dependencies.localIdentity();
     const displayName = dependencies.localDisplayName() || "WANDERER";
     const onMap = dependencies.showMapPower?.() ?? true;
+    const raidHealth = dependencies.raidHealth?.();
     renderPlayerHud(
       { hpFill: elements.hpFill, hpText: elements.hpText, playerName: elements.playerName, playerPower: elements.playerPower, coopStatus: elements.coopStatus, minimapPlayers: elements.minimapPlayers },
-      { hp: dependencies.player.hp, maxHp: dependencies.player.maxHp, soulCombat: dependencies.player.soulCombat, shield: dependencies.playerShield?.()?.amount ?? 0 },
+      raidHealth == null
+        ? { hp: dependencies.player.hp, maxHp: dependencies.player.maxHp, soulCombat: dependencies.player.soulCombat, shield: dependencies.playerShield?.()?.amount ?? 0 }
+        : { hp: raidHealth, maxHp: 100, shield: 0 },
       displayName,
       playerCount,
       dependencies.playerPower(dependencies.player),

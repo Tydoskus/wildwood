@@ -3,13 +3,14 @@ import { SenderError, table, t } from "spacetimedb/server";
 import type db from "./index";
 import type { ModuleReducerCtx as Ctx } from "./index";
 import type { FightStrength } from "../../shared/dungeon-stats";
-import { WORLD_BOSS, advanceRaid, newRaider, raidRewards, rollRaidGear, worldBossClock } from "../../shared/world-boss";
+import { WORLD_BOSS, RAID_ACTION, advanceRaid, newRaider, raidRewards, rollRaidGear, worldBossClock } from "../../shared/world-boss";
 import { GRADE_EQUIPMENT_IDS, gradeOf } from "../../shared/grade-equipment";
 import { itemDisplayName } from "../../shared/items";
 import { isSkillWeapon, rollWeaponSkills } from "../../shared/weapon-skills";
 import { EXCHANGE_NAME } from "../../shared/exchange";
 import { MAX_GEM_BALANCE } from "../../shared/gems";
-import { isTownMap } from "../../shared/town";
+import { DRAGON_MAP, inDragonReach } from "../../shared/dragon-field";
+import { playerWithMotion } from "./presence-runtime";
 import { addGold } from "./gold";
 import { addOres, oreCount } from "./item-refine";
 import { applyGemBalanceChange } from "./gem-wallet";
@@ -129,31 +130,36 @@ function currentRound(ctx: Ctx, round: number, elapsed: number) {
   });
 }
 
-/** Only a seat and a round id cross the wire. Attack strength comes from the saved character. */
+/** The original byte on the wire now distinguishes entering, striking and leaving.
+ * The saved member's byte counts unspent seconds of weapon activity. A slow
+ * starter weapon can take 1.56 seconds between hits. Faster hits never stack. */
 export function worldBossAction(ctx: Ctx, round: number, lane: number, deps: Deps) {
   const player = deps.requireControllingPlayerRow(ctx);
   const now = clock(ctx);
   if (!now.open || now.round !== round) throw new SenderError("This world boss has ended.");
   const previous = ctx.db.worldBossMember.identity.find(ctx.sender);
-  if (lane === WORLD_BOSS.spots) {
-    if (previous?.round === round) ctx.db.worldBossMember.identity.update({ ...previous, heartbeat: 0n });
+  if (lane === RAID_ACTION.leave) {
+    if (previous?.round === round) ctx.db.worldBossMember.identity.update({ ...previous, heartbeat: 0n, lane: 0 });
     return;
   }
-  if (!Number.isInteger(lane) || lane < 0 || lane >= WORLD_BOSS.spots) throw new SenderError("Choose a position.");
-  if (!isTownMap(player.mapId) || deps.activeDuelFor(ctx, ctx.sender)) throw new SenderError("Join from Town outside a duel.");
+  if (lane !== RAID_ACTION.present && lane !== RAID_ACTION.strike) throw new SenderError("Unknown boss action.");
+  if (player.mapId !== DRAGON_MAP || deps.activeDuelFor(ctx, ctx.sender)) throw new SenderError("Enter the Dragon's map first.");
   const boss = currentRound(ctx, round, now.elapsed);
   if (!boss.hp) throw new SenderError("The Dragon has fallen.");
   const heartbeat = ctx.timestamp.microsSinceUnixEpoch;
+  const strike = lane === RAID_ACTION.strike && inDragonReach(playerWithMotion(ctx, ctx.db.player.identity.find(ctx.sender)));
   if (previous?.round === round) {
-    if (lane === previous.lane && heartbeat - previous.heartbeat < 120_000n) return;
-    ctx.db.worldBossMember.identity.update({ ...previous, lane, heartbeat });
+    const credit = strike && !previous.recoverAt ? 2 : previous.heartbeat && heartbeat - previous.heartbeat <= lease ? previous.lane : 0;
+    if (credit === previous.lane && heartbeat - previous.heartbeat < 120_000n) return;
+    ctx.db.worldBossMember.identity.update({ ...previous, lane: credit, heartbeat });
   } else {
     const stats = deps.combatBoundForReport(ctx).strength();
     if (!stats) throw new SenderError("Load your character first.");
     ctx.db.worldBossMember.insert({
       identity: ctx.sender,
       round,
-      ...newRaider(stats, lane),
+      ...newRaider(stats),
+      lane: strike ? 2 : 0,
       heartbeat,
       gold: 0,
       starshards: 0,
@@ -241,15 +247,23 @@ export function stepWorldBoss(ctx: Ctx, activeDuelFor: Deps["activeDuelFor"]) {
     if (!p.heartbeat) return false;
     if (
       ctx.timestamp.microsSinceUnixEpoch - p.heartbeat <= lease &&
-      isTownMap(ctx.db.player.identity.find(p.identity)?.mapId) &&
+      ctx.db.player.identity.find(p.identity)?.mapId === DRAGON_MAP &&
       !activeDuelFor(ctx, p.identity)
     )
       return true;
     p.heartbeat = 0n;
+    p.lane = 0;
     ctx.db.worldBossMember.identity.update(p);
     return false;
   });
-  const hp = advanceRaid(boss.round, second, boss.hp, active);
+  const fighters = active.map(raider => {
+    const { x, y } = playerWithMotion(ctx, ctx.db.player.identity.find(raider.identity));
+    const attacking = raider.lane > 0 && inDragonReach({ x, y });
+    raider.lane = Math.max(0, raider.lane - (second - boss.second));
+    return { raider, x, y, attacking };
+  });
+  const hp = advanceRaid(boss.round, second, boss.hp, fighters);
+  for (const p of active) if (p.recoverAt) p.lane = 0;
   if (!hp) {
     // The zero-HP transition and all payouts commit together. The winning hit has no special award.
     const contributors = all.filter((p) => p.seconds > 0 && ctx.db.playerProfile.identity.find(p.identity));
