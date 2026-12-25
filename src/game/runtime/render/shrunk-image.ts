@@ -12,14 +12,17 @@ type Rect = { x: number; y: number; w: number; h: number };
  */
 export function createShrunkImages(pixelsPerImage = 6_000_000) {
   const kept = new WeakMap<Source, { canvases: Map<string, FrozenImage>; pixels: number }>();
-  /** `grow` also sizes up a frame drawn larger than its art, for a canvas that draws it itself. */
-  return function shrunk(image: Source, width: number, height: number, smoothing: boolean, frame?: Rect, grow = false): Source | null {
-    // WebGPU samples source textures directly on the GPU, and resizing per zoom tick churns canvases/VRAM.
-    if (isWebGPUSpriteRecording() || isCameraZooming()) return null;
+  /** Canvas can grow a frame to its display size. Crop keeps a single native-size copy across zoom levels. */
+  return function shrunk(image: Source, width: number, height: number, smoothing: boolean, frame?: Rect,
+    mode: "shrink" | "grow" | "crop" = "shrink"): Source | null {
+    const crop = mode === "crop" && !!frame;
+    if (isWebGPUSpriteRecording() || (!crop && isCameraZooming())) return null;
     const sourceWidth = frame ? frame.w : image instanceof HTMLImageElement ? image.naturalWidth : image.width;
     const sourceHeight = frame ? frame.h : image instanceof HTMLImageElement ? image.naturalHeight : image.height;
-    const w = Math.round(width), h = Math.round(height);
-    if (typeof document === "undefined" || w <= 0 || h <= 0 || (w === sourceWidth && h === sourceHeight) || (!grow && (w > sourceWidth || h > sourceHeight))) return null;
+    const w = crop ? sourceWidth : Math.round(width), h = crop ? sourceHeight : Math.round(height);
+    if (typeof document === "undefined" || w <= 0 || h <= 0) return null;
+    if (!crop && w === sourceWidth && h === sourceHeight) return null;
+    if (mode === "shrink" && (w > sourceWidth || h > sourceHeight)) return null;
     let entry = kept.get(image);
     if (!entry) kept.set(image, entry = { canvases: new Map(), pixels: 0 });
     const key = `${frame ? `${frame.x},${frame.y},${frame.w},${frame.h}` : ""}|${w}x${h}${smoothing ? "s" : ""}`;

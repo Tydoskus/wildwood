@@ -1,4 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.944": [
+    "Smoothed out uneven movement during fights on iPhone and iPad. Reduced hitches when trees and grass first appear.",
+  ],
   "0.943": [
     "Watch the Christmas Dragon fly over Town and land by the fountain. Tap the Dragon or Boss to join the fight. Dodge the green marks and attack with your usual weapon.",
     "Town is 25% larger. Your character stays the same size.",
@@ -4480,6 +4483,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.944": "2026-12-25",
   "0.943": "2026-12-25",
   "0.942": "2026-12-25",
   "0.941": "2026-12-25",

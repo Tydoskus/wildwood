@@ -7,7 +7,7 @@ import { guildHallDoorState, guildHallFrame } from "../../guild-hall";
 import type { WorldDecor } from "../../world";
 import type { Camera } from "../render/camera";
 import { snapWorldRenderCoordinate } from "../render/render-space";
-import { withWindSway } from "../render/gpu-fx-hint";
+import { isGpuSpriteRecording, withWindSway } from "../render/gpu-fx-hint";
 import { createShrunkImages, deviceScale } from "../render/shrunk-image";
 import { createTownSignpostSprites, drawTownSignpost, TOWN_SIGNPOST_EXTENT, TOWN_SIGNPOST_EXTENT_MIRRORED } from "../town/town-signpost";
 import { winterTreeOpacity } from "../town/town-snow";
@@ -67,12 +67,14 @@ export function createSoulPropRenderer(options: {
 }) {
   // Live draws copy each frame cut at its size on screen (shrunk-image.ts); baking into tiles (a target) draws from the sheet.
   const shrunkImages = createShrunkImages();
-  const sheetFrame = (ctx: CanvasRenderingContext2D, image: HTMLImageElement | ImageBitmap, frame: { x: number; y: number; w: number; h: number }, w: number, h: number, live: boolean) => {
-    if (!live) return null;
-    const scale = deviceScale(ctx);
-    const grow = Boolean(options.drawsOnCanvas?.());
-    return shrunkImages(image, w * scale, h * scale, ctx.imageSmoothingEnabled, frame, grow);
-  };
+  function sheetFrame(ctx: CanvasRenderingContext2D, image: HTMLImageElement | ImageBitmap, frame: Frame, item: SoulPropDecor) {
+    // One new tree used to upload the entire 2048 x 908 nature sheet in
+    // the middle of a fight. Cache only the frames seen, at native size.
+    if (!item.sheet && isGpuSpriteRecording()) return shrunkImages(image, frame.w, frame.h, false, frame, "crop");
+    const scale = deviceScale(ctx) * item.s;
+    return shrunkImages(image, frame.w * scale, frame.h * scale, ctx.imageSmoothingEnabled, frame,
+      options.drawsOnCanvas?.() ? "grow" : "shrink");
+  }
   const drawSignpostSprite = createTownSignpostSprites();
   return function drawSoulProp(item: SoulPropDecor, target?: CanvasRenderingContext2D) {
     if (item.crest) {
@@ -100,7 +102,7 @@ export function createSoulPropRenderer(options: {
     const y = snapWorldRenderCoordinate(item.y + (item.dy ?? 0) - camera.y, camera.zoom, options.devicePixelRatio());
     const w = frame.w * item.s, h = frame.h * item.s;
     const sheet = decodedImage(image);
-    const cut = sheetFrame(ctx, sheet, frame, w, h, !target);
+    const cut = target ? null : sheetFrame(ctx, sheet, frame, item);
     if (item.spin) {
       // Unity turns counter-clockwise for a positive angle; the canvas, with y down, the other way.
       ctx.save();

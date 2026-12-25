@@ -1,5 +1,3 @@
-import { clamp } from "../../math";
-
 export type PresentationTransform = {
   x: number;
   y: number;
@@ -10,6 +8,9 @@ type TransformSnapshot = {
   x: number;
   y: number;
   zoom?: number;
+  olderX: number;
+  olderY: number;
+  olderZoom?: number;
   captureGeneration: number;
 };
 
@@ -38,6 +39,12 @@ export function createPresentationInterpolator(options: {
     if (!Number.isFinite(transform.x) || !Number.isFinite(transform.y)) return;
     const snapshot = previous.get(transform);
     if (snapshot) {
+      // Keep one more tick in the existing record. A pooled object coming
+      // back after a gap must never inherit its last occupant's motion.
+      const continuous = snapshot.captureGeneration === captureGeneration - 1;
+      snapshot.olderX = continuous ? snapshot.x : transform.x;
+      snapshot.olderY = continuous ? snapshot.y : transform.y;
+      snapshot.olderZoom = continuous ? snapshot.zoom : transform.zoom;
       snapshot.x = transform.x;
       snapshot.y = transform.y;
       snapshot.zoom = Number.isFinite(transform.zoom) ? transform.zoom : undefined;
@@ -48,6 +55,9 @@ export function createPresentationInterpolator(options: {
       x: transform.x,
       y: transform.y,
       zoom: Number.isFinite(transform.zoom) ? transform.zoom : undefined,
+      olderX: transform.x,
+      olderY: transform.y,
+      olderZoom: transform.zoom,
       captureGeneration,
     });
   }
@@ -69,7 +79,10 @@ export function createPresentationInterpolator(options: {
   }
 
   function render(alpha: number, draw: () => void) {
-    const amount = clamp(Number.isFinite(alpha) ? alpha : 1, 0, 1);
+    // Zero is the last capture. Negative fractions move toward the capture
+    // one tick earlier, positive fractions toward live simulation state.
+    const earlier = Number.isFinite(alpha) && alpha < 0;
+    const amount = Number.isFinite(alpha) ? Math.min(1, Math.abs(alpha)) : 1;
     let restoreCount = 0;
 
     function interpolateTransform(transform: PresentationTransform) {
@@ -83,10 +96,16 @@ export function createPresentationInterpolator(options: {
       const currentX = transform.x;
       const currentY = transform.y;
       const currentZoom = transform.zoom;
-      const dx = currentX - before.x;
-      const dy = currentY - before.y;
+      let dx = currentX - before.x;
+      let dy = currentY - before.y;
       // Respawns, portals, and pooled particles must never streak across the map.
       if (dx * dx + dy * dy > teleportDistanceSquared) return;
+      const endZoom = earlier ? before.olderZoom : currentZoom;
+      if (earlier) {
+        dx = before.olderX - before.x;
+        dy = before.olderY - before.y;
+        if (dx * dx + dy * dy > teleportDistanceSquared) return;
+      }
       restoreTransforms[restoreCount] = transform;
       restoreX[restoreCount] = currentX;
       restoreY[restoreCount] = currentY;
@@ -94,8 +113,8 @@ export function createPresentationInterpolator(options: {
       restoreCount += 1;
       transform.x = before.x + dx * amount;
       transform.y = before.y + dy * amount;
-      if (before.zoom !== undefined && typeof currentZoom === "number" && Number.isFinite(currentZoom)) {
-        transform.zoom = before.zoom + (currentZoom - before.zoom) * amount;
+      if (before.zoom !== undefined && typeof currentZoom === "number" && typeof endZoom === "number" && Number.isFinite(endZoom)) {
+        transform.zoom = before.zoom + (endZoom - before.zoom) * amount;
       }
     }
 

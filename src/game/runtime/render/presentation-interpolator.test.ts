@@ -66,4 +66,35 @@ describe("fixed-step presentation interpolation", () => {
     expect(() => presentation.render(.5, () => { throw new Error("draw failed"); })).toThrow("draw failed");
     expect(actor.x).toBe(10);
   });
+
+  it("can sample the preceding interval on a turn without projecting the latest velocity backwards", () => {
+    const camera = { x: 10, y: 20, zoom: .8 };
+    const presentation = createPresentationInterpolator({ singletons: [camera], collections: [] });
+    Object.assign(camera, { x: 30, zoom: 1.2 });
+    presentation.capture();
+    camera.y = 40;
+    presentation.render(-.5, () => expect(camera).toEqual({ x: 20, y: 20, zoom: 1 }));
+    presentation.render(.5, () => expect(camera).toEqual({ x: 30, y: 30, zoom: 1.2 }));
+    expect(camera).toEqual({ x: 30, y: 40, zoom: 1.2 });
+  });
+
+  it("discards older positions across teleports, resets and recycled actors", () => {
+    const actor = { x: 1, y: 2 }, actors = [actor];
+    const presentation = createPresentationInterpolator({ singletons: [], collections: [actors] });
+    actor.x = 600;
+    presentation.capture();
+    actor.x += 2;
+    presentation.render(-.5, () => expect(actor.x).toBe(602));
+    presentation.reset();
+    actor.x += 2;
+    presentation.render(-.5, () => expect(actor.x).toBe(602));
+    actors.pop();
+    presentation.capture();
+    actor.x = 610;
+    actors.push(actor);
+    presentation.capture();
+    actor.x += 2;
+    presentation.render(-.5, () => expect(actor.x).toBe(610));
+    expect(actor.x).toBe(612);
+  });
 });
