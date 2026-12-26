@@ -23,7 +23,6 @@ import { writeProgressAndPresentation } from "../../spacetimedb/src/player-power
 import { readPlayerProgress } from "../../spacetimedb/src/wide-stats";
 import { BUILD_SLOTS } from "../../shared/builds";
 import { goldFor } from "../../spacetimedb/src/gold";
-import { gradeShopSalePrice } from "../../shared/grade-shop";
 import { attackIntervalWithGear } from "../../shared/stat-rating";
 
 type BowRoll = { arrowStorm: number; ricochet: number; piercingShot: number };
@@ -298,7 +297,7 @@ describe("locks and deleting", () => {
     press(tab, toolbar("delete"));
     await answerConfirm(tab, true);
     await playUntil(tab, () => !serverBag(ann).includes("crude_light_helmet") && keptCopies(world, ann).length === 0, "the picks are deleted");
-    expect(goldFor({ db: world.db } as never, ann.identity) - goldBefore).toBe(BigInt(gradeShopSalePrice("crude_bow")! + gradeShopSalePrice("crude_light_helmet")!));
+    expect(goldFor({ db: world.db } as never, ann.identity) - goldBefore).toBe(20n); // 10 each for a Crude bow and helmet.
     expect(serverBag(ann)).toEqual(expect.arrayContaining(["crude_bow", "rare_bow", "starter_stone"]));
     expect(ann.progress().equippedRightHand).toBe("crude_bow");
     expect(toolbar("delete").getAttribute("aria-pressed")).toBe("false");

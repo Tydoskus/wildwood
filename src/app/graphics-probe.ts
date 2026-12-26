@@ -119,19 +119,23 @@ export function osName(userAgent: string) {
 
 /** Session FPS as a histogram: average and 10th percentile without keeping every sample. */
 export function createFpsSamples() {
-  const counts = new Uint32Array(241);
+  const counts = new Map<number, number>();
   let total = 0; let samples = 0;
   return {
     add(fps: number) {
       if (!Number.isFinite(fps) || fps <= 0) return;
-      const value = Math.min(240, Math.round(fps));
-      counts[value] += 1; total += value; samples += 1;
+      const value = Math.round(fps);
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+      total += value; samples += 1;
     },
     summary() {
       if (!samples) return { avg: 0, low: 0, samples: 0 };
       const target = Math.ceil(samples * .1);
       let seen = 0; let low = 0;
-      for (let value = 0; value < counts.length; value += 1) { seen += counts[value]; if (seen >= target) { low = value; break; } }
+      for (const [value, count] of [...counts].sort(([a], [b]) => a - b)) {
+        seen += count;
+        if (seen >= target) { low = value; break; }
+      }
       return { avg: Math.round(total / samples), low, samples };
     },
   };

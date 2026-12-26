@@ -109,6 +109,7 @@ type InventoryDependencies = {
   selectEquipmentCopy?: (copyId: bigint) => Promise<Result>;
   /** Sells one copy of a graded piece to the Smith for gold (shared/grade-shop.ts gradeShopSalePrice). */
   sellGradedItem?: (itemId: string, copyId: bigint) => Promise<Result>;
+  sellValueRank?: () => number;
 };
 
 export function clearInventorySelection(inventory: Pick<SelectableInventory, "selectedItemId" | "selectedItemLocation">) {
@@ -216,12 +217,13 @@ export function createInventoryController(dependencies: InventoryDependencies) {
   const confirmGemSpend = dependencies.confirmGemSpend ?? gameConfirm;
   const confirmDestroy = dependencies.confirmDestroy ?? gameConfirm;
   const equipBestButton = filters.bar.querySelector<HTMLElement>(".inventory-equip-best");
+  const salePrice = (itemId: string) => gradeShopSalePrice(itemId, dependencies.sellValueRank?.());
   const deleteMode = createInventoryDeleteMode({
     canDelete: (itemId, copyId) => canDestroyEquipment(itemId) && !dependencies.equipmentLocked?.(itemId, copyId),
     keptCopyIds: itemId => keptCopiesOf(itemId).map(copy => copy.id),
     destroyEquipment: dependencies.destroyEquipment,
     destroyEquipmentCopy: dependencies.destroyEquipmentCopy,
-    salePrice: gradeShopSalePrice, sellGradedItem: dependencies.sellGradedItem,
+    salePrice, sellGradedItem: dependencies.sellGradedItem,
     confirm: request => ask(confirmDestroy, request),
     refineLevel: dependencies.refineLevel,
     showMessage: dependencies.showMessage,
@@ -535,7 +537,7 @@ export function createInventoryController(dependencies: InventoryDependencies) {
    * off first. Gear the Smith does not buy is still destroyed or salvaged.
    */
   function trashActions(itemId: string, copyId = 0n) {
-    const sell = dependencies.sellGradedItem, price = gradeShopSalePrice(itemId), inventory = dependencies.inventory;
+    const sell = dependencies.sellGradedItem, price = salePrice(itemId), inventory = dependencies.inventory;
     if (mode !== "EQUIPMENT" || !sell || price === undefined) return destructionActions(itemId, copyId);
     if (!inventory.itemIds.includes(itemId) || dependencies.equipmentLocked?.(itemId, copyId)) return [];
     const worn = copyId === 0n && [inventory.equippedHead, inventory.equippedChest, inventory.equippedFeet, inventory.equippedRightHand, inventory.equippedLeftHand].includes(itemId);

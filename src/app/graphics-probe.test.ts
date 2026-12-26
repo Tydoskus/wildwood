@@ -113,4 +113,10 @@ describe("browser and FPS summary", () => {
     samples.add(Number.NaN); samples.add(0);
     expect(samples.summary().samples).toBe(100);
   });
+  it("retains refresh rates above 240 FPS in Settings", () => {
+    const samples = createFpsSamples();
+    samples.add(480);
+    samples.add(360);
+    expect(samples.summary()).toEqual({ avg: 420, low: 360, samples: 2 });
+  });
 });

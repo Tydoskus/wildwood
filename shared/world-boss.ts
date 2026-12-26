@@ -13,7 +13,6 @@ export const WORLD_BOSS = {
   gold: 24,
   starshards: 2,
   gems: 2,
-  gearChance: 1 / 5,
   refinedChance: 0.1,
   refinedStars: 10,
   revive: 5,
@@ -94,9 +93,9 @@ export function raidRewardText(rewards: ReturnType<typeof raidRewards>) {
     .join(" · ");
 }
 
-/** One draw over the full contributor list, before sorting or truncating the standings. */
+/** Every victory awards one Eternal item. Draw from all contributors before truncating the standings. */
 export function rollRaidGear<T>(contributors: readonly T[], random: () => number) {
-  if (!contributors.length || random() >= WORLD_BOSS.gearChance) return null;
+  if (!contributors.length) return null;
   const winner = contributors[Math.floor(random() * contributors.length)];
   const refine = random() < WORLD_BOSS.refinedChance ? WORLD_BOSS.refinedStars : 0;
   return { winner, refine };

@@ -6,7 +6,6 @@ import { gradeShopSalePrice } from "../../shared/grade-shop";
 import { equipmentLocked } from "./equipment-locks";
 import { readPlayerProgress } from "./wide-stats";
 import { addGold } from "./gold";
-import { sellValueMultiplierWithResearch } from "../../shared/utility-research";
 import { researchRankFor } from "./research-rank";
 
 type Ctx = any;
@@ -29,15 +28,14 @@ const worn = (progress: any, itemId: string) =>
 export function sellGradedItemFor(ctx: Ctx, args: { itemId: string; copyId: bigint }, deps: GradeSaleDeps) {
   deps.requireControllingPlayer(ctx);
   if (deps.activeDuelFor(ctx, ctx.sender)) throw new SenderError("Finish your duel first.");
-  const itemId = canonicalItemId(args.itemId), price = gradeShopSalePrice(itemId);
+  const itemId = canonicalItemId(args.itemId), price = gradeShopSalePrice(itemId, researchRankFor(ctx, ctx.sender, "sellValue"));
   if (!itemId || price === undefined) throw new SenderError("The Smith does not buy that.");
   const progress = readPlayerProgress(ctx, ctx.sender);
   if (!progress || !deps.inventoryForProgress(progress).includes(itemId)) throw new SenderError("That item is not in your inventory.");
   if (args.copyId === 0n && worn(progress, itemId)) throw new SenderError("Take it off before selling it.");
   if (equipmentLocked(ctx, ctx.sender, itemId, args.copyId)) throw new SenderError("Unlock this equipment before selling it.");
   deps.removeCopy(ctx, itemId, args.copyId);
-  const sellMult = sellValueMultiplierWithResearch(researchRankFor(ctx, ctx.sender, "sellValue"));
-  addGold(ctx, ctx.sender, Math.round(price * sellMult));
+  addGold(ctx, ctx.sender, price);
 }
 
 /** The sell_graded_item reducer. */

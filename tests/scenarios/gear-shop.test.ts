@@ -5,6 +5,7 @@ import { scenarioWorld } from "./harness/server";
 import { CRAFTED_REFINE } from "../../shared/crafting";
 import { setRefineLevel } from "../../spacetimedb/src/item-refine";
 import { writeLuckRanks } from "../../spacetimedb/src/luck-research";
+import { writeRankTableRanks } from "../../spacetimedb/src/research-rank";
 import { refineCost, refineSafeLimit, refineSuccessChance } from "../../shared/refine";
 import { refineStars } from "../../src/ui/refine-badge";
 import { gradeShopPrice } from "../../shared/grade-shop";
@@ -350,6 +351,7 @@ describe("the gear sellers and the Smith", () => {
     giveItems(world, ann, "crude_bow");
     giveGold(world, ann, 100);
     world.setup(ctx => {
+      writeRankTableRanks(ctx, ann.identity, { sellValue: 5 });
       setRefineLevel(ctx, ann.identity, "crude_bow", 0n, 3);
       ctx.db.playerEquipmentCopy.insert({ id: 0n, identity: ann.identity, itemId: "crude_bow", arrowStorm: 0, ricochet: 0, piercingShot: 0, whirlwind: 0, deflect: 0, shockwave: 0, acquiredAt: ctx.timestamp });
     });
@@ -377,7 +379,7 @@ describe("the gear sellers and the Smith", () => {
     await playUntil(tab, () => sellTiles().length === 2, "both crude bows are for sale");
     expect(sellTiles().map(tile => tile.dataset.itemId)).toEqual(["crude_bow", "crude_bow"]);
     const first = shownPrice(firstForSale());
-    expect(first).toBeGreaterThan(0);
+    expect(first).toBe(13); // 120 gold → 10 base → 13 with Merchant's Eye.
     const before = goldOf(world, ann);
     press(tab, action(firstForSale()));
     expect(goldOf(world, ann)).toBe(before);

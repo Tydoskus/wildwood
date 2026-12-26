@@ -1,4 +1,10 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.948": [
+    "The World Boss now drops one guaranteed Eternal item on every win. Everyone who deals damage has an equal chance to win it. One in ten drops comes at ★10.",
+    "Weapons, helmets, armor and boots now sell for the square root of their shop price, rounded down before Merchant’s Eye. Gear that costs 4,000 Gold sells for 63 Gold.",
+    "Desktop gameplay can now run above 60 FPS on high-refresh displays. Combat speed stays the same.",
+    "The FPS readout in Settings now shows rates above 240 FPS. Turn off Idle 30 FPS to keep the higher frame rate during Auto Farm.",
+  ],
   "0.947": [
     "Walking through Cloudspire pushes mist aside. Arrows leave a lighter trail, and the wind curls the mist back into the gaps.",
   ],
@@ -4499,6 +4505,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.948": "2026-12-26",
   "0.947": "2026-12-26",
   "0.946": "2026-12-25",
   "0.945": "2026-12-25",

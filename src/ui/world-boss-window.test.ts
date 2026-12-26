@@ -121,7 +121,7 @@ it("plays the flyover, lands and enters normal combat only on request", async ()
   expect(f.announce).toHaveBeenCalledTimes(2);
   expect(f.action.textContent).toBe("Join");
   expect(f.dialog.textContent).toContain("24 Gold · 2 Starshards · 2 Gems");
-  expect(f.dialog.textContent).toContain("20% Eternal drop");
+  expect(f.dialog.textContent).toContain("Guaranteed Eternal drop · 1 winner");
   f.action.click();
   expect(f.ui.isOpen()).toBe(false);
   expect(f.ui.blocksInput()).toBe(true);

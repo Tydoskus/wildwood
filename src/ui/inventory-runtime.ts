@@ -73,6 +73,7 @@ export function createInventoryRuntime(deps: InventoryRuntimeDeps) {
     slotTier: slot => client?.slotUpgradeTier?.(slot) ?? 0,
     inventorySlotsUnlocked: () => client?.inventorySlotsUnlocked?.() ?? 0,
     researchBagSlots: () => client?.research?.().inventorySlots ?? 0,
+    sellValueRank: () => client?.research?.().sellValue ?? 0,
     toolLevels: () => client?.toolLevels?.() ?? {},
     gemBalance: coop.gemBalance,
     builds: createBuildActions({

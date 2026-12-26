@@ -477,7 +477,7 @@ export type CraftCoop = {
   weaponMastery?: () => Readonly<Record<WeaponSchool, bigint>>;
   activeItemUpgrades?: () => readonly { itemId: string }[];
   inventorySlotsUnlocked?: () => number;
-  research?: () => { inventorySlots?: number };
+  research?: () => { inventorySlots?: number; sellValue?: number };
   equipmentCopies?: () => readonly { id: bigint; itemId: string; roll?: WeaponSkillRoll }[];
 };
 export type CraftInventory = { itemIds: string[]; equippedHead: string; equippedChest: string; equippedFeet?: string; equippedRightHand: string; equippedLeftHand: string };

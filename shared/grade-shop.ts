@@ -7,6 +7,7 @@ import {
   type GradeArmorKind, type GradeItemId, type GradeWeaponKind,
 } from "./grade-equipment";
 import { WEAPON_SCHOOL_NAMES, masteryLevel, type WeaponSchool } from "./weapon-mastery";
+import { sellValueMultiplierWithResearch } from "./utility-research";
 
 /**
  * The sellers' gear for gold (buy_grade_gear): a piece can be bought once its grade is open and it is above the best
@@ -69,10 +70,10 @@ export const gradeShopPrice = (itemId: unknown) => {
   return grade ? GRADE_GOLD_PRICE[grade] : undefined;
 };
 
-/** What the Smith pays for a graded piece (sell_graded_item), or undefined for anything he does not buy. */
-export const gradeShopSalePrice = (itemId: unknown) => {
-  const grade = isGradeItemId(itemId) ? gradeOf(itemId) : undefined;
-  return grade ? gradeSalePrice(grade) : undefined;
+/** The seller rounds the base down to whole gold before applying Merchant's Eye. */
+export const gradeShopSalePrice = (itemId: unknown, sellValueRank = 0) => {
+  const grade = gradeOf(itemId);
+  return grade ? Math.round(gradeSalePrice(grade) * sellValueMultiplierWithResearch(sellValueRank)) : undefined;
 };
 
 /** The line a graded piece belongs to. */

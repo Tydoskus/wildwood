@@ -49,8 +49,8 @@ export const GRADE_GOLD_PRICE: Readonly<Record<GearGrade, number>> = byGrade([
   120, 250, 500, 1_000, 2_000, 4_000, 8_000, 15_000, 30_000, 60_000, 125_000, 250_000, 500_000, 1_000_000, 2_000_000,
 ]);
 
-/** What the Smith pays for a graded piece: a tenth of its price, whatever its refine or however it was made. */
-export const gradeSalePrice = (grade: GearGrade) => Math.floor(GRADE_GOLD_PRICE[grade] / 10);
+/** Base gold paid for any graded gear before Merchant's Eye, regardless of its stars. */
+export const gradeSalePrice = (grade: GearGrade) => Math.floor(Math.sqrt(GRADE_GOLD_PRICE[grade]));
 
 /** The old map tier a grade stands in for where tiers still decide things (weapon skill rolls, refine grade). */
 export const GRADE_ITEM_TIER: Readonly<Record<GearGrade, number>> = byGrade(GEAR_GRADES.map((_grade, index) => index + 1));

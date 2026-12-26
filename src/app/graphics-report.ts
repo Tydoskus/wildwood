@@ -15,7 +15,7 @@ type Dependencies = {
   snapshot: () => Pick<PerformanceSnapshot, "fps" | "workFps">;
   /** The game session is running, not on the title screen. */
   playing: () => boolean;
-  /** The last frame was drawn at the 60 FPS target, not an idle or Low Performance cap. */
+  /** The last frame used the device's full presentation rate. */
   fullRate: () => boolean;
   hidden: () => boolean;
   probe: () => GraphicsProbe;
@@ -58,7 +58,7 @@ export function createGraphicsReport(dependencies: Dependencies) {
     tick(elapsedMs: number) {
       if (dependencies.hidden() || !dependencies.playing()) { fullRateTicks = 0; return; }
       playedMs += Math.max(0, Math.min(elapsedMs, 2_000));
-      // The monitor averages about two seconds, so a reading counts after that long at full rate.
+      // Allow the monitor's 120-frame window to shed the previous reduced-rate samples.
       fullRateTicks = dependencies.fullRate() ? fullRateTicks + 1 : 0;
       if (fullRateTicks >= 3) {
         const snapshot = dependencies.snapshot();

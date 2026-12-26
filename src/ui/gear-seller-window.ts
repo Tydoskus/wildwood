@@ -82,6 +82,7 @@ export type GearSellerDeps = {
   /** Every copy in the bag, worn or not, with a weapon's skills. */
   items: () => readonly SellerItem[];
   locked: (itemId: string, copyId: bigint) => boolean;
+  sellValueRank?: () => number;
   sell: (itemId: string, copyId: bigint) => Promise<Result>;
 };
 
@@ -262,7 +263,8 @@ export function createGearSellerController(seller: GearSeller, deps: GearSellerD
   }
 
   function sellDetail(item: SellerItem) {
-    const itemId = item.itemId as GradeItemId, price = gradeShopSalePrice(itemId)!, itemKey = key(item), locked = deps.locked(itemId, item.copyId);
+    const itemId = item.itemId as GradeItemId, price = gradeShopSalePrice(itemId, deps.sellValueRank?.())!;
+    const itemKey = key(item), locked = deps.locked(itemId, item.copyId);
     const { row, deal } = gradeItemRow(itemId, deps.refineLevel(itemId, item.copyId));
     row.dataset.copyId = String(item.copyId);
     const skills = weaponRollLines(itemId, item.roll);
@@ -385,6 +387,7 @@ export function createGearSellerRuntime(deps: {
       ];
     },
     locked: (itemId, copyId) => deps.coop()?.equipmentLocked?.(itemId, copyId) ?? false,
+    sellValueRank: () => deps.coop()?.research?.()?.sellValue ?? 0,
     sell: async (itemId, copyId) => deps.coop()?.sellGradedItem?.(itemId, copyId) ?? { ok: false, error: "Not Connected" },
   };
   const sellers = { weapons: createGearSellerController("weapons", sellerDeps), armor: createGearSellerController("armor", sellerDeps) };

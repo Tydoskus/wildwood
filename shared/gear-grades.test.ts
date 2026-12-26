@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { equipmentStatDefinition } from "./equipment-budget";
 import { GEAR_GRADES, GRADE_BONUS_PERCENT, GRADE_STEP, GRADE_GOLD_PRICE, GRADE_MASTERY_LEVEL, armorBonusPercent, armorClassMasteryLevel, gradeForOldBonus, gradeSalePrice, highestGradeFor, oldTierSalePrice } from "./gear-grades";
-import { gradeShopSalePrice } from "./grade-shop";
+import { GRADE_SHOP_LINES, gradeShopItemId, gradeShopSalePrice } from "./grade-shop";
 
 const oldBonus = (tier: number) => (equipmentStatDefinition(tier, "HEAD").modifiers!.regenerationMultiplierBonus as number) * 100;
 
@@ -48,9 +48,19 @@ describe("gear grades", () => {
     expect(oldTierSalePrice(15)).toBe(31);
   });
 
-  it("sells a graded piece back to the Smith for a tenth of its price, rounded down", () => {
-    expect([gradeSalePrice("crude"), gradeSalePrice("epic"), gradeSalePrice("eternal")]).toEqual([12, 1_500, 200_000]);
-    for (const grade of GEAR_GRADES) expect(gradeSalePrice(grade)).toBe(Math.floor(GRADE_GOLD_PRICE[grade] / 10));
-    expect([gradeShopSalePrice("rare_bow"), gradeShopSalePrice("eternal_heavy_armor"), gradeShopSalePrice("samurai_hat")]).toEqual([400, 200_000, undefined]);
+  it("pays the square root of shop price for all graded gear, rounded down before Merchant's Eye", () => {
+    expect([gradeSalePrice("crude"), gradeSalePrice("epic"), gradeSalePrice("eternal")]).toEqual([10, 122, 1_414]);
+    for (const grade of GEAR_GRADES) for (const line of GRADE_SHOP_LINES) {
+      const item = gradeShopItemId(line, grade), price = GRADE_GOLD_PRICE[grade];
+      const base = Math.floor(Math.sqrt(price));
+      expect(gradeShopSalePrice(item)).toBe(base);
+      expect(gradeShopSalePrice(item, 5)).toBe(Math.round(base * 1.25));
+    }
+    expect(gradeShopSalePrice("rare_bow")).toBe(63);
+    expect(gradeShopSalePrice("eternal_dagger")).toBe(1_414);
+    expect(gradeShopSalePrice("eternal_heavy_armor")).toBe(1_414);
+    expect(gradeShopSalePrice("eternal_light_helmet")).toBe(1_414);
+    expect(gradeShopSalePrice("eternal_ranger_boots")).toBe(1_414);
+    expect(gradeShopSalePrice("samurai_hat")).toBeUndefined();
   });
 });

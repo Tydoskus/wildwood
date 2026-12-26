@@ -18,34 +18,18 @@ const safe = (t: number) =>
   [0, 1, 2, 3, 4].find((lane) => !dragonAttack(round, Math.ceil(t / WORLD_BOSS.beat)).lanes.includes(lane))!;
 
 describe("World Boss balance", () => {
-  it("rolls once per boss, draws equally beyond the top eight, and refines one in ten drops", () => {
+  it("guarantees a drop, draws equally beyond the top eight, and refines one in ten drops", () => {
     const players = Array.from({ length: 12 }, (_, i) => ({ damage: 2 ** i }));
     expect(rollRaidGear([], () => 0)).toBeNull();
-    let rolls = 0;
-    expect(
-      rollRaidGear(players, () => {
-        rolls++;
-        return 0.2;
-      }),
-    ).toBeNull();
-    expect(rolls).toBe(1);
-    const wins = players.map(() => 0);
-    let refined = 0;
-    for (let boss = 0; boss < 5; boss++) {
-      for (let fighter = 0; fighter < players.length; fighter++) {
-        for (let rarity = 0; rarity < 10; rarity++) {
-          const samples = [boss / 5, (fighter + 0.5) / players.length, rarity / 10];
-          const drop = rollRaidGear(players, () => samples.shift()!);
-          if (drop) {
-            wins[players.indexOf(drop.winner)]++;
-            expect(drop.refine).toBe(rarity === 0 ? 10 : 0);
-            if (drop.refine) refined++;
-          }
-        }
+    expect(rollRaidGear([players[0]], () => 0.99999)).toEqual({ winner: players[0], refine: 0 });
+    for (let fighter = 0; fighter < players.length; fighter++) {
+      for (let rarity = 0; rarity < 10; rarity++) {
+        const samples = [(fighter + 0.5) / players.length, rarity / 10];
+        const drop = rollRaidGear(players, () => samples.shift()!);
+        expect(drop?.winner).toBe(players[fighter]);
+        expect(drop?.refine).toBe(rarity === 0 ? 10 : 0);
       }
     }
-    expect(wins).toEqual(players.map(() => 10));
-    expect(refined).toBe(12);
   });
 
   it("keeps rewarding stats across Endless without letting a veteran erase a fresh player's share", () => {

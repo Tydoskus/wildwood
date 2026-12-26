@@ -31,9 +31,9 @@ export type FixedSimulationClock = {
   interpolationAlpha: number;
 };
 
-/** Both normal (60 FPS) and battery/idle (30 FPS) modes obey their deadline. */
-export function presentationFrameDue(_lowPerformanceMode: boolean, now: number, nextFrameAt: number) {
-  return frameDeadlineReached(now, nextFrameAt);
+/** Full-rate desktop play accepts every browser refresh, including the first frame after idle. */
+export function presentationFrameDue(limited: boolean, now: number, nextFrameAt: number) {
+  return !limited || frameDeadlineReached(now, nextFrameAt);
 }
 
 export function idlePresentationThrottleActive(
@@ -47,7 +47,7 @@ export function idlePresentationThrottleActive(
 }
 
 /**
- * Whether the frame is worth drawing at 60 fps. Autofarm's fighting counts as
+ * Whether the frame is worth drawing at full rate. Autofarm's fighting counts as
  * idle once the player stops touching the game, so the loop can drop to 30.
  * The 60 Hz simulation underneath is unchanged.
  */
@@ -102,7 +102,7 @@ type SessionDependencies = {
   idleThrottle?: () => boolean;
   isReplayActive: () => boolean;
   presentationInputActive: () => boolean;
-  /** Autofarm is fighting on the player's behalf: combat alone then is not a reason to draw at 60 fps. */
+  /** Combat alone during Auto Farm does not keep the display at full rate. */
   autoFarmActive?: () => boolean;
   presentationUiActive?: () => boolean;
   ensureMusicPlaying: () => void;
@@ -167,6 +167,7 @@ export function createGameSessionController(dependencies: SessionDependencies) {
   // so speeding up one of them (or the rAF timestamps) does not speed the game.
   const gameClock = dependencies.gameClock ?? createGameClock();
   const pacer = isAppleMobileBrowser() ? createPresentationPacer() : null;
+  const mobilePacing = pacer !== null || (typeof navigator !== "undefined" && /Android|Mobi/i.test(navigator.userAgent));
   // Frame cadence still compares rAF timestamps, which share performance.now's
   // origin; reading the captured copy keeps a hooked global out of that too.
   let lastRenderedAt = monotonicNowMs();
@@ -316,8 +317,9 @@ export function createGameSessionController(dependencies: SessionDependencies) {
       if (!pacer.frameDue(now)) return;
     } else {
       pacer?.reset();
-      if (!presentationFrameDue(reducedFrameRate, now, nextFrameAt)) return;
-      nextFrameAt = nextPresentationDeadline(now, nextFrameAt, reducedFrameRate ? 30 : 60);
+      const limited = reducedFrameRate || mobilePacing;
+      if (!presentationFrameDue(limited, now, nextFrameAt)) return;
+      if (limited) nextFrameAt = nextPresentationDeadline(now, nextFrameAt, reducedFrameRate ? 30 : 60);
     }
     // Sampled on every presented frame, simulating or not, so a pause is not
     // later mistaken for time the game still owes.
@@ -441,7 +443,7 @@ export function createGameSessionController(dependencies: SessionDependencies) {
   return {
     end,
     fadeToWorld,
-    /** Whether the last frame aimed for 60 FPS rather than the idle or Low Performance 30. */
+    /** Whether the last frame used the device's full presentation rate. */
     fullFrameRate: () => fullFrameRate,
     gameTime: () => gameTime,
     hasStarted: () => hasStarted,

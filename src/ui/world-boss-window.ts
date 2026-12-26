@@ -73,7 +73,7 @@ export function installWorldBoss(options: Options) {
       <section class="world-boss-brief"><h2>Christmas Dragon</h2>
         <p>Every hour in Town · 10 minutes</p>
         <p>Fight for 20s for full rewards</p><strong>${raidRewardText(WORLD_BOSS)}</strong>
-        <p>20% Eternal drop · 1 winner</p>
+        <p>Guaranteed Eternal drop · 1 winner</p>
       </section>
       <section class="world-boss-results" aria-label="Top damage" hidden></section>
       <footer class="world-boss-controls"><span role="status"></span>

@@ -4,7 +4,7 @@ import { itemDisplayName } from "../../shared/items";
 import { ORE_ORDER } from "../../shared/ore-bag";
 import { REFINE_ORES, type OreId } from "../../shared/refine";
 import { formatCompactNumber } from "../../shared/compact-number";
-import { gradeShopSalePrice } from "../../shared/grade-shop";
+import { gradeShopPrice } from "../../shared/grade-shop";
 import { foldPlayerName, searchPlayerDirectory } from "../../shared/player-search";
 import { EXCHANGE_WATCHED_ITEMS } from "../coop/services/exchange-service";
 import { weaponRollLines, type WeaponSkillRoll } from "../../shared/weapon-skills";
@@ -344,10 +344,10 @@ export function createExchangeController(deps: ExchangeDeps) {
     return [heading("Buy", goldChip(deps.gold())), field, results];
   }
 
-  /** Gear starts at the last sale or what the Smith would pay, never at 1 gold, so a stray tap cannot give a piece away. */
+  /** Keep the suggested player listing at least 10% of shop price, independent of NPC buybacks. */
   function gearStartPrice(itemId: string) {
-    const smith = gradeShopSalePrice(itemId), recent = last(itemId);
-    const floor = BigInt(Math.max(100, Math.round(smith ?? 0)));
+    const recent = last(itemId);
+    const floor = BigInt(Math.max(100, Math.floor((gradeShopPrice(itemId) ?? 0) / 10)));
     return recent !== null && recent > floor ? recent : floor;
   }
 

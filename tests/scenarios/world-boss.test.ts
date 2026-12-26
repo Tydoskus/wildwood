@@ -74,7 +74,7 @@ describe("server-wide Dragon", () => {
     expect(status(p).hp).toBe(WORLD_BOSS.hp);
   });
 
-  it.each(["normal", "refined", "full", "duplicate", "none"])("settles exactly one gear draw even on a retry (%s)", (kind) => {
+  it.each(["normal", "refined", "full", "duplicate"])("settles exactly one gear draw even on a retry (%s)", (kind) => {
     const w = scenarioWorld({ start });
     const players = Array.from({ length: 10 }, (_, i) => town(w, "Raider" + i));
     const winner = players[9];
@@ -92,9 +92,7 @@ describe("server-wide Dragon", () => {
     const refine = kind === "normal" ? 0 : 10;
     const draw = vi.spyOn(raid, "rollRaidGear").mockImplementationOnce((group) => {
       expect(group.length).toBe(players.length);
-      return kind === "none"
-        ? null
-        : { winner: group.find((p) => (p as { identity: typeof winner.identity }).identity.isEqual(winner.identity))!, refine };
+      return { winner: group.find((p) => (p as { identity: typeof winner.identity }).identity.isEqual(winner.identity))!, refine };
     });
     try {
       w.advance(1000);
@@ -105,17 +103,10 @@ describe("server-wide Dragon", () => {
       draw.mockRestore();
     }
     const result = status(winner);
-    expect(players.filter((p) => status(p).wonGear)).toHaveLength(kind === "none" ? 0 : 1);
+    expect(players.filter((p) => status(p).wonGear)).toHaveLength(1);
     expect(players.every((p) => status(p).gearName === result.gearName && status(p).gold === 1)).toBe(true);
     const mail = players.flatMap((p) => p.rows("playerMail")).filter((m) => m.key === "world-boss-" + round);
     const announcements = [...w.db.chatAnnouncement.iter()].filter((row) => row.kind === "world-boss");
-    if (kind === "none") {
-      expect(result.gearName).toBe("");
-      expect(mail).toHaveLength(0);
-      expect(announcements).toHaveLength(0);
-      expect(w.db.chatMessage.count()).toBe(0n);
-      return;
-    }
     expect(announcements).toHaveLength(1);
     const line = w.db.chatMessage.id.find(announcements[0].messageId);
     expect(line.sender.isEqual(winner.identity)).toBe(true);
@@ -179,6 +170,9 @@ describe("server-wide Dragon", () => {
     expect(first.refusal("playWorldBoss", { round, lane: 1 })).toBeTruthy();
     expect(w.db.worldBossTick.scheduledId.find(1n)).toBeNull();
     w.asModule("pulseWorldBoss");
+    expect([first, last].filter(p => status(p).wonGear)).toHaveLength(1);
+    expect(status(first).gearName).toMatch(/^Eternal /);
+    expect([...w.db.chatAnnouncement.iter()].filter(row => row.kind === "world-boss")).toHaveLength(1);
     [first, last].forEach((p, i) => {
       expect(gems(p) - bonuses[i].gems).toBe(2n);
       expect(shards(p) - bonuses[i].shards).toBe(2);
