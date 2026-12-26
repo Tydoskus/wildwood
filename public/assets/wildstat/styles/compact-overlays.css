@@ -30,23 +30,23 @@
 .compact-hud:not(.hud-pin-chat) #chatPanel:not(.is-large,.show-recent) #chatMessages,
 .compact-hud:not(.hud-pin-chat) #chatPanel:not(.is-large) #chatMessages .chat-line:not(:last-child),
 .compact-hud #chatPanel:not(.is-large) #chatMessages:empty { display: none; }
-.compact-hud #chatPanel.is-quick { z-index: 9; }
-.compact-hud #chatPanel.is-quick:not(.is-large) :is(.chat-header, #chatMessages) { display: none; }
+#chatPanel.is-quick { z-index: 9; }
+:root #chatPanel.is-quick:not(.is-large) :is(.chat-header, #chatMessages) { display: none; }
 @media (max-width: 640px) {
   .compact-hud #hud:has(#chatPanel.is-quick) :is(#compactMenuButton, #toolbar > #guildBtn) { visibility: hidden; }
 }
-.compact-hud #chatPanel.is-quick:not(.is-large) #chatForm {
-  position: fixed; left: var(--hud-safe-left); bottom: max(var(--compact-bottom), calc(var(--chat-keyboard, 0px) + 4px));
+#chatPanel.is-quick:not(.is-large) #chatForm {
+  position: fixed; left: var(--hud-safe-left); bottom: max(var(--compact-bottom, var(--toolbar-height)), calc(var(--chat-keyboard, 0px) + 4px));
   display: grid; grid-template-columns: fit-content(24%) minmax(0, 1fr) auto auto; gap: 4px;
   width: min(440px, calc(100vw - var(--hud-safe-left) - var(--hud-safe-right)));
   padding: 0; background: transparent; border: 0; cursor: auto;
 }
-.compact-hud .chat-quick-recipient {
+.chat-quick-recipient {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: #fff; font: 900 13px/1.2 var(--font-rounded); -webkit-text-stroke: 3px #000; paint-order: stroke fill;
 }
-.compact-hud #chatPanel.is-quick #chatInput { width: 100%; font-size: 16px; padding-block: 10px; background: var(--window-surface-green); }
-.compact-hud #chatPanel.is-quick #chatForm button { width: 52px; min-height: 44px; padding-inline: 2px; margin: 0; font-size: 12px; }
+#chatPanel.is-quick #chatInput { width: 100%; font-size: 16px; padding-block: 10px; background: var(--window-surface-green); }
+#chatPanel.is-quick #chatForm button { width: 52px; min-height: 44px; padding-inline: 2px; margin: 0; font-size: 12px; }
 .compact-hud .fps-status { top: var(--track-top); }
 
 /* Quests and DPS share a row. The Stat Tracker keeps its original floating layout. */

@@ -8,6 +8,29 @@ const key = Symbol.for("wildstat.connection-diagnostics");
 const globals = globalThis as typeof globalThis & { [key: symbol]: unknown };
 const bus = (globals[key] ??= {}) as { collector?: ReturnType<typeof createConnectionDiagnostics> };
 export function recordConnectionDiagnostic(kind: ConnectionEventKind, data: Partial<ConnectionDiagnostic> = {}) { bus.collector?.record(kind, data); }
+/** One per connection attempt. The SDK's disconnect callback lacks the original close event. */
+export function createAccountSocketLog() {
+  let message = "Connection closed";
+  return {
+    message: () => message,
+    record(kind: ConnectionEventKind, data: Partial<ConnectionDiagnostic>) {
+      if (kind === "socket-close") {
+        const visibility = document.hidden ? "background" : "foreground";
+        const network = navigator.onLine === false ? "offline" : "online";
+        message = `Connection closed (WebSocket ${data.code}, ${data.clean ? "clean" : "unclean"}, ${visibility}, ${network})`;
+      }
+      recordConnectionDiagnostic(kind, data);
+    },
+  };
+}
+
+export function reportEnemyTimeout(action: string, message: string) {
+  if (action !== "enemy defeats" || !/request timed out/i.test(message)) return false;
+  console.warn("WildStat enemy defeat report timed out. The batch stays queued for retry.");
+  recordConnectionDiagnostic("rewards-stalled", { detail: "enemy defeat acknowledgement timed out" });
+  return true;
+}
+
 /** Whether a collector is listening: events recorded before it starts are dropped. */
 export function connectionDiagnosticsActive() { return Boolean(bus.collector); }
 /** For events with no identity yet: delivered by the next connection in this tab. */

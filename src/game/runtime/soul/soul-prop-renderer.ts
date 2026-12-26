@@ -9,7 +9,6 @@ import type { Camera } from "../render/camera";
 import { snapWorldRenderCoordinate } from "../render/render-space";
 import { isGpuSpriteRecording, withWindSway } from "../render/gpu-fx-hint";
 import { createShrunkImages, deviceScale } from "../render/shrunk-image";
-import { createTownSignpostSprites, drawTownSignpost, TOWN_SIGNPOST_EXTENT, TOWN_SIGNPOST_EXTENT_MIRRORED } from "../town/town-signpost";
 import { winterTreeOpacity } from "../town/town-snow";
 
 export type SoulPropDecor = Extract<WorldDecor, { type: "soulProp" }>;
@@ -38,7 +37,6 @@ export function animationFrame(anim: NonNullable<SoulPropDecor["anim"]>, seconds
 
 /** How far above and to each side of its depth point a prop reaches, for culling. */
 export function soulPropExtent(item: SoulPropDecor) {
-  if (item.signpost) return item.flip ? TOWN_SIGNPOST_EXTENT_MIRRORED : TOWN_SIGNPOST_EXTENT;
   if (item.crest) { const half = item.crest / 2, dy = item.dy ?? 0; return { left: half, right: half, up: Math.max(0, half - dy), down: Math.max(0, half + dy) }; }
   const frame = soulFrame(item.frame, item.sheet);
   if (!frame) return { left: 0, right: 0, up: 0, down: 0 };
@@ -75,19 +73,11 @@ export function createSoulPropRenderer(options: {
     return shrunkImages(image, frame.w * scale, frame.h * scale, ctx.imageSmoothingEnabled, frame,
       options.drawsOnCanvas?.() ? "grow" : "shrink");
   }
-  const drawSignpostSprite = createTownSignpostSprites();
   return function drawSoulProp(item: SoulPropDecor, target?: CanvasRenderingContext2D) {
     if (item.crest) {
       const { camera } = options;
       options.drawCrest?.(target ?? options.ctx, snapWorldRenderCoordinate(item.x - camera.x, camera.zoom, options.devicePixelRatio()),
         snapWorldRenderCoordinate(item.y + (item.dy ?? 0) - camera.y, camera.zoom, options.devicePixelRatio()), item.crest);
-      return;
-    }
-    if (item.signpost) {
-      const { camera } = options;
-      // Live draws copy a sprite of the sign; baking into tiles draws it.
-      (target ? drawTownSignpost : drawSignpostSprite)(target ?? options.ctx, snapWorldRenderCoordinate(item.x - camera.x, camera.zoom, options.devicePixelRatio()),
-        snapWorldRenderCoordinate(item.y - camera.y, camera.zoom, options.devicePixelRatio()), item.signpost, item.flip);
       return;
     }
     const image = item.sheet === "village" ? options.villageProps() : item.sheet === "hall" ? options.hallProps?.()

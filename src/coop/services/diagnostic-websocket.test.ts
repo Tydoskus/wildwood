@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createAccountSocketLog } from "./connection-diagnostic-runtime";
 import { diagnosticWebSocket } from "./diagnostic-websocket";
 class FakeSocket extends EventTarget {
   static latest: FakeSocket;
@@ -16,6 +17,14 @@ function setup() {
   return { record, factory: diagnosticWebSocket(record, { transport: "account", database: "test-db" }) };
 }
 afterEach(() => vi.unstubAllGlobals());
+it("reports only the transport code and device state for this connection attempt", () => {
+  vi.stubGlobal("document", { hidden: false });
+  vi.stubGlobal("navigator", { onLine: false });
+  const log = createAccountSocketLog();
+  log.record("socket-close", { code: 1006, clean: false, detail: "private reason" });
+  expect(log.message()).toBe("Connection closed (WebSocket 1006, unclean, foreground, offline)");
+  expect(createAccountSocketLog().message()).toBe("Connection closed");
+});
 describe("diagnostic WebSocket credentials", () => {
   it("uses only the temporary WebSocket token and fails when the exchange fails", async () => {
     const { factory, record } = setup();

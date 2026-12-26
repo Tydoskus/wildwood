@@ -22,6 +22,18 @@ const award = (f: Fixture, mapId: string, kills: { enemy: string; count: number 
 const cards = (f: Fixture, cardId: string) => cardCount(f.ctx, f.ctx.sender, cardId);
 
 describe("card drops", () => {
+  it("rolls a Kirin kill only for Kirin and rolls the other kills submitted alongside it separately", () => {
+    const bossOnly = crystalFixture();
+    always(bossOnly, 0);
+    award(bossOnly, "cloudspire", [], 1);
+    expect(bossOnly.db.playerCardDrop.identity.find(bossOnly.ctx.sender)?.cardIds).toEqual(["tempest_kirin_card"]);
+
+    const batch = crystalFixture();
+    always(batch, 0);
+    award(batch, "cloudspire", [{ enemy: "Skyguard Colossus", count: 2 }], 1);
+    expect(batch.db.playerCardDrop.identity.find(batch.ctx.sender)?.cardIds.sort())
+      .toEqual(["skyguard_colossus_card", "skyguard_colossus_card", "tempest_kirin_card"]);
+  });
   it("drops a regular enemy's card once in 10,000 kills, an elite's in 20,000, a boss's in 1,000 boss kills", () => {
     const f = crystalFixture();
     // ctx.random() < 1 / outcomes wins: just under 1 / outcomes wins, 1 / outcomes itself does not.

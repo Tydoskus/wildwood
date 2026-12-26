@@ -1,4 +1,14 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.946": [
+    "The Carapace Angler has new artwork and animations, with clearer warnings for whirlpools and waves.",
+    "Cloudspire mist drifts across your boots. Moving stirs the mist and attacks briefly part it.",
+    "Town directions are now labels above the doors. Fixed a strip of outdoor ground that could flash when entering a building.",
+    "Opening chat keeps nearby players in place. Tap a chat line for full chat or press Enter for a quick message.",
+    "After you die, projectiles finish moving and enemies walk home. The defeat message is white.",
+    "Zoom changes fade smoothly at the edges. The HUD name is smaller and the five-minute World Boss warning stays up for four seconds.",
+    "Card search matches parts of names. Fixed a cooldown that could stop King’s Roots after respawning. Crimson Keep rubble stays underfoot.",
+    "Android shows update progress at launch and restarts automatically when the update is ready.",
+  ],
   "0.945": [
     "Your profile now opens on the stats you’re using. You can still switch between Unrooted and True stats on fighting maps.",
   ],
@@ -4486,6 +4496,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.946": "2026-12-25",
   "0.945": "2026-12-25",
   "0.944": "2026-12-25",
   "0.943": "2026-12-25",

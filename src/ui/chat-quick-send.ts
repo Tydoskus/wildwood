@@ -1,3 +1,10 @@
+export const QUICK_CHAT_EVENT = "wildstat:quick-chat";
+
+export function requestQuickChat(panel: HTMLElement) {
+  const view = panel.ownerDocument.defaultView;
+  if (view) panel.dispatchEvent(new view.Event(QUICK_CHAT_EVENT));
+}
+
 type Composer = {
   panel: HTMLElement;
   form: HTMLFormElement;

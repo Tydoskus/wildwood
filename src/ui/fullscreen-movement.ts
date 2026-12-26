@@ -9,8 +9,8 @@ export function createFullscreenMovementGate(setVisible: (visible: boolean, idle
   let observer: MutationObserver | undefined;
   let watchedDocument: Document | undefined;
   function apply() {
-    const active = wanted && !suspended;
-    const mode = !active ? "off" : idle ? "idle" : "full";
+    // A covering panel pauses movement only. Turning off the eye actually removes the figures.
+    const mode = !wanted ? "off" : idle || suspended ? "idle" : "full";
     if (mode === applied) return;
     applied = mode;
     setVisible(mode === "full", mode === "idle");

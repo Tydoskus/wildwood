@@ -267,6 +267,7 @@ export function createPresenceService(dependencies: PresenceServiceDependencies)
   let remotePlayersVisible = false;
   /** False while the local player is idle: pauses live motion frames while keeping standing/autofarm players visible. */
   let motionFramesActive = false;
+  let waitingForMapAfterPause = false;
   let missingMotionDetailSince: number | null = null;
   let lastMotionDetailRecoveryAt = Number.NEGATIVE_INFINITY;
   /** Each recovery that brings nothing waits twice as long for the next: every one resubscribes. */
@@ -513,6 +514,7 @@ export function createPresenceService(dependencies: PresenceServiceDependencies)
   }
 
   function resetMotionInterest() {
+    waitingForMapAfterPause = false;
     latestMapSamples = [];
     latestMapFrameServerAtMs = 0;
     latestMapFrameReceivedAt = 0;
@@ -763,6 +765,7 @@ export function createPresenceService(dependencies: PresenceServiceDependencies)
     observeServerClock(serverAtMs, receivedAt);
     latestMapFrameServerAtMs = serverAtMs;
     latestMapFrameReceivedAt = receivedAt;
+    waitingForMapAfterPause = false;
     latestMapSamples = samples;
     mapPlayerMarkers.clear();
     for (const sample of samples) {
@@ -1274,6 +1277,7 @@ export function createPresenceService(dependencies: PresenceServiceDependencies)
         const nextVisible = visible || idleKeepStatic;
         const nextFrames = visible;
         if (remotePlayersVisible === nextVisible && motionFramesActive === nextFrames) return;
+        waitingForMapAfterPause = nextFrames && remotePlayersVisible && !motionFramesActive;
         remotePlayersVisible = nextVisible;
         motionFramesActive = nextFrames;
         if (nextFrames) {
@@ -1282,7 +1286,7 @@ export function createPresenceService(dependencies: PresenceServiceDependencies)
           motionInterestNeedsSync = true;
           refreshMotionInterest();
         } else if (nextVisible) {
-          // The game is in the background: stop high-frequency motion frames & interest (zero tick load),
+          // A background or covered game stops high-frequency motion frames and interest,
           // while keeping standing players and autofarm puppets visible on screen.
           refreshMapPlayerSubscription();
           releaseMapMarkerSubscription();
@@ -1363,6 +1367,7 @@ export function createPresenceService(dependencies: PresenceServiceDependencies)
         // The nearest few, streamed live.
         for (const player of players.values()) {
           if (player.id === dependencies.localIdentity() || !detailedMotionIdentities.has(player.id) || puppets.has(player.id)) continue;
+          if (waitingForMapAfterPause && !detailedMotionReadyNetworkIds.has(presentations.get(player.id)?.networkId ?? -1)) continue;
           const renderAt = adaptiveRemoteRenderAt(player.interpolationClock, now);
           const motion = constrainRemoteMotionToLatestStop(applyRemoteMotionCorrection(
             remoteMotionAt(player.samples, renderAt),
@@ -1386,17 +1391,18 @@ export function createPresenceService(dependencies: PresenceServiceDependencies)
           if (presentation) targets.set(identity, puppetTarget(identity, puppet, presentation, serverNow));
         }
         // Everyone else on the map, standing or walking, from the once-a-second map frame (or kept in place while idle).
+        const holdPositions = !motionFramesActive || waitingForMapAfterPause;
         for (const sample of latestMapSamples) {
           const identity = motionIdentities.get(sample.networkId);
           if (!identity || identity === dependencies.localIdentity() || targets.has(identity) || !presentations.has(identity)) continue;
           const shown = figures.get(identity)?.figure;
-          const x = motionFramesActive ? sample.x : (shown?.x ?? sample.x);
-          const y = motionFramesActive ? sample.y : (shown?.y ?? sample.y);
+          const x = holdPositions && shown ? shown.x : sample.x;
+          const y = holdPositions && shown ? shown.y : sample.y;
           const facing = shown?.facing ?? 0;
           targets.set(identity, { pose: { x, y, facing, moving: false }, simulationX: x, simulationY: y });
         }
-        if (!motionFramesActive) {
-          // Keep players who were already visible on screen standing where they are while motion frames are paused.
+        if (holdPositions) {
+          // A fresh map frame may take a second after chat closes. Only hold identities still present.
           for (const [identity, shown] of figures) {
             if (identity === dependencies.localIdentity() || targets.has(identity) || !presentations.has(identity)) continue;
             targets.set(identity, {

@@ -31,6 +31,9 @@
   width: var(--identity-width); height: auto;
 }
 .compact-hud .player-hud-card {
+  /* The HP bar has 16px of panel chrome and a 1px border on each side. */
+  --hp-content-width: calc(min(var(--compact-card-width), var(--identity-width)) - var(--portrait-size) - var(--portrait-gap) - 18px);
+  --compact-hp-size: min(11px, var(--hp-content-width) * .1);
   --prestige-badge-size: 15px;
   --text-outline-width: 2px;
   width: fit-content; min-width: min(var(--compact-card-width), 100%); max-width: 100%;
@@ -47,7 +50,7 @@
 .compact-hud .player-summary { display: block; padding: 0; }
 .compact-hud #playerName {
   display: block; overflow: visible; white-space: normal; overflow-wrap: anywhere; text-wrap: balance;
-  font: 900 clamp(11px, var(--identity-width) * .066, 14px)/1.2 var(--player-name-font); letter-spacing: 0;
+  font: 900 calc(var(--compact-hp-size) + 1.5px)/1.2 var(--player-name-font); letter-spacing: 0;
 }
 .compact-hud .player-hud-name-text { overflow: visible; white-space: normal; }
 .compact-hud .player-hud-guest { color: #d3d9d4; font-size: clamp(10px, .78em, 11px); white-space: nowrap; }

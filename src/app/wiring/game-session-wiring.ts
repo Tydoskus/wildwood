@@ -10,6 +10,7 @@ import type { CoopAccess } from "../../game/runtime/coop-access";
 import type { createDuelRuntime } from "../../game/runtime/duel/duel-runtime";
 import type { createDuelSessionController } from "../../game/runtime/duel/duel-session-controller";
 import type { createGameBootstrap, createGameBootstrapAssets } from "../../game/runtime/game-bootstrap";
+import { drawDownCombat } from "../../game/runtime/defeat-motion";
 import { createGameSessionController } from "../../game/runtime/game-session-controller";
 import type { createMapController } from "../../game/runtime/map-controller";
 import type { createPerformanceMonitor } from "../../game/runtime/performance-monitor";
@@ -128,6 +129,7 @@ export function createGameSession(deps: GameSessionWiringDeps) {
     updateBoss: dt => bossController.forMap(currentMapId())?.update(dt),
     updateProjectiles: deps.playerCombat.updateProjectiles, updateRespawns: time => { if (!inTutorial()) deps.updateRespawns(time); },
     clearDuelCombat: () => { projectileStore.clear(); },
+    updateDefeat: (dt, elapsed) => drawDownCombat(world, currentMapId(), dt, elapsed),
     updateEffects: deps.effects.update, updateHud: () => deps.updateHud(),
     updateVisuals: dt => {
       later.onboarding()?.update(dt);

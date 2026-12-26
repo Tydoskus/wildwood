@@ -1,3 +1,4 @@
+import { launchUpdate, showLaunchUpdate } from "../app/launch-update";
 import { installAppUpdateNotice } from '../app/app-update-notice';
 import { NATIVE_URGENT_CHECK_MIN_MS, requestNativeUpdateCheck, signalNativeBootReady } from '../app/native-updates';
 import { recentReleaseNotes } from "../app/changelog";
@@ -31,6 +32,17 @@ type StartupBootstrapDependencies = {
 /** Whether game.js, as the bootstrap loaded it, is the script running: see game-script-gate.ts. */
 export { runningAsGameScript } from "./game-script-gate";
 export function startStartupBootstrap(dependencies: StartupBootstrapDependencies) {
+  const launch = launchUpdate();
+  if (launch) {
+    void showLaunchUpdate(launch).then(() => startAccountShell(dependencies));
+  } else {
+    startAccountShell(dependencies);
+  }
+  // A usable shell is healthy even offline. Signal before waiting for a download or sign-in.
+  requestAnimationFrame(() => signalNativeBootReady());
+}
+
+function startAccountShell(dependencies: StartupBootstrapDependencies) {
   // Mount the Android OTA banner before game.js boots so players stranded on the start or
   // protocol-refusal screens still see Update Ready and can restart straight into the fix.
   installAppUpdateNotice();
@@ -94,8 +106,6 @@ export function startStartupBootstrap(dependencies: StartupBootstrapDependencies
     releaseNotes,
     gameDownload,
   }).start();
-  // A usable sign-in shell is healthy even when offline; never gate OTA health on server login.
-  requestAnimationFrame(() => signalNativeBootReady());
 
   void Promise.resolve()
     .then(() => dependencies.restoreKnownAccount())

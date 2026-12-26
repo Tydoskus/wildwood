@@ -4,7 +4,7 @@ import { createAccountAudioSettings } from "./coop/services/account-audio-settin
 import { createAccountRowServices, keptCardSlots, presenceGatherClock } from "./coop/services/account-row-services";
 import { createFramePlayers } from "./coop/services/frame-players";
 import { consumeUpdateResumeMode, reloadWithUpdateResume } from "./coop/services/update-resume-browser";
-import { configureConnectionDiagnostics, recordConnectionDiagnostic, flushConnectionDiagnostics } from "./coop/services/connection-diagnostic-runtime";
+import { createAccountSocketLog, reportEnemyTimeout, configureConnectionDiagnostics, recordConnectionDiagnostic, flushConnectionDiagnostics } from "./coop/services/connection-diagnostic-runtime";
 import { bindProgressFlushOnHide } from "./coop/services/flush-on-hide";
 import { createLatencyProbe } from "./coop/services/latency-probe";
 import { diagnosticWebSocket } from "./coop/services/diagnostic-websocket";
@@ -236,6 +236,7 @@ function handleReducerFailure(action: string, error: unknown) {
     onChange?.();
     return;
   }
+  if (reportEnemyTimeout(action, message)) return;
   if (!/wildstat updated\. refresh to continue\./i.test(message)) {
     console.warn(`WildStat ${action} rejected:`, message);
     return;
@@ -674,6 +675,7 @@ function connect() {
   if (!accountService.canConnect()) return;
   connecting = true;
   const generation = ++connectionGeneration;
+  const socketLog = createAccountSocketLog();
   const signedIn = Boolean(accountService.connectionCredential());
   connectionLifecycle.beginAttempt(CONNECTION_OPEN_TIMEOUT_MS);
   startupTelemetryRuntime.beginConnectionAttempt(generation, connectionLifecycle.snapshot().attempt);
@@ -682,7 +684,7 @@ function connect() {
     connection = guardConnectionActivity(DbConnection.builder()
     .withUri(host)
     .withDatabaseName(databaseName)
-    .withWSFn(diagnosticWebSocket(recordConnectionDiagnostic, { transport: "account", database: databaseName, isCurrent: () => generation === connectionGeneration,
+    .withWSFn(diagnosticWebSocket(socketLog.record, { transport: "account", database: databaseName, isCurrent: () => generation === connectionGeneration,
       onFrameHandlerFailed: () => { staleBundle.frameHandlerFailed(); } }, accountService.connectionToken))
     .withToken(accountService.connectionCredential() || accountService.guestToken() || undefined)
     .onConnect((conn: DbConnection, identity: Identity, token: string) => {
@@ -811,7 +813,7 @@ function connect() {
       else if (diagnostics.phase === "blocked") connectionLifecycle.transition("retrying");
       else if (diagnostics.phase !== "retrying") {
         startupTelemetryRuntime.failConnection("connection-closed", generation);
-        connectionLifecycle.fail("connection-closed", "Connection closed");
+        connectionLifecycle.fail("connection-closed", socketLog.message());
       }
       abandonConnection(false);
       if (hadActiveGame && !protocolBlocked && !worldEntryBlocked) setNetworkReconnectVisible(true);

@@ -1,3 +1,4 @@
+import { requestQuickChat } from "./chat-quick-send";
 import { actionForKey, controlBindings, keyLabel, onControlAction, onControlBindingsChange, type ControlAction } from "../game/runtime/control-bindings";
 
 /**
@@ -5,7 +6,7 @@ import { actionForKey, controlBindings, keyLabel, onControlAction, onControlBind
  * clicking its button does, and only when that button could be clicked: on screen, enabled and not
  * under another window. A controller button bound to the same action does the same. Escape presses
  * the Back of whichever window is on top, so every window closes the same way its own Back does.
- * Enter opens the chat to type in; Escape from the chat box closes it again.
+ * Enter starts a quick message. Escape closes the composer.
  */
 export const DESKTOP_HOTKEYS = [
   { action: "inventory", selector: "#inventoryBtn" },
@@ -99,12 +100,11 @@ export function installDesktopHotkeys(doc: Document = document) {
       // over the HUD button a closed window handed focus back to.
       if (!chat || topBackButton(doc)) return;
       if (clickable(chat)) { event.preventDefault(); chat.focus(); return; }
-      // The small chat bar has no box to type in: open it as a tap on it does, then type.
+      // Enter leaves the world visible. A click on the preview opens the full conversation.
       const bar = doc.getElementById("chatPanel");
       if (!clickable(bar) || bar.classList.contains("is-large")) return;
       event.preventDefault();
-      bar.click();
-      (doc.getElementById("chatInput") as HTMLTextAreaElement | null)?.focus();
+      requestQuickChat(bar);
       return;
     }
     const action = actionForKey(event.code);

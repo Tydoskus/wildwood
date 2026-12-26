@@ -23,7 +23,7 @@ type Options = {
   square: () => Promise<boolean>;
   enter: () => Promise<boolean>;
   returnToTown: () => Promise<boolean>;
-  announce: (s: string) => void;
+  announce: (s: string, durationSeconds?: number) => void;
   sound: PlayGameSound;
   burst: (x: number, y: number, color: string, count?: number, speed?: number) => void;
   damage: (x: number, y: number, amount: number, critical?: boolean, taken?: boolean) => void;
@@ -280,7 +280,7 @@ export function installWorldBoss(options: Options) {
     if (second !== seenSecond) {
       if (canPlay && seenSecond >= 0) {
         const warning = c.next - WORLD_BOSS.notice * 1000;
-        if (now >= warning && seenSecond * 1000 < warning) options.announce("World Boss in 5 min · Town");
+        if (now >= warning && seenSecond * 1000 < warning) options.announce("World Boss in 5 min · Town", 4);
         if (c.elapsed < 3 && seenSecond * 1000 < c.start) options.announce("The Christmas Dragon is landing in Town!");
       }
       seenSecond = second;

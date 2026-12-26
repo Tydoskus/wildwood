@@ -1,5 +1,5 @@
 import type { OtaHealth } from '../../shared/ota-update';
-export type NativeUpdateState = OtaHealth & { channel: 'production' | 'developer'; current: string; pending: string | null; message: string; busy: boolean; developer: boolean };
+export type NativeUpdateState = OtaHealth & { channel: 'production' | 'developer'; current: string; pending: string | null; message: string; busy: boolean; developer: boolean; downloading?: boolean; percent?: number };
 export type NativeUpdateBridge = {
   check(force?: boolean): Promise<void>; selectChannel(channel: 'production' | 'developer'): Promise<void>;
   rollback(): Promise<void>; setDeveloperAccess(value: boolean): void; snapshot(): NativeUpdateState;

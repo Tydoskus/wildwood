@@ -38,7 +38,6 @@ import {
 import { CAMPAIGN_MAPS, campaignMapForBoss } from "../../../../shared/campaign-registry";
 import type { CampaignMapId } from "../../world";
 import { BOSS_ART } from "./boss-art";
-import { CARAPACE_ANGLER_ATLAS, CARAPACE_ANGLER_USED_PAGES } from "./carapace-angler-sprite";
 import { DREADREAPER_ATLAS, DREADREAPER_USED_PAGES } from "./dreadreaper-sprite";
 import { AEGIS_PRIME_ART_SOURCE } from "./ion-boss-art";
 import {
@@ -212,7 +211,7 @@ export const BOSSES = {
     body: { radius: TIDEWYRM_RADIUS, verticalRadius: TIDEWYRM_VERTICAL_RADIUS, hitboxOffsetY: TIDEWYRM_HITBOX_OFFSET_Y },
     maxHp: () => BOSS_RULES.TIDEWYRM_MAX_HP,
     firstAttack: "surge", attackSlots: ["surge"],
-    assetGroup: "waterBoss", art: { pages: atlasPages(CARAPACE_ANGLER_ATLAS), used: CARAPACE_ANGLER_USED_PAGES },
+    assetGroup: "waterBoss", art: { pages: [sheet("carapace-angler-card-v2.webp"), sheet("carapace-angler-combat-v2.webp")], used: [1] },
   },
   koiShogun: {
     ...bossIdentity("koiShogun"), minimapColor: "#e48a35", depthOffset: KOI_SHOGUN_DEPTH_OFFSET,

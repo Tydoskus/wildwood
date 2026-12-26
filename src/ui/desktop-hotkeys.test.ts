@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseHTML } from "linkedom";
+import { QUICK_CHAT_EVENT } from "./chat-quick-send";
 import { installDesktopHotkeys, pressTopBack } from "./desktop-hotkeys";
 import { defaultBindings, dispatchControlAction, setControlBindings, withKey } from "../game/runtime/control-bindings";
 
@@ -141,16 +142,19 @@ describe("PC keyboard", () => {
     expect(blur).toHaveBeenCalled();
   });
 
-  it("Enter opens a collapsed chat to type in, and Escape from the box closes it", () => {
+  it("Enter opens quick send without clicking the collapsed chat, and Escape closes it", () => {
     const s = setup(`<div id="chatPanel"></div><div id="large" hidden><textarea id="chatInput"></textarea><button id="chatBack">Back</button></div>`);
     const expand = s.pick("#chatPanel"), large = s.pick("#large"), chat = s.pick("#chatInput") as HTMLTextAreaElement;
-    expand.addEventListener("click", () => { large.hidden = false; expand.classList.add("is-large"); });
+    const click = vi.fn();
+    expand.addEventListener("click", click);
+    expand.addEventListener(QUICK_CHAT_EVENT, () => { large.hidden = false; chat.focus(); });
     s.pick("#chatBack").addEventListener("click", () => { large.hidden = true; expand.classList.remove("is-large"); });
     s.place(expand, 0); s.place(chat, 20); s.place(s.pick("#chatBack"), 40);
     const focus = vi.fn();
     Object.assign(chat, { focus, blur: vi.fn() });
     installDesktopHotkeys(s.document);
     s.key("Enter");
+    expect(click).not.toHaveBeenCalled();
     expect(large.hidden).toBe(false);
     expect(focus).toHaveBeenCalled();
     s.key("Escape", {}, chat);

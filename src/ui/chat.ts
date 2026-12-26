@@ -40,7 +40,7 @@ import type { PlayerDirectoryEntry } from "../../shared/player-search";
 import type { OnlinePlayer } from "../../shared/online-players";
 import { createChatPlayersOnline } from "./chat-players-online";
 import { bindChatInput } from "./chat-input-size";
-import { createQuickChat } from "./chat-quick-send";
+import { createQuickChat, QUICK_CHAT_EVENT } from "./chat-quick-send";
 import { createChatMuteDisplay } from "./chat-mute";
 import { createChatGuildCrests } from "./chat-guild-crests";
 import type { ChatMuteRecord } from "../../shared/chat-mute";
@@ -860,11 +860,13 @@ export function createChatController({ elements, getCoop, showMessage, onOpenRep
       if (large || elements.form.contains(event.target as Node)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (enabled && ageOk() && elements.messages.contains(event.target as Node)
-          && (channel !== "private" || privatePeer) && document.documentElement.classList.contains("compact-hud")) {
-        quick.open(channel === "private" ? privatePeer : channel === "guild" ? "Guild" : "World");
-      } else setLarge(true);
+      setLarge(true);
     }, { capture: true });
+    elements.panel.addEventListener(QUICK_CHAT_EVENT, () => {
+      if (large || !enabled) return;
+      if (!ageOk() || (channel === "private" && !privatePeer)) return setLarge(true);
+      quick.open(channel === "private" ? privatePeer : channel === "guild" ? "Guild" : "World");
+    });
     elements.sizeToggle.addEventListener("click", toggleLarge);
     elements.backButton.addEventListener("click", (event) => {
       event.stopPropagation();

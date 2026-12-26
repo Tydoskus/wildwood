@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { Identity } from "spacetimedb";
+import { encodePlayerMapFrame } from "../../../shared/player-motion-frame";
 import { createPresenceService } from "./presence-service";
 import { SPEED_SYNC_HOLD_MS } from "./speed-sync";
 
@@ -260,6 +261,38 @@ function rootConnectionFixture() {
   };
   return { connection, subscriptions };
 }
+
+it("keeps the last figures through a full-screen pause and removes departed identities", () => {
+  const identity = new Identity("1".repeat(64)), remote = new Identity("2".repeat(64));
+  const { connection, subscriptions } = rootConnectionFixture();
+  const presence = createPresenceService({
+    localIdentity: () => identity.toHexString(), localDbIdentity: () => identity,
+    hydrationReady: () => true, worldEntryReady: () => true,
+    latencyMs: () => 0,
+    directory: { api: { playerDisplayName: () => "Other" }, tables: { upsertProfile() {}, removeProfile() {}, upsertAccountStatus() {}, removeAccountStatus() {} } },
+    reducers: { connection: () => connection, protocolBlocked: () => false, worldEntryBlocked: () => false,
+      sendReducer: (_name: string, run: any, _reject: any, accept: any) => { run(connection); accept?.(); } },
+    changes: { notify() {}, batch: (run: () => void) => run() },
+  } as any);
+  presence.api.setRemotePlayersVisible(true);
+  for (const handle of subscriptions) handle.applied();
+  const row = { identity: remote, networkId: 22, displayName: "Other", isVisible: true, mapId: "tutorial_forest" };
+  presence.tables.upsertMotionIdentity(row as any);
+  presence.tables.upsertPlayerMapFrame({ mapId: row.mapId, emittedAt: { microsSinceUnixEpoch: 1000000n }, playerCount: 1,
+    payload: encodePlayerMapFrame([{ networkId: 22, x: 241, y: 554 }]) });
+  const other = presence.api.remotePlayers()[0];
+  expect(other).toMatchObject({ x: 241, y: 554 });
+  presence.api.setRemotePlayersVisible(false, true);
+  expect(presence.activeSubscriptionCount()).toBe(1);
+  expect(presence.api.remotePlayers()[0]).toBe(other);
+  presence.api.setRemotePlayersVisible(true);
+  expect(subscriptions[0].unsubscribe).not.toHaveBeenCalled();
+  expect(presence.api.remotePlayers()[0]).toBe(other);
+  presence.api.setRemotePlayersVisible(false, true);
+  presence.tables.removeMotionIdentity(row);
+  presence.api.setRemotePlayersVisible(true);
+  expect(presence.api.remotePlayers()).toHaveLength(0);
+});
 
 it("swaps the map's world queries on the one root connection when the player changes map", () => {
   const identity = new Identity("1".repeat(64));

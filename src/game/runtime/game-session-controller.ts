@@ -131,6 +131,7 @@ type SessionDependencies = {
   updateRespawns: (gameTime: number) => void;
   clearDuelCombat: () => void;
   updateEffects: (dt: number) => void;
+  updateDefeat: (dt: number, elapsed: number) => void;
   updateHud: () => void;
   updateVisuals: (dt: number) => void;
   updateMessage: (dt: number) => void;
@@ -151,6 +152,7 @@ type SessionDependencies = {
 /** Owns frame cadence, session lifecycle, world update sequencing, and world fades. */
 export function createGameSessionController(dependencies: SessionDependencies) {
   let running = false;
+  let defeatElapsed: number | null = null;
   let hasStarted = false;
   let paused = false;
   // Set when the game started before the server's copy of this player had
@@ -200,8 +202,11 @@ export function createGameSessionController(dependencies: SessionDependencies) {
       // A portal can start its asynchronous handoff during this very step.
       if (dependencies.cutsceneActive() || dependencies.worldCombatReady?.() === false) return;
       dependencies.updateEnemies(dt);
+      if (defeatElapsed !== null) return;
       dependencies.updateBoss(dt);
+      if (defeatElapsed !== null) return;
       dependencies.updateProjectiles(dt);
+      if (defeatElapsed !== null) return;
       dependencies.updateRespawns(gameTime);
     } else {
       dependencies.clearDuelCombat();
@@ -298,7 +303,7 @@ export function createGameSessionController(dependencies: SessionDependencies) {
     if (documentHidden()) return;
     const lowPerformanceMode = dependencies.lowPerformanceMode();
     const replayActive = dependencies.isReplayActive();
-    const uiActive = dependencies.presentationUiActive?.() ?? false;
+    const uiActive = defeatElapsed !== null || (dependencies.presentationUiActive?.() ?? false);
     const combatActive = running && !paused && !dependencies.accountInConflict()
       && presentationCombatActive(dependencies.player, dependencies.isDueling());
     const activityActive = presentationActivity(replayActive, uiActive, dependencies.presentationInputActive(), combatActive, dependencies.autoFarmActive?.() ?? false);
@@ -330,6 +335,14 @@ export function createGameSessionController(dependencies: SessionDependencies) {
       updateMs = performance.now() - updateStartedAt;
     } else {
       simulationAccumulatorSeconds = 0;
+      if (defeatElapsed !== null && !paused && !dependencies.accountInConflict()) {
+        // Smooth motion during the fall and countdown, without adding time to kill reports.
+        const dt = Math.min(.1, Math.max(0, frameDeltaMs / 1_000));
+        gameTime += dt;
+        dependencies.updateDefeat(dt, defeatElapsed);
+        dependencies.updateEffects(dt);
+        defeatElapsed += dt;
+      }
     }
     const renderStartedAt = performance.now();
     dependencies.render(interpolationAlpha);
@@ -343,6 +356,7 @@ export function createGameSessionController(dependencies: SessionDependencies) {
   }
 
   function start(markIntro = true, restoreServerPosition = true) {
+    defeatElapsed = null;
     dependencies.hideStart();
     dependencies.hideGameOver();
     paused = false;
@@ -379,6 +393,7 @@ export function createGameSessionController(dependencies: SessionDependencies) {
 
   function end() {
     running = false;
+    defeatElapsed = 0;
     simulationAccumulatorSeconds = 0;
     dependencies.resetPresentationState();
     dependencies.player.moving = false;
@@ -446,7 +461,7 @@ export function createGameSessionController(dependencies: SessionDependencies) {
       paused = nextPaused;
       refreshFrameClock();
     },
-    stop: () => { running = false; simulationAccumulatorSeconds = 0; dependencies.resetPresentationState(); },
+    stop: () => { running = false; defeatElapsed = null; simulationAccumulatorSeconds = 0; dependencies.resetPresentationState(); },
     start,
     update,
   };

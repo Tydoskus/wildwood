@@ -1,4 +1,4 @@
-import { validateOtaManifest, type OtaChannel, type OtaHealth, type SignedOtaManifest } from '../../shared/ota-update';
+import { validateOtaManifest, type OtaChannel, type SignedOtaManifest } from '../../shared/ota-update';
 export type OtaBridge = {
   ready(): Promise<{ currentBundleId: string | null; previousBundleId: string | null; rollback: boolean }>;
   getBlockedBundles(): Promise<{ bundleIds: string[] }>;
@@ -7,7 +7,7 @@ export type OtaBridge = {
   downloadBundle(options: { bundleId: string; url: string; checksum: string; signature: string }): Promise<void>;
   setNextBundle(options: { bundleId: string | null }): Promise<void>;
 };
-export type OtaState = OtaHealth & { channel: OtaChannel; current: string; pending: string | null; message: string; busy: boolean; developer: boolean };
+export type OtaState = import("../../src/app/native-updates").NativeUpdateState;
 /** How soon after launch a downloaded update restarts the app by itself: the player has only just opened it. */
 export const OTA_APPLY_AT_LAUNCH_MS = 60_000;
 /** Normal interval between automatic update checks after a successful check. */
@@ -155,6 +155,7 @@ export function createOtaController(options: {
         if (existing.bundleIds.includes(b.id)) {
           if (read(`verified.${b.id}`) !== b.checksum) throw new Error('Bundle ID reused with different contents. Publish a new bundle ID.');
         } else {
+          if (options.platform === 'android') state.downloading = true;
           state.message = 'Downloading update…'; emit();
           await options.bridge.downloadBundle({ bundleId: b.id, url: b.url, checksum: b.checksum, signature: b.signature });
           write(`verified.${b.id}`, b.checksum);
@@ -178,6 +179,8 @@ export function createOtaController(options: {
         state.retryAt = retry ? nextCheckAt : undefined;
       }
     } finally {
+      state.downloading = false;
+      state.percent = undefined;
       if (!cancelled()) state.checkedAt = Date.now();
       state.busy = false;
       emit();
@@ -220,7 +223,14 @@ export function createOtaController(options: {
     await setNext(null);
     return true;
   }
-  return { ready, check, selectChannel, rollback, startupFailed, snapshot: () => ({ ...state }),
+  function downloadProgress(event: { bundleId: string; downloadedBytes: number; totalBytes: number }) {
+    if (!state.downloading || event.bundleId !== state.target || !(event.totalBytes > 0)) return;
+    const percent = Math.min(100, Math.floor(100 * event.downloadedBytes / event.totalBytes));
+    if (!Number.isFinite(percent) || percent <= (state.percent ?? -1)) return;
+    state.percent = percent;
+    emit();
+  }
+  return { ready, check, downloadProgress, selectChannel, rollback, startupFailed, snapshot: () => ({ ...state }),
     setDeveloperAccess(enabled: boolean) {
       if (state.developer === enabled && (enabled || state.channel !== 'developer')) return;
       state.developer = enabled;

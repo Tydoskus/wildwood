@@ -208,6 +208,8 @@
      at which "888.8M / 888.8M" still fits. */
   @supports (container-type: inline-size) {
     .player-hud-card .bar { container-type: inline-size; }
+    :root:not(.compact-hud) .player-hud-content { container-type: inline-size; }
+    :root:not(.compact-hud) #playerName { font-size: calc(min(17px, (100cqw - 2 * var(--hud-border)) * .116) + 1.5px); }
     .bar #hpText { font-size: min(17px, 11.6cqw); }
   }
   /* The card is drawn at --player-hud-scale but was laid out at full size, so

@@ -80,7 +80,7 @@
     "perf": "node tools/visual-check/perf.mjs"
   },
   "dependencies": {
-    "spacetimedb": "2.18.0"
+    "spacetimedb": "2.19.0"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",

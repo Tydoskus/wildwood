@@ -29,6 +29,30 @@ function fixture() {
   return { controller: createOtaController(options), bridge, options, data, verify, fetchManifest, manifest };
 }
 describe('controlled OTA', () => {
+  it('reports only increasing percentages from the active Android bundle until activation', async () => {
+    const f = fixture();
+    f.manifest.platform = 'android';
+    const controller = createOtaController({ ...f.options, platform: 'android' });
+    f.bridge.downloadBundle.mockImplementation(async () => {
+      expect(controller.snapshot().downloading).toBe(true);
+      const update = (bundleId: string, downloadedBytes: number, totalBytes = 200) =>
+        controller.downloadProgress({ bundleId, downloadedBytes, totalBytes });
+      update('previous', 120);
+      update('test-one', 100, 0);
+      expect(controller.snapshot().percent).toBeUndefined();
+      update('test-one', 96);
+      expect(controller.snapshot().percent).toBe(48);
+      update('test-one', 92);
+      expect(controller.snapshot().percent).toBe(48);
+      update('test-one', 211);
+      expect(controller.snapshot().percent).toBe(100);
+      expect(controller.snapshot().pending).toBeNull();
+    });
+    await controller.ready();
+    await controller.check();
+    expect(controller.snapshot()).toMatchObject({ pending: 'test-one', downloading: false });
+    expect(controller.snapshot().percent).toBeUndefined();
+  });
   it('does nothing until startup is healthy; stages but never reloads the game', async () => {
     const f = fixture(); await f.controller.check(true); expect(f.fetchManifest).not.toHaveBeenCalled();
     await Promise.all([f.controller.ready(), f.controller.ready()]); expect(f.bridge.ready).toHaveBeenCalledTimes(1);

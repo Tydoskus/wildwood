@@ -589,7 +589,7 @@ describe("The Town's gathering grounds", () => {
     ...townWindowDecor((TOWN_GROVE.left + TOWN_GROVE.right) / 2, (TOWN_GROVE.top + TOWN_GROVE.bottom) / 2), ...townWindowDecor(TOWN_WEST_BRIDGE.x, TOWN_WEST_BRIDGE.y),
   ])];
   type Frame = { w: number; h: number; ax: number; ay: number };
-  const tall = decor.flatMap(item => item.type === "soulProp" && !item.ground && !item.shadow && !item.sheet && !item.signpost && !item.painted
+  const tall = decor.flatMap(item => item.type === "soulProp" && !item.ground && !item.shadow && !item.sheet && !item.painted
     ? [{ foot: item.y, box: spriteBox((SOUL_ATLAS.frames as Record<string, Frame>)[item.frame], item.x, item.y, item.s, item.flip) }] : []);
   const overlap = (a: { left: number; right: number; top: number; bottom: number }, b: typeof a) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
   /** A player's body standing with feet here, and whether anything drawn over it hides it. */
@@ -638,7 +638,7 @@ describe("The Town's gathering grounds", () => {
       expect(box.bottom).toBeLessThan(TOWN_GROVE.bottom);
     }
     // The way to Timberwood: nothing stands on its road.
-    expect(decor.filter(item => item.type === "soulProp" && !item.shadow && !item.sheet && !item.signpost && groveRoadDistanceSquared(item.x, item.y) < (GROVE_ROAD_HALF_WIDTH + 5) ** 2)).toEqual([]);
+    expect(decor.filter(item => item.type === "soulProp" && !item.shadow && !item.sheet && groveRoadDistanceSquared(item.x, item.y) < (GROVE_ROAD_HALF_WIDTH + 5) ** 2)).toEqual([]);
     // No walk to where nobody can stand, or into a room except through its door.
     expect(planTownPath(arrival, { x: TOWN_EAST_BRIDGE.x, y: TOWN_EAST_BRIDGE.y + 120 })).toBeNull();
     const room = TOWN_DOORS[5].room;
@@ -661,7 +661,7 @@ describe("The Town's gathering grounds", () => {
     }
     const widths = (kind: string) => MINING_NODES.filter(node => node.kind === kind).map(node => ORE_ROCK_BOXES[node.id].right - ORE_ROCK_BOXES[node.id].left);
     expect(Math.min(...widths("large"))).toBeGreaterThan(Math.max(...widths("small")));
-    const standing = decor.filter(item => item.type === "soulProp" && !item.ground && !item.shadow && !item.sheet && !item.signpost) as { frame: string; x: number; y: number }[];
+    const standing = decor.filter(item => item.type === "soulProp" && !item.ground && !item.shadow && !item.sheet) as { frame: string; x: number; y: number }[];
     expect(standing.filter(item => /^Stone_/.test(item.frame) && inTownHills(item.x, item.y, TOWN_HILLS_STONE_FREE))).toEqual([]);
   });
 });

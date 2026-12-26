@@ -73,8 +73,6 @@ export type WorldDecor = WorldDecorPlacement & (
   | { type: "soulProp"; s: number; frame: string; flip?: boolean; sheet?: "village" | "hall" | "market"; dy?: number;
     /** A guild hall's crest point: the guild's badge, this many units square, centred there. */
     crest?: number;
-    /** The Town square's painted signpost (town-signpost.ts), its plank labelled this; it has no sprite. */
-    signpost?: string;
     /** Lies flat: drawn with the ground, under everyone, never sorted against them (garden beds, bridges, grass). */
     ground?: boolean;
     /** A shadow: drawn with the ground, every shadow faded together so overlapping ones do not stack darker. */

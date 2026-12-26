@@ -35,12 +35,16 @@ function setup(view = "cards", collapsed?: string, initialQuery = "") {
   return { tab, saved, search, visible, zone };
 }
 
-it("searches names, areas and descriptions with case-insensitive word prefixes", () => {
+it("matches name fragments and keeps word-prefix matches for areas and descriptions", () => {
   const s = setup();
   const card = CARDS.find(card => card.effects.some(effect => effect.effect === "oreFind"))!;
   s.search("ORE");
   expect(s.visible()).toContain(card.id);
-  expect(s.visible().every(id => CARDS.find(card => card.id === id)!.effects.some(effect => effect.effect === "oreFind"))).toBe(true);
+  expect(s.visible()).not.toContain("bramble_card"); // "ore" in Forest is not an area prefix.
+  s.search("ThOrN");
+  expect(s.visible()).toContain("bloodthorn_card");
+  s.search("crim thorn");
+  expect(s.visible()).toContain("bloodthorn_card");
   s.search(cardName(card));
   expect(s.visible()).toContain(card.id);
   s.search(mapName(card.mapId));

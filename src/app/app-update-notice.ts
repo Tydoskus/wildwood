@@ -22,10 +22,7 @@ export function updateReport(state: NativeUpdateState, launch = "") {
   return `current=${state.current} pending=${state.pending ?? "none"} channel=${state.channel} message=${state.message}`.slice(0, 240);
 }
 
-/**
- * On the Android app: a banner once an update has downloaded, since it only applies when the app is closed and
- * opened again, and a report to the server whenever the updater's state changes, so stuck phones show up.
- */
+/** Once the app opens, show background downloads and leave restart timing to the player. */
 export function installAppUpdateNotice(doc: Document = document) {
   // Both coop-client.js (for the start/protocol-refusal screens) and game.js call this; install once per document.
   const markerHost = doc as unknown as Record<symbol, unknown>;
@@ -36,17 +33,16 @@ export function installAppUpdateNotice(doc: Document = document) {
   function render() {
     const state = nativeUpdates()?.snapshot();
     report(state);
-    const show = updateWaiting(state) && state!.pending !== dismissed;
+    const downloading = state?.channel === "production" && state.downloading;
+    const show = downloading || (updateWaiting(state) && state!.pending !== dismissed);
     if (!show) { if (banner) banner.hidden = true; return; }
     if (!banner) {
       banner = doc.createElement("section");
       banner.id = "appUpdateReadyBanner";
-      banner.setAttribute("aria-label", "App update ready");
       const message = doc.createElement("span");
       message.setAttribute("role", "status");
       const restart = nativeUpdates()?.applyNow;
       // One tap restarts into it; an older updater without the restart asks for a close and reopen.
-      message.textContent = restart ? "Update Ready" : "Update ready · Close and reopen WildStat";
       const ok = doc.createElement("button");
       ok.type = "button";
       ok.textContent = restart ? "Later" : "OK";
@@ -64,6 +60,12 @@ export function installAppUpdateNotice(doc: Document = document) {
       } else banner.append(message, ok);
       doc.body.append(banner);
     }
+    const label = downloading ? "Downloading update" : "App update ready";
+    banner.setAttribute("aria-label", label);
+    banner.firstElementChild!.textContent = downloading
+      ? state?.percent === undefined ? "Downloading update…" : state.percent === 100 ? "Verifying update…" : `Downloading update · ${state.percent}%`
+      : nativeUpdates()?.applyNow ? "Update Ready" : "Update ready · Close and reopen WildStat";
+    for (const button of banner.querySelectorAll("button")) button.hidden = Boolean(downloading);
     banner.hidden = false;
   }
   function report(state: NativeUpdateState | undefined) {

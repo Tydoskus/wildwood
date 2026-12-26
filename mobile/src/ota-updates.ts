@@ -1,3 +1,4 @@
+import { beginLaunchUpdate } from '../../src/app/launch-update';
 import { verifyOtaEnvelope } from './ota-signature';
 import { App } from '@capacitor/app';
 import { LiveUpdate } from '@capawesome/capacitor-live-update';
@@ -11,8 +12,10 @@ const MANIFEST_TIMEOUT_MS = 15_000;
 export function installNativeUpdates(platform: 'ios' | 'android') {
   let bootReady = false, gameStarting = false, recovering = false, restarting = false, bootFailed = false;
   const launchedAt = Date.now();
+  const launch = platform === 'android' ? beginLaunchUpdate() : undefined;
+  let confirming = false;
   /** Restarts into the downloaded update after draining gameplay saves and any SpacetimeAuth token renewal. */
-  async function applyNow() {
+  async function applyNow(atLaunch = false) {
     if (restarting) return;
     const pending = controller?.snapshot().pending;
     if (!pending) return;
@@ -25,8 +28,12 @@ export function installNativeUpdates(platform: 'ios' | 'android') {
       }
       // Never reload mid-renewal: that loses the replacement refresh token SpacetimeAuth just issued.
       await whenAccountRenewalSettled();
+      // A slow bridge may have handed control to the account shell while we were waiting.
+      if (atLaunch && (bootFailed || (launch && !launch.active()) || getNativeOtaReloadHooks()?.isPlaying())) return;
+      if (atLaunch) launch?.update({ phase: 'installing', percent: 100 });
       try { localStorage.setItem(RESTARTED_FOR, pending); } catch { /* Still restart. */ }
       await LiveUpdate.reload();
+      return true;
     } finally {
       restarting = false;
     }
@@ -61,13 +68,28 @@ export function installNativeUpdates(platform: 'ios' | 'android') {
   let controller: ReturnType<typeof createOtaController> | undefined;
   window.addEventListener('wildstat:boot-ready', () => { bootReady = true; void confirmReady(); });
   async function confirmReady() {
-    if (!controller || !bootReady) return;
-    try { await controller.ready(); await controller.check(); } catch { /* Native timeout retains its rollback protection. */ }
-    // An update found while still on the start/loading screen restarts at once; once playing, the banner asks instead.
-    let restartedFor: string | null = null;
-    try { restartedFor = localStorage.getItem(RESTARTED_FOR); } catch { /* Treated as never restarted. */ }
-    const playing = Boolean(getNativeOtaReloadHooks()?.isPlaying());
-    if (controller && applyAtLaunch(controller.snapshot(), launchedAt, Date.now(), restartedFor, playing)) void applyNow().catch(() => {});
+    if (!controller || !bootReady || confirming) return;
+    confirming = true;
+    let reloading = false;
+    try {
+      await controller.ready();
+      await controller.check();
+      let restartedFor: string | null = null;
+      try { restartedFor = localStorage.getItem(RESTARTED_FOR); } catch { /* Treated as never restarted. */ }
+      const playing = Boolean(getNativeOtaReloadHooks()?.isPlaying());
+      if ((!launch || launch.active()) && applyAtLaunch(controller.snapshot(), launchedAt, Date.now(), restartedFor, playing)) {
+        reloading = Boolean(await applyNow(true));
+      }
+    } catch { /* Open the installed game. Native rollback protection remains in force. */ }
+    finally {
+      confirming = false;
+      // On success, wait for WebView navigation. The launch timeout also covers a failed reload.
+      if (!reloading) launch?.finish();
+    }
+  }
+  if (launch) {
+    void LiveUpdate.addListener('downloadBundleProgress', event => controller?.downloadProgress(event))
+      .catch(() => { /* Older builds show an indeterminate bar. */ });
   }
   void App.getInfo().then(info => {
     controller = createOtaController({ bridge: LiveUpdate, storage: localStorage, platform, build: Number(info.build),
@@ -92,6 +114,7 @@ export function installNativeUpdates(platform: 'ios' | 'android') {
         }
       },
       changed: state => {
+        if (state.downloading) launch?.update({ phase: 'downloading', percent: state.percent });
         clearTimeout(retryTimer);
         // Only a transient network/download failure arms a timer. Resume
         // handles backgrounded phones. A retry never interrupts gameplay.
@@ -103,10 +126,10 @@ export function installNativeUpdates(platform: 'ios' | 'android') {
         window.dispatchEvent(new Event('wildstat:ota-changed'));
       },
     });
-    (window as unknown as { wildstatUpdates: NativeUpdateBridge }).wildstatUpdates = { ...controller, applyNow };
+    (window as unknown as { wildstatUpdates: NativeUpdateBridge }).wildstatUpdates = { ...controller, applyNow: async () => { await applyNow(); } };
     window.dispatchEvent(new Event('wildstat:ota-available'));
     if (bootFailed) void recoverFailedBoot(); else void confirmReady();
     // No polling while playing, and no reload on resume. Only a throttled check.
-    void App.addListener('appStateChange', ({ isActive }) => { if (isActive && !bootFailed && bootReady) void controller?.ready().then(() => controller?.check()).catch(() => {}); });
-  }).catch(() => {});
+    void App.addListener('appStateChange', ({ isActive }) => { if (isActive && !confirming && !bootFailed && bootReady) void controller?.ready().then(() => controller?.check()).catch(() => {}); });
+  }).catch(() => launch?.finish());
 }

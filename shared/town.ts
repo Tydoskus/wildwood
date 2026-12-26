@@ -95,8 +95,6 @@ export const TOWN_EXCHANGE_POSITION = Object.freeze({ x: TOWN_EXCHANGE_PLAZA.lef
 /** As the Smith's: how close a player's feet come before the window opens, and the server's allowance for lag. */
 export const TOWN_EXCHANGE_REACH = 60;
 export const TOWN_EXCHANGE_SERVER_REACH = 100;
-/** The sign to the square, where the branch leaves the village's road, pointing east along it. */
-export const TOWN_EXCHANGE_SIGNPOST_POSITION = Object.freeze({ x: TOWN_CENTER.x - 505, y: TOWN_CENTER.y + 1_690 });
 /** Whether a point is on the market's grounds or its road, or within `margin` of them. */
 export function onTownExchangeGround(x: number, y: number, margin = 0) {
   return [...TOWN_EXCHANGE_GROUNDS, ...TOWN_EXCHANGE_ROAD]
@@ -295,11 +293,6 @@ export const TOWN_EAST_FENCE_GAP = Object.freeze({ left: TOWN_CENTER.x + 900, ri
 export const TOWN_EAST_FENCE_GAP_OUTSIDE = Object.freeze({
   left: TOWN_EAST_FENCE_GAP.left + 45, right: TOWN_EAST_FENCE_GAP.right + 80, top: TOWN_EAST_FENCE_GAP.top, bottom: TOWN_EAST_FENCE_GAP.bottom + 110,
 });
-/**
- * The sign to the Copper Hills: just outside the gap, below its south post, pointing east the way to go. It stands
- * clear of the Inn, the yard's cart and the fence, so its plank reads whole from the square and from the gap.
- */
-export const TOWN_HILLS_SIGNPOST_POSITION = Object.freeze({ x: TOWN_EAST_FENCE_GAP.right + 50, y: TOWN_EAST_FENCE_GAP.bottom + 62 });
 /**
  * The stone bridge over the river north-east of the gap, where the river runs as narrow as under the village's
  * west bridge: the same two deck halves, the miners' track crossing it. Its middle, and the deck's reach either way.

@@ -1,4 +1,4 @@
-import { TOWN_CENTER, TOWN_EXCHANGE_CENTER, TOWN_EXCHANGE_POSITION, TOWN_EXCHANGE_ROAD, TOWN_EXCHANGE_SIGNPOST_POSITION } from "../../shared/town";
+import { TOWN_CENTER, TOWN_EXCHANGE_CENTER, TOWN_EXCHANGE_POSITION, TOWN_EXCHANGE_ROAD } from "../../shared/town";
 import { MARKET_SPRITE_SCALE } from "./runtime/town/market-sheet";
 import type { SoulSolid } from "./town-village";
 import type { WorldDecor } from "./world";
@@ -122,7 +122,6 @@ const village = (frame: string, x: number, y: number, s = 1): WorldDecor => ({ t
 export const TOWN_EXCHANGE_DECOR: readonly WorldDecor[] = [
   ...PIECES.map(([piece]) => sprite(piece)),
   ...TREES.map(([frame, dx, dy]) => { const point = at(dx, dy); return village(frame, point.x, point.y, .8); }),
-  { type: "soulProp", frame: "", s: 1, ...TOWN_EXCHANGE_SIGNPOST_POSITION, signpost: "Trade\nChrysanthemum", flip: true },
   { type: "station", x: TOWN_EXCHANGE_POSITION.x, y: TOWN_EXCHANGE_POSITION.y, s: 1, label: TOWN_EXCHANGE_LABEL },
 ];
 
@@ -146,5 +145,4 @@ export const TOWN_EXCHANGE_SOLIDS: readonly SoulSolid[] = [
   ...[-82, 82].map(side => box(GATE.x + side - 14, GATE.y - 10, GATE.x + side + 14, GATE.y + 4)),
   fountainSolid(),
   ...TREES.map(([, dx, dy]) => { const point = at(dx, dy); return box(point.x - 14, point.y - 10, point.x + 14, point.y + 4); }),
-  box(TOWN_EXCHANGE_SIGNPOST_POSITION.x - 8, TOWN_EXCHANGE_SIGNPOST_POSITION.y - 8, TOWN_EXCHANGE_SIGNPOST_POSITION.x + 8, TOWN_EXCHANGE_SIGNPOST_POSITION.y + 4),
 ];

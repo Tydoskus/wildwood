@@ -111,6 +111,8 @@ export type WorldRendererOptions = {
    */
   customStaticTiles?: (mapId: MapId) => {
     world: { left?: number; top?: number; w: number; h: number };
+    /** A small isolated interior. Paint it in full over black when the door opens. */
+    isRoom?: boolean;
     /** Whether it can paint yet (its images have loaded). */
     ready: () => boolean;
     /**
@@ -165,10 +167,10 @@ export function createWorldRenderer(options: WorldRendererOptions) {
   }
 
   function renderGpuWorld(gpuTiles: StaticWorldTileFrame[], sprites: readonly StaticWorldSpriteFrame[],
-    colorQuads: readonly StaticWorldColorQuadFrame[], groundWindow?: GroundTileWindow) {
+    colorQuads: readonly StaticWorldColorQuadFrame[], groundWindow?: GroundTileWindow, backgroundColor = mapColors().ground) {
     const view = viewport();
     return Boolean(options.staticWorldLayer?.render({
-      backgroundColor: mapColors().ground,
+      backgroundColor,
       width: view.width,
       height: view.height,
       dpr: options.getDevicePixelRatio(),
@@ -208,16 +210,26 @@ export function createWorldRenderer(options: WorldRendererOptions) {
     const gpuTiles: (StaticWorldTileFrame & { tileX: number; tileY: number })[] = [];
     let unpainted = false;
     const useGpu = Boolean(options.staticWorldLayer?.active());
+    const indoors = custom?.isRoom;
+    const clearRoom = () => {
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, Math.ceil(visible.width), Math.ceil(visible.height));
+    };
+    if (indoors && !useGpu) clearRoom();
     // Cap synchronous main-thread tile paints (custom maps / worker fallback) once the map
     // is warm so zooming out reveals outer tiles smoothly without blocking a frame.
-    const syncBudget = { remaining: tiles.size > 0 ? CUSTOM_STATIC_TILE_PRELOADS_PER_FRAME : Infinity };
+    // A doorway jumps the camera into a separate row of rooms. Their bounds cover at most two tiles.
+    const syncBudget = { remaining: tiles.size > 0 && !indoors ? CUSTOM_STATIC_TILE_PRELOADS_PER_FRAME : Infinity };
     // Build the visible working set first so startup and camera movement never
     // wait behind offscreen preload work.
     for (let tileY = visibleRange.startY; tileY <= visibleRange.endY; tileY += 1) {
       for (let tileX = visibleRange.startX; tileX <= visibleRange.endX; tileX += 1) {
         const key = tileKey(tileX, tileY);
         const source = staticTile(tileX, tileY, syncBudget);
-        if (source === tiles.placeholder) unpainted = true;
+        if (source === tiles.placeholder) {
+          if (indoors) continue;
+          unpainted = true;
+        }
         if (useGpu) {
           // Both GPU paths project the endpoints in the same continuous space as the props.
           gpuTiles.push({
@@ -246,9 +258,10 @@ export function createWorldRenderer(options: WorldRendererOptions) {
         if (sprite) gpuWorldSprites.push(sprite);
       }
       for (const sprite of extraSprites) gpuWorldSprites.push(sprite);
-      const rendered = renderGpuWorld(gpuTiles, gpuWorldSprites, colorQuads, tiles.groundWindow(visible, visibleRange, custom?.world));
+      const rendered = renderGpuWorld(gpuTiles, gpuWorldSprites, colorQuads, tiles.groundWindow(visible, visibleRange, custom?.world), indoors ? "#000" : undefined);
       lavaRocksRenderedByGpu = Boolean(rendered);
       if (!rendered) {
+        if (indoors) clearRoom();
         for (const tile of gpuTiles) drawPresizedTile(ctx, tile.source, tile.tileX, tile.tileY, tileScale);
       }
       return Boolean(rendered);

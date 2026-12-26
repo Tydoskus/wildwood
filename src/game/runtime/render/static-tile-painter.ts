@@ -310,7 +310,7 @@ export function paintStaticTile(
       const height = Math.round(185 * decor.s);
       const width = Math.round(height * scene.snowPineAspect);
       drawStaticShadow(x, y - Math.round(height * SNOW_PINE_GROUND_OFFSET_RATIO), Math.round(width * .75), .13);
-    } else if (decor.type === "soulProp" && !decor.ground && !decor.shadow && scene.expansionTerrain) {
+    } else if (decor.type === "soulProp" && !decor.shadow && scene.expansionTerrain) {
       drawStaticShadow(x, y + 4, Math.round(68 * decor.s), .20);
     }
   }

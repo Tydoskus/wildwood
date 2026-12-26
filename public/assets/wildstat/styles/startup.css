@@ -195,7 +195,7 @@
     height: 100vh;
     height: 100dvh;
     background: transparent;
-    color: #f02d3d;
+    color: #fff;
     /* Taps go through to the menus and chat under it. */
     pointer-events: none;
     opacity: 0;
@@ -210,7 +210,7 @@
     gap: 16px;
     width: 100%;
     padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-    color: #f02d3d;
+    color: #fff;
     text-align: center;
     transform: translateY(-25vh);
     transform: translateY(-25dvh);
@@ -218,7 +218,7 @@
 
   .death-screen h1 {
     margin: 0;
-    color: #f02d3d;
+    color: #fff;
     font-size: clamp(34px, 9.8vw, 78px);
     line-height: .9;
     letter-spacing: -.03em;

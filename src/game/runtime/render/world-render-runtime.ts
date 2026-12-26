@@ -1,3 +1,5 @@
+import { createCloudspireFog } from "./cloudspire-fog";
+import { CLOUDSPIRE_MAP_ID, CRIMSON_KEEP_MAP_ID } from "../../world";
 import { createDragonRenderer, type DragonScene } from "../boss/world-boss-arena";
 import { winterGround } from "../boss/winter-arena";
 import { DUNGEON_WORLD, isDungeonMap } from "../../../../shared/dungeon";
@@ -8,6 +10,7 @@ import { TOWN_FEET_OFFSET } from "../../../../shared/town";
 import { createFrameRewards } from "../reward-display";
 import { createWorldSpriteCapture } from "./world-sprite-capture";
 import type { SwitchableContext } from "./switchable-context";
+import { drawTownDoorLabels } from "../town/town-door-labels";
 import { drawTownTeleport } from "../town/town-teleport";
 import { createOreRockRenderer } from "../town/ore-rock-renderer";
 import { createPickaxeSprite, MINING_PICKAXE, PICKAXE_OVERRIDES } from "../town/pickaxe-sprite";
@@ -55,7 +58,7 @@ import { createSoulWaterWebGPU } from "../soul/soul-water-gpu";
 import { createWorldGroundFxWebGPU } from "./world-ground-fx-gpu";
 import { createForestRoadPainter } from "./forest-road";
 import { mapVisualTheme } from "../../map-design";
-import { createSoulGroundPropPainter, createTownGroundTilePainter, soulGroundPropsIn, TOWN_GROUND_WORLD } from "../town/town-ground-tiles";
+import { createSoulGroundPropPainter, createTownGroundTilePainter, soulGroundPropsIn, townTileSource } from "../town/town-ground-tiles";
 import { isTownMap } from "../../../../shared/town";
 import { drawOxSprite } from "./ox-sprite";
 import { isGuildHallMap } from "../../../../shared/guild-hall";
@@ -243,7 +246,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
   };
   const townGround = createTownGroundTilePainter({ ground: () => options.assets.townVillageGround, interiors: () => options.assets.soulInteriors,
     villageProps: () => options.assets.townVillageProps, atlas: () => options.assets.soulAtlas, road: () => options.assets.forestRoad });
-  const townStaticTiles = { world: TOWN_GROUND_WORLD, ...townGround };
+  const townStaticTiles = townTileSource(townGround);
   // The tutorial forest's own tile, then the Town's road tiles over its paths, its pack grass and tree shadows (pack-forest.ts).
   const forestProps = createSoulGroundPropPainter({ villageProps: () => undefined, atlas: () => options.assets.soulAtlas });
   const forestRoads = createForestRoadPainter(() => options.assets.forestRoad);
@@ -334,7 +337,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       });
     },
     ...options.assets,
-    customStaticTiles: mapId => isTownMap(mapId) ? townStaticTiles : mapId === TUTORIAL_FOREST_MAP_ID ? forestStaticTiles : isDungeonMap(mapId) ? dungeonStaticTiles : mapId === "dragon_field" ? winterGround : null,
+    customStaticTiles: mapId => isTownMap(mapId) ? townStaticTiles(options.player) : mapId === TUTORIAL_FOREST_MAP_ID ? forestStaticTiles : isDungeonMap(mapId) ? dungeonStaticTiles : mapId === "dragon_field" ? winterGround : null,
   });
   const dragon = options.dragonScene && createDragonRenderer(options.ctx, options.camera, options.dragonScene, drawEntityShadow);
   const boss = createBossRenderer({
@@ -485,6 +488,11 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       drawsOnCanvas: () => !worldSprites?.recording(),
       hallProps: () => options.assets.guildHallProps, marketProps: () => options.assets.townMarketSprites,
       drawCrest: createGuildCrestDrawer(() => options.assets.guildEmblemSheets) });
+    const keepFloor = createSoulGroundRenderer({
+      ctx: options.ctx, camera: options.camera, viewport: options.viewport, devicePixelRatio: options.devicePixelRatio,
+      active: () => options.currentMapId() === CRIMSON_KEEP_MAP_ID, decor: options.decor, drawProp: drawSoulProp,
+      ground: () => undefined, interiors: () => undefined, drawRooms: () => {},
+    });
     const drawGuildHallPond = createGuildHallPondRenderer({ ctx: options.ctx, camera: options.camera, time: options.gameTime });
     const drawGuildHallStockpiles = createGuildHallStockpilesRenderer({
       ctx: options.ctx, camera: options.camera, time: options.gameTime,
@@ -533,12 +541,21 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       camera: options.camera, currentMapId: options.currentMapId, decor: options.decor, paths: options.paths,
       time: options.gameTime, lowPerformance,
     });
+    const fog = createCloudspireFog({
+      active: () => options.currentMapId() === CLOUDSPIRE_MAP_ID && !lowPerformance() && !frame.isArenaScene() && !frame.isDueling(),
+      player: options.player, enemies: options.enemies, camera: options.camera, ctx: options.ctx,
+      viewport: options.viewport, time: options.gameTime, kirin: options.bosses.tempestKirin,
+      projectiles: frame.projectiles, enemyShots: frame.enemyShots,
+    });
+    let visiblePlayers: RemotePlayer[] = [];
+    const drawRiverGL = createSoulWaterGL({ camera: options.camera, water: () => options.assets.soulWater, shore: () => options.assets.soulShore,
+      time: options.gameTime, active: riverActive });
     const drawRiver = routeRiver(options.staticWorldLayer,
-      createSoulWaterGL({ camera: options.camera, water: () => options.assets.soulWater, shore: () => options.assets.soulShore,
-        time: options.gameTime, active: riverActive }),
+      (gl, view) => { fog.webgl(gl); return drawRiverGL(gl, view); },
       createSoulWater({ ctx: options.ctx, camera: options.camera, water: () => options.assets.soulWater, shore: () => options.assets.soulShore,
         viewport: options.viewport, time: options.gameTime, active: () => !lowPerformance() }),
       (context) => {
+        fog.webgpu(context);
         const riverDrawn = drawSoulRiverWebGPU(context);
         drawGroundFxWebGPU(context);
         return riverDrawn;
@@ -581,7 +598,11 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       dragon,
       drawBoss: (kind) => boss.drawBoss[kind](),
       drawBossHitboxes: boss.drawBossHitboxes,
-      drawOverWorld: () => { drawTownParticles(); drawCrossingOverlay(); },
+      drawOverWorld: () => {
+        drawTownParticles();
+        drawCrossingOverlay();
+        if (isTownMap(options.currentMapId())) drawTownDoorLabels(options);
+      },
       drawBootPickup: () => renderer.drawBootPickup(),
       drawPortal: world.drawPortal,
       drawSecondaryPortal: world.drawSecondaryPortal,
@@ -590,15 +611,22 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       drawRemotePlayer: remote => {
         const seat = remote.moving ? null : seatedAt(remote.x, remote.y);
         drawSeated(options.ctx, remote.x, remote.y, remote.y - options.camera.y, seat, () => actor.drawRemotePlayer(seat ? { ...remote, facing: GUILD_HALL_SEAT_FACING[seat.side] } : remote));
+        fog.feet(remote);
       },
-      drawPlayer: () => drawSeated(options.ctx, options.player.x, options.player.y, options.player.y - options.camera.y, options.player.moving ? null : seatedAt(options.player.x, options.player.y), () => drawCrossingFall(options.ctx, options.player.x - options.camera.x, options.player.y - options.camera.y, () => drawSoulWellFall(options.ctx, options.player.x - options.camera.x, options.player.y - options.camera.y, options.player.y,
-        () => drawTownTeleport(options.ctx, options.player.x - options.camera.x, options.player.y - options.camera.y, () => actor.drawPlayer(
-          frame.localIdentity(),
-          options.publicPlayerName(frame.localIdentity(), frame.localDisplayName()),
-          options.playerPower(options.player), soulWellFall.active,
-        ))))),
+      drawPlayer: () => {
+        const { ctx, player, camera } = options;
+        const x = player.x - camera.x, y = player.y - camera.y;
+        drawSeated(ctx, player.x, player.y, y, player.moving ? null : seatedAt(player.x, player.y), () =>
+          drawCrossingFall(ctx, x, y, () => drawSoulWellFall(ctx, x, y, player.y, () =>
+            drawTownTeleport(ctx, x, y, () => actor.drawPlayer(
+              frame.localIdentity(),
+              options.publicPlayerName(frame.localIdentity(), frame.localDisplayName()),
+              options.playerPower(player), soulWellFall.active,
+            )))));
+        fog.feet(player);
+      },
     });
-    invalidateDepthOrder = () => { depth.invalidateDepthOrder(); soulGround.invalidate(); hallGround.invalidate(); };
+    invalidateDepthOrder = () => { depth.invalidateDepthOrder(); soulGround.invalidate(); hallGround.invalidate(); keepFloor.invalidate(); };
     renderer = createRenderController({
       ctx: options.ctx,
       camera: options.camera,
@@ -614,7 +642,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       bootsPickup: frame.bootsPickup,
       viewport: options.viewport,
       pixelCircle: options.pixelCircle,
-      remotePlayers: frame.remotePlayers,
+      remotePlayers: () => visiblePlayers = frame.remotePlayers(),
       mapPlayerMarkers: frame.mapPlayerMarkers,
       isDueling: frame.isDueling,
       isArenaScene: frame.isArenaScene,
@@ -631,10 +659,15 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       updateSpeechBubbles: frame.updateSpeechBubbles,
       drawMapHazards: () => { options.drawMapHazards?.(); dragon?.floor(); },
       drawGround: world.drawGround,
-      drawStaticWorld: world.drawStaticWorld,
+      drawStaticWorld: (sprites, quads) => {
+        fog.begin(visiblePlayers);
+        const rendered = world.drawStaticWorld(sprites, quads);
+        fog.finish(rendered);
+        return rendered;
+      },
       drawDuelArena: actor.drawDuelArena,
       drawDuelScene: actor.drawDuelScene,
-      drawDecor: () => { world.drawDecor(); soulGround.draw(); drawGroveShadows(); hallGround.draw(); drawCrossingGround(); },
+      drawDecor: () => { world.drawDecor(); keepFloor.draw(); soulGround.draw(); drawGroveShadows(); hallGround.draw(); drawCrossingGround(); },
       drawBossTelegraphs: () => {
         const mapBoss = bossForMap(options.currentMapId());
         if (mapBoss) boss.drawBossTelegraphs[mapBoss.kind]();
@@ -643,8 +676,12 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       drawDepthSortedWorld: (remotes, includePortal) => {
         rewards.begin();
         depth.drawDepthSortedWorld(remotes, includePortal ? null : options.cutscenePortal());
-        if (!frame.isDueling()) dragon?.overhead();
-        if (!frame.isDueling() && bossForMap(options.currentMapId())?.kind === "spider") boss.drawScorpionFront();
+        if (!frame.isDueling()) {
+          dragon?.overhead();
+          const kind = bossForMap(options.currentMapId())?.kind;
+          if (kind === "spider") boss.drawScorpionFront();
+          if (kind === "tidewyrm") boss.drawAnglerFront();
+        }
       },
       drawMinimap: world.drawMinimap,
       drawCutscenePortal: world.drawCutscenePortal,

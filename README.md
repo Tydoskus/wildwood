@@ -22,7 +22,7 @@ Use Node.js 22 (see [.nvmrc](.nvmrc)) and the SpacetimeDB CLI version used by [C
 npm ci
 npm ci --prefix spacetimedb
 npm ci --prefix mobile
-spacetime version install 2.18.0 --use -y
+spacetime version install 2.19.0 --use -y
 spacetime start --listen-addr 127.0.0.1:3000
 ```
 

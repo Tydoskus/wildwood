@@ -138,6 +138,8 @@ export function createCrimsonKeepLayout(camps: readonly SpawnCamp[]) {
     }
   }
   addBossSanctuaryRing(decor, "RuneStone_01", 0.78);
+  // The keep's rubble has no collision. Walk across it without swapping depth with it.
+  for (const item of decor) if (item.type === "soulProp") item.ground = true;
   return { paths, decor };
 }
 

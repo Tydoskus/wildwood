@@ -42,7 +42,7 @@ export type WorldPlacesDeps = {
   autoFarm: AutoQuestFarm;
   isBusy: () => boolean;
   logPickup: (text: string, color: string, value?: number) => void;
-  showMessage: (text: string, color?: string) => void;
+  showMessage: (text: string, color?: string, durationSeconds?: number) => void;
   spawnBurst: (x: number, y: number, color: string, count?: number, speed?: number) => void;
   camera: Camera;
   /** Systems created after these places, read once the player is in one. */
@@ -109,7 +109,7 @@ export function createWorldPlaces(deps: WorldPlacesDeps) {
 
   const worldBoss = installWorldBoss({
     coop: coop.client, button: deps.worldBossButton, map: currentMapId, player, camera: deps.camera, canvas: deps.canvas,
-    serverTime: coop.serverNowMs, announce: deps.showMessage, sound: deps.playGameSound,
+    serverTime: coop.serverNowMs, announce: (text, seconds) => deps.showMessage(text, undefined, seconds), sound: deps.playGameSound,
     burst: deps.spawnBurst, damage: deps.spawnDamageNumber,
     playing: () => !deps.isBusy() && player.hp > 0,
     traveling: () => mapController.isMapTransitioning() || mapController.isCutsceneActive() || mapController.isArrivalPending(),

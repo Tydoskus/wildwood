@@ -1,5 +1,5 @@
 import { campaignMapForBoss } from "../../../../shared/campaign-registry";
-import { carapaceAnglerSpriteFrame } from "./carapace-angler-sprite";
+import type { createAnglerRenderer } from "./angler-sprite";
 import { BOSS_ART } from "./boss-art";
 import type { createDragonRenderer } from "./dragon-sprite";
 import { drawVoltwardenArt, VOLTWARDEN_ART_TOP } from "./neon-boss-art";
@@ -33,7 +33,7 @@ import {
   MAGMALISK_ART_TOP, MAGMALISK_SPRITE_GROUND_OFFSET, MAGMALISK_SPRITE_Y_OFFSET, MIREMAW_ART_TOP, MIREMAW_SPRITE_GROUND_OFFSET,
   MIREMAW_SPRITE_Y_OFFSET, PRISMSHELL_ART_TOP, PRISMSHELL_SPRITE_GROUND_OFFSET, PRISMSHELL_SPRITE_Y_OFFSET,
   TAU, TEMPEST_KIRIN_ART_TOP, TEMPEST_KIRIN_SPRITE_GROUND_OFFSET, TEMPEST_KIRIN_SPRITE_Y_OFFSET,
-  TIDEWYRM_SPRITE_Y_OFFSET, VOLTWARDEN_SPRITE_Y_OFFSET,
+  VOLTWARDEN_SPRITE_Y_OFFSET,
 } from "../../constants";
 
 /** What a boss's paint hook gets from the renderer. */
@@ -44,6 +44,7 @@ export type BossPaint = {
   drawShadow: (x: number, y: number, width: number, alpha?: number) => void;
   dragon: ReturnType<typeof createDragonRenderer>;
   scorpion: ReturnType<typeof createScorpionRenderer>;
+  angler: ReturnType<typeof createAnglerRenderer>;
   gloomrootSprites: ReturnType<typeof createGloomrootSpriteCache>;
 };
 
@@ -209,31 +210,8 @@ export const BOSS_LOOKS: { [K in BossKind]: BossLook<BossStates[K], BossHazards[
     status: { barGap: 34, barWidth: 300, barHeight: 23, fillColor: "#39cbd3", name: campaignMapForBoss("gloomroot").bossName, nameColor: "#b9fbf5" },
   },
   tidewyrm: {
-    // Its own crop identity; the capture includes the Angler's ground shadow.
-    body: "atlas", atlasId: "CARAPACE_ANGLER", yOffset: TIDEWYRM_SPRITE_Y_OFFSET, spriteFrame: carapaceAnglerSpriteFrame,
-    attackElapsed: (state) => state.spriteAttackElapsed,
-    facing: (state) => state.surge,
-    fallback: (ctx) => {
-      ctx.fillStyle = "#147f9d";
-      ctx.strokeStyle = "#b9f8ff";
-      ctx.lineWidth = 9;
-      ctx.beginPath();
-      ctx.ellipse(0, 35, 150, 88, 0, 0, TAU);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#0d405d";
-      for (let fin = -2; fin <= 2; fin += 1) {
-        ctx.beginPath();
-        ctx.moveTo(fin * 42 - 12, -46);
-        ctx.lineTo(fin * 42 + 2, -91);
-        ctx.lineTo(fin * 42 + 20, -42);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.fillStyle = "#e7ffff";
-      ctx.fillRect(-76, -3, 18, 13);
-      ctx.fillRect(58, -3, 18, 13);
-    },
+    body: "custom",
+    paint: ({ angler, time }, _state, _hazards, x, y) => angler.drawBody(time, x, y),
     status: { barGap: 34, barWidth: 310, barHeight: 23, fillColor: "#35cce5", name: campaignMapForBoss("tidewyrm").bossName, nameColor: "#c7faff" },
   },
   koiShogun: {

@@ -20,7 +20,7 @@ const TILE = 1_024, REACH = 800;
 
 type Standing = Extract<WorldDecor, { type: "soulProp" | "oreRock" | "woodTree" }>;
 const isStanding = (item: WorldDecor): item is Standing => item.type === "oreRock" || item.type === "woodTree"
-  || (item.type === "soulProp" && Boolean(item.frame) && !item.signpost && !item.ground && !item.shadow);
+  || (item.type === "soulProp" && Boolean(item.frame) && !item.ground && !item.shadow);
 
 export async function townMapBake() {
   await mapArtReady("town");

@@ -1,5 +1,5 @@
 import { decodedImage } from "../render/decoded-image";
-import { townChunkOf, townInteriorArea, TOWN_INTERIOR_MARGIN, TOWN_WALK_AREA, TOWN_WORLD } from "../../../../shared/town";
+import { townChunkOf, townRoomAt, inTownInteriors, townInteriorArea, TOWN_INTERIOR_MARGIN, TOWN_WALK_AREA, TOWN_WORLD } from "../../../../shared/town";
 import { SOUL_ATLAS, SOUL_INTERIOR_ROOMS, TOWN_VILLAGE_DECOR, TOWN_VILLAGE_GROUND } from "../../town-village";
 import { townChunkDecor, TOWN_INTERIOR_DECOR } from "../../town-world";
 import { TOWN_EXCHANGE_DECOR } from "../../town-exchange";
@@ -139,6 +139,18 @@ function villageGroundDrawn(ground: HTMLImageElement | undefined) {
   if (!ground?.naturalWidth) return area;
   const pixelX = area.w / ground.naturalWidth, pixelY = area.h / ground.naturalHeight;
   return { x: area.x + pixelX, y: area.y + pixelY, w: area.w - pixelX * 2, h: area.h - pixelY * 3 };
+}
+
+/** Only the room's floor and walls need tiles. The rest of the viewport is black, even during entry. */
+export function townTileSource(painter: ReturnType<typeof createTownGroundTilePainter>) {
+  const outside = { ...painter, world: TOWN_GROUND_WORLD };
+  const rooms = SOUL_INTERIOR_ROOMS.map(({ x, y, w, h }) => ({
+    ...painter, isRoom: true, world: { left: x, top: y, w: x + w, h: y + h },
+  }));
+  return ({ x, y }: { x: number; y: number }) => {
+    const door = inTownInteriors(x, y) && townRoomAt(x, y, 80);
+    return door ? rooms[door.index] : outside;
+  };
 }
 
 export function createTownGroundTilePainter(images: Images) {

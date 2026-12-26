@@ -600,8 +600,8 @@ import { PLAYER_SPAWN } from "../shared/rules";
     startupCoordinator?.updateProtocolGate(accountState);
   }
 
-  function showMessage(text: string, color = "#fff") {
-    runtimeHud.showMessage(text, color);
+  function showMessage(text: string, color = "#fff", durationSeconds?: number) {
+    runtimeHud.showMessage(text, color, durationSeconds);
   }
 
   function logPickup(text: string, color: string, value?: number) {

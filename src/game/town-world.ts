@@ -1,10 +1,10 @@
 import { COOK_FIRES } from "../../shared/cooking";
-import { inTownInteriors, inTownVillage, TOWN_ARRIVAL, TOWN_GROVE, TOWN_BENCH_POSITION, TOWN_CARD_SELLER_STALL, TOWN_WEAPON_SELLER_STALL, TOWN_ARMOR_SELLER_STALL, TOWN_CHUNK_SIZE, TOWN_DOORS, TOWN_SCHOOL_POSITIONS, TOWN_HILLS, TOWN_HILLS_SIGNPOST_POSITION, TOWN_INTERIOR_MARGIN, TOWN_OX_POSITION, TOWN_QUEST_BOARD_POSITION, TOWN_RESEARCH_POSITION, TOWN_SMITH_POSITION, TOWN_WEST_BRIDGE, townChunkProps, townRandom, townWindowChunks, type TownPropKind, TOWN_SOUL_RUNESTONE } from "../../shared/town";
+import { inTownInteriors, inTownVillage, TOWN_GROVE, TOWN_BENCH_POSITION, TOWN_CARD_SELLER_STALL, TOWN_WEAPON_SELLER_STALL, TOWN_ARMOR_SELLER_STALL, TOWN_CHUNK_SIZE, TOWN_DOORS, TOWN_SCHOOL_POSITIONS, TOWN_HILLS, TOWN_INTERIOR_MARGIN, TOWN_OX_POSITION, TOWN_QUEST_BOARD_POSITION, TOWN_RESEARCH_POSITION, TOWN_SMITH_POSITION, townChunkProps, townRandom, townWindowChunks, type TownPropKind, TOWN_SOUL_RUNESTONE } from "../../shared/town";
 import { SOUL_ATLAS, SOUL_INTERIOR_DECOR, TOWN_VILLAGE_DECOR, type SoulFrame, type SoulSolid } from "./town-village";
 import {
   MINING_NODES, MINING_OUTCROPS, MINING_REACH, MINING_TRACK, MINING_TRACK_HALF_WIDTH, MINING_VEINS, miningTrackDistanceSquared, type MiningNode, type MiningNodeKind,
 } from "../../shared/mining";
-import { SCHOOL_DETAILS, WEAPON_SCHOOLS, type WeaponSchool } from "../../shared/weapon-mastery";
+import { SCHOOL_DETAILS, WEAPON_SCHOOLS } from "../../shared/weapon-mastery";
 import {
   GROVE_LANDING_RADIUS, GROVE_ROAD, GROVE_ROAD_END, GROVE_ROAD_HALF_WIDTH, WOOD_TREE_NODES, WOOD_TREE_SPOTS, groveRoadDistanceSquared, type WoodTree, type WoodTreeKind,
 } from "../../shared/woodcutting";
@@ -136,34 +136,8 @@ export function furnishedInteriorSolids(solids: readonly SoulSolid[]): SoulSolid
 }
 export const TOWN_INTERIOR_DECOR: readonly WorldDecor[] = [...TOWN_FURNISHED_INTERIOR.filter(item => !replacedByStation(item)), ...TOWN_STATION_DECOR, TOWN_OX_DECOR, ...TOWN_SCHOOL_DECOR];
 
-/**
- * The square's signpost, just east of where every traveller lands (on open cobbles, clear of the fountain,
- * the barn's hay and the doors): its plank, labelled Travel, points up the road to the travel portal.
- */
 /** The rune stone beside the Soul Dimension's portal (the pack's RuneStone_01, in the countryside's atlas). */
 export const TOWN_RUNESTONE: WorldDecor = { type: "soulProp", frame: "RuneStone_01", s: .8, ...TOWN_SOUL_RUNESTONE };
-export const TOWN_SIGNPOST: WorldDecor = { type: "soulProp", frame: "", s: 1, x: TOWN_ARRIVAL.x + 230, y: TOWN_ARRIVAL.y - 10, signpost: "Travel" };
-/** Its twin by the Smith's yard, pointing east: the way to the Copper Hills, where his pickaxe is for. */
-export const TOWN_HILLS_SIGNPOST: WorldDecor = { type: "soulProp", frame: "", s: 1, ...TOWN_HILLS_SIGNPOST_POSITION, signpost: "Copper Hills", flip: true };
-/**
- * A signpost by each school's door, naming its building from the square: on the road beside the door, its
- * plank pointing at it (from its sill, and whether it points right).
- */
-const SCHOOL_SIGNPOST_AT: Readonly<Record<WeaponSchool, { dx: number; dy: number; flip: boolean }>> = {
-  archery: { dx: -100, dy: 45, flip: true }, swordplay: { dx: 170, dy: 48, flip: false }, sorcery: { dx: -88, dy: 70, flip: true },
-};
-export const TOWN_SCHOOL_SIGNPOSTS: readonly WorldDecor[] = WEAPON_SCHOOLS.map(school => {
-  const door = TOWN_DOORS[SCHOOL_DETAILS[school].door], at = SCHOOL_SIGNPOST_AT[school];
-  return { type: "soulProp", frame: "", s: 1, x: door.x + at.dx, y: door.y + at.dy, signpost: SCHOOL_DETAILS[school].building, flip: at.flip };
-});
-/** The square's other stops, signed the same way: each sign beside its door (the Smith's beside his yard), pointing at it. */
-export const TOWN_STOP_SIGNPOSTS: readonly WorldDecor[] = ([
-  ["Smith", TOWN_SMITH_POSITION, -150, 30, true],
-  ["Quests", TOWN_DOORS[5], -100, 45, true],
-  ["Research", TOWN_DOORS[1], -95, 60, true],
-  ["Ox · Cosmetics", TOWN_DOORS[8], 250, 125, false],
-] as const).map(([signpost, at, dx, dy, flip]) => ({ type: "soulProp", frame: "", s: 1, x: at.x + dx, y: at.y + dy, signpost, flip }));
-
 // ---- The Copper Hills ----
 
 type Point = { readonly x: number; readonly y: number };
@@ -309,12 +283,6 @@ const ROAD_SEGMENTS = GROVE_ROAD.slice(1).map((to, index) => {
   return { ends: [from, to], box: boxOf([from, to]) };
 });
 const ROAD_REACH = GROVE_ROAD_HALF_WIDTH + HILLS_EARTH_RIM;
-/**
- * The sign to Timberwood, at the village's edge where the woodcutters' road comes off the west bridge: just north
- * of the road, its plank pointing west along it. Nothing standing grows round it.
- */
-export const TOWN_GROVE_SIGNPOST: WorldDecor = { type: "soulProp", frame: "", s: 1, x: TOWN_WEST_BRIDGE.x - 175, y: TOWN_WEST_BRIDGE.y - 84, signpost: "Timberwood" };
-const GROVE_SIGNPOST_BOX: Box = { left: TOWN_GROVE_SIGNPOST.x - 80, right: TOWN_GROVE_SIGNPOST.x + 56, top: TOWN_GROVE_SIGNPOST.y - 128, bottom: TOWN_GROVE_SIGNPOST.y + 10 };
 
 /** Whether a standing sprite comes within `pad` of what the hills keep clear: a clearing, an ore rock or its plate, the track. */
 function crowdsHills(box: Box, pad: number) {
@@ -334,9 +302,8 @@ function onHillsEarth(x: number, y: number, pad: number) {
   if (ORE_ROCK_BOXES.some(rock => x > rock.left - pad && x < rock.right + pad && y > rock.top - pad && y < rock.bottom + pad)) return true;
   return miningTrackDistanceSquared(x, y, TRACK_REACH + pad) < (TRACK_REACH + pad) ** 2;
 }
-/** Whether a standing sprite comes within `pad` of the woodcutters' road or its sign. */
+/** Whether a standing sprite comes within `pad` of the woodcutters' road. */
 function crowdsGroveRoad(box: Box, pad: number) {
-  if (near(box, GROVE_SIGNPOST_BOX, pad)) return true;
   const shape = corners(box);
   return ROAD_SEGMENTS.some(segment => near(box, segment.box, ROAD_REACH + pad) && convexDistance(shape, segment.ends) < ROAD_REACH + pad);
 }
@@ -470,7 +437,7 @@ export function stoneShadowUnder(frameName: string, x: number, y: number, scale:
 
 /** Every prop in the chunk window around a point: the village's and its rooms' when they are near, and the countryside's. */
 export function townWindowDecor(x: number, y: number): WorldDecor[] {
-  const decor: WorldDecor[] = inTownVillage(x, y, TOWN_CHUNK_SIZE * 2.5) ? [...TOWN_VILLAGE_DECOR, ...cookingFires, TOWN_SIGNPOST, TOWN_RUNESTONE, TOWN_SMITH_DECOR, TOWN_CARD_SELLER_DECOR, ...TOWN_GEAR_SELLER_DECOR, TOWN_HILLS_SIGNPOST, ...TOWN_SCHOOL_SIGNPOSTS, ...TOWN_STOP_SIGNPOSTS, ...TOWN_EXCHANGE_DECOR] : [];
+  const decor: WorldDecor[] = inTownVillage(x, y, TOWN_CHUNK_SIZE * 2.5) ? [...TOWN_VILLAGE_DECOR, ...cookingFires, TOWN_RUNESTONE, TOWN_SMITH_DECOR, TOWN_CARD_SELLER_DECOR, ...TOWN_GEAR_SELLER_DECOR, ...TOWN_EXCHANGE_DECOR] : [];
   if (inTownInteriors(x, y, TOWN_INTERIOR_MARGIN)) decor.push(...TOWN_INTERIOR_DECOR);
   for (const { cx, cy } of townWindowChunks(x, y)) decor.push(...townChunkDecor(cx, cy));
   return decor;
@@ -481,10 +448,10 @@ const HILLS_CLEAR_AREA = {
   left: Math.min(TOWN_HILLS.left, ...MINING_TRACK.map(point => point.x)) - 200, right: TOWN_HILLS.right + 200,
   top: Math.min(TOWN_HILLS.top, ...MINING_TRACK.map(point => point.y)) - 200, bottom: Math.max(TOWN_HILLS.bottom, ...MINING_TRACK.map(point => point.y)) + 200,
 };
-/** As much for the woodcutters' road, its sign and Timberwood's chopping spots. */
+/** As much for the woodcutters' road and Timberwood's chopping spots. */
 const GROVE_CLEAR_AREA = {
-  left: Math.min(TOWN_GROVE.left, ...GROVE_ROAD.map(point => point.x)) - 200, right: Math.max(GROVE_SIGNPOST_BOX.right, ...GROVE_ROAD.map(point => point.x)) + 200,
-  top: Math.min(TOWN_GROVE.top, GROVE_SIGNPOST_BOX.top) - 200, bottom: TOWN_GROVE.bottom + 500,
+  left: Math.min(TOWN_GROVE.left, ...GROVE_ROAD.map(point => point.x)) - 200, right: Math.max(TOWN_GROVE.right, ...GROVE_ROAD.map(point => point.x)) + 200,
+  top: Math.min(TOWN_GROVE.top, ...GROVE_ROAD.map(point => point.y)) - 200, bottom: TOWN_GROVE.bottom + 500,
 };
 
 const chunkDecor = new Map<string, readonly WorldDecor[]>();
@@ -518,7 +485,6 @@ export function townChunkDecor(cx: number, cy: number): readonly WorldDecor[] {
     // Its shadow is drawn live (grove-shadows.ts), so a felled tree's stump shows a stump's.
     made.push(TREE_DECOR[tree.id]);
   }
-  if (Math.floor(TOWN_GROVE_SIGNPOST.x / TOWN_CHUNK_SIZE) === cx && Math.floor(TOWN_GROVE_SIGNPOST.y / TOWN_CHUNK_SIZE) === cy) made.push(TOWN_GROVE_SIGNPOST);
   if (Math.floor(GROVE_ROAD_END.x / TOWN_CHUNK_SIZE) === cx && Math.floor(GROVE_ROAD_END.y / TOWN_CHUNK_SIZE) === cy) made.push(...GROVE_LANDING_DECOR);
   decor = Object.freeze(made);
   chunkDecor.set(key, decor);

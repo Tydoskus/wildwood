@@ -91,11 +91,11 @@ export function createRuntimeHudController(dependencies: RuntimeHudDependencies)
   duelOpponent.className = "duel-status-name";
   const duelSeconds = document.createElement("span");
 
-  function showMessage(text: string, color = "#fff") {
+  function showMessage(text: string, color = "#fff", durationSeconds = 1.45) {
     elements.message.textContent = text;
     elements.message.style.color = color;
     elements.message.style.opacity = "1";
-    messageClock = 1.45;
+    messageClock = durationSeconds;
   }
 
   function updateMessage(dt: number) {

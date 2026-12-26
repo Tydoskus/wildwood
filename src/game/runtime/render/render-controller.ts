@@ -8,6 +8,7 @@ import type { StaticWorldColorQuadFrame, StaticWorldSpriteFrame } from "./webgl-
 import { snapWorldRenderCoordinate } from "./render-space";
 import { withoutBiomeGrade } from "./gpu-fx-hint";
 import { freezeCanvas, releaseFrozen, type FrozenImage } from "./frozen-canvas";
+import { createVignetteRadius, createVignetteShade } from "./vignette";
 import { isCameraZooming } from "./camera-zoom-preference";
 import { ceilMipScale } from "./vector-raster-cache";
 import type { WorldSpriteCapture } from "./world-sprite-capture";
@@ -180,11 +181,11 @@ export function createRenderController(options: {
     }
   }
 
-  // The vignette is a CSS gradient on an element over the canvas, moved with a transform: no canvas work at all.
-  // In the canvas it would be a full-screen copy every frame, and a full-screen canvas reallocated and repainted
-  // whenever the player moved on screen (camera held at a map edge), over half a millisecond in Firefox's software canvas.
+  const radiusAt = createVignetteRadius();
+  let shade: ReturnType<typeof createVignetteShade> | undefined;
+  let shadeWidth = 0, shadeHeight = 0;
   let vignetteFrame: HTMLDivElement | null = null, vignetteSky: HTMLDivElement | null = null;
-  let vignetteLook = "", vignetteX = NaN, vignetteY = NaN, vignetteWanted = false, vignetteShown = false;
+  let vignetteX = NaN, vignetteY = NaN, vignetteWanted = false, vignetteShown = false;
   function vignetteElement() {
     if (vignetteSky || typeof document === "undefined" || !ctx.canvas?.isConnected) return vignetteSky;
     const frame = document.createElement("div");
@@ -192,6 +193,7 @@ export function createRenderController(options: {
     frame.style.cssText = "position:fixed;left:0;top:0;z-index:1;pointer-events:none;overflow:hidden;display:none";
     const sky = document.createElement("div");
     sky.style.cssText = "position:absolute;left:0;top:0;will-change:transform";
+    shade = createVignetteShade(sky);
     frame.append(sky);
     ctx.canvas.insertAdjacentElement("afterend", frame);
     vignetteFrame = frame;
@@ -211,7 +213,7 @@ export function createRenderController(options: {
     const y = Math.round(cutscene ? height / 2 : clamp((player.y - camera.y) * camera.zoom, 0, height));
     // Darkest at the corners of a centred view; off centre (a map edge) the far side stays at that darkness.
     const outerRadius = Math.ceil(Math.hypot(width, height) / 2);
-    const innerRadius = Math.round(clamp(player.attackRange * camera.zoom * 1.08, 56, outerRadius * .72));
+    const innerRadius = radiusAt(clamp(player.attackRange * camera.zoom * 1.08, 56, outerRadius * .72), outerRadius, performance.now());
     const sky = vignetteElement();
     if (!sky || !vignetteFrame) {
       const gradient = ctx.createRadialGradient(x, y, innerRadius, x, y, outerRadius);
@@ -223,20 +225,16 @@ export function createRenderController(options: {
     }
     vignetteWanted = true;
     // Twice the view, centred on the player: it covers the view wherever the player stands in it.
-    // The edge is hundreds of pixels soft; bucket innerRadius and defer gradient repaints while actively
-    // zooming so continuous zoom does not re-rasterize a 4x-screen CSS compositor layer every frame.
-    const bucketedInner = Math.round(innerRadius / 16) * 16;
-    const look = `${width}x${height}:${bucketedInner}`;
-    const sizePrefix = `${width}x${height}:`;
-    if (look !== vignetteLook && (!isCameraZooming() || !vignetteLook.startsWith(sizePrefix))) {
-      vignetteLook = look;
+    const resized = width !== shadeWidth || height !== shadeHeight;
+    if (resized) {
+      shadeWidth = width; shadeHeight = height;
       vignetteX = NaN;
       vignetteFrame.style.width = `${width}px`;
       vignetteFrame.style.height = `${height}px`;
       sky.style.width = `${width * 2}px`;
       sky.style.height = `${height * 2}px`;
-      sky.style.background = `radial-gradient(circle ${outerRadius}px at ${width}px ${height}px, rgba(0,0,0,0) ${bucketedInner}px, rgba(0,0,0,.33) ${outerRadius}px)`;
     }
+    shade?.(width, height, innerRadius, outerRadius, resized);
     // Its edge is hundreds of pixels soft, so a 1px follow cannot be seen; each move restyles a layer twice the view.
     if (Math.abs(x - vignetteX) < 2 && Math.abs(y - vignetteY) < 2) return;
     vignetteX = x; vignetteY = y;

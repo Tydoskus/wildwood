@@ -99,14 +99,18 @@ describe("seeing other players", () => {
     expect(await tab.until(visible, 10_000)).toBe(true);
     expect(await seesMoss()).toBe(true);
 
-    // A full-screen window held open stops Ann seeing others; closing it brings them back.
+    // Chat pauses detailed movement. Moss is still there the very first frame after closing it.
+    const live = () => (world.db.playerMotionInterest.identity.find(ann.identity)?.networkIds.length ?? 0) > 0;
     tab.tap("chatSizeToggle");
-    expect(await seesMoss()).toBe(false);
-    tab.tap("chatBackBtn");
     expect(await seesMoss()).toBe(true);
+    expect(live()).toBe(false);
+    tab.tap("chatBackBtn");
+    await tab.play(17);
+    expect(seen(tab, moss)).not.toBeNull();
+    expect(await seesMoss()).toBe(true);
+    expect(live()).toBe(true);
 
     // Standing still for minutes, Ann keeps seeing others live and stays seen.
-    const live = () => (world.db.playerMotionInterest.identity.find(ann.identity)?.networkIds.length ?? 0) > 0;
     await tab.play(150_000, 1_000);
     expect(live()).toBe(true);
     expect(visible()).toBe(true);

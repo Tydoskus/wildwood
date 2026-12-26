@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { clampWebGPUScissor, createWebGPUSpritePass, planSpriteRuns } from "./webgpu-sprite-pass";
 import { markCanvasChanged } from "./frozen-canvas";
-import { createTownSignpostSprites } from "../town/town-signpost";
 import { createWorldGpuLayer, resolveWorldRendererPlan } from "./world-gpu-layer";
 import { nextWorldRendererSetting, worldRendererSettingLabel } from "./gpu-power-preference";
 import { worldSpritesWanted } from "./world-sprites-wanted";
@@ -67,31 +66,6 @@ describe("WebGPU multi-texture sprite batch merging", () => {
       expect(pass.stats.bytes()).toBe(240 * 240 * 4);
       pass.destroy();
     } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("keeps a sign at its fractional foot position with one cached sprite per direction", () => {
-    const paint = new Proxy({} as Record<string, unknown>, { get: (obj, key: string) => obj[key] ?? (() => {}) });
-    const createElement = vi.fn(() => ({ getContext: () => paint }));
-    vi.stubGlobal("document", { createElement });
-    const drawImage = vi.fn();
-    const target = { getTransform: () => ({ a: 1.36, b: 0, c: 0, d: 1.36, e: 0, f: 0 }),
-      save: vi.fn(), restore: vi.fn(), drawImage } as unknown as CanvasRenderingContext2D;
-    const drawSign = createTownSignpostSprites();
-    setSpriteRecordingBackend("webgpu");
-    try {
-      drawSign(target, 200.25, 400.75, "Town");
-      drawSign(target, 200.5, 400.5, "Town");
-      drawSign(target, 200.5, 400.5, "Town", true);
-      expect(createElement).toHaveBeenCalledTimes(2);
-      expect(drawImage).toHaveBeenCalledTimes(3);
-      expect(drawImage.mock.calls[0][0]).toBe(drawImage.mock.calls[1][0]);
-      expect(drawImage.mock.calls[0][0]).not.toBe(drawImage.mock.calls[2][0]);
-      expect(drawImage.mock.calls[1][1] - drawImage.mock.calls[0][1]).toBe(.25);
-      expect(drawImage.mock.calls[1][2] - drawImage.mock.calls[0][2]).toBe(-.25);
-    } finally {
-      setSpriteRecordingBackend(null);
       vi.unstubAllGlobals();
     }
   });

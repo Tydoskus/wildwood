@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { chatFixture, closeChats, mountChat } from "../../tests/helpers/chat-controller";
+import { requestQuickChat } from "./chat-quick-send";
 import { bindPlayerNameTags } from "../app/player-name-tags";
 
 afterEach(closeChats);
@@ -37,7 +38,7 @@ it("positions only the quick composer above the keyboard without scrolling the g
   vi.stubGlobal("visualViewport", view);
   vi.stubGlobal("innerHeight", 844);
   const focus = vi.spyOn(elements.input, "focus");
-  elements.messages.click();
+  requestQuickChat(elements.panel);
   expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   const inset = () => elements.panel.style.getPropertyValue("--chat-keyboard");
   expect(inset()).toBe("300px");
@@ -51,12 +52,16 @@ it("positions only the quick composer above the keyboard without scrolling the g
   expect(view.removeEventListener).toHaveBeenCalledWith("resize", resize);
 });
 
-it("opens a quick send on the preview and full chat on the icon", async () => {
+it("opens full chat from a preview line or icon and uses quick send for the keyboard", async () => {
   const { elements, chat, coop, quick, submit } = setup();
   const send = vi.spyOn(coop, "sendChatMessage");
   const lines = elements.messages.querySelectorAll<HTMLElement>(".chat-message-body");
   expect(lines.length).toBe(2);
   lines[0].click();
+  expect(quick()).toBe(false);
+  expect(chat.isMaximized()).toBe(true);
+  chat.minimize();
+  requestQuickChat(elements.panel);
   expect(quick()).toBe(true);
   expect(chat.isMaximized()).toBe(false);
   elements.input.value = "hello";
@@ -71,7 +76,7 @@ it("opens a quick send on the preview and full chat on the icon", async () => {
 it.each(["", "  \n "])("closes an empty quick send (%j) without sending or closing full chat", blank => {
   const { elements, chat, coop, quick, submit } = setup();
   const send = vi.spyOn(coop, "sendChatMessage");
-  elements.messages.click();
+  requestQuickChat(elements.panel);
   elements.input.value = blank;
   submit();
   expect(quick()).toBe(false);
@@ -91,7 +96,7 @@ it("sends to the active guild and leaves full chat closed", async () => {
   elements.sizeToggle.click();
   elements.panel.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1].click();
   chat.minimize();
-  elements.messages.querySelectorAll<HTMLElement>(".chat-message-body")[1].click();
+  requestQuickChat(elements.panel);
   expect(elements.form.querySelector(".chat-quick-recipient")?.textContent).toBe("Guild");
   expect(quick()).toBe(true);
   elements.input.value = "Ready";
@@ -104,7 +109,7 @@ it("sends to the active guild and leaves full chat closed", async () => {
 
 it("keeps the draft when switching from quick send to full chat", () => {
   const { elements, chat, quick } = setup();
-  elements.messages.click();
+  requestQuickChat(elements.panel);
   elements.input.value = "Working on it";
   elements.input.click();
   expect(quick()).toBe(true);
@@ -121,11 +126,11 @@ it("keeps drafts when canceled or rejected and preserves the private recipient",
   const peer = coop.social!.privateConversations()[0];
   chat.openPrivate(peer.name, peer.identity);
   chat.minimize();
-  elements.messages.click();
+  requestQuickChat(elements.panel);
   elements.input.value = "hello";
   elements.backButton.click();
   expect(quick()).toBe(false);
-  elements.messages.click();
+  requestQuickChat(elements.panel);
   expect(elements.input.value).toBe("hello");
   submit();
   await vi.waitFor(() => expect(elements.input.value).toBe("hello"));
@@ -137,12 +142,15 @@ it("keeps drafts when canceled or rejected and preserves the private recipient",
 it("keeps the normal chat action in classic and requires age verification in compact", () => {
   const { elements, chat, coop, document, quick } = setup();
   document.documentElement.classList.remove("compact-hud");
+  requestQuickChat(elements.panel);
+  expect(quick()).toBe(true);
+  chat.minimize();
   elements.messages.click();
   expect(chat.isMaximized()).toBe(true);
   chat.minimize();
   document.documentElement.classList.add("compact-hud");
   coop.ageVerified = () => false;
-  elements.messages.click();
+  requestQuickChat(elements.panel);
   expect(quick()).toBe(false);
   expect(chat.isMaximized()).toBe(false);
 });

@@ -19,7 +19,7 @@ export function createKingRootsRuntime(options: {
   effects?: KingRootsEffects;
   hit: (target: Target, damage: number, angle: number) => void;
 }) {
-  let readyAt = 0, map = options.currentMapId();
+  let readyAt = 0, lastUpdate = 0, map = options.currentMapId();
   let strike: { x: number; y: number; landAt: number } | null = null;
 
   /** Too big to come up under: the roots would hide it. */
@@ -51,6 +51,9 @@ export function createKingRootsRuntime(options: {
   return {
     update() {
       const now = options.nowSeconds();
+      // Respawn resets the game clock. An old absolute cooldown could otherwise last hours.
+      if (now < lastUpdate) { strike = null; readyAt = 0; }
+      lastUpdate = now;
       if (map !== options.currentMapId()) { map = options.currentMapId(); strike = null; }
       if (options.player.hp <= 0 || options.isDueling() || !options.armed() || options.rank() <= 0) { strike = null; return; }
       if (strike) {

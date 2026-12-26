@@ -242,10 +242,11 @@ export function createCardsTab(options: {
   element.append(views, search, searchStatus, collection, equip);
   const ordered = [...CARDS].sort(byMapThenRarity);
   // Built once, using the same names and effect descriptions as the card details.
-  const searchIndex = new Map(ordered.map(card => [card.id,
-    [cardName(card), mapName(card.mapId), cardOrigin(card), ...card.effects.map(effect =>
+  const searchIndex = new Map(ordered.map(card => [card.id, {
+    name: cardName(card).toLowerCase(),
+    words: [mapName(card.mapId), cardOrigin(card), ...card.effects.map(effect =>
       `${effect.effect.replace(/([a-z])([A-Z])/g, "$1 $2")} ${cardEffectText(effect)}`)].join(" ").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [],
-  ]));
+  }]));
   let query = "";
   // Search-only expansion never changes the player's saved area preferences.
   let searchOpen: Record<string, boolean> = {};
@@ -255,8 +256,8 @@ export function createCardsTab(options: {
     const scope = view === "cards" ? zones : equip;
     let matches = 0;
     for (const tile of scope.querySelectorAll<HTMLElement>(".inventory-item[data-card-id]")) {
-      const words = searchIndex.get(tile.dataset.cardId!) ?? [];
-      const visible = terms.every(term => words.some(word => word.startsWith(term)));
+      const entry = searchIndex.get(tile.dataset.cardId!)!;
+      const visible = terms.every(term => entry.name.includes(term) || entry.words.some(word => word.startsWith(term)));
       tile.hidden = !visible;
       if (visible) {
         matches++;

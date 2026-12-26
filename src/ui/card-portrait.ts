@@ -5,7 +5,6 @@ import { BOSS_ART } from "../game/runtime/boss/boss-art";
 import { bossForMap, type BossDefinition, type BossKind } from "../game/runtime/boss/boss-registry";
 import { removeGreenPixels } from "../game/runtime/render/sprite-pixels";
 import { drawBossSheetFrame } from "../game/runtime/boss/boss-frame-crop";
-import { CARAPACE_ANGLER_ATLAS } from "../game/runtime/boss/carapace-angler-sprite";
 import { IRONHORN_ATLAS } from "../game/runtime/boss/ironhorn-sprite";
 import { DREADREAPER_ATLAS } from "../game/runtime/boss/dreadreaper-sprite";
 import { PRISMSHELL_ATLAS } from "../game/runtime/boss/prismshell-sprite";
@@ -92,12 +91,19 @@ async function bossSheet(boss: BossDefinition) {
 
 type IdleAtlas = { pages: readonly { src: string }[]; animations: { idle: { frames: readonly { page: number; x: number; y: number; w: number; h: number }[] } } };
 const BOSS_ATLASES: Partial<Record<BossKind, IdleAtlas>> = {
-  tidewyrm: CARAPACE_ANGLER_ATLAS, ironhorn: IRONHORN_ATLAS, dreadreaper: DREADREAPER_ATLAS,
+  ironhorn: IRONHORN_ATLAS, dreadreaper: DREADREAPER_ATLAS,
 };
 
 async function drawBossPose(ctx: CanvasRenderingContext2D, card: CardDefinition) {
   const boss = bossForMap(card.mapId);
   if (!boss) return;
+  if (boss.kind === "tidewyrm") {
+    // The portrait is a single pose. The old four-frame strip is still available in the art tuner.
+    const pose = await bossSheet(boss);
+    const fit = bossFit(pose.width, pose.height);
+    ctx.drawImage(pose, -pose.width * fit / 2, -pose.height * fit, pose.width * fit, pose.height * fit);
+    return;
+  }
   const atlas = BOSS_ATLASES[boss.kind];
   if (atlas) {
     const frame = atlas.animations.idle.frames[0];

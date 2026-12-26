@@ -1,4 +1,5 @@
 import { drawVerdantAttacks } from "./verdant-attack-art";
+import { createAnglerRenderer } from "./angler-sprite";
 import { createScorpionRenderer } from "./scorpion-sprite";
 import { createDragonRenderer } from "./dragon-sprite";
 import { decodedImage } from "../render/decoded-image";
@@ -390,11 +391,19 @@ export function createBossRenderer(options: {
   }
 
 
+  const angler = createAnglerRenderer(ctx, art.tidewyrm, tidewyrmBoss, hazards.tidewyrm, options.player, options.drawShadow);
   function drawTidewyrmTelegraphs() {
-    if (tidewyrmBoss.dead) return;
     const x = screenX(tidewyrmBoss.x);
     const y = screenY(tidewyrmBoss.y);
     const time = options.gameTime();
+    const view = options.viewport(), pad = TIDEWYRM_SURGE_RANGE + 120;
+    if (x < -pad || x > view.width / camera.zoom + pad || y < -pad || y > view.height / camera.zoom + pad) return;
+    if (art.tidewyrm.ready() && art.tidewyrm.pages[1]?.naturalWidth) {
+      angler.drawGround(time, x, y);
+      return;
+    }
+    // Keep the damage outlines visible even before the page has decoded.
+    if (tidewyrmBoss.dead) return;
     if (tidewyrmBoss.surge) {
       const surge = tidewyrmBoss.surge;
       ctx.save();
@@ -432,7 +441,7 @@ export function createBossRenderer(options: {
       ctx.setLineDash([13, 8]);
       ctx.lineDashOffset = time * 54;
       ctx.beginPath();
-      ctx.ellipse(poolX, poolY, pool.r, pool.r * .62, time * .7, 0, TAU);
+      ctx.arc(poolX, poolY, pool.r, 0, TAU);
       ctx.fill();
       ctx.stroke();
       ctx.setLineDash([]);
@@ -714,7 +723,7 @@ export function createBossRenderer(options: {
   }
 
   type CommonBoss = { dead: boolean; x: number; y: number; hp: number; maxHp: number; hpLossFlashTimer: number; hpLossFlashFrom: number; shatter?: BossCone | null; hurt: number };
-  const paint: BossPaint = { ctx, time: 0, art, drawShadow: options.drawShadow, dragon, scorpion, gloomrootSprites: createGloomrootSpriteCache() };
+  const paint: BossPaint = { ctx, time: 0, art, drawShadow: options.drawShadow, dragon, scorpion, angler, gloomrootSprites: createGloomrootSpriteCache() };
 
   /** The art's status-line top for one boss after painting it, or null when it is not drawn yet. */
   function paintBossBody(kind: BossKind, look: BossLook<CommonBoss, { length: number }>, state: CommonBoss, x: number, y: number) {
@@ -797,6 +806,7 @@ export function createBossRenderer(options: {
       jadefang: () => { if (!bosses.jadefang.dead) drawExpansionBossAttacks("JADEFANG", ctx, bosses.jadefang, hazards.jadefang, camera); },
       voidweaver: () => { if (!bosses.voidweaver.dead) drawExpansionBossAttacks("VOIDWEAVER", ctx, bosses.voidweaver, hazards.voidweaver, camera); },
     } satisfies Record<BossKind, () => void>,
+    drawAnglerFront: () => angler.drawFront(options.gameTime(), screenX(tidewyrmBoss.x), screenY(tidewyrmBoss.y)),
     drawScorpionFront: () => scorpion.drawFront(options.gameTime(), screenX(spiderBoss.x), screenY(spiderBoss.y)),
     drawBossHitboxes,
   };

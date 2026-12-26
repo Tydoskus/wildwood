@@ -357,6 +357,11 @@
     transition: width .25s linear;
   }
 
+  @keyframes update-check { from { transform: translateX(0); } to { transform: translateX(212%); } }
+  @media (prefers-reduced-motion: no-preference) {
+    .loading-fill.is-checking-update { animation: update-check .95s ease-in-out infinite alternate; }
+  }
+
   .loading-detail {
     color: #fff !important;
     font-size: 9px !important;

@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../app/developer", () => ({ isDeveloperIdentity: () => false }));
 import { HOME_BENCH_POSITION, HOME_QUEST_BOARD_POSITION, HOME_RESEARCH_POSITION } from "../../shared/home";
 import { MINING_TRACK, miningTrackDistanceSquared } from "../../shared/mining";
-import { TOWN_ARRIVAL, TOWN_BENCH_POSITION, TOWN_CARD_SELLER_POSITION, TOWN_CARD_SELLER_REACH, TOWN_CARD_SELLER_SERVER_REACH, TOWN_CARD_SELLER_STALL, TOWN_CENTER, TOWN_DOORS, TOWN_EAST_BRIDGE, TOWN_EAST_BRIDGE_APPROACHES, TOWN_EAST_FENCE_GAP, TOWN_EAST_FENCE_GAP_OUTSIDE, TOWN_FEET_OFFSET, TOWN_OX_POSITION, TOWN_QUEST_BOARD_POSITION, TOWN_RESEARCH_POSITION, TOWN_SCHOOL_POSITIONS, TOWN_SCHOOL_REACH, TOWN_SMITH_POSITION, TOWN_SMITH_REACH, TOWN_SMITH_SERVER_REACH, TOWN_TRAVEL_PORTAL, inTownVillage, townRoomAt } from "../../shared/town";
+import { TOWN_ARRIVAL, TOWN_BENCH_POSITION, TOWN_CARD_SELLER_POSITION, TOWN_CARD_SELLER_REACH, TOWN_CARD_SELLER_SERVER_REACH, TOWN_CARD_SELLER_STALL, TOWN_CENTER, TOWN_DOORS, TOWN_EAST_BRIDGE, TOWN_EAST_BRIDGE_APPROACHES, TOWN_EAST_FENCE_GAP, TOWN_EAST_FENCE_GAP_OUTSIDE, TOWN_FEET_OFFSET, TOWN_OX_POSITION, TOWN_QUEST_BOARD_POSITION, TOWN_RESEARCH_POSITION, TOWN_SCHOOL_POSITIONS, TOWN_SCHOOL_REACH, TOWN_SMITH_POSITION, TOWN_SMITH_REACH, TOWN_SMITH_SERVER_REACH, inTownVillage, townRoomAt } from "../../shared/town";
 import { TOWN_VILLAGE_DECOR } from "./town-village";
-import { TOWN_FURNISHED_INTERIOR, TOWN_HILLS_SIGNPOST, TOWN_SCHOOL_SIGNPOSTS, TOWN_SIGNPOST, townWindowDecor } from "./town-world";
+import { TOWN_FURNISHED_INTERIOR, townWindowDecor } from "./town-world";
 import { SCHOOL_DETAILS, WEAPON_SCHOOLS } from "../../shared/weapon-mastery";
 import { SLOT_UPGRADES_POSITION } from "./world";
 import { pushOutOf, TOWN_SOLIDS } from "./runtime/town/town-runtime";
@@ -212,20 +212,6 @@ describe("the Weapon Mastery schools' buildings", () => {
     Object.assign(player, { x: at.x, y: at.y - TOWN_FEET_OFFSET }); touch();
     expect(openSchool).toHaveBeenCalledTimes(4);
   });
-  it("names each building from the square with a signpost by its door, on open ground, pointing at it", () => {
-    const decor = townWindowDecor(TOWN_ARRIVAL.x, TOWN_ARRIVAL.y);
-    WEAPON_SCHOOLS.forEach((school, index) => {
-      const sign = TOWN_SCHOOL_SIGNPOSTS[index], door = TOWN_DOORS[SCHOOL_DETAILS[school].door];
-      expect(decor).toContain(sign);
-      expect(sign).toMatchObject({ type: "soulProp", signpost: SCHOOL_DETAILS[school].building });
-      expect(inTownVillage(sign.x, sign.y)).toBe(true);
-      expect(standable(sign.x, sign.y - TOWN_FEET_OFFSET), school).toBe(true);
-      // Beside the door, not in front of it, its plank pointing towards it.
-      expect(Math.hypot(sign.x - door.x, sign.y - door.y)).toBeLessThan(200);
-      expect(Math.abs(sign.x - door.x)).toBeGreaterThan(door.half);
-      expect(sign.type === "soulProp" && Boolean(sign.flip)).toBe(door.x > sign.x);
-    });
-  });
 });
 
 /** Walks a coarse grid across the village from one spot: can a player get within `reach` of another? */
@@ -368,37 +354,5 @@ describe("the way out east, to the Copper Hills", () => {
     const onTrack = TOWN_VILLAGE_DECOR.filter(item => item.type === "soulProp" && item.ground && !(Math.abs(item.y - TOWN_EAST_BRIDGE.y) < 1)
       && miningTrackDistanceSquared(item.x, item.y, 60) < 54 ** 2);
     expect(onTrack).toEqual([]);
-  });
-
-  it("is signed just outside the gap, below its south post, pointing east, on open ground", () => {
-    expect(townWindowDecor(TOWN_ARRIVAL.x, TOWN_ARRIVAL.y)).toContain(TOWN_HILLS_SIGNPOST);
-    expect(TOWN_HILLS_SIGNPOST).toMatchObject({ type: "soulProp", signpost: "Copper Hills", flip: true });
-    // Outside the fence, beside the gap's south end: seen from the square through the gap, and in passing.
-    expect(TOWN_HILLS_SIGNPOST.x).toBeGreaterThan(TOWN_EAST_FENCE_GAP.right);
-    expect(TOWN_HILLS_SIGNPOST.x - TOWN_EAST_FENCE_GAP.right).toBeLessThan(80);
-    expect(TOWN_HILLS_SIGNPOST.y).toBeGreaterThan(TOWN_EAST_FENCE_GAP.bottom);
-    expect(TOWN_HILLS_SIGNPOST.y - TOWN_EAST_FENCE_GAP.bottom).toBeLessThan(100);
-    expect(within(TOWN_EAST_FENCE_GAP_OUTSIDE, TOWN_HILLS_SIGNPOST.x, TOWN_HILLS_SIGNPOST.y)).toBe(true);
-    // Its post stands on open ground, out of the way of whoever walks through the gap.
-    expect(standable(TOWN_HILLS_SIGNPOST.x, TOWN_HILLS_SIGNPOST.y - TOWN_FEET_OFFSET)).toBe(true);
-    expect(TOWN_HILLS_SIGNPOST.y - gapMiddle).toBeGreaterThan(120);
-  });
-});
-
-describe("the Town square's signpost", () => {
-  it("stands near where everyone lands, clear of the fountain and the doors, pointing at the travel portal", () => {
-    const decor = townWindowDecor(TOWN_ARRIVAL.x, TOWN_ARRIVAL.y);
-    expect(decor).toContain(TOWN_SIGNPOST);
-    expect(TOWN_SIGNPOST).toMatchObject({ type: "soulProp", signpost: "Travel" });
-    // In sight on landing, but far enough off that the arriving player's own name label does not cover its plank.
-    const fromArrival = Math.hypot(TOWN_SIGNPOST.x - TOWN_ARRIVAL.x, TOWN_SIGNPOST.y - TOWN_ARRIVAL.y);
-    expect(fromArrival).toBeGreaterThan(180);
-    expect(fromArrival).toBeLessThan(300);
-    expect(Math.hypot(TOWN_SIGNPOST.x - TOWN_CENTER.x, TOWN_SIGNPOST.y - TOWN_CENTER.y)).toBeGreaterThan(150);
-    for (const door of TOWN_DOORS) expect(Math.hypot(TOWN_SIGNPOST.x - door.x, TOWN_SIGNPOST.y - door.y)).toBeGreaterThan(150);
-    expect(standable(TOWN_SIGNPOST.x, TOWN_SIGNPOST.y - TOWN_FEET_OFFSET)).toBe(true);
-    // Its plank points left and up: the portal is up and to the left of it.
-    expect(TOWN_TRAVEL_PORTAL.x).toBeLessThan(TOWN_SIGNPOST.x);
-    expect(TOWN_TRAVEL_PORTAL.y).toBeLessThan(TOWN_SIGNPOST.y);
   });
 });
