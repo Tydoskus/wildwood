@@ -1,70 +1,103 @@
-import { veilOpacity } from "./cloudspire-veil";
 import { expect, it } from "vitest";
-import { cloudField, createFogMotion, FIELD_SIZE, fogMesh, HEADER, IMPULSES } from "./cloudspire-field";
+import { COLS, createFogMotion, HEADER, MAX_PATHS, NOISE_SIZE, ROWS, SHOT_POWER, WALK_POWER, windTexture, WORDS } from "./cloudspire-field";
 
-it("keeps the fog field and interaction budget independent of the screen and crowd size", () => {
-  const field = cloudField();
-  expect(field).toBe(cloudField());
-  expect(field.byteLength).toBe(FIELD_SIZE * FIELD_SIZE * 4);
-  const mesh = fogMesh();
-  expect(Math.max(...mesh.indices)).toBe(mesh.vertices.length / 2 - 1);
-  const scene = { player: { x: 100, y: 120 }, camera: { x: 50, y: 30, zoom: .5 },
-    enemies: [], projectiles: [] as { x: number; y: number }[], enemyShots: [],
+function fixture() {
+  const fog = createFogMotion();
+  const player = { x: 145, y: 215, throwClock: 0, combatFacing: 0, swordSpinClock: 0 };
+  const camera = { x: 50, y: 20, zoom: .75 };
+  const scene = { player, camera, enemies: [], melee: () => false,
+    projectiles: [] as { x: number; y: number; vx: number; vy: number; life: number }[], enemyShots: [],
     kirin: { dead: true, x: 0, y: 0, r: 165, charge: null } };
-  const fog = createFogMotion();
-  const at = (time: number) => fog.update(scene, [], 390, 844, time);
-  const data = at(10);
-  expect([...data.slice(0, 2)]).toEqual([780, 1688]);
-  expect(data[HEADER + 2]).toBe(0);
-  scene.player.x += 48;
-  expect(at(10.12)).toBe(data);
-  at(10.23);
-  const initial = Math.abs(data[HEADER + 3]);
-  expect(initial).toBeGreaterThan(0);
-  expect(initial).toBeLessThan(.2);
-  at(10.5);
-  expect(Math.abs(data[HEADER + 3])).toBeLessThan(initial);
-  scene.player.x += 300;
-  expect(at(10.7)[HEADER + 3]).toBe(0);
-  scene.projectiles = Array(500).fill(scene.player);
-  expect(at(11)).toHaveLength(HEADER + 4 * IMPULSES);
-  expect(data.at(-1)).toBeLessThan(0);
+  const update = (t: number) => fog.update(scene, [], 390, 844, t);
+  return { fog, scene, player, camera, update };
+}
+
+it("sweeps the full distance between the boots and gives arrows half the impulse per unit", () => {
+  const { scene, update, player } = fixture();
+  const data = update(0);
+  expect(data[15]).toBe(0);
+  player.x += 6;
+  scene.projectiles.push({ x: 201, y: 120, vx: 360, vy: 0, life: 1 });
+  expect(update(1 / 60)).toBe(data);
+  expect([...data.slice(HEADER, HEADER + 8)]).toEqual([145, 244, 151, 244, 195, 120, 201, 120]);
+  expect(data[15]).toBe(WALK_POWER);
+  expect(WALK_POWER).toBe(1);
+  expect(SHOT_POWER).toBe(.5);
+  scene.projectiles[0].x = 208;
+  update(2 / 60);
+  expect(data[15]).toBe(0);
+  expect([...data.slice(HEADER + 4, HEADER + 8)]).toEqual([201, 120, 208, 120]);
+  scene.projectiles[0].life = 0;
+  update(3 / 60);
+  expect(data[14]).toBe(1);
+});
+
+it("moves the camera between ticks without reapplying an impulse or dropping the next stride", () => {
+  const { player, camera, update } = fixture();
+  const data = update(1);
+  const rect = data.slice(4, 8);
+  player.x += 2;
+  camera.x += 1.25;
+  update(1 + 1 / 120);
+  expect(data[13]).toBe(-1);
+  expect(data[0]).toBe(camera.x);
+  player.x += 2;
+  camera.x += 40;
+  update(1 + 1 / 60);
+  expect(data[13]).toBeCloseTo(1 / 60);
+  expect(data.slice(8, 12)).toEqual(rect);
+  expect(data[HEADER + 2] - data[HEADER]).toBe(4);
+  const cells = (data[4] - data[8]) * COLS / data[6];
+  expect(cells).toBeCloseTo(Math.round(cells), 4);
+  camera.zoom = .34;
+  update(1.05);
+  expect(data[6]).toBeGreaterThan(data[2]);
+  expect(data[7]).toBeGreaterThan(data[3]);
+});
+
+it("never cuts a trail across teleports, map changes or a suspended frame", () => {
+  const { fog, player, update } = fixture();
+  update(2);
+  player.x += 260;
+  const data = update(2.02);
+  expect(data[15]).toBe(0);
+  expect(data[13]).toBe(0);
+  player.y += 2;
+  expect(update(4)[15]).toBe(0);
   fog.reset();
-  scene.projectiles = [];
-  expect(at(3)[HEADER + 3]).toBe(0);
+  expect(update(4.02)[13]).toBe(0);
+  expect(update(0)[15]).toBe(0);
 });
 
-it("lets fog cross idle players, parts it in the attack direction, and closes it after release", () => {
-  const player = { x: 150, y: 220, throwClock: 0, combatFacing: 0 };
-  const scene = { player, camera: { x: 50, y: 20, zoom: 1 },
-    enemies: [], projectiles: [], enemyShots: [], kirin: { dead: true, x: 0, y: 0, r: 165, charge: null } };
-  const fog = createFogMotion();
-  const at = () => fog.update(scene, [{ x: 40, y: 225, moving: false }], 390, 844, 10);
-  const idle = at();
-  expect(idle.slice(HEADER).every(n => n === 0)).toBe(true);
-  expect(veilOpacity(idle, 100, 224)).toBeGreaterThan(0);
-  const downwind = veilOpacity(idle, 168, 214);
+it("keeps the field and GPU input bounded and reserves the first path for the walker", () => {
+  const { player, scene, update } = fixture();
+  expect(windTexture()).toBe(windTexture());
+  expect(windTexture()).toHaveLength(NOISE_SIZE * NOISE_SIZE * 4);
+  expect(COLS * ROWS).toBeLessThan(44000);
+  update(0);
+  player.x += 4;
+  scene.projectiles = Array.from({ length: 500 }, (_, i) => ({ x: 200 + i, y: 320, vx: 420, vy: -30, life: 1 }));
+  scene.projectiles[0].x = 5000;
+  const data = update(1 / 60);
+  expect(data).toHaveLength(WORDS);
+  expect(data[14]).toBe(MAX_PATHS);
+  expect(data[15]).toBe(WALK_POWER);
+  expect(data[HEADER + 6]).toBe(201);
+  expect([...data].every(Number.isFinite)).toBe(true);
+});
+
+it("keeps melee wakes after windup without a second wake from a bow", () => {
+  const { scene, player, update } = fixture();
+  update(0);
+  player.throwClock = .2;
+  expect(update(.02)[14]).toBe(1);
+  scene.melee = () => true;
   player.throwClock = .4;
-  expect(at()[HEADER + 2]).toBe(0);
-  player.throwClock = .15;
-  const strike = at();
-  expect(strike[HEADER]).toBeCloseTo(168);
-  expect(veilOpacity(strike, 168, 214)).toBeLessThan(downwind);
-  expect(veilOpacity(strike, 168, 214)).toBeGreaterThan(.6 * downwind);
-  player.throwClock = 0;
-  expect(veilOpacity(at(), 168, 214)).toBe(downwind);
-});
-
-it("keeps the strands continuous along the wind across the repeating field", () => {
-  let along = 0, across = 0;
-  const data = cloudField(), n = FIELD_SIZE;
-  const strand = (x: number, y: number) => data[4 * ((y % n) * n + x % n) + 3];
-  for (let x = 0; x < n; x++) {
-    for (let y = 0; y < n; y++) {
-      along += Math.abs(strand(x + 1, y) - strand(x, y));
-      across += Math.abs(strand(x, y + 1) - strand(x, y));
-    }
-  }
-  expect(along).toBeGreaterThan(0);
-  expect(across).toBeGreaterThan(along * 1.5);
+  expect(update(.04)[14]).toBe(1);
+  player.throwClock = .19;
+  const strike = update(.06);
+  expect(strike[14]).toBe(2);
+  expect(strike[HEADER + 6]).toBeGreaterThan(strike[HEADER + 4]);
+  player.swordSpinClock = .3;
+  expect(update(.08)[14]).toBe(2);
 });

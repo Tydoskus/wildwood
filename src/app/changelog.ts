@@ -1,4 +1,7 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.947": [
+    "Walking through Cloudspire pushes mist aside. Arrows leave a lighter trail, and the wind curls the mist back into the gaps.",
+  ],
   "0.946": [
     "The Carapace Angler has new artwork and animations, with clearer warnings for whirlpools and waves.",
     "Cloudspire mist drifts across your boots. Moving stirs the mist and attacks briefly part it.",
@@ -4496,6 +4499,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.947": "2026-12-26",
   "0.946": "2026-12-25",
   "0.945": "2026-12-25",
   "0.944": "2026-12-25",

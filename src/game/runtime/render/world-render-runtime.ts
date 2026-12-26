@@ -1,3 +1,4 @@
+import { isMeleeWeapon } from "../../weapon-combat";
 import { createCloudspireFog } from "./cloudspire-fog";
 import { CLOUDSPIRE_MAP_ID, CRIMSON_KEEP_MAP_ID } from "../../world";
 import { createDragonRenderer, type DragonScene } from "../boss/world-boss-arena";
@@ -350,6 +351,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
   });
   const fishingLine = createFishingLine(options.camera);
   const rewards = createFrameRewards(options);
+  let inMist = false;
   const actor = createActorRenderer({
     ctx: options.ctx,
     camera: options.camera,
@@ -365,6 +367,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       const world = fishing ? options.ctx.getTransform() : null;
       drawStartingPlayer(options.ctx, options.playerAppearanceAssets, {
         ...rendered,
+        inMist,
         scale: options.camera.town && !options.isArenaScene() ? PLAYER_WORLD_SCALE / TOWN_SCALE : PLAYER_WORLD_SCALE,
         // Mining in the Copper Hills: the Smith's pickaxe in hand, swinging on the mining's own clock.
         ...(rendered.rightHandItem === MINING_PICKAXE ? { throwClock: miningScene.swingClock, presentationOverrides: PICKAXE_OVERRIDES } : {}),
@@ -543,6 +546,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
     });
     const fog = createCloudspireFog({
       active: () => options.currentMapId() === CLOUDSPIRE_MAP_ID && !lowPerformance() && !frame.isArenaScene() && !frame.isDueling(),
+      melee: () => isMeleeWeapon(options.equippedItems().weapon),
       player: options.player, enemies: options.enemies, camera: options.camera, ctx: options.ctx,
       viewport: options.viewport, time: options.gameTime, kirin: options.bosses.tempestKirin,
       projectiles: frame.projectiles, enemyShots: frame.enemyShots,
@@ -611,7 +615,6 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       drawRemotePlayer: remote => {
         const seat = remote.moving ? null : seatedAt(remote.x, remote.y);
         drawSeated(options.ctx, remote.x, remote.y, remote.y - options.camera.y, seat, () => actor.drawRemotePlayer(seat ? { ...remote, facing: GUILD_HALL_SEAT_FACING[seat.side] } : remote));
-        fog.feet(remote);
       },
       drawPlayer: () => {
         const { ctx, player, camera } = options;
@@ -623,7 +626,6 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
               options.publicPlayerName(frame.localIdentity(), frame.localDisplayName()),
               options.playerPower(player), soulWellFall.active,
             )))));
-        fog.feet(player);
       },
     });
     invalidateDepthOrder = () => { depth.invalidateDepthOrder(); soulGround.invalidate(); hallGround.invalidate(); keepFloor.invalidate(); };
@@ -660,7 +662,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
       drawMapHazards: () => { options.drawMapHazards?.(); dragon?.floor(); },
       drawGround: world.drawGround,
       drawStaticWorld: (sprites, quads) => {
-        fog.begin(visiblePlayers);
+        inMist = fog.begin(visiblePlayers);
         const rendered = world.drawStaticWorld(sprites, quads);
         fog.finish(rendered);
         return rendered;

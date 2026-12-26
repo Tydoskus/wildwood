@@ -447,7 +447,7 @@ function drawEgg(ctx: CanvasRenderingContext2D, width: number, height: number, i
 export function drawStartingPlayer(
   ctx: CanvasRenderingContext2D,
   assets: PlayerAppearanceAssets,
-  options: { x: number; y: number; facing: number; combatFacing?: number | null; moving?: boolean; gameTime: number; throwClock?: number; swordSpinClock?: number; skinTone?: number; headItem?: string; chestItem?: string; feetItem?: string; rightHandItem?: string; leftHandItem?: string; weaponItem?: string; itemRefine?: (itemId: string) => number; alpha?: number; scale?: number; smooth?: boolean; alignment?: PlayerLayerAlignment; helmetOpacity?: number; presentationOverrides?: Record<string, WorldSpritePresentation>; onLayerBounds?: (layer: PlayerLayer, bounds: LayerBounds) => void },
+  options: { x: number; y: number; facing: number; combatFacing?: number | null; moving?: boolean; gameTime: number; throwClock?: number; swordSpinClock?: number; skinTone?: number; headItem?: string; chestItem?: string; feetItem?: string; rightHandItem?: string; leftHandItem?: string; weaponItem?: string; itemRefine?: (itemId: string) => number; alpha?: number; scale?: number; smooth?: boolean; inMist?: boolean; alignment?: PlayerLayerAlignment; helmetOpacity?: number; presentationOverrides?: Record<string, WorldSpritePresentation>; onLayerBounds?: (layer: PlayerLayer, bounds: LayerBounds) => void },
 ) {
   const scale = options.scale ?? PLAYER_WORLD_SCALE;
   const walkFrame = options.moving ? Math.floor(options.gameTime * 10) % 3 + 1 : 0;
@@ -706,7 +706,19 @@ export function drawStartingPlayer(
     idleFrame,
   ].join("|");
   const drawCachedBody = (key: string, draw: (target: CanvasRenderingContext2D) => void) => {
-    const bodyCanvas = cachedPlayerBody(assets, key, draw, bodyResolution);
+    // Let the actual field show through the lower silhouette. Apply this
+    // once to the cached body so no extra mist sprite follows the player.
+    const bodyCanvas = options.inMist ? cachedPlayerBody(assets, key + "|mist", target => {
+      draw(target);
+      target.save();
+      const mask = target.createLinearGradient(0, 116, 0, 171);
+      mask.addColorStop(0, "rgba(0,0,0,0)");
+      mask.addColorStop(1, "rgba(0,0,0,.29)");
+      target.globalCompositeOperation = "destination-out";
+      target.fillStyle = mask;
+      target.fillRect(0, 116, PLAYER_BODY_WIDTH, 55);
+      target.restore();
+    }, bodyResolution) : cachedPlayerBody(assets, key, draw, bodyResolution);
     if (bodyCanvas) ctx.drawImage(bodyCanvas, 0, 0, PLAYER_BODY_WIDTH, PLAYER_BODY_HEIGHT);
     else draw(ctx);
   };
