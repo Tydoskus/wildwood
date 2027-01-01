@@ -421,6 +421,22 @@ describe("server-calculated defeat batches", () => {
     h.service.dispose();
   });
 
+  it("recovers from an expired stream without retrying the refused receipt under a new ID", async () => {
+    const h = setup();
+    h.service.recordRegularEnemyDefeat("water_reach", "Tide Raider");
+    expect(await h.service.drainEnemyLoot()).toBe(true);
+    h.reportEnemyDefeats.mockRejectedValueOnce(new Error("Enemy defeat batches must arrive in order."));
+    h.service.recordRegularEnemyDefeat("water_reach", "Tide Raider");
+    h.service.recordRegularEnemyDefeat("endless_1", "site:0");
+    expect(await h.service.drainEnemyLoot()).toBe(true);
+    const [first, refused, fresh] = h.reportEnemyDefeats.mock.calls.map(([request]) => request);
+    expect(refused).toMatchObject({ streamId: first.streamId, sequence: 2n });
+    expect(fresh).toMatchObject({ mapId: "endless_1", sequence: 1n });
+    expect(fresh.streamId).not.toBe(first.streamId);
+    expect(h.reportEnemyDefeats).toHaveBeenCalledTimes(3);
+    h.service.dispose();
+  });
+
   it("hands the bridge only to the game bundle as it starts, never to a console that asks first", () => {
     let callerIsGame = false;
     const h = setup({ gameBridgeCaller: () => callerIsGame });

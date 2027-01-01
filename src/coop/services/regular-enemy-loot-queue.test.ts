@@ -50,6 +50,48 @@ it("persists an unacknowledged batch and never adds kills to a retry", async () 
   expect(f.send.mock.calls[1][0]).toEqual(original);
   expect(f.send.mock.calls[2][0]).toMatchObject({ count: 1, sequence: 2n });
 });
+
+it("does not number new kills from a restored tab's stale empty queue", async () => {
+  const f = fixture();
+  f.queue.record("water_reach", "Tide Raider");
+  await f.queue.flush();
+  const key = "wildstat-enemy-defeats-v2:alice:tab";
+  const snapshot = f.options.storage.getItem(key)!;
+  f.queue.record("water_reach", "Tide Raider");
+  await f.queue.flush();
+  // The server kept the second receipt, but storage went back to the first.
+  f.options.storage.setItem(key, snapshot);
+  const reload = createRegularEnemyLootQueue(f.options);
+  reload.begin();
+  reload.record("soul_dimension", "soul:damage", true);
+  await reload.flush();
+  const [first, second, fresh] = f.send.mock.calls.map(([request]) => request);
+  expect(second).toMatchObject({ streamId: first.streamId, sequence: 2n });
+  expect(fresh.streamId).not.toBe(first.streamId);
+  expect(fresh).toMatchObject({ sequence: 1n, autoFarm: true });
+});
+
+it("keeps each pending receipt through repeated reloads and separates new play before the retry lands", async () => {
+  const f = fixture();
+  f.send.mockResolvedValue(false);
+  f.queue.record("water_reach", "Tide Raider");
+  await f.queue.flush();
+  const second = createRegularEnemyLootQueue(f.options);
+  second.begin();
+  second.record("endless_1", "site:0");
+  f.send.mockResolvedValueOnce(true);
+  expect(await second.flush()).toBe(false);
+  const third = createRegularEnemyLootQueue(f.options);
+  third.begin();
+  third.record("soul_dimension", "soul:damage");
+  f.send.mockResolvedValue(true);
+  expect(await third.flush(true)).toBe(true);
+  const [first, retry, next, retriedNext, last] = f.send.mock.calls.map(([request]) => request);
+  expect(retry).toEqual(first);
+  expect(retriedNext).toEqual(next);
+  expect(new Set([first.streamId, next.streamId, last.streamId]).size).toBe(3);
+  expect([first.sequence, next.sequence, last.sequence]).toEqual([1n, 1n, 1n]);
+});
 it("does not let an old identity's acknowledgement consume another player's queue", async () => {
   const f = fixture();
   let finish!: (value: boolean) => void;

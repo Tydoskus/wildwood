@@ -15,7 +15,11 @@ export const ENEMY_DEFEAT_BATCH_TIMEOUT_MS = 25_000;
  * time so far, so a batch left behind by a closed page still says how much
  * play produced it. Batches saved before it existed read as 0, "unknown".
  */
-type Batch = { sequence: number; mapId: string; count: number; sealed: boolean; enemies: EnemyDefeat[]; autoFarm?: boolean; simulatedMillis?: number };
+type Batch = {
+  /** Restored batches keep their original stream. New batches use the queue's current stream. */
+  streamId?: string;
+  sequence: number; mapId: string; count: number; sealed: boolean; enemies: EnemyDefeat[]; autoFarm?: boolean; simulatedMillis?: number;
+};
 type State = { streamId: string; nextSequence: number; batches: Batch[]; retryAtMs?: number; touchedAtMs?: number };
 /**
  * A queue is keyed by tab so two open tabs cannot claim one stream twice, but
@@ -41,6 +45,23 @@ function simulatedMillisBetween(fromSeconds: number, toSeconds: number) {
 
 function validSimulatedMillis(value: unknown) {
   return value === undefined || (Number.isInteger(value) && (value as number) >= 0 && (value as number) <= MAX_SIMULATED_MILLIS);
+}
+
+/** A refusal leaves a hole in just this stream. Only its unsent tail needs new receipts. */
+function restartAfterRefusal(queue: State, refused: Batch, wrongMap: boolean) {
+  const sameStream = (batch: Batch) => batch.streamId === refused.streamId;
+  if (wrongMap) queue.batches = queue.batches.filter(batch => !sameStream(batch) || batch.mapId !== refused.mapId);
+  const replacement = crypto.randomUUID();
+  let next = 1;
+  for (const batch of queue.batches) {
+    if (!sameStream(batch)) continue;
+    if (refused.streamId !== undefined) batch.streamId = replacement;
+    batch.sequence = next++;
+  }
+  if (refused.streamId === undefined) {
+    queue.streamId = replacement;
+    queue.nextSequence = next;
+  }
 }
 
 /** Persist before sending and retry the same sequence after an interrupted reply. */
@@ -130,6 +151,7 @@ export function createRegularEnemyLootQueue(options: {
       const saved = JSON.parse(options.storage.getItem(storageKey) ?? "null") as State | null;
       if (saved && typeof saved.streamId === "string" && Number.isSafeInteger(saved.nextSequence) &&
           saved.nextSequence > 0 && Array.isArray(saved.batches) && saved.batches.every(batch =>
+            (batch.streamId === undefined || typeof batch.streamId === "string") &&
             Number.isSafeInteger(batch.sequence) && batch.sequence > 0 && killReportMap(batch.mapId) &&
             Number.isInteger(batch.count) && batch.count > 0 && batch.count <= REGULAR_ENEMY_LOOT_BATCH_MAX &&
             validSimulatedMillis(batch.simulatedMillis) &&
@@ -160,7 +182,16 @@ export function createRegularEnemyLootQueue(options: {
     key = owner ? `${QUEUE_KEY_PREFIX}${owner}:${options.tabId()}` : "";
     state = null; adopted = [];
     if (!owner) return;
-    state = readState(key) ?? empty();
+    // A restored tab can be thousands of receipts behind the server. Its nextSequence
+    // would make fresh kills look like retries, even after signing out and back in.
+    // Never renumber a saved batch: the server may already have paid it.
+    const saved = readState(key);
+    state = empty();
+    if (saved) {
+      state.retryAtMs = saved.retryAtMs;
+      state.batches = saved.batches;
+      for (const batch of state.batches) batch.streamId ??= saved.streamId;
+    }
     if (owner !== lastBegunOwner) {
       // Another character's play on this page is not this one's to report.
       lastBegunOwner = owner;
@@ -254,21 +285,20 @@ export function createRegularEnemyLootQueue(options: {
         }
         write(storageKey, stream);
         let accepted: boolean | "discard" | "wrong-map" | "throttled" = false;
-        try { accepted = await withRequestDeadline(options.send({ streamId: stream.streamId, sequence: BigInt(batch.sequence), mapId: batch.mapId, count: batch.count, enemies: batch.enemies, autoFarm: Boolean(batch.autoFarm), simulatedMillis: batch.simulatedMillis ?? 0 }), ENEMY_DEFEAT_BATCH_TIMEOUT_MS); } catch (error) { options.sendFailed?.(error); }
+        try {
+          accepted = await withRequestDeadline(options.send({
+            streamId: batch.streamId ?? stream.streamId, sequence: BigInt(batch.sequence), mapId: batch.mapId,
+            count: batch.count, enemies: batch.enemies, autoFarm: Boolean(batch.autoFarm), simulatedMillis: batch.simulatedMillis ?? 0,
+          }), ENEMY_DEFEAT_BATCH_TIMEOUT_MS);
+        } catch (error) { options.sendFailed?.(error); }
         if (accepted === "throttled") noteThrottle(runOwner);
         if (epoch !== runEpoch || options.identity() !== runOwner) return false;
         if (accepted === "throttled") { stream.retryAtMs = wallClockNowMs() + 30_000; write(storageKey, stream); return false; }
         if (!accepted) return false;
         stream.retryAtMs = 0;
         stream.batches.shift();
-        // Each would be refused the same way: one refusal, not one per batch.
-        if (accepted === "wrong-map") stream.batches = stream.batches.filter(remaining => remaining.mapId !== batch.mapId);
         if (accepted === "discard" || accepted === "wrong-map") {
-          // A forced map change can invalidate unaccepted reports. Start a fresh
-          // ordered stream so that rejection cannot block future valid rewards.
-          stream.streamId = crypto.randomUUID();
-          stream.batches.forEach((remaining, index) => { remaining.sequence = index + 1; });
-          stream.nextSequence = stream.batches.length + 1;
+          restartAfterRefusal(stream, batch, accepted === "wrong-map");
         }
         sent++;
         write(storageKey, stream);
@@ -316,7 +346,7 @@ export function createRegularEnemyLootQueue(options: {
       // Both reducers pay the same rewards. Manual movement can override
       // Auto Farm between kills; splitting on each switch turns one camp clear
       // into a burst of tiny reports that exhausts the server's report budget.
-      if (tail && !tail.sealed && tail.mapId === mapId && tail.count < REGULAR_ENEMY_LOOT_BATCH_MAX) {
+      if (tail && tail.streamId === undefined && !tail.sealed && tail.mapId === mapId && tail.count < REGULAR_ENEMY_LOOT_BATCH_MAX) {
         tail.autoFarm = Boolean(tail.autoFarm) && autoFarm;
         tail.count++;
         const entry = tail.enemies.find(entry => entry.enemy === enemy);

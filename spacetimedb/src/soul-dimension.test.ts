@@ -4,11 +4,12 @@ import { Identity, Timestamp } from "spacetimedb";
 import { crystalFixture, identity, server } from "../../tests/helpers/crystal-hollows-fixture";
 import { fillDefeatBudget, reportKills, seedDefeatClock } from "../../tests/helpers/enemy-defeat";
 import { STARTER_BOW } from "../../shared/items";
+import { defeatBudget, mapEnemyPopulation } from "../../shared/enemy-defeats";
 import {
   addSoulKills, cleanSoulStats, soulAttackSpeedBonus, soulRewardMultiplier, soulTierKillsNeeded,
-  SOUL_ARRIVAL, SOUL_LEVEL_BASE_XP, soulLevelXpNeeded, SOUL_MAP_ID, SOUL_STAT_DETAILS, SOUL_STAT_ORDER, SOUL_TOWN_PORTAL,
+  SOUL_ARRIVAL, SOUL_LEVEL_BASE_XP, soulLevelXpNeeded, SOUL_MAP_ID, SOUL_POPULATION, SOUL_STAT_DETAILS, SOUL_STAT_ORDER, SOUL_TOWN_PORTAL,
 } from "../../shared/soul-dimension";
-import { soulStatsFor, mergeSoulDimensionRows, removeSoulDimensionRows } from "./soul-dimension";
+import { soulSpawnsFor, soulStatsFor, mergeSoulDimensionRows, removeSoulDimensionRows } from "./soul-dimension";
 import { ERASURE_TARGETS } from "./account-erasure";
 import { TOWN_ARRIVAL, TOWN_SOUL_PORTAL } from "../../shared/town";
 import { HOME_TRAVEL_PORTAL } from "../../shared/home";
@@ -51,13 +52,32 @@ it("pays XP for the soul enemies a tier has woken, and nothing for the rest", ()
   expect(f.db.playerSoulLevel.identity.find(f.ctx.sender).xp).toBe(5n);
   expect(soul.maxHp).toBe(0);
   expect(soul.kills).toBe(5n);
+  expect(f.db.playerLifetime.identity.find(f.ctx.sender).enemyKills).toBe(5n);
+});
+
+it("shares one map population across Soul stats and limits each to the camps it actually has", () => {
+  expect(mapEnemyPopulation(SOUL_MAP_ID)).toBe(SOUL_POPULATION);
+  for (let tier = 1; tier <= SOUL_STAT_ORDER.length; tier++) {
+    const f = soulReady({ kills: soulTierKillsNeeded(tier) });
+    const spawns = soulSpawnsFor(f.ctx as never);
+    expect(spawns.size).toBe(tier);
+    expect([...spawns.values()].reduce((sum, count) => sum + count, 0)).toBe(SOUL_POPULATION);
+  }
+  const f = soulReady({ kills: 125 });
+  // Tier 2 has 20 health and 25 damage spawns. Neither can spend the other's allowance.
+  f.patch("player", { mapId: SOUL_MAP_ID });
+  const enemies = [{ enemy: "soul:health", count: 200 }, { enemy: "soul:damage", count: 1 }];
+  reportKills(f, { streamId: "soul-cap-test-0001", sequence: 1n, mapId: SOUL_MAP_ID, enemies });
+  expect(f.db.playerSoulStats.identity.find(f.ctx.sender).kills).toBe(BigInt(defeatBudget(20).initial + 1));
+  reportKills(f, { streamId: "soul-cap-test-0002", sequence: 1n, mapId: SOUL_MAP_ID, enemies });
+  expect(f.db.playerSoulStats.identity.find(f.ctx.sender).kills).toBe(BigInt(defeatBudget(20).initial + 2));
 });
 
 it("pays a Reflect build's soul kills, whose enemies are built from its weapon damage alone", () => {
   // High health, armor and Riposte, next to no weapon damage: the client builds each soul enemy
   // from the weapon (soulEnemyStats), so Reflect kills them almost at once. The bound must size
   // them the same way, or with the combat bank spent it pays only a few of these 100.
-  const run = (riposte: number, maxHp: number, armor: number, departed = false) => {
+  const run = (riposte: number, maxHp: number, armor: number, departed = false, simulatedMillis = 10_000) => {
     const f = soulReady({ kills: 25 });
     f.patch("playerProgress", { damage: 1, maxHp, armor });
     if (riposte) f.seed("playerPrestigePerk", { identity: f.ctx.sender, riposte });
@@ -67,11 +87,13 @@ it("pays a Reflect build's soul kills, whose enemies are built from its weapon d
     } else f.patch("player", { mapId: SOUL_MAP_ID, x: SOUL_ARRIVAL.x, y: SOUL_ARRIVAL.y });
     fillDefeatBudget(f, SOUL_MAP_ID, "soul:damage");
     seedDefeatClock(f, "combat", 0);
-    reportKills(f, { streamId: "soul-stream-000001", sequence: 1n, mapId: SOUL_MAP_ID, simulatedMillis: 10_000, enemies: [{ enemy: "soul:damage", count: 100 }] });
+    reportKills(f, { streamId: "soul-stream-000001", sequence: 1n, mapId: SOUL_MAP_ID, simulatedMillis, enemies: [{ enemy: "soul:damage", count: 100 }] });
     return Number(f.db.playerSoulStats.identity.find(f.ctx.sender)?.kills ?? 0n);
   };
   // Saved stats are Unrooted. Give the specialist 1,000,000 True HP and 100,000 True armor.
-  expect(run(5, 1_000_000 ** 4, 100_000 ** 4)).toBe(100);
+  expect(run(5, 1_000_000 ** 4, 100_000 ** 4, false, 25_000)).toBe(100);
+  // With an empty combat bank, ten seconds buys one respawn of the whole map.
+  expect(run(5, 1_000_000 ** 4, 100_000 ** 4)).toBe(SOUL_POPULATION);
   // Without Reflect the same weak weapon is still held to what it could kill.
   expect(run(0, 1_000_000 ** 4, 100_000 ** 4)).toBeLessThan(20);
   // One million *saved* HP is only ~32 True HP. A delayed report still uses the fight's stats.
@@ -93,6 +115,7 @@ it("pays nothing in a Soul Dimension that is closed to the player", () => {
   const f = soulReady({ open: false });
   soulKills(f, [{ enemy: "soul:damage", count: 5 }]);
   expect(f.db.playerSoulStats.identity.find(f.ctx.sender)).toBeFalsy();
+  expect(f.db.playerLifetime.identity.find(f.ctx.sender)?.enemyKills ?? 0n).toBe(0n);
 });
 
 const portalSpot = (portal: { x: number; y: number; height: number }) => ({ x: portal.x, y: portal.y - portal.height * .32 });

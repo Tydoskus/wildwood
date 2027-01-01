@@ -1,11 +1,12 @@
 import { pinnedMapBalance } from "./map-balance";
 import { isProceduralMap } from "../../shared/procedural-maps";
 import { isSoulMap, soulEnemyBoundHp } from "../../shared/soul-dimension";
+import { soulSpawnsFor } from "./soul-dimension";
 import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
 import { ENEMY_TYPES } from "../../shared/enemy-definitions";
 import type { EnemyStatReward } from "../../shared/enemy-reward-accumulator";
 import { Range, SenderError, table, t } from "spacetimedb/server";
-import { defeatBudget, defeatMinRespawnSeconds, enemyDefeatDefinition, mapEnemyPopulation, DEFEAT_BUDGET_WINDOW_SECONDS, ENEMY_DEFEAT_BATCH_MAX, SIM_CLOCK_BANK_SECONDS, type EnemyDefeat } from "../../shared/enemy-defeats";
+import { defeatBudget, defeatMinRespawnSeconds, enemyDefeatDefinition, isEndlessSite, mapEnemyPopulation, DEFEAT_BUDGET_WINDOW_SECONDS, ENEMY_DEFEAT_BATCH_MAX, SIM_CLOCK_BANK_SECONDS, type EnemyDefeat } from "../../shared/enemy-defeats";
 import { enemyRespawnSecondsWithResearch } from "../../shared/utility-research";
 import { KILL_REPORT_BURST, KILL_REPORT_REFILL_SECONDS, REGULAR_ENEMY_RESPAWN_SECONDS } from "../../shared/rules";
 import { recordModerationAction } from "./moderation-history";
@@ -40,7 +41,7 @@ export const MAP_DEPARTURE_GRACE_MICROS = 120_000_000n;
 /** Kinds no map has any more (Needle, Striker) and Endless camps past its four. */
 const retiredEnemy = (mapId: string, enemy: string) => {
   const reward = (ENEMY_TYPES as Record<string, { reward: { type: string } }>)[enemy]?.reward.type;
-  return reward === "speed" || reward === "crit" || (isProceduralMap(mapId) && /^site:\d+$/.test(enemy));
+  return reward === "speed" || reward === "crit" || (isProceduralMap(mapId) && isEndlessSite(enemy));
 };
 
 /** Notes the map a player just left, so a report still on its way for it is paid, not thrown away. */
@@ -468,6 +469,7 @@ export function acceptEnemyDefeats(ctx: DefeatContext, batch: EnemyDefeatBatch, 
   const regularRespawn = respawnSecondsWithCards(enemyRespawnSecondsWithResearch(balance?.regularRespawnSeconds ?? REGULAR_ENEMY_RESPAWN_SECONDS, utility?.enemyRespawn ?? 0),
     cardStatFactors(combat.wornCards?.() ?? activeCardTotalsFor(ctx, ctx.sender)).respawn);
   const mapPopulation = mapEnemyPopulation(batch.mapId);
+  const soulSpawns = isSoulMap(batch.mapId) ? soulSpawnsFor(ctx) : null;
   // The least combat time one kill on this map can cost: the whole map comes
   // back once per respawn, so no player can sustain more than population /
   // respawn kills a second on it, however strong. See 3. above.
@@ -521,8 +523,9 @@ export function acceptEnemyDefeats(ctx: DefeatContext, batch: EnemyDefeatBatch, 
     // Validation above is on the count the client sent; everything below
     // works from what the simulation clock left of it.
     const claimed = scaledCounts[index];
-    if (!claimed) { violations.push({ enemy: entry.enemy, requested: entry.count, accepted: 0 }); continue; }
-    const budget = defeatBudget(definition.population, defeatMinRespawnSeconds(regularRespawn));
+    const population = soulSpawns ? soulSpawns.get(entry.enemy) ?? 0 : definition.population;
+    if (!claimed || !population) { violations.push({ enemy: entry.enemy, requested: entry.count, accepted: 0 }); continue; }
+    const budget = defeatBudget(population, defeatMinRespawnSeconds(regularRespawn));
     const previous = buckets.get(entry.enemy) ?? legacyBucket(entry.enemy);
     const elapsed = previous ? Math.max(0, Number(now - previous.updatedAtMicros) / 1e6) : 0;
     const tokens = previous ? Math.min(budget.capacity, previous.tokens + elapsed * budget.perSecond) : ((budget as { initial?: number }).initial ?? budget.capacity);
@@ -547,7 +550,7 @@ export function acceptEnemyDefeats(ctx: DefeatContext, batch: EnemyDefeatBatch, 
     // them by its last kill; anything less pays a fast-growing farmer at
     // the rate they started the report with.
     // Reports can arrive after a portal crossing. Use the fight's map, even if the player has already left.
-    const soulCombat = isSoulMap(batch.mapId);
+    const soulCombat = soulSpawns !== null;
     const bound = combat.preview({ ...definition.reward, count: acceptedCount }, soulCombat);
     // A soul enemy is built at its player's strength: its health follows their weapon's damage,
     // as the client builds it (soulEnemyStats). Reflect is not in it: counting it gave a Reflect

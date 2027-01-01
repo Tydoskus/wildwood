@@ -1,4 +1,8 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.949": [
+    "Fixed a bug that could stop kills from counting toward quests, Endless stats and Soul XP after a reload.",
+    "Kill rewards now use the number of enemies that can spawn in each Soul camp at your tier.",
+  ],
   "0.948": [
     "The World Boss now drops one guaranteed Eternal item on every win. Everyone who deals damage has an equal chance to win it. One in ten drops comes at ★10.",
     "Weapons, helmets, armor and boots now sell for the square root of their shop price, rounded down before Merchant’s Eye. Gear that costs 4,000 Gold sells for 63 Gold.",
@@ -4505,6 +4509,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.949": "2026-12-31",
   "0.948": "2026-12-26",
   "0.947": "2026-12-26",
   "0.946": "2026-12-25",

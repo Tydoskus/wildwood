@@ -284,8 +284,14 @@ export const SOUL_CAMPS: readonly SoulCamp[] = SOUL_CAMP_LAYOUT.map((camp, index
   // A golden-ratio step spreads the camps across the stats a tier has unlocked.
   roll: (index * .618_034 + .31) % 1,
 }));
-/** How many of one soul enemy a player can have standing at once: every camp, should all of them be that stat. */
+/** The total standing population, shared by all the stats at this tier. */
 export const SOUL_POPULATION = Math.max(1, SOUL_CAMPS.reduce((sum, camp) => sum + camp.count, 0));
+
+/** The game and the server assign the same enemy to every spawn in a camp. */
+export function soulCampStat(camp: Pick<SoulCamp, "roll">, tier: number): SoulStatId | null {
+  const unlocked = soulStatsUnlocked(tier);
+  return unlocked.length ? unlocked[Math.min(unlocked.length - 1, Math.floor(camp.roll * unlocked.length))] : null;
+}
 
 // ---- Soul enemy strength ----
 

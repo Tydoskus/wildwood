@@ -3,7 +3,7 @@ import type { MapBalanceSnapshot } from "./map-balance-types";
 import { ENEMY_TYPES, type EnemyKind } from "./enemy-definitions";
 import { campaignPopulation, combatMap } from "./campaign-combat";
 import { endlessSiteLane, generateMap, generatedEnemyStats, isProceduralMap } from "./procedural-maps";
-import { isSoulMap, soulRewardType, soulStatFromEnemyId, SOUL_POPULATION, SOUL_STAT_DETAILS, SOUL_STAT_ORDER } from "./soul-dimension";
+import { isSoulMap, soulRewardType, soulStatFromEnemyId, SOUL_POPULATION, SOUL_STAT_DETAILS } from "./soul-dimension";
 import { MAX_ARMOR, MAX_PLAYER_STAT, MIN_ATTACK_INTERVAL, REGULAR_ENEMY_RESPAWN_SECONDS, REGULAR_KILL_REPORT_SECONDS } from "./rules";
 import { addAttackSpeedRating, cleanRating, type AttackCapArg } from "./stat-rating";
 
@@ -42,6 +42,9 @@ function generatedDefinition(mapId: `endless_${number}`) {
   }
   return map;
 }
+/** Spawn buckets are keyed by the wire ID. Each site needs exactly one spelling. */
+export const isEndlessSite = (enemy: string) => /^site:(?:0|[1-9]\d*)$/.test(enemy);
+
 export function enemyDefeatDefinition(mapId: string, enemy: string, balance?: MapBalanceSnapshot) {
   if (isSoulMap(mapId)) {
     // Each player's soul enemies are built at their own strength, so health is
@@ -54,7 +57,7 @@ export function enemyDefeatDefinition(mapId: string, enemy: string, balance?: Ma
     ? { reward: { type: "boss", amount: 0 }, hp: 0, population: 1, loot: false } : null;
   if (isProceduralMap(mapId)) {
     // Generated art is cosmetic. A stable spawn index identifies its actual reward lane.
-    if (!/^site:\d+$/.test(enemy)) return null;
+    if (!isEndlessSite(enemy)) return null;
     let site = Number(enemy.slice(5));
     const map = generatedDefinition(mapId);
     for (const camp of map.camps) {
@@ -84,7 +87,7 @@ const mapPopulations = new Map<string, number>();
 export function mapEnemyPopulation(mapId: string) {
   let population = mapPopulations.get(mapId);
   if (population !== undefined) return population;
-  if (isSoulMap(mapId)) population = SOUL_POPULATION * SOUL_STAT_ORDER.length;
+  if (isSoulMap(mapId)) population = SOUL_POPULATION;
   else if (isProceduralMap(mapId)) {
     population = generatedDefinition(mapId as `endless_${number}`).camps.reduce((sum, camp) => sum + camp.count, 0);
   } else {

@@ -121,6 +121,16 @@ it("allows grouped kills and acknowledges excess without granting rewards across
   expect(f.db.playerController.identity.find(f.ctx.sender)).not.toBeNull();
 });
 
+it("accepts only the canonical Endless site ID for a spawn bucket", () => {
+  const f = fixture();
+  f.patch("player", { mapId: "endless_1" });
+  const report = { ...batch, mapId: "endless_1", enemies: [{ enemy: "site:0", count: 1 }] };
+  expect(() => reportKills(f, { ...report, enemies: [...report.enemies, { enemy: "site:00", count: 1 }] })).toThrow("Invalid enemy");
+  expect([...f.db.enemyDefeatBank.iter()]).toHaveLength(0);
+  reportKills(f, report);
+  expect(f.db.playerLifetime.identity.find(f.ctx.sender).enemyKills).toBe(1n);
+});
+
 it("consumes a 100-kill Endless report exceeding the one-site capacity and keeps the session with its receipt committed", () => {
   const f = fixture();
   f.patch("player", { mapId: "endless_1" });

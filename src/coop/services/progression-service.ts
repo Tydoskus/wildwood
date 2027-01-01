@@ -411,7 +411,10 @@ export function createProgressionService(dependencies: ProgressionServiceDepende
       (request.autoFarm ? connection.reducers.reportAutoFarmEnemyDefeats : connection.reducers.reportEnemyDefeats)({
         streamId: request.streamId, sequence: request.sequence, mapId: request.mapId,
         simulatedMillis: request.simulatedMillis, enemies: request.enemies }), ENEMY_DEFEAT_ACK_TIMEOUT_MS))();
-    if (!result.ok && /Enemy defeats belong to another map|Invalid enemy for this map/.test(result.error ?? "")) {
+    // A cursor expires after 30 days. A later sequence can never start it again.
+    // Retrying that receipt forever also blocks the current tab behind the old one.
+    const missingPredecessor = request.sequence > 1n && /Enemy defeat batches must arrive in order/.test(result.error ?? "");
+    if (!result.ok && (missingPredecessor || /Enemy defeats belong to another map|Invalid enemy for this map/.test(result.error ?? ""))) {
       // These kills are gone. Write down how many and where, so each loss
       // can be counted and its cause found.
       recordConnectionDiagnostic("rewards-discarded", { detail: `${request.mapId}: ${request.count} kills: ${result.error}` });

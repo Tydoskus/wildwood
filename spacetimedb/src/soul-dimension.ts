@@ -1,6 +1,6 @@
 import { hasPrestiged } from "../../shared/prestige";
 import { table, t, SenderError } from "spacetimedb/server";
-import type { default as spacetimedbType } from "./index";
+import type { default as spacetimedbType, ModuleReducerCtx } from "./index";
 import { isDeveloperIdentity } from "../../shared/developer-identity";
 import { isProceduralMap } from "../../shared/procedural-maps";
 import { CAMPAIGN_MAPS } from "../../shared/campaign-registry";
@@ -13,7 +13,8 @@ import { soulGainBonusWithResearch } from "../../shared/utility-research";
 import { withBonusShare } from "./guild-hall-bonus";
 import { researchRankFor } from "./research-rank";
 import {
-  addSoulKills, addSoulXp, cleanSoulLevel, cleanSoulStats, isSoulMap, mergeSoulLevels, soulDimensionAccess, soulRewardMultiplier, soulStatsAtLevel, soulStatsUnlocked, soulTier,
+  addSoulKills, addSoulXp, cleanSoulLevel, cleanSoulStats, isSoulMap, mergeSoulLevels, soulDimensionAccess, soulRewardMultiplier, soulStatsAtLevel, soulTier,
+  soulCampStat, soulEnemyId, SOUL_CAMPS, SOUL_TIER_COUNT,
   SOUL_STAT_ORDER, SOUL_REWARD_KILL_TYPES, SOUL_XP_PER_KILL, type RewardKillCounts, type SoulStatId, type SoulStats,
 } from "../../shared/soul-dimension";
 
@@ -111,6 +112,23 @@ export function rewardKillsFor(ctx: any, identity: any): RewardKillCounts {
 }
 
 
+const spawnsByTier = Array.from({ length: SOUL_TIER_COUNT + 1 }, (_, tier) => {
+  const counts = new Map<string, number>();
+  for (const camp of SOUL_CAMPS) {
+    const stat = soulCampStat(camp, tier);
+    if (!stat) continue;
+    const enemy = soulEnemyId(stat);
+    counts.set(enemy, (counts.get(enemy) ?? 0) + camp.count);
+  }
+  return counts;
+});
+
+/** Validate availability before lifetime kills, gold and quests, as well as Soul XP. */
+export function soulSpawnsFor(ctx: Pick<ModuleReducerCtx, "db" | "sender">): ReadonlyMap<string, number> {
+  const tier = soulDimensionOpenFor(ctx, ctx.sender) ? soulTier(rewardKillsFor(ctx, ctx.sender)) : 0;
+  return spawnsByTier[tier];
+}
+
 const COUNTED = new Set<string>(SOUL_REWARD_KILL_TYPES);
 const isTierMap = (mapId: string) => CAMPAIGN_MAPS.some(map => map.id === mapId) || isProceduralMap(mapId);
 
@@ -141,8 +159,7 @@ export function noteEnemyDefeats(ctx: any, mapId: string, rewards: readonly { ty
     if (isTierMap(mapId)) countRewardKills(ctx, ctx.sender, rewards);
     return;
   }
-  if (!soulDimensionOpenFor(ctx, ctx.sender)) return;
-  const unlocked = soulStatsUnlocked(soulTier(rewardKillsFor(ctx, ctx.sender)));
+  // acceptEnemyDefeats already checked each camp against the player's tier and access.
   const row = ctx.db.playerSoulStats.identity.find(ctx.sender);
   const levelRow = levelFor();
   const level = cleanSoulLevel(levelRow), multiplier = soulRewardMultiplier(level.level);
@@ -150,7 +167,7 @@ export function noteEnemyDefeats(ctx: any, mapId: string, rewards: readonly { ty
   let kills = row?.kills ?? 0n;
   for (const reward of rewards) {
     const stat = reward.type.startsWith("soul:") ? reward.type.slice(5) as SoulStatId : null;
-    if (!stat || !SOUL_STAT_ORDER.includes(stat) || !unlocked.includes(stat) || !(reward.count > 0)) continue;
+    if (!stat || !SOUL_STAT_ORDER.includes(stat) || !(reward.count > 0)) continue;
     if (stat === "attackSpeed" || stat === "critDamage") soul = addSoulKills(soul, stat, reward.count, multiplier);
     kills += BigInt(Math.floor(reward.count));
   }
