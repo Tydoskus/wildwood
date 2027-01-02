@@ -216,15 +216,21 @@
     transform: translateY(-25dvh);
   }
 
+  .death-screen h1,
+  #duelCountdown {
+    font-family: "Wildstat Chat", var(--font-rounded);
+    font-weight: 900;
+    color: #fff;
+    letter-spacing: normal;
+    text-shadow: none;
+    -webkit-text-stroke: .176em #080707;
+    paint-order: stroke fill;
+  }
+
   .death-screen h1 {
     margin: 0;
-    color: #fff;
     font-size: clamp(34px, 9.8vw, 78px);
     line-height: .9;
-    letter-spacing: -.03em;
-    text-shadow: none;
-    -webkit-text-stroke: .09em #000;
-    paint-order: stroke fill;
   }
 
   .death-countdown {

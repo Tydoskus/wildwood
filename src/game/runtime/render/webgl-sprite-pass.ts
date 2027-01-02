@@ -1,13 +1,14 @@
 import { MAX_BATCH_QUADS, SPRITE_VERTEX_FLOATS, STENCIL, type SpriteRecording, type SpriteSource } from "./sprite-recorder";
-import { sourceDimensions } from "./webgpu-image-source";
 import { canvasVersion } from "./frozen-canvas";
 import { GPU_FX_MODE } from "./gpu-fx-hint";
+import { useMobileRenderBudget } from "./render-budget";
+import { createSpriteTextureBudget } from "./sprite-texture-budget";
+import { sourceDimensions } from "./webgpu-image-source";
+import { createWebGLHudInstances } from "./webgl-hud-instances";
 
-/** A texture not drawn for this many frames is released. */
-const TEXTURE_IDLE_FRAMES = 180;
-/** Texture memory kept past one frame: phones and tablets close a page that holds too much. */
-const touchDevice = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+const touchDevice = useMobileRenderBudget();
 const TEXTURE_BUDGET_BYTES = (touchDevice ? 96 : 384) * 1024 * 1024;
+const MAX_TEXTURE_COUNT = touchDevice ? 384 : 768;
 
 const VERTEX_SHADER = `
 precision highp float;
@@ -158,15 +159,16 @@ export function createWebGLSpritePass(
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
   gl.useProgram(program);
   gl.uniform1i(sampler, 0);
+  const hud = createWebGLHudInstances(gl, compile);
 
   const textures = new Map<SpriteSource, SpriteTexture>();
   let textureBytes = 0;
   // What the textures cost, for the developer readout (window.__worldSprites.textures).
   const stats = { uploads: 0, uploadedBytes: 0, evictions: 0, bytes: () => textureBytes, count: () => textures.size, budget: TEXTURE_BUDGET_BYTES };
+  const reserve = createSpriteTextureBudget(textures, stats, MAX_TEXTURE_COUNT, gl.getParameter(gl.MAX_TEXTURE_SIZE), forget);
   let white: WebGLTexture | null = null;
   let frame = 0;
-  /** The largest texture uploaded this frame, in bytes. */
-  let largestUpload = 0;
+  let allocated = false;
   // Whether this browser uploads an ImageBitmap with its colour already multiplied by its alpha (Chrome does);
   // measured once on a half-transparent pixel, and assumed until then.
   let bitmapsPremultiplied = true;
@@ -219,7 +221,7 @@ export function createWebGLSpritePass(
       gl.bindTexture(gl.TEXTURE_2D, white);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
       setFilter(false);
-      largestUpload = Math.max(largestUpload, 4);
+      allocated = true;
     } else gl.bindTexture(gl.TEXTURE_2D, white);
   }
 
@@ -227,48 +229,41 @@ export function createWebGLSpritePass(
   function bindSource(source: SpriteSource, smooth: boolean) {
     let entry = textures.get(source);
     const version = canvasVersion(source);
-    if (entry && entry.version !== version) {
+    if (!entry || entry.version !== version) {
       const [width, height] = sourceDimensions(source);
-      if (entry.width === width && entry.bytes === width * height * 4) {
-        // Updating a label or the minimap shouldn't destroy and reallocate the
-        // whole texture, or force an allocation check on a moving frame.
-        gl.bindTexture(gl.TEXTURE_2D, entry.texture);
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-        try {
-          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
-        } finally {
-          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-        }
-        entry.usedAt = frame;
-        entry.version = version;
-        stats.uploads += 1;
-        stats.uploadedBytes += entry.bytes;
-        if (entry.smooth !== smooth) { setFilter(smooth); entry.smooth = smooth; }
-        return entry;
+      const bytes = width * height * 4;
+      if (entry && (entry.width !== width || entry.bytes !== bytes)) {
+        forget(source, entry);
+        entry = undefined;
       }
-      forget(source, entry);
-      entry = undefined;
-    }
-    if (!entry) {
-      const texture = gl.createTexture();
-      if (!texture) throw new Error("Could not create a world sprite texture");
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      setFilter(smooth);
       // An ImageBitmap ignores the unpack flags and arrives as the browser keeps it (see probeBitmapAlpha).
       const bitmap = isImageBitmap(source);
+      const texture = entry?.texture ?? gl.createTexture();
+      if (!texture) throw new Error("Could not create a world sprite texture");
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      if (entry?.smooth !== smooth) setFilter(smooth);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !bitmap);
       try {
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
-        stats.uploads += 1;
+        if (entry) {
+          // Repainting the minimap or a label page needs no new storage.
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+          entry.version = version;
+          entry.smooth = smooth;
+        } else {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+          allocated = true;
+          entry = { texture, smooth, straight: bitmap && !bitmapsPremultiplied, usedAt: frame, version, width, bytes };
+          textures.set(source, entry);
+          textureBytes += bytes;
+        }
+      } catch (error) {
+        if (!entry) gl.deleteTexture(texture);
+        throw error;
       } finally {
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       }
-      const [width, height] = sourceDimensions(source);
-      entry = { texture, smooth, straight: bitmap && !bitmapsPremultiplied, usedAt: frame, version, width, bytes: width * height * 4 };
-      largestUpload = Math.max(largestUpload, entry.bytes);
-      textures.set(source, entry);
-      textureBytes += entry.bytes;
-      stats.uploadedBytes += entry.bytes;
+      stats.uploads += 1;
+      stats.uploadedBytes += bytes;
     } else {
       gl.bindTexture(gl.TEXTURE_2D, entry.texture);
       if (entry.smooth !== smooth) { setFilter(smooth); entry.smooth = smooth; }
@@ -281,18 +276,6 @@ export function createWebGLSpritePass(
     gl.deleteTexture(entry.texture);
     textures.delete(source);
     textureBytes -= entry.bytes;
-  }
-
-  /** Releases textures idle this long, then the longest idle ones (never this frame's) while over budget. */
-  function release(idleFrames: number) {
-    for (const [source, entry] of textures) if (frame - entry.usedAt >= idleFrames) forget(source, entry);
-    if (textureBytes <= TEXTURE_BUDGET_BYTES) return;
-    const idle = [...textures].filter(([, entry]) => entry.usedAt < frame).sort((a, b) => a[1].usedAt - b[1].usedAt);
-    for (const [source, entry] of idle) {
-      if (textureBytes <= TEXTURE_BUDGET_BYTES) break;
-      forget(source, entry);
-      stats.evictions += 1;
-    }
   }
 
   /**
@@ -333,14 +316,20 @@ export function createWebGLSpritePass(
     }
   }
 
-  /** Draws the recording; returns the largest texture it uploaded in bytes (0 for none), for the layer's allocation check. */
+  /** Returns false before drawing if this recording needs the Canvas path. */
   function draw(recording: SpriteRecording, backingWidth: number, backingHeight: number, gameTime = 0) {
     frame += 1;
-    largestUpload = 0;
-    if (!recording.quads) return 0;
+    allocated = false;
+    if (!reserve(recording.batches, frame)) return false;
+    if (!recording.quads) return true;
+    if (recording.hud) {
+      if (!hud) return false;
+      hud.upload(recording.hud, recording.batches, backingWidth, backingHeight);
+    }
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, recording.vertices.subarray(0, recording.quads * SPRITE_VERTEX_FLOATS * 4), gl.STREAM_DRAW);
+    const vertexQuads = recording.quads - (recording.hud?.count ?? 0);
+    if (vertexQuads) gl.bufferData(gl.ARRAY_BUFFER, recording.vertices.subarray(0, vertexQuads * SPRITE_VERTEX_FLOATS * 4), gl.STREAM_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
     useAttributes(positionUv, tint);
     const stride = SPRITE_VERTEX_FLOATS * 4;
@@ -361,14 +350,38 @@ export function createWebGLSpritePass(
     let firstQuad = -MAX_BATCH_QUADS;
     let bound: SpriteSource | null | undefined;
     let smooth = false;
+    let hudCount = 0, hudRun = 0;
+    let drawingHud = false;
     for (const batch of recording.batches) {
+      if (batch.hudFirst !== undefined && batch.hudFirst < hudCount) continue;
       if (batch.blend !== blend) {
         blend = batch.blend;
         if (blend === "add") gl.blendFunc(gl.ONE, gl.ONE);
         else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       }
+      if (batch.scissor !== scissorNow) {
+        scissorNow = batch.scissor;
+        if (!scissorNow) gl.disable(gl.SCISSOR_TEST);
+        else {
+          // The scissor counts rows from the bottom.
+          const [left, top, right, bottom] = scissorNow;
+          gl.enable(gl.SCISSOR_TEST);
+          gl.scissor(left, backingHeight - bottom, right - left, bottom - top);
+        }
+      }
+      if (batch.stencil !== stencilNow) { useStencil(batch.stencil); stencilNow = batch.stencil; }
+      if (batch.hudFirst !== undefined) {
+        hudCount += hud!.draw(hudRun++, bindSource);
+        drawingHud = true;
+        bound = undefined;
+        continue;
+      }
+      if (drawingHud) {
+        gl.useProgram(program);
+        gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
+        drawingHud = false;
+      }
       // Shape, clip and blend changes often split runs of the same image.
-      // A texture cannot change between draws in a finished recording.
       let straightBatch = straightNow;
       if (bound !== batch.source || (bound && smooth !== batch.smooth)) {
         bound = batch.source;
@@ -384,37 +397,33 @@ export function createWebGLSpritePass(
       if (radialBatch !== radialNow) { gl.uniform1f(radial, radialBatch); radialNow = radialBatch; }
       if (innerBatch !== null && innerBatch !== innerNow) { gl.uniform1f(inner, innerBatch); innerNow = innerBatch; }
       if (featherBatch !== undefined && featherBatch !== featherNow) { gl.uniform1f(feather, featherBatch); featherNow = featherBatch; }
-      if (batch.scissor !== scissorNow) {
-        scissorNow = batch.scissor;
-        if (!scissorNow) gl.disable(gl.SCISSOR_TEST);
-        else {
-          // The scissor counts rows from the bottom.
-          const [left, top, right, bottom] = scissorNow;
-          gl.enable(gl.SCISSOR_TEST);
-          gl.scissor(left, backingHeight - bottom, right - left, bottom - top);
-        }
-      }
-      if (batch.stencil !== stencilNow) { useStencil(batch.stencil); stencilNow = batch.stencil; }
       // Keep the vertex layout stable across sprites. Advancing the index
       // offset avoids making WebKit validate two new pointers per batch.
       // Rebase both pointers together before a 16-bit index would wrap.
-      if (batch.first + batch.count > firstQuad + MAX_BATCH_QUADS) {
-        firstQuad = batch.first;
+      const first = batch.first - hudCount;
+      if (first + batch.count > firstQuad + MAX_BATCH_QUADS) {
+        firstQuad = first;
         const offset = firstQuad * 4 * stride;
         gl.vertexAttribPointer(positionUv, 4, gl.FLOAT, false, stride, offset);
         gl.vertexAttribPointer(tint, 4, gl.FLOAT, false, stride, offset + 16);
       }
-      gl.drawElements(gl.TRIANGLES, batch.count * 6, gl.UNSIGNED_SHORT, (batch.first - firstQuad) * 6 * Uint16Array.BYTES_PER_ELEMENT);
+      gl.drawElements(gl.TRIANGLES, batch.count * 6, gl.UNSIGNED_SHORT, (first - firstQuad) * 6 * Uint16Array.BYTES_PER_ELEMENT);
     }
     if (stencilNow) useStencil(0);
     gl.disable(gl.BLEND);
     gl.disable(gl.SCISSOR_TEST);
-    if (frame % 30 === 0 || textureBytes > TEXTURE_BUDGET_BYTES) release(TEXTURE_IDLE_FRAMES);
-    return largestUpload;
+    // A failed small actor upload also sets an error without throwing. Check
+    // once per allocation frame, never per sprite or on ordinary cache hits.
+    if (allocated) {
+      const error = gl.getError();
+      if (error !== gl.NO_ERROR) throw new Error(`World sprites failed (WebGL 0x${error.toString(16)})`);
+    }
+    return true;
   }
 
   return {
     slots: [positionUv, tint],
+    hudInstances: Boolean(hud),
     draw,
     stats,
     /** Forgets every uploaded texture (the layer's tiles were dropped, or its context went). */

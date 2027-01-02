@@ -1,8 +1,9 @@
-import { markCanvasChanged } from "./frozen-canvas";
 import { afterEach, expect, it, vi } from "vitest";
 import { parseHTML } from "linkedom";
 import { MAX_BATCH_QUADS, SPRITE_VERTEX_FLOATS, type SpriteBatch } from "./sprite-recorder";
 import { createWebGLStaticWorldLayer, type StaticWorldLayerFrame } from "./webgl-static-world-layer";
+import { markCanvasChanged } from "./frozen-canvas";
+import type { SpriteRecording } from "./sprite-recorder";
 
 // Falling back to Canvas on a GPU allocation failure is covered by tests/scenarios/rendering.test.ts.
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -49,6 +50,62 @@ function fixture() {
   };
   return { layer, frame, gl, document, operations };
 }
+
+function recording(...sources: HTMLCanvasElement[]): SpriteRecording {
+  return {
+    vertices: new Float32Array(4 * SPRITE_VERTEX_FLOATS * sources.length), quads: sources.length,
+    batches: sources.map((source, first) => ({ source, first, count: 1, smooth: true, blend: "normal",
+      radial: null, ring: null, linear: false, scissor: null, stencil: 0 })),
+  };
+}
+
+it("rejects a failed player upload even if every texture is small, and frees the invalid frame", () => {
+  const f = fixture();
+  expect(f.layer.render(f.frame)).toBe(true);
+  f.gl.getError.mockReturnValueOnce(f.gl.OUT_OF_MEMORY);
+  const player = { width: 180, height: 171 } as HTMLCanvasElement;
+  const enemy = { width: 80, height: 80 } as HTMLCanvasElement;
+  expect(f.layer.drawSprites!(recording(player, enemy))).toBe(false);
+  expect(f.layer.active()).toBe(false);
+  expect(f.operations).toEqual(["allocate:1", "allocate:2", "allocate:3", "release:1", "release:2", "release:3"]);
+  expect(f.gl.getError).toHaveBeenCalledTimes(2);
+});
+
+it("keeps a repainted page in its texture and skips error polling on a cached frame", () => {
+  const f = fixture();
+  const source = { width: 128, height: 128 } as HTMLCanvasElement;
+  const draw = () => {
+    expect(f.layer.render(f.frame)).toBe(true);
+    expect(f.layer.drawSprites!(recording(source))).toBe(true);
+  };
+  draw();
+  draw();
+  expect(f.gl.getError).toHaveBeenCalledTimes(2);
+  markCanvasChanged(source);
+  draw();
+  expect(f.gl.texSubImage2D).toHaveBeenCalledOnce();
+  expect(f.operations).toEqual(["allocate:1", "allocate:2"]);
+  source.width = 144;
+  markCanvasChanged(source);
+  draw();
+  expect(f.operations.slice(-2)).toEqual(["release:2", "allocate:3"]);
+});
+
+it("releases old map textures before allocating the next set and declines an oversized frame before upload", () => {
+  const f = fixture();
+  // 256 MiB per virtual page, no pixel buffers in this fake GL.
+  const page = () => ({ width: 8192, height: 8192 } as HTMLCanvasElement);
+  const next = page();
+  expect(f.layer.render(f.frame)).toBe(true);
+  expect(f.layer.drawSprites!(recording(page()))).toBe(true);
+  expect(f.layer.render(f.frame)).toBe(true);
+  expect(f.layer.drawSprites!(recording(next, next))).toBe(true);
+  expect(f.operations).toEqual(["allocate:1", "allocate:2", "release:2", "allocate:3"]);
+  expect(f.layer.render(f.frame)).toBe(true);
+  expect(f.layer.drawSprites!(recording(page(), next))).toBe(false);
+  expect(f.operations.slice(4)).toEqual(["release:3"]);
+  expect(f.layer.active()).toBe(true);
+});
 
 it("scans each WebGL vertex layout once, including at the 16-bit limit", () => {
   const f = fixture();

@@ -543,6 +543,7 @@ import { PLAYER_SPAWN } from "../shared/rules";
   });
   const rewardLabelContext = rewardLabelContextFrom({ coop: () => coop, player, soul: soulDimension, critParts: research.criticalDamageParts });
   const worldRenderRuntime = createWorldRendering({
+    isAttackTarget: playerCombat.isAttackTarget,
     coop: coopAccess, canvasRuntime, staticWorldLayer, camera, minimapButton, world: bootstrap,
     currentMapId: () => currentMapId, gameTime: () => session.gameTime(), localDeath: () => localPlayerDeath, localCorpses,
     isArenaScene, remoteEnemies: enemySimulation.remoteCombatGhosts, mapController, proceduralBoss, dungeon, bootstrapAssets, dragonScene: worldBoss.scene,

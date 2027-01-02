@@ -1,3 +1,4 @@
+import { worldTextFor } from "../../canvas";
 import { HOME_ART_OFFSET, HOME_WORLD_WIDTH, HOME_WORLD_HEIGHT } from "../../../../shared/home";
 
 /** Reference-inspired Home artwork in world coordinates. Ground is cached in static tiles. */
@@ -193,7 +194,10 @@ export function drawHomeStationSign(c: CanvasRenderingContext2D, x: number, y: n
   c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round";
   c.strokeStyle = "#171810"; c.lineWidth = 4; c.fillStyle = "#fff1d2";
   c.strokeText(label, x, y - 157, width - 12); c.fillText(label, x, y - 157, width - 12);
-  if (timer) { c.font = '900 12px Arial'; c.strokeText(timer, x, y - 187); c.fillStyle = "#a4edf2"; c.fillText(timer, x, y - 187); }
+  if (timer) {
+    c.font = '900 12px Arial';
+    worldTextFor(c).outlinedWorldText(timer, x, y - 187, "#a4edf2", 4, "#171810");
+  }
   c.restore();
 }
 
@@ -227,9 +231,8 @@ export function drawHomeQuestBoard(c: CanvasRenderingContext2D, x: number, y: nu
     const bob = Math.sin(time * 3) * 3;
     c.font = '900 26px "Arial Rounded MT Bold", Arial, sans-serif';
     c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round";
-    c.strokeStyle = "#2a1c0f"; c.lineWidth = 5; c.fillStyle = "#ffd34d";
     // Beside the sign, which is drawn over the board.
-    c.strokeText("!", 106, -160 + bob); c.fillText("!", 106, -160 + bob);
+    worldTextFor(c).outlinedWorldText("!", 106, -160 + bob, "#ffd34d", 5, "#2a1c0f");
   }
   c.restore();
 }

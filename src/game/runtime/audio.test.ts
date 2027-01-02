@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TOWN_MAP_ID } from "../../../shared/town";
 import {
   compactMusicSource,
   BOW_ATTACK_SOUND_GAIN,
@@ -48,6 +49,43 @@ describe("map music", () => {
   it("keeps existing forest and desert tracks", () => {
     expect(musicSourceForMap(TUTORIAL_FOREST_MAP_ID)).toBe("assets/wildstat/audio/forest.mp3");
     expect(musicSourceForMap(BEGINNER_DESERT_MAP_ID)).toBe("assets/wildstat/audio/desert.mp3");
+  });
+
+  it("plays Dandelion Lane in Town at the same target level as other maps", () => {
+    const track = musicSourceForMap(TOWN_MAP_ID);
+    expect(track).toBe("assets/wildstat/audio/town.mp3");
+    expect(-15.9 + 20 * Math.log10(musicGainForSource(track))).toBeCloseTo(-20);
+  });
+
+  it("loads Town on unmute and resumes it if the player returns before Forest downloads", async () => {
+    vi.stubGlobal("Audio", class extends FakeAudio { canPlayType() { return "probably"; } });
+    vi.stubGlobal("localStorage", { getItem: () => "0" });
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("URL", { createObjectURL: () => "blob:town" });
+    const requests: string[] = [];
+    const aborted = vi.fn();
+    vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
+      if (!url.endsWith(".m4a")) return { ok: false };
+      requests.push(url);
+      if (url.endsWith("/forest.m4a")) return new Promise((_, reject) => {
+        options?.signal?.addEventListener("abort", () => { aborted(); reject(new Error("Left Forest")); });
+      });
+      return { ok: true, blob: async () => new Blob(["town"]) };
+    });
+    const controller = createMapMusicController("test-volume");
+    controller.syncMap(TOWN_MAP_ID);
+    controller.ensurePlaying(true);
+    expect(requests).toEqual([]);
+    controller.setVolume(.5);
+    controller.ensurePlaying(true);
+    await vi.waitFor(() => expect(controller.audio.paused).toBe(false));
+    controller.syncMap(TUTORIAL_FOREST_MAP_ID);
+    expect(controller.audio.paused).toBe(true);
+    controller.syncMap(TOWN_MAP_ID);
+    expect(aborted).toHaveBeenCalledOnce();
+    expect(controller.audio.src).toBe("blob:town");
+    expect(controller.audio.paused).toBe(false);
+    expect(requests).toEqual(["assets/wildstat/audio/town.m4a", "assets/wildstat/audio/forest.m4a"]);
   });
 
   it("uses Night Ambient 5 for Lava Lake", () => {
@@ -384,9 +422,11 @@ describe("compact music downloads", () => {
     expect(compactMusicSource("assets/wildstat/audio/desert.mp3", none)).toBe("assets/wildstat/audio/desert.mp3");
     expect(compactMusicSource("assets/wildstat/audio/death.mp3", aac)).toBe("assets/wildstat/audio/death.mp3");
   });
-  it("has an AAC copy of every music track", () => {
-    for (const track of ["desert", "forest", "lava", "night-forest", "signin", "snow"]) {
-      expect(existsSync(new URL(`../../../public/assets/wildstat/audio/${track}.m4a`, import.meta.url))).toBe(true);
+  it("has both mobile AAC and fallback MP3 files for every music track", () => {
+    for (const track of ["desert", "forest", "lava", "night-forest", "signin", "snow", "town"]) {
+      for (const extension of ["m4a", "mp3"]) {
+        expect(existsSync(new URL(`../../../public/assets/wildstat/audio/${track}.${extension}`, import.meta.url))).toBe(true);
+      }
     }
   });
 });

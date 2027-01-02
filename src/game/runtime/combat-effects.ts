@@ -3,10 +3,11 @@ import { drawSwordSkillEffect } from "./sword-skill-effects";
 import { FROST_NOVA_EFFECT_SECONDS, METEOR_BLAST_SECONDS, STAFF_BURST_SECONDS, drawStaffSkillEffect } from "./staff-skill-effects";
 import { TAU } from "../constants";
 import { clamp, rand, randi } from "../math";
-import { formatCompactNumber } from "../../../shared/compact-number";
+import { formatDamageNumber } from "../power-display";
 import { damageNumbersEnabled } from "./damage-number-setting";
 import { drawScreenSpaceAt, snapWorldRenderCoordinate } from "./render/render-space";
 import { outlinedGlyphs } from "./render/outlined-glyphs";
+import { DAMAGE_ZOOM } from "./render/hud-scale";
 
 export type Particle = {
   x: number;
@@ -129,11 +130,6 @@ export function createCombatEffects() {
       const velocity = rand(speed * .4, speed);
       spawnParticle(x, y, Math.cos(angle) * velocity, Math.sin(angle) * velocity, rand(.25, .7), 1, randi(2, 5), color);
     }
-  }
-
-  /** Up to three significant digits, so small hits keep their decimals: 0.5, 2.35, 12.5, 841. */
-  function formatDamageNumber(amount: number) {
-    return amount >= 1_000 ? formatCompactNumber(amount) : String(Number(amount.toPrecision(3)));
   }
 
   function applyHitPresentation(number: DamageNumber, x: number, y: number, critical: boolean, damageTaken: boolean, reflected: boolean) {
@@ -476,7 +472,7 @@ export function createCombatEffects() {
         if (glyphs?.draw(ctx, number.text, 0, 0, DAMAGE_FONT, color, 3)) return;
         ctx.font = DAMAGE_FONT;
         outlinedText(number.text, 0, 0, color, 3);
-      });
+      }, DAMAGE_ZOOM);
     }
     ctx.restore();
   }

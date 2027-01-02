@@ -344,24 +344,22 @@ export function createRenderController(options: {
       particleBatch.complete ? particleBatch.frames : [],
     );
     ctx.restore();
-    const projectilesRenderedByWebGL = staticWorldRenderedByWebGL && projectileBatch.complete;
-    const particlesRenderedByWebGL = staticWorldRenderedByWebGL && particleBatch.complete;
     const cutscene = portalCutsceneActive();
     const overWorld = !isDueling() && !cutscene;
     // Everything over the ground, in order: what the WebGL layer draws when it can, else the canvas.
-    const drawWorld = () => {
+    const drawWorld = (gpuGround = staticWorldRenderedByWebGL) => {
       ctx.save();
       ctx.scale(camera.zoom, camera.zoom);
       drawDuelArena(isArenaScene(), DUEL_ARENA);
       if (!isDueling()) { drawDecor(); options.drawMapHazards?.(); }
       if (!isDueling()) drawBossTelegraphs();
       drawAttackRange();
-      if (!projectilesRenderedByWebGL) {
+      if (!gpuGround || !projectileBatch.complete) {
         for (const projectile of projectiles) drawProjectile(projectile, false);
         for (const shot of enemyShots) drawProjectile(shot, true);
       }
       drawDepthSortedWorld(remotes, !cutscene);
-      if (!particlesRenderedByWebGL) drawParticles(ctx, camera);
+      if (!gpuGround || !particleBatch.complete) drawParticles(ctx, camera);
       withoutBiomeGrade(() => drawDamageNumbers(ctx, camera));
       ctx.restore();
       if (overWorld) { drawNightMask(); withoutBiomeGrade(() => drawMinimap(mapPlayerMarkers())); }
@@ -391,10 +389,10 @@ export function createRenderController(options: {
         // The layer may just have turned itself off and hidden the ground it drew: the canvas draws the ground first.
         ctx.save();
         ctx.scale(camera.zoom, camera.zoom);
-        drawStaticWorld(projectileBatch.complete ? projectileBatch.frames : [], particleBatch.complete ? particleBatch.frames : []);
+        const gpuGround = drawStaticWorld(projectileBatch.complete ? projectileBatch.frames : [], particleBatch.complete ? particleBatch.frames : []);
         ctx.restore();
         options.endGpuFrame?.();
-        drawWorld();
+        drawWorld(gpuGround);
       }
     } else {
       if (staticWorldRenderedByWebGL) options.endGpuFrame?.();

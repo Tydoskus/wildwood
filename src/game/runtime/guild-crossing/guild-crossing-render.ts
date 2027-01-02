@@ -1,3 +1,4 @@
+import { worldTextFor } from "../../canvas";
 import {
   CROSSING_STEPS,
   GUILD_CROSSING_CENTER_X,
@@ -96,12 +97,7 @@ export function drawCrossingFall(ctx: CanvasRenderingContext2D, screenX: number,
 }
 
 function drawOutlinedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, stroke = STONE_INK, lineWidth = 4) {
-  ctx.lineWidth = lineWidth;
-  ctx.lineJoin = "round";
-  ctx.strokeStyle = stroke;
-  ctx.strokeText(text, x, y);
-  ctx.fillStyle = fill;
-  ctx.fillText(text, x, y);
+  worldTextFor(ctx).outlinedWorldText(text, x, y, fill, lineWidth, stroke);
 }
 
 /** Draws a Guild Hall prop frame anchored at `(x, y)`. */
@@ -376,7 +372,7 @@ function drawFallenGuildmateBody(
     ctx.closePath();
     ctx.fill(); ctx.stroke();
     ctx.fillStyle = "#181d2c";
-    ctx.fillText(cry, cx, bubbleY + 0.5);
+    worldTextFor(ctx).fillWorldText(cry, cx, bubbleY + 0.5);
     ctx.restore();
   }
 }
@@ -673,7 +669,7 @@ export function createGuildCrossingOverlayRenderer(options: {
           ctx.lineWidth = 3;
           ctx.beginPath(); ctx.roundRect(-tw / 2 - 12, -14, tw + 24, 28, 11); ctx.fill(); ctx.stroke();
           ctx.fillStyle = "#161b29";
-          ctx.fillText(p.text, 0, 1);
+          worldTextFor(ctx).fillWorldText(p.text, 0, 1);
         } else {
           ctx.font = FONT_POP;
           drawOutlinedText(ctx, p.text, 0, 0, p.color, STONE_INK, 5);
@@ -702,7 +698,7 @@ export function createGuildCrossingOverlayRenderer(options: {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = snap.completed ? "#9df8b4" : "#eef6ff";
-      ctx.fillText(line, width / 2, pillY + 14.5);
+      worldTextFor(ctx).fillWorldText(line, width / 2, pillY + 14.5);
 
       const banner = guildCrossingScene.banner;
       if (banner && banner.left > 0) {

@@ -8,7 +8,9 @@ import {
   NEON_BASTION_MAP_ID, SAMURAI_GARDEN_MAP_ID, VERDANT_CATACOMBS_MAP_ID, WATER_REACH_MAP_ID, type MapId,
 } from "../world";
 import { afterEntry } from "../../app/after-entry";
+import { TOWN_MAP_ID } from "../../../shared/town";
 
+const TOWN_MUSIC_SOURCE = "assets/wildstat/audio/town.mp3";
 const FOREST_MUSIC_SOURCE = "assets/wildstat/audio/forest.mp3";
 const DESERT_MUSIC_SOURCE = "assets/wildstat/audio/desert.mp3";
 const SNOW_MUSIC_SOURCE = "assets/wildstat/audio/snow.mp3";
@@ -17,6 +19,7 @@ const NIGHT_FOREST_MUSIC_SOURCE = "assets/wildstat/audio/night-forest.mp3";
 // Measured integrated loudness of the shipped MP3s. Preserve each track's
 // dynamics while bringing map music to the same perceived level (-20 LUFS).
 const MAP_MUSIC_LOUDNESS_LUFS: Record<string, number> = {
+  [TOWN_MUSIC_SOURCE]: -15.9,
   [FOREST_MUSIC_SOURCE]: -12.4,
   [DESERT_MUSIC_SOURCE]: -26.8,
   [SNOW_MUSIC_SOURCE]: -27.7,
@@ -30,10 +33,8 @@ export function musicGainForSource(source: string) {
 export const SIGN_IN_MUSIC_SOURCE = "assets/wildstat/audio/signin.mp3";
 
 /**
- * Each track also ships as 128 kbps AAC beside its MP3, about half the
- * download. Tracks keep their .mp3 path as
- * their identity, for gain and caching; only the download is the .m4a, where
- * the browser plays AAC, falling back to the MP3 if the server has no .m4a.
+ * Keep the MP3 path as the key for gain and caching. Download the smaller
+ * AAC copy where supported, with the MP3 as a fallback on the web.
  */
 export function compactMusicSource(source: string, probe: Pick<HTMLMediaElement, "canPlayType"> | null) {
   if (!/\/audio\/[^/]+\.mp3$/.test(source) || source.endsWith("/death.mp3") || source.endsWith("/bow-release.mp3")) return source;
@@ -153,6 +154,7 @@ type WebkitAudioWindow = Window & typeof globalThis & {
 
 /** Every map without its own entry plays the Forest arrangement. */
 const MAP_MUSIC_SOURCES: Partial<Record<MapId, string>> = {
+  [TOWN_MAP_ID]: TOWN_MUSIC_SOURCE,
   [BEGINNER_DESERT_MAP_ID]: DESERT_MUSIC_SOURCE,
   [INTERMEDIATE_SNOWLANDS_MAP_ID]: SNOW_MUSIC_SOURCE,
   [ADVANCED_LAVA_WASTES_MAP_ID]: LAVA_MUSIC_SOURCE,
@@ -295,7 +297,6 @@ export function createMapMusicController(
     if (cachedObjectUrl) return Promise.resolve(cachedObjectUrl);
     if (pendingMusicLoad?.source === source) return pendingMusicLoad.promise;
 
-    pendingMusicLoad?.abortController.abort();
     const abortController = new AbortController();
     const request = {
       source,
@@ -308,7 +309,7 @@ export function createMapMusicController(
         return response.blob();
       });
     const compact = compactMusicSource(source, audio);
-    // The MP3 is twice the download, so it stands in only when the server has no AAC copy.
+    // The larger MP3 stands in only when the server has no AAC copy.
     // A dropped connection asks for the AAC copy once more instead.
     const fetchCompact = () => fetchTrack(compact).catch((error) => {
       if (error instanceof MusicFileMissing) return fetchTrack(source);
@@ -443,13 +444,20 @@ export function createMapMusicController(
     }
     const nextSource = musicSourceForMap(mapId);
     if (requestedMusicSource === nextSource) return;
+    // Cancel the last download even when the destination track is already cached.
+    pendingMusicLoad?.abortController.abort();
+    pendingMusicLoad = null;
     playbackRequested = playbackRequested || !audio.paused;
     requestedMusicSource = nextSource;
     applyMusicVolume();
     audio.pause();
-    // A muted player never downloads the track: 4-8 MB a map. Unmuting calls
-    // ensurePlaying, which fetches it then.
+    // Muted players fetch the track on unmute via ensurePlaying.
     if (!playbackRequested || volume <= 0) return;
+    // A quick return through a portal can leave the right track attached but paused.
+    if (attachedMusicSource === nextSource) {
+      void audio.play().catch(() => {});
+      return;
+    }
     // Fetch the complete encoded track without blocking the map transition.
     // Looping the resulting Blob URL cannot trigger another HTTP range request.
     void attachRequestedMusic(nextSource);

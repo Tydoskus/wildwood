@@ -251,6 +251,8 @@ export function createWorldGpuLayer(
     drawSprites(recording: SpriteRecording) {
       if (webgpuLayer?.active()) {
         if (webgpuLayer.drawSprites?.(recording)) return true;
+        // An over-budget sprite frame can use Canvas while the GPU still draws the ground.
+        if (webgpuLayer.active()) return false;
         webgpuLayer.destroy();
         webgpuLayer = null;
         webgpuFailed = true;
@@ -263,6 +265,7 @@ export function createWorldGpuLayer(
       webgpuLayer?.endFrame?.();
     },
     spritePaths: () => activeBackend()?.spritePaths?.() ?? false,
+    hudInstances: () => activeBackend()?.hudInstances?.() ?? false,
     recover() {
       if (!prepared) return false;
       if (webgpuLayer?.lost()) {

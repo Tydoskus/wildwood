@@ -29,7 +29,8 @@ import {
   BOSS_STATUS_HEALTH_FONT_SIZE,
   bossStatusLabelOffsets,
 } from "./boss-label-style";
-import { healthBarTextY } from "../render/health-bar-layout";
+import { healthBarFont, healthBarTextY } from "../render/health-bar-layout";
+import { drawHealthDigits } from "../render/outlined-glyphs";
 import {
   BOSS_KINDS, type BossArtAssets, type BossHazards, type BossKind, type BossPageArt, type BossSheetArt, type BossStates,
 } from "./boss-registry";
@@ -175,19 +176,15 @@ export function createBossRenderer(options: {
       }
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = bossLabelFont(BOSS_STATUS_HEALTH_FONT_SIZE);
-      options.outlinedText(
-        `${formatCompactNumber(Math.max(0, Math.ceil(options_.hp)))} / ${formatCompactNumber(Math.ceil(options_.maxHp))}`,
-        0,
-        healthBarTextY(barY, options_.barHeight),
-        "#fff",
-        4,
-      );
+      ctx.font = healthBarFont(BOSS_STATUS_HEALTH_FONT_SIZE);
+      const text = `${formatCompactNumber(Math.max(0, Math.ceil(options_.hp)))} / ${formatCompactNumber(Math.ceil(options_.maxHp))}`;
+      const textY = healthBarTextY(barY, options_.barHeight);
+      if (!drawHealthDigits(ctx, text, 0, textY, "#fff", 4)) options.outlinedText(text, 0, textY, "#fff", 4);
       ctx.textBaseline = "bottom";
       const labelOffsets = bossStatusLabelOffsets(0, options_.rewardBottomOffsetY);
       ctx.font = bossLabelFont(BOSS_NAME_FONT_SIZE);
       options.outlinedText(options_.name.text, 0, barY + labelOffsets.name, options_.name.color, 4);
-    });
+    }, 1);
   }
   const dragon = createDragonRenderer(ctx, art.dragon, options.drawShadow);
   function drawBossTelegraphs() {

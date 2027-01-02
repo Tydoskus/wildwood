@@ -103,6 +103,7 @@ export type WorldRenderRuntimeOptions = {
   paths: WorldPath[];
   decor: WorldDecor[];
   enemies: EnemyState[];
+  isAttackTarget?: (enemy: EnemyState) => boolean;
   remoteEnemies?: () => readonly EnemyState[];
   player: PlayerState;
   bosses: BossStates;
@@ -391,6 +392,7 @@ export function createWorldRenderRuntime(options: WorldRenderRuntimeOptions) {
     itemSprite: (itemId, refineLevel) => equipmentSprite(options.playerAppearanceAssets, itemId, refineLevel),
     enemySprites: options.enemySprites,
     enemies: options.enemies,
+    isAttackTarget: options.isAttackTarget,
     activeBossTarget: () => options.currentMapId() === "dragon_field" ? options.dragonScene?.()?.target ?? null
       : bossStateForMap(options.bosses, options.currentMapId()),
     remoteAttackRange: BASE_ATTACK_RANGE,

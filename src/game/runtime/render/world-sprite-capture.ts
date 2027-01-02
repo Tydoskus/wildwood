@@ -46,7 +46,7 @@ export function createWorldSpriteCapture(context: SwitchableContext | undefined,
       const backend = current.activeRenderer?.() ?? current.renderer;
       if (!worldSpritesWanted(window.location.search, navigator, backend)) { stats.canvas += 1; return false; }
       // From the facade, which keeps a font as it was set (see switchable-context.ts).
-      recorder.begin(context.context, current.spritePaths?.() ?? false);
+      recorder.begin(context.context, current.spritePaths?.() ?? false, backend === "webgpu" || current.hudInstances?.() === true);
       beginSpriteTextFrame();
       setSpriteRecordingBackend(backend);
       context.use(recorder.context);

@@ -41,6 +41,24 @@ it("does not redraw a covered world while keeping menu previews alive", () => {
   expect(f.options.drawDuelScene).toHaveBeenCalledOnce();
 });
 
+it.each([true, false])("redraws actors and keeps combat effects on a rejected sprite frame (GPU ground=%s)", gpuGround => {
+  const f = arena(true, false);
+  const playerShot = {}, enemyShot = {};
+  Object.assign(f.options, {
+    isDueling: () => false, projectiles: [playerShot], enemyShots: [enemyShot],
+    drawStaticWorld: vi.fn().mockReturnValueOnce(true).mockReturnValueOnce(gpuGround),
+    webGLProjectileBatch: () => ({ frames: [], complete: true }),
+    webGLParticleBatch: () => ({ frames: [], complete: true }),
+    worldSprites: { begin: () => true, commit: () => false },
+  });
+  f.ctx.createRadialGradient.mockReturnValue({ addColorStop: vi.fn() });
+  createRenderController(f.options).render();
+  expect(f.options.drawStaticWorld).toHaveBeenCalledTimes(2);
+  expect(f.options.drawDepthSortedWorld).toHaveBeenCalledTimes(2);
+  expect(f.options.drawProjectile.mock.calls).toEqual(gpuGround ? [] : [[playerShot, false], [enemyShot, true]]);
+  expect(f.options.drawParticles).toHaveBeenCalledTimes(gpuGround ? 0 : 1);
+});
+
 it("keeps the vignette over the full viewport through a long portal pan and return", () => {
   const f = arena(true, false);
   const { document } = parseHTML("<html><body><canvas></canvas></body></html>");

@@ -200,8 +200,8 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
  * - bit 8:     skip biome color grading (HUD/text/glows)
  * - bit 9:     straight alpha (1 if texture needs rgb *= a; 0 for premultiplied)
  *
- * Pulls vertices directly from recording.vertices (4 vertices/quad, 8 floats/vertex)
- * with no index buffer, supporting > 65k quads cleanly.
+ * Bit 10 selects a packed HUD region (hud-instances.ts). Ordinary instances
+ * store their dense vertex-buffer quad index in the upper 16 bits.
  */
 export const WORLD_SPRITE_WGSL = /* wgsl */ `
 struct PassUniform {
@@ -221,8 +221,8 @@ struct SpriteVertex {
 
 struct QuadMeta {
   flags: u32,
-  param0: f32,
-  param1: f32,
+  param0: u32,
+  param1: u32,
   param2: f32,
 };
 
@@ -254,21 +254,36 @@ struct VsOut {
 const QUAD_CORNERS = array<u32, 6>(0u, 1u, 2u, 2u, 1u, 3u);
 
 @vertex
-fn vs_main(@builtin(vertex_index) vi: u32) -> VsOut {
-  let quad_index = vi / 6u;
-  let corner = QUAD_CORNERS[vi % 6u];
+fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) instance: u32) -> VsOut {
+  let m = u_meta[instance];
+  let corner = QUAD_CORNERS[vi];
+  var out: VsOut;
+  if ((m.flags & 1024u) != 0u) {
+    let xy = bitcast<i32>(m.param0);
+    let origin = vec2f(f32((xy << 16u) >> 16u), f32(xy >> 16u));
+    let size = vec2f(f32((m.flags >> 11u) & 2047u) + 1.0, f32(m.flags >> 22u) + 1.0);
+    let delta = size * vec2f(f32(corner & 1u), f32(corner >> 1u));
+    let src = vec2u(m.param1 & 65535u, m.param1 >> 16u);
+    let uv_scale = vec2f(src >> vec2u(12u)) * (1.0 / 1024.0);
+    let clip_xy = (origin + delta) / u_pass.resolution * 2.0 - 1.0;
+    out.pos = vec4f(clip_xy.x, -clip_xy.y, 0.0, 1.0);
+    out.uv = (vec2f(src & vec2u(4095u)) + delta) * uv_scale;
+    out.tint = vec4f(m.param2);
+    out.flags = m.flags & 1023u;
+    return out;
+  }
+  let quad_index = m.flags >> 16u;
   let v = u_vertices[quad_index * 4u + corner];
-  let m = u_meta[quad_index];
+  var param0 = bitcast<f32>(m.param0);
+  var param1 = bitcast<f32>(m.param1);
   var screen = v.pos_uv.xy;
   if ((m.flags & 128u) != 0u && u_pass.wind_enabled > 0.5 && (corner == 0u || corner == 1u)) {
     let t = u_pass.time;
-    let sway = (sin(t * 1.75 + m.param1) + sin(t * 3.15 + m.param1 * 1.7) * 0.35) * m.param0;
+    let sway = (sin(t * 1.75 + param1) + sin(t * 3.15 + param1 * 1.7) * 0.35) * param0;
     screen.x = screen.x + sway * u_pass.zoom * u_pass.dpr;
   }
   let clip = screen / u_pass.resolution * 2.0 - 1.0;
   let mode = (m.flags >> 4u) & 7u;
-  var param0 = m.param0;
-  var param1 = m.param1;
   if (mode == 5u || mode == 6u) {
     // Pass zoom-invariant world-space quad size so Galaxy/Diamond Galaxy runs in item-local UV space
     // instead of sampling world coordinates (which looked like a window into a stationary backdrop while walking).
@@ -279,11 +294,10 @@ fn vs_main(@builtin(vertex_index) vi: u32) -> VsOut {
     param0 = length(v1.pos_uv.xy - v0.pos_uv.xy) / world_scale;
     param1 = length(v2.pos_uv.xy - v0.pos_uv.xy) / world_scale;
   }
-  var out: VsOut;
   out.pos = vec4<f32>(clip.x, -clip.y, 0.0, 1.0);
   out.uv = v.pos_uv.zw;
   out.tint = v.tint;
-  out.flags = m.flags;
+  out.flags = m.flags & 1023u;
   out.param0 = param0;
   out.param1 = param1;
   out.param2 = m.param2;

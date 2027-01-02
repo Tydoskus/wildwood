@@ -1,5 +1,6 @@
 import { fillOutlines, flattenPath, signedArea, strokeOutlines, type Outline, type Subpath } from "./path-geometry";
 import { activeGpuFx, GPU_FX_MODE, type GpuFxState } from "./gpu-fx-hint";
+import { createHudInstances, HUD_WRITER, type HudInstances, type HudWriter } from "./hud-instances";
 import {
   createVectorRasterCache, type Effects, type GradientRecord, type LineStyle, type Matrix, type PaintStyle, type PathCommand, type VectorOp,
 } from "./vector-raster-cache";
@@ -24,6 +25,8 @@ export type SpriteBlend = "normal" | "add";
 /** Half extents and local coordinates are in device pixels, even at fractional zoom. */
 type SolidShape = { kind: "ellipse" | "rect"; rx: number; ry: number };
 export type SpriteBatch = {
+  /** Index in the compact HUD buffer, when this batch has no ordinary vertices. */
+  hudFirst?: number;
   shape?: SolidShape;
   source: SpriteSource | null; smooth: boolean; blend: SpriteBlend; radial: number | null; ring: readonly [number, number] | null;
   linear: boolean; scissor: readonly number[] | null; stencil: number; first: number; count: number;
@@ -151,7 +154,7 @@ function concentric(style: PaintStyle): (GradientRecord & { kind: "radial" }) | 
   return x0 === x1 && y0 === y1 && r1 > 0 && r0 >= 0 && r0 < r1 ? style as GradientRecord & { kind: "radial" } : null;
 }
 
-export type SpriteRecording = { vertices: Float32Array; quads: number; batches: readonly SpriteBatch[] };
+export type SpriteRecording = { vertices: Float32Array; quads: number; batches: readonly SpriteBatch[]; hud?: HudInstances };
 
 /** Gradients made while recording: real ones, so they work anywhere, with their stops noted for the raster cache. */
 const gradientRecords = new WeakMap<CanvasGradient, GradientRecord>();
@@ -171,6 +174,8 @@ export function createSpriteRecorder(measure: () => CanvasRenderingContext2D | n
   /** The step of the path being pushed, and whether its paint reads a linear ramp: part of each quad's batch. */
   let pathStep = 0, pathLinear = false, pathQuads = 0;
   let vertices = new Float32Array(QUAD_FLOATS * 256);
+  const hud = createHudInstances();
+  let compactHud = false;
   let quads = 0;
   const batches: SpriteBatch[] = [];
   let batchCount = 0;
@@ -273,7 +278,7 @@ export function createSpriteRecorder(measure: () => CanvasRenderingContext2D | n
     if (quads >= MAX_RECORDED_QUADS) unsupported("more sprites than one frame holds");
     const scissor = state.scissor, stencil = pathStep, linear = pathLinear, fx = activeGpuFx();
     let batch = batchCount > 0 ? batches[batchCount - 1] : undefined;
-    if (!batch || batch.source !== source || batch.blend !== blend || batch.radial !== radial || (source !== null && batch.smooth !== smooth)
+    if (!batch || batch.hudFirst !== undefined || batch.source !== source || batch.blend !== blend || batch.radial !== radial || (source !== null && batch.smooth !== smooth)
       || batch.scissor !== scissor || batch.ring?.[0] !== ring?.[0] || batch.ring?.[1] !== ring?.[1] || batch.stencil !== stencil
       || batch.shape?.kind !== shape?.kind || batch.shape?.rx !== shape?.rx || batch.shape?.ry !== shape?.ry
       || batch.linear !== linear || batch.fx !== fx || batch.count >= MAX_BATCH_QUADS) {
@@ -281,16 +286,18 @@ export function createSpriteRecorder(measure: () => CanvasRenderingContext2D | n
       batch.source = source; batch.smooth = smooth; batch.blend = blend; batch.radial = radial; batch.ring = ring; batch.linear = linear;
       batch.scissor = scissor; batch.stencil = stencil; batch.first = quads; batch.count = 0; batch.fx = fx;
       batch.shape = shape;
+      batch.hudFirst = undefined;
       batchCount += 1;
     }
-    if ((quads + 1) * QUAD_FLOATS > vertices.length) {
+    const vertexQuad = quads - hud.data.count;
+    if ((vertexQuad + 1) * QUAD_FLOATS > vertices.length) {
       const grown = new Float32Array(vertices.length * 2);
       grown.set(vertices);
       vertices = grown;
     }
     // Premultiplied: textures are premultiplied, so the colour scales with the alpha.
     const pr = r * alpha, pg = g * alpha, pb = b * alpha;
-    const at = quads * QUAD_FLOATS;
+    const at = vertexQuad * QUAD_FLOATS;
     if (uv) {
       vertex(at, x0, y0, uv[0], uv[1], pr, pg, pb, alpha, fades ? fades[0] : 1);
       vertex(at + 8, x1, y1, uv[2], uv[3], pr, pg, pb, alpha, fades ? fades[1] : 1);
@@ -305,6 +312,26 @@ export function createSpriteRecorder(measure: () => CanvasRenderingContext2D | n
     quads += 1;
     batch.count += 1;
   }
+
+  // Called only for unrotated, one-to-one text cells on the fixed atlas pages.
+  // Coordinates are already in device pixels. Leave the current transform alone.
+  const writeHud: HudWriter = (cell, x, y) => {
+    if (state.globalAlpha <= 0 || (canvas && (x + cell.width <= 0 || y + cell.height <= 0 || x >= canvas.width || y >= canvas.height))) return;
+    if (quads >= MAX_RECORDED_QUADS || x > 32767 || y > 32767) unsupported("HUD capacity");
+    const source = cell.canvas, scissor = state.scissor;
+    let batch = batchCount ? batches[batchCount - 1] : undefined;
+    if (!batch || batch.hudFirst === undefined || batch.source !== source || batch.scissor !== scissor || batch.count >= MAX_BATCH_QUADS) {
+      batch = batches[batchCount] ?? (batches[batchCount] = { source, smooth: false, blend: "normal", radial: null, ring: null,
+        linear: false, scissor, stencil: 0, first: quads, count: 0 });
+      batch.source = source; batch.scissor = scissor; batch.first = quads; batch.count = 0;
+      batch.smooth = false; batch.blend = "normal"; batch.stencil = 0; batch.radial = batch.ring = batch.fx = null;
+      batch.linear = false; batch.shape = undefined; batch.hudFirst = hud.data.count;
+      batchCount++;
+    }
+    hud.append(cell, x, y, state.globalAlpha);
+    batch.count++;
+    quads++;
+  };
 
   // One quad, with room for a half pixel of coverage past the edge. The axes
   // must be orthogonal so a device pixel has the same length in local space.
@@ -713,6 +740,11 @@ export function createSpriteRecorder(measure: () => CanvasRenderingContext2D | n
 
   const context: Record<string, unknown> = {
     get canvas() { return canvas; },
+    get [HUD_WRITER]() {
+      if (!compactHud || group || state.globalCompositeOperation !== "source-over" || hasEffects()) return undefined;
+      const fx = activeGpuFx();
+      return fx && (fx.mode || fx.windAmp) ? undefined : writeHud;
+    },
     save() { stack.push(copyState(pool.pop() ?? blankState(), state)); },
     restore() {
       const saved = stack.pop();
@@ -823,7 +855,9 @@ export function createSpriteRecorder(measure: () => CanvasRenderingContext2D | n
   return {
     context: context as unknown as CanvasRenderingContext2D,
     /** Starts a recording that continues from `from`'s transform and drawing state; `stencil` when the layer can draw paths. */
-    begin(from: CanvasRenderingContext2D, stencil = false) {
+    begin(from: CanvasRenderingContext2D, stencil = false, hudEnabled = false) {
+      compactHud = hudEnabled;
+      hud.data.count = 0;
       quads = 0; batchCount = 0; stack.length = 0; failure = null; path = []; group = null;
       gpuPaths = stencil; pathQuads = 0;
       canvas = from.canvas;
@@ -838,7 +872,7 @@ export function createSpriteRecorder(measure: () => CanvasRenderingContext2D | n
     failure: () => failure,
     finish(): SpriteRecording {
       closeGroup();
-      return { vertices, quads, batches: batches.slice(0, batchCount) };
+      return { vertices, quads, batches: batches.slice(0, batchCount), hud: hud.data.count ? hud.data : undefined };
     },
     rasterStats: rasters.stats,
   };

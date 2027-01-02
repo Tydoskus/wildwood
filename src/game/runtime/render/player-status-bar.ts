@@ -3,6 +3,7 @@ import { isCameraZooming } from "./camera-zoom-preference";
 /** A player's health bar in label pixels: the channel's box, its frame's pad, the fill's width and colour. */
 export type PlayerStatusBar = {
   x: number; y: number; width: number; height: number; pad: number; radius: number; fillWidth: number; fillColor: string;
+  priority?: boolean;
 };
 
 /** The rounded rectangle canvas.ts's roundRect makes. */
@@ -52,7 +53,7 @@ export function createPlayerStatusBars() {
     const outerWidth = bar.width + bar.pad * 2, outerHeight = bar.height + bar.pad * 2;
     const x = Math.round(m.a * (bar.x - bar.pad) + m.e), y = Math.round(m.d * (bar.y - bar.pad) + m.f);
     const width = Math.max(1, Math.round(m.a * outerWidth)), height = Math.max(1, Math.round(m.d * outerHeight));
-    const key = `${bar.fillColor}|${bar.width}|${bar.height}|${bar.pad}|${bar.radius}`;
+    const key = `${bar.fillColor}|${bar.width}|${bar.height}|${bar.pad}|${bar.radius}|${Boolean(bar.priority)}`;
     let target = bars.get(key);
     const resize = target && (target.canvas.width !== width || target.canvas.height !== height * 2);
     if (!target || target.isContextLost?.() || (resize && !isCameraZooming())) {

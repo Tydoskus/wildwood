@@ -10,6 +10,8 @@ import { canvasRenderPixelRatio } from "../game/runtime/render/render-budget";
 import { createWorldGpuLayer } from "../game/runtime/render/world-gpu-layer";
 import { createSpriteRecorder, SpriteRecorderUnsupported } from "../game/runtime/render/sprite-recorder";
 import { setSpriteRecordingBackend } from "../game/runtime/render/gpu-fx-hint";
+import { beginSpriteTextFrame, outlinedGlyphs } from "../game/runtime/render/outlined-glyphs";
+import { worldTextFor } from "../game/canvas";
 import { drawStartingPlayer, type PlayerAppearanceAssets } from "../game/player-appearance";
 import { PLAYER_WORLD_SCALE } from "../game/player-render-scale";
 import { projectileKindForWeapon } from "../game/item-presentation";
@@ -312,10 +314,10 @@ export function createGuildBattlefieldRenderer(
     // Damage numbers.
     const damageStart = replayEventIndex(timeline.damage, time - DAMAGE_POPUP_SECONDS, event => event.time);
     target.save();
-    const fontSize = Math.max(11, Math.round(14 * actorScale));
-    target.font = `900 ${fontSize}px "Arial Rounded MT Bold", "Arial Rounded MT", Arial, sans-serif`;
+    const fontSize = Math.max(14, Math.round(14 * actorScale));
+    const damageFont = `900 ${fontSize}px "Arial Rounded MT Bold", "Arial Rounded MT", Arial, sans-serif`;
+    target.font = damageFont;
     target.textAlign = "center"; target.textBaseline = "middle"; target.lineJoin = "round";
-    target.fillStyle = "#fff"; target.strokeStyle = "#000"; target.lineWidth = 3;
     for (let i = damageStart; i < timeline.damage.length; i++) {
       const hit = timeline.damage[i]; if (hit.time > time) break;
       const age = (time - hit.time) / DAMAGE_POPUP_SECONDS;
@@ -324,7 +326,9 @@ export function createGuildBattlefieldRenderer(
       const y = point.y - (28 + age * 30) * actorScale;
       target.globalAlpha = Math.min(1, (1 - age) * 3);
       const label = formatCompactNumber(Math.round(hit.amount));
-      target.strokeText(label, x, y); target.fillText(label, x, y);
+      if (!outlinedGlyphs()?.draw(target, label, x, y, damageFont, "#fff", 3, true)) {
+        worldTextFor(target).outlinedWorldText(label, x, y, "#fff", 3);
+      }
     }
     target.restore();
   }
@@ -369,7 +373,8 @@ export function createGuildBattlefieldRenderer(
       });
       if (groundRendered) {
         const backend = gpu.activeRenderer?.() ?? gpu.renderer;
-        recorder.begin(ctx, gpu.spritePaths?.() ?? false);
+        recorder.begin(ctx, gpu.spritePaths?.() ?? false, backend === "webgpu" || gpu.hudInstances?.() === true);
+        beginSpriteTextFrame();
         setSpriteRecordingBackend(backend);
         let recorded = true;
         try {

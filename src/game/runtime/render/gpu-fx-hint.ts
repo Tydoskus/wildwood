@@ -26,9 +26,12 @@ export type GpuFxState = {
 };
 
 let backend: WorldRendererKind | null = null;
+let frame = 0;
+export function spriteRecordingFrame() { return frame; }
 let currentFx: GpuFxState | null = null;
 
 export function setSpriteRecordingBackend(renderer: WorldRendererKind | null) {
+  if (renderer !== null) frame++;
   backend = renderer;
   currentFx = null;
 }

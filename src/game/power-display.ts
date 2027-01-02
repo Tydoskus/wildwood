@@ -21,6 +21,11 @@ export function formatScore(score: number) {
   return score < 100 ? String(Number(score.toFixed(score < 10 ? 2 : 1))) : formatCompactNumber(score);
 }
 
+/** Use the same three significant digits for combat popups and the profile's hit values. */
+export function formatDamageNumber(amount: number) {
+  return amount >= 1_000 ? formatCompactNumber(amount) : String(Number(amount.toPrecision(3)));
+}
+
 /** Town receives map HP. Duels and Souls already carry True HP, including fractional values. */
 export function healthPool(hp: number, maxHp: number, shield: number, view: "map" | "town" | "duel" | "soul") {
   const ratio = maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;

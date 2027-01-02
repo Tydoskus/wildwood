@@ -1,4 +1,5 @@
 import { GUILD_HALL_STOCKPILES } from "../../../../shared/guild-hall";
+import { worldTextFor } from "../../canvas";
 import { guildHallShown } from "../../guild-hall";
 import type { Camera } from "../render/camera";
 import { withoutBiomeGrade } from "../render/gpu-fx-hint";
@@ -274,12 +275,7 @@ export function createGuildHallStockpilesRenderer(options: {
       ctx.font = LABEL_FONT;
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
-      ctx.lineJoin = "round";
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = INK;
-      ctx.fillStyle = "#f2e7cf";
-      ctx.strokeText("Stockpiles", cx, cy - halfH - 16 + bob);
-      ctx.fillText("Stockpiles", cx, cy - halfH - 16 + bob);
+      worldTextFor(ctx).outlinedWorldText("Stockpiles", cx, cy - halfH - 16 + bob, "#f2e7cf", 4, INK);
     });
     ctx.restore();
   };

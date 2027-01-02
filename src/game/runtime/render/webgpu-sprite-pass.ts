@@ -2,13 +2,13 @@ import { SPRITE_VERTEX_FLOATS, STENCIL, type SpriteBatch, type SpriteBlend, type
 import { canvasVersion } from "./frozen-canvas";
 import { WEBGPU_SPRITE_TEXTURE_SLOTS, WORLD_SPRITE_WGSL } from "./webgpu-shaders";
 import { createExternalSourceBridge } from "./webgpu-image-source";
+import { useMobileRenderBudget } from "./render-budget";
+import { createSpriteTextureBudget } from "./sprite-texture-budget";
+import { packHudBatch } from "./hud-instances";
 
-/** A texture not drawn for this many frames is released. */
-const TEXTURE_IDLE_FRAMES = 180;
-/** Texture memory kept past one frame: phones and tablets close a page that holds too much. */
-const touchDevice = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+const touchDevice = useMobileRenderBudget();
 const TEXTURE_BUDGET_BYTES = (touchDevice ? 48 : 256) * 1024 * 1024;
-/** Hard cap on live sprite GPUTextures so continuous zooming/vector rastering never accumulates thousands of dead textures. */
+/** Avoid retaining hundreds of stale textures after zooming. */
 const MAX_TEXTURE_COUNT = touchDevice ? 192 : 384;
 /** QuadMeta struct size in bytes: flags(u32), inner(f32), feather(f32), pad(f32). */
 const QUAD_META_WORDS = 4;
@@ -259,8 +259,8 @@ export async function createWebGPUSpritePass(
     });
   }
 
-  function ensureBuffers(quadCount: number) {
-    const neededVertexBytes = Math.max(16, quadCount * 4 * SPRITE_VERTEX_FLOATS * 4);
+  function ensureBuffers(quadCount: number, vertexQuads: number) {
+    const neededVertexBytes = Math.max(16, vertexQuads * 4 * SPRITE_VERTEX_FLOATS * 4);
     const neededMetaBytes = Math.max(16, quadCount * QUAD_META_BYTES);
     let rebuilt = false;
     if (neededVertexBytes > vertexBuffer.size) {
@@ -305,11 +305,13 @@ export async function createWebGPUSpritePass(
     budget: TEXTURE_BUDGET_BYTES,
   };
 
-  function forget(source: SpriteSource, entry: SpriteTextureEntry, clearGroups = true) {
+  const reserve = createSpriteTextureBudget(textures, stats, MAX_TEXTURE_COUNT, device.limits?.maxTextureDimension2D, forget);
+
+  function forget(source: SpriteSource, entry: SpriteTextureEntry) {
     entry.texture.destroy();
     textures.delete(source);
     textureBytes -= entry.bytes;
-    if (clearGroups) bindGroupCache.clear();
+    if (bindGroupCache.size) bindGroupCache.clear();
   }
 
   function textureFor(source: SpriteSource): SpriteTextureEntry {
@@ -351,30 +353,6 @@ export async function createWebGPUSpritePass(
     return entry;
   }
 
-  function isDeadCanvas(source: SpriteSource) {
-    return typeof HTMLCanvasElement !== "undefined" && source instanceof HTMLCanvasElement && (source.width === 0 || source.height === 0);
-  }
-
-  function releaseIdle(idleFrames: number) {
-    let evicted = false;
-    for (const [source, entry] of textures) {
-      if (entry.usedAt < frame && (frame - entry.usedAt >= idleFrames || isDeadCanvas(source))) {
-        forget(source, entry, false);
-        evicted = true;
-      }
-    }
-    if (textureBytes > TEXTURE_BUDGET_BYTES || textures.size > MAX_TEXTURE_COUNT) {
-      const idle = [...textures].filter(([, entry]) => entry.usedAt < frame).sort((a, b) => a[1].usedAt - b[1].usedAt);
-      for (const [source, entry] of idle) {
-        if (textureBytes <= TEXTURE_BUDGET_BYTES && textures.size <= MAX_TEXTURE_COUNT) break;
-        forget(source, entry, false);
-        stats.evictions += 1;
-        evicted = true;
-      }
-    }
-    if (evicted) bindGroupCache.clear();
-  }
-
   const views = new Array<GPUTextureView>(WEBGPU_SPRITE_TEXTURE_SLOTS);
   function bindGroupFor(sources: readonly (SpriteSource | null)[]) {
     let key = "";
@@ -411,14 +389,22 @@ export async function createWebGPUSpritePass(
     meta: { time?: number; zoom?: number; cameraX?: number; cameraY?: number; dpr?: number; biomeTint?: readonly [number, number, number, number]; lowPerformance?: boolean } = {},
   ) {
     frame += 1;
-    if (!recording.quads) return;
-    ensureBuffers(recording.quads);
+    if (!reserve(recording.batches, frame)) return false;
+    if (!recording.quads) return true;
+    const vertexQuads = recording.quads - (recording.hud?.count ?? 0);
+    ensureBuffers(recording.quads, vertexQuads);
     const runs = planSpriteRuns(recording.batches, WEBGPU_SPRITE_TEXTURE_SLOTS);
-    if (!runs.length) return;
+    if (!runs.length) return true;
 
     // Populate per-quad metadata (slot, filter, shader mode, wind sway, biome grade, and ring/radial params).
+    let vertexQuad = 0;
     for (const run of runs) {
       for (const { batch, slot } of run.entries) {
+        if (batch.hudFirst !== undefined) {
+          // Same texture slots and draw as surrounding sprites. Text bypasses biome tint.
+          packHudBatch(metaWords, batch.first, slot | 256, batch.source!, recording.hud!, batch.hudFirst, batch.count);
+          continue;
+        }
         const fx = batch.fx;
         const fxMode = fx?.mode ?? 0;
         const mode = fxMode !== 0 ? fxMode : batch.shape ? 7 : batch.linear ? 3 : batch.ring ? 2 : batch.radial === null ? 0 : 1;
@@ -432,7 +418,7 @@ export async function createWebGPUSpritePass(
         const end = batch.first + batch.count;
         for (let quad = batch.first; quad < end; quad += 1) {
           const offset = quad * QUAD_META_WORDS;
-          metaWords[offset] = flags;
+          metaWords[offset] = flags | (vertexQuad++ << 16);
           metaFloats[offset + 1] = param0;
           metaFloats[offset + 2] = param1;
           metaFloats[offset + 3] = param2;
@@ -454,12 +440,12 @@ export async function createWebGPUSpritePass(
     passUniformData[10] = tint?.[2] ?? 1;
     passUniformData[11] = tint?.[3] ?? 0;
     device.queue.writeBuffer(passUniformBuffer, 0, passUniformData);
-    device.queue.writeBuffer(
+    if (vertexQuads) device.queue.writeBuffer(
       vertexBuffer,
       0,
       recording.vertices.buffer,
       recording.vertices.byteOffset,
-      recording.quads * 4 * SPRITE_VERTEX_FLOATS * 4,
+      vertexQuads * 4 * SPRITE_VERTEX_FLOATS * 4,
     );
     device.queue.writeBuffer(
       metaBuffer,
@@ -501,13 +487,13 @@ export async function createWebGPUSpritePass(
       }
 
       pass.setBindGroup(1, bindGroupFor(run.sources));
-      pass.draw(run.quadCount * 6, 1, run.firstQuad * 6, 0);
+      pass.draw(6, run.quadCount, 0, run.firstQuad);
       stats.draws += 1;
       stats.quads += run.quadCount;
     }
 
     if (scissorClipped) pass.setScissorRect(0, 0, backingWidth, backingHeight);
-    if (frame % 30 === 0 || textureBytes > TEXTURE_BUDGET_BYTES || textures.size > MAX_TEXTURE_COUNT) releaseIdle(TEXTURE_IDLE_FRAMES);
+    return true;
   }
 
   function clear() {

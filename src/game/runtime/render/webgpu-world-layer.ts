@@ -657,7 +657,7 @@ export async function initializeWebGPUWorldLayer(
     if (!enabled || lost || !spritePass || !pending) return false;
     try {
       const f = pending.frame;
-      spritePass.draw(pending.pass, recording, pending.backingWidth, pending.backingHeight, {
+      const drawn = spritePass.draw(pending.pass, recording, pending.backingWidth, pending.backingHeight, {
         time: f.time,
         zoom: f.zoom,
         cameraX: f.cameraX,
@@ -666,6 +666,11 @@ export async function initializeWebGPUWorldLayer(
         biomeTint: f.biomeTint,
         lowPerformance: f.lowPerformance,
       });
+      if (!drawn) {
+        discardPending();
+        spritePass.clear();
+        return false;
+      }
       submitPending();
       return true;
     } catch (error) {

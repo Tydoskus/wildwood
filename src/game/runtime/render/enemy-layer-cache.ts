@@ -1,5 +1,5 @@
 import type { LoadedSpriteLayer } from "../../enemies";
-import { freezeCanvas, freezeEntry, type FrozenImage } from "./frozen-canvas";
+import { freezeCanvas, freezeEntry, frozenImageUsable, type FrozenImage } from "./frozen-canvas";
 import { createTintedImageCanvas } from "./image-tint";
 
 export const ENEMY_SPRITE_Y_OFFSET = -3;
@@ -21,10 +21,10 @@ function enemyLayerReady(layer: LoadedSpriteLayer) {
 export function tintedEnemyLayerImage(layer: LoadedSpriteLayer): CanvasImageSource {
   if (!layer.tint || typeof document === "undefined") return layer.image;
   const cached = enemyTintedLayerCache.get(layer);
-  if (cached) return cached;
+  if (cached && frozenImageUsable(cached)) return cached;
   const scale = Math.min(1, MAX_SIDE / Math.max(layer.image.naturalWidth, layer.image.naturalHeight));
   const canvas = createTintedImageCanvas(layer.image, layer.image.naturalWidth * scale, layer.image.naturalHeight * scale, layer.tint, true);
-  if (!canvas) return layer.image;
+  if (!canvas || !frozenImageUsable(canvas)) return layer.image;
   enemyTintedLayerCache.set(layer, canvas);
   freezeEntry(enemyTintedLayerCache, layer, canvas);
   return canvas;
@@ -35,7 +35,10 @@ export function cachedEnemyLayerPlan(layers: LoadedSpriteLayer[], pixelsPerUnit:
   const detailed = pixelsPerUnit > 1;
   const cache = detailed ? close : distant;
   const cached = cache.get(layers);
-  if (cached) return cached;
+  if (cached) {
+    if (cached.every(part => part.kind === "AIMED" || frozenImageUsable(part.image))) return cached;
+    cache.delete(layers);
+  }
   if (typeof document === "undefined" || !layers.every(enemyLayerReady)) return null;
 
   const plan: EnemyLayerPlanPart[] = [];
@@ -60,7 +63,7 @@ export function cachedEnemyLayerPlan(layers: LoadedSpriteLayer[], pixelsPerUnit:
     canvas.height = Math.ceil(height * density);
     const scaleX = canvas.width / width, scaleY = canvas.height / height;
     const context = canvas.getContext("2d");
-    if (!context) return false;
+    if (!context || context.isContextLost?.()) return false;
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
     for (const layer of staticLayers) {

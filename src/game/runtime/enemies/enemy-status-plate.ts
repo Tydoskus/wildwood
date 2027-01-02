@@ -1,5 +1,4 @@
-import type { AtlasImage, CanvasAtlas } from "../render/canvas-atlas";
-import { frozenCopyOf } from "../render/frozen-canvas";
+import { drawAtlasPixels, type AtlasImage, type CanvasAtlas } from "../render/canvas-atlas";
 import { platePixels, plateSize } from "../render/nameplate-scale";
 
 /**
@@ -156,6 +155,6 @@ export function drawPillPart(ctx: Pick<CanvasRenderingContext2D, "drawImage">, p
   if (!(to > from) || !(height > 0)) return true;
   const strip = plates.pill(color, width, height);
   if (!strip || !strip.canvas.width) return Boolean(strip);
-  ctx.drawImage(frozenCopyOf(strip.canvas), (strip.sx ?? 0) + from, strip.sy ?? 0, to - from, height, x + from, y, to - from, height);
+  drawAtlasPixels(ctx, strip, x + from, y, from, to - from);
   return true;
 }

@@ -28,8 +28,7 @@
     left: 50%;
     z-index: 7;
     transform: translate(-50%, -50%);
-    color: #ff4e4e;
-    font: 900 clamp(90px, 22vw, 190px)/1 var(--font-rounded);
-    text-shadow: var(--text-shadow-large);
+    font-size: clamp(90px, 22vw, 190px);
+    line-height: 1;
     pointer-events: none;
   }

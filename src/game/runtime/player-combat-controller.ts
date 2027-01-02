@@ -93,6 +93,7 @@ export function attackReadyAtWithoutTarget(nextAttackAtSeconds: number, nowSecon
 }
 
 export type PlayerCombatController = {
+  isAttackTarget: (enemy: EnemyState) => boolean;
   expectedDps: () => number;
   /** Whether the build gains from enemies around it: Reflect hits them back, Second Wind heals on their deaths. */
   feedsOnAdds: () => boolean;
@@ -1018,6 +1019,7 @@ export function createPlayerCombatController(options: {
 
   return {
     expectedDps,
+    isAttackTarget: enemy => enemy === retainedTarget && !enemy.dead,
     feedsOnAdds: () => reflectChanceInPlay() > 0 || (options.prestigeSecondWind?.() ?? 0) + cardCombat.secondWind() > 0,
     expectedFullDps,
     /** The same against a boss, Boss Slayer included: how long a boss fight would take. */

@@ -11,6 +11,14 @@ function isBitmap(image: unknown): image is ImageBitmap {
   return typeof (image as ImageBitmap | null)?.close === "function";
 }
 
+/** A closed bitmap has zero dimensions. A lost canvas may still report its original size. */
+export function frozenImageUsable(image: FrozenImage) {
+  if (!(image.width > 0 && image.height > 0)) return false;
+  if (isBitmap(image)) return true;
+  const context = image.getContext("2d");
+  return Boolean(context && !context.isContextLost?.());
+}
+
 /**
  * Copies a canvas that will not change again into a bitmap. `install` puts the bitmap where the canvas was and
  * returns false when the cache let the canvas go meanwhile; the bitmap is then closed.
@@ -20,7 +28,9 @@ export function freezeCanvas(canvas: HTMLCanvasElement, install: (bitmap: ImageB
   // source to a bitmap would upload the same pixels again on the next draw.
   if (isGpuSpriteRecording()) return;
   if (typeof createImageBitmap !== "function" || !(canvas.width > 0) || !(canvas.height > 0)) return;
-  createImageBitmap(canvas).then(bitmap => { if (!install(bitmap)) bitmap.close(); }, () => {});
+  createImageBitmap(canvas).then(bitmap => {
+    if (!bitmap.width || !bitmap.height || bitmap.width !== canvas.width || bitmap.height !== canvas.height || !install(bitmap)) bitmap.close();
+  }, () => {});
 }
 
 type Entries<K> = { get(key: K): FrozenImage | undefined; set(key: K, value: FrozenImage): unknown };
@@ -60,7 +70,10 @@ export function canvasVersion(canvas: object) {
 
 /** What to draw for a canvas: its frozen copy once there is one, the canvas until then. */
 export function frozenCopyOf<T extends CanvasImageSource>(canvas: T): T | ImageBitmap {
-  return copies.get(canvas) ?? canvas;
+  const bitmap = copies.get(canvas);
+  if (bitmap && bitmap.width && bitmap.height) return bitmap;
+  if (bitmap) copies.delete(canvas);
+  return canvas;
 }
 
 /** Makes a bitmap copy of a canvas that is kept as it is; thawCopy() before drawing into the canvas again. */

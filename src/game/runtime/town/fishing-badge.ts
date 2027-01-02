@@ -1,3 +1,4 @@
+import { worldTextFor } from "../../canvas";
 import { FISHING_MAX_LEVEL, fishingExperienceForLevel, fishingLevel } from "../../../../shared/fishing";
 import { CRAFT_MAX_LEVEL, craftExperienceForLevel, craftLevel } from "../../../../shared/crafting";
 import { MINING_VEINS } from "../../../../shared/mining";
@@ -144,6 +145,7 @@ export function activeSkillBadge(): OverheadSkillKind | null {
  * the skill icon and level, progress to the next level or unlock, a thin bar of the same, and each gain rising off it.
  */
 export function paintSkillBadge(ctx: CanvasRenderingContext2D, bottom: number, kind: OverheadSkillKind) {
+  const labels = worldTextFor(ctx);
   const spec = badgeSpec(kind), top = bottom - FISHING_BADGE_HEIGHT;
   ctx.save();
   ctx.font = FONT;
@@ -158,10 +160,10 @@ export function paintSkillBadge(ctx: CanvasRenderingContext2D, bottom: number, k
   spec.mark(ctx, left + 15, textY);
   ctx.textAlign = "left";
   ctx.fillStyle = TEXT;
-  ctx.fillText(spec.label, left + 26, textY);
+  labels.fillWorldText(spec.label, left + 26, textY);
   ctx.textAlign = "right";
   ctx.fillStyle = MUTED;
-  ctx.fillText(spec.progress, left + width - 10, textY);
+  labels.fillWorldText(spec.progress, left + width - 10, textY);
   // The bar along its foot, inside the edge.
   const barX = left + 10, barW = width - 20, barY = top + FISHING_BADGE_HEIGHT - 10;
   ctx.fillStyle = TRACK;
@@ -173,12 +175,8 @@ export function paintSkillBadge(ctx: CanvasRenderingContext2D, bottom: number, k
     const rise = 1 - spec.gainLeft;
     ctx.globalAlpha = Math.min(1, spec.gainLeft * 2.5);
     ctx.textAlign = "center";
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "rgba(0, 0, 0, .8)";
-    ctx.fillStyle = GAIN;
     const gainY = top - 9 - rise * 18, text = `+${formatCompactNumber(spec.gain)}${spec.gainUnit}`;
-    ctx.strokeText(text, 0, gainY);
-    ctx.fillText(text, 0, gainY);
+    labels.outlinedWorldText(text, 0, gainY, GAIN, 3, "rgba(0, 0, 0, .8)");
   }
   ctx.restore();
 }

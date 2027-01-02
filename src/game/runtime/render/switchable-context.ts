@@ -1,4 +1,5 @@
 import { SpriteRecorderUnsupported } from "./sprite-recorder";
+import { HUD_WRITER, type HudContext } from "./hud-instances";
 
 /**
  * A 2D context that passes every call and property to its current target: the game's canvas context, or
@@ -100,6 +101,7 @@ export function createSwitchableContext(real: CanvasRenderingContext2D, switchab
       }
     }
   }
+  Object.defineProperty(facade, HUD_WRITER, { get: () => (target as HudContext)[HUD_WRITER] });
   rememberFont(facade, real, () => target === real, () => target);
   return {
     context: facade as unknown as CanvasRenderingContext2D,

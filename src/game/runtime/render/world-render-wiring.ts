@@ -29,6 +29,7 @@ type GameBootstrap = ReturnType<typeof createGameBootstrap>;
 type BootstrapAssets = ReturnType<typeof createGameBootstrapAssets>;
 type MapController = ReturnType<typeof createMapController>;
 export type WorldRenderingDeps = {
+  isAttackTarget?: WorldRenderRuntimeOptions["isAttackTarget"];
   coop: CoopAccess;
   canvasRuntime: CanvasRuntime;
   staticWorldLayer: WorldRenderRuntimeOptions["staticWorldLayer"];
@@ -94,6 +95,7 @@ export function createWorldRendering(deps: WorldRenderingDeps) {
     paths,
     decor,
     enemies,
+    isAttackTarget: deps.isAttackTarget,
     remoteEnemies: deps.remoteEnemies,
     player,
     bosses,

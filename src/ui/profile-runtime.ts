@@ -131,6 +131,7 @@ export function createProfileRuntime(deps: ProfileRuntimeDeps) {
         own ? client?.weeklyQuests?.()?.bonus ?? 1 : profile.questBonus ?? 1,
         ownSoulInPlay(profile), unrooted, {
           food: own ? client?.activeFoodBuffFactors?.() : undefined,
+          mapHit: own && deps.showMapPower() ? { arrow: client?.arrowInPlay?.() ?? null } : undefined,
           soulCombat: own && deps.soulCombat(),
           serverBoost: client?.serverBoostMultiplier?.(),
         });

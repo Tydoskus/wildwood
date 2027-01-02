@@ -1,4 +1,10 @@
 export const RELEASE_NOTES: Record<string, string[]> = {
+  "0.950": [
+    "Your name and HP, your target’s name and HP, and damage numbers stay easier to read when you zoom out. Crowded fights and guild replays draw more smoothly on mobile.",
+    "On fighting maps, expand Damage in your profile to see your regular and critical hits with your current weapon and arrows.",
+    "Town has its own music. Fixed a bug that could leave the music paused after a quick trip through a portal.",
+    "The duel countdown and defeat message now use white text with a thicker black outline.",
+  ],
   "0.949": [
     "Fixed a bug that could stop kills from counting toward quests, Endless stats and Soul XP after a reload.",
     "Kill rewards now use the number of enemies that can spawn in each Soul camp at your tier.",
@@ -4509,6 +4515,7 @@ const RELEASE_DATES: Record<string, string> = {
 };
 
 export const RELEASE_DAYS: Record<string, string> = {
+  "0.950": "2027-01-01",
   "0.949": "2026-12-31",
   "0.948": "2026-12-26",
   "0.947": "2026-12-26",

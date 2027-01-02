@@ -1,4 +1,5 @@
-import { cameraZoomPreference, isCameraZooming } from "./camera-zoom-preference";
+import { isCameraZooming } from "./camera-zoom-preference";
+import { hudZoom } from "./hud-scale";
 import { isGpuSpriteRecording } from "./gpu-fx-hint";
 
 /**
@@ -53,10 +54,11 @@ export function drawScreenSpaceAt(
   x: number,
   y: number,
   draw: () => void,
+  minimumZoom = 0,
 ) {
   const safeZoom = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
   // Labels grow and shrink with the player's own zoom, so they keep their size next to the world.
-  const labelScale = cameraZoomPreference() / safeZoom;
+  const labelScale = hudZoom(minimumZoom) / safeZoom;
   ctx.save();
   ctx.translate(x, y);
   // Keep settled labels on whole device pixels for crisp text, but glide smoothly while zooming.

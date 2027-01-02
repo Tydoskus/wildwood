@@ -125,6 +125,7 @@ export function enemyShadowOffsetY(sprite: LoadedEnemySprite | undefined, enemyR
 }
 
 export type ActorStatus = {
+  priority?: boolean;
   x: number;
   y: number;
   /** The top of the head or worn helmet in world space; the plate sits above it. */
@@ -163,6 +164,7 @@ export function createActorRenderer(options: {
   itemSprite: (itemId: string | undefined, refineLevel?: number) => HTMLImageElement | undefined;
   enemySprites: Record<string, LoadedEnemySprite>;
   enemies: EnemyState[];
+  isAttackTarget?: (enemy: EnemyState) => boolean;
   activeBossTarget: () => BossTarget | null;
   localHealth?: () => number | undefined;
   remoteAttackRange: number;
@@ -448,6 +450,7 @@ export function createActorRenderer(options: {
     }
     // Duels always show both plates, whatever Show My Name Plate says.
     options.drawStatus({
+      priority: true,
       x,
       y,
       headTop: headTopY({ ...appearance, y }),
@@ -483,6 +486,7 @@ export function createActorRenderer(options: {
     if (falling) return;
     const headTop = headTopY({ ...equipment, y });
     if (ownNamePlateEnabled()) options.drawStatus({
+      priority: true,
       x,
       y,
       headTop,

@@ -1,10 +1,12 @@
-import { isStaff } from "../../shared/staff-skills";
+import { isStaff, weaponHitFactor } from "../../shared/staff-skills";
+import { isBow } from "../../shared/bow-skills";
+import { arrowHitMultiplier, type ArrowId } from "../../shared/arrows";
 import { isDagger } from "../../shared/dagger-skills";
 import { MAX_PLAYER_STAT } from "../../shared/rules";
 import { statSteps } from "./profile-stat-steps";
 import { renderStatRows } from "./profile-stat-table";
 import { rootedStat } from "../../shared/true-power";
-import { formatScore } from "../game/power-display";
+import { formatDamageNumber, formatScore } from "../game/power-display";
 import type { PlayerProfileData, PlayerResearch } from "../wildstat-coop";
 import { createEmptyResearchRanks } from "../../shared/research";
 import { PRESTIGE_PERKS, type PrestigePerkRanks } from "../../shared/prestige-perks";
@@ -110,7 +112,10 @@ export function profilePower(profile: PlayerProfileData, soul: Partial<SoulStats
     inPlay.cardIds, { perks: inPlay.perks, soul: clean, attackCap: inPlay.attackCap }, profile.weaponStats)));
 }
 
-type LiveBonuses = { food?: PlayerStatInputs["food"]; serverBoost?: number; soulCombat?: boolean };
+type LiveBonuses = {
+  food?: PlayerStatInputs["food"]; serverBoost?: number; soulCombat?: boolean;
+  mapHit?: { arrow: ArrowId | null };
+};
 
 export function profileStatDisplayRows(
   profile: PlayerProfileData,
@@ -143,6 +148,17 @@ export function profileStatDisplayRows(
   }, profile.weaponStats);
   const stats = computePlayerStats(inputs);
   const from = stats.sources;
+  const weapon = progress.equippedRightHand || progress.equippedLeftHand;
+  // The damage row can be in True units while a hit on this map uses the
+  // full damage, including food. Show one ordinary impact before skill effects.
+  function hitDetail() {
+    if (!live.mapHit) return;
+    const arrow = isBow(weapon) ? live.mapHit.arrow : null;
+    const damage = stats.damage * (inputs.food ? 1 : live.food?.damage ?? 1) * weaponHitFactor(weapon);
+    const normal = formatDamageNumber(damage * arrowHitMultiplier(arrow, false));
+    const crit = formatDamageNumber(damage * stats.critMultiplier * arrowHitMultiplier(arrow, true));
+    return `Map hit ${normal}` + (stats.critChance > 0 ? ` · Crit ${crit}` : "");
+  }
   // Fourth roots distribute over products. Each running total in True Stats stays in the same units as the header.
   const core = (key: "maxHp" | "damage" | "armor" | "regen", label: string) => {
     const source = from[key], base = profile.progress[key];
@@ -161,7 +177,7 @@ export function profileStatDisplayRows(
     const value = unrooted ? final : rootedStat(final);
     return steps.row(key === "maxHp" ? "health" : key, label, {
       multiplier: stats.multipliers[key] * (base > 0 ? progress[key] / base : 1 + soul[key]),
-      total: format(value), expandedDetail: key === "armor" ? `${armorReduction(value)} block` : undefined,
+      total: format(value), expandedDetail: key === "armor" ? `${armorReduction(value)} block` : key === "damage" ? hitDetail() : undefined,
     });
   };
 
@@ -170,7 +186,6 @@ export function profileStatDisplayRows(
   const attack = statSteps(rate(profile.progress.attackRate), n => `${n.toFixed(n < .01 ? 3 : 2)}/s`);
   attack.add("Soul", rate(progress.attackRate) - rate(profile.progress.attackRate));
   attack.add("Equipment", from.attackSpeed.equipment);
-  const weapon = progress.equippedRightHand || progress.equippedLeftHand;
   attack.multiply(isStaff(weapon) ? "Staff" : isDagger(weapon) ? "Dagger" : "Bow", stats.attackInterval / stats.weaponInterval);
   const attackRow = attack.row("attack", "Attack Speed", {
     total: stats.weaponInterval === stats.attackInterval ? attackSpeedLabel(stats.attackRate, 1 / stats.capInterval) : undefined,

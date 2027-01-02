@@ -98,6 +98,7 @@ export type StaticWorldLayer = {
   endFrame?: () => void;
   /** Whether drawSprites can draw paths, which needs a stencil buffer. */
   spritePaths?: () => boolean;
+  hudInstances?: () => boolean;
   renderer: "webgpu" | "webgl";
   /** Rebuilds a layer whose GPU context/device was lost, on a fresh canvas; true when GPU is drawing again. */
   recover?: () => boolean;

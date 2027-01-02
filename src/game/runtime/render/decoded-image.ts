@@ -7,7 +7,10 @@ const decoded = new WeakMap<HTMLImageElement, ImageBitmap>();
 
 /** What to draw for an image: its decoded copy once it has one, the image itself until then. */
 export function decodedImage(image: HTMLImageElement): HTMLImageElement | ImageBitmap {
-  return decoded.get(image) ?? image;
+  const bitmap = decoded.get(image);
+  if (bitmap && bitmap.width && bitmap.height) return bitmap;
+  if (bitmap) decoded.delete(image);
+  return image;
 }
 
 /**

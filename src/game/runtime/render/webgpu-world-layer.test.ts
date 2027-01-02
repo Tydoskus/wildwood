@@ -33,6 +33,7 @@ describe("WebGPU multi-texture sprite batch merging", () => {
     try {
       const copy = vi.fn();
       const device = {
+        limits: { maxTextureDimension2D: 8192 },
         createShaderModule: vi.fn(), createBindGroupLayout: vi.fn(), createPipelineLayout: vi.fn(),
         createRenderPipelineAsync: async () => ({}), createSampler: vi.fn(),
         createTexture: ({ size }: { size: { width: number; height: number } }) =>
@@ -64,6 +65,14 @@ describe("WebGPU multi-texture sprite batch merging", () => {
       expect(copy.mock.calls[3][1].texture).toBe(copy.mock.calls[2][1].texture);
       expect(pass.stats).toMatchObject({ allocations: 2, bindGroups: 2, uploads: 3 });
       expect(pass.stats.bytes()).toBe(240 * 240 * 4);
+      source.width = 8193;
+      markCanvasChanged(source);
+      expect(render()).toBe(false);
+      expect(copy).toHaveBeenCalledTimes(4);
+      source.width = source.height = 244;
+      markCanvasChanged(source);
+      expect(render()).toBe(true);
+      expect(pass.stats.bytes()).toBe(244 * 244 * 4);
       pass.destroy();
     } finally {
       vi.unstubAllGlobals();
@@ -327,6 +336,7 @@ describe("world renderer selection & fallback chain", () => {
       hide: () => {},
       invalidate: () => {},
       render: () => !shouldFail,
+      drawSprites: () => false,
       endFrame: vi.fn(),
       lost: () => false,
       destroy: gpuDestroy,
@@ -344,6 +354,10 @@ describe("world renderer selection & fallback chain", () => {
     expect(layer.activeRenderer?.()).toBe("webgpu");
     const sampleFrame: StaticWorldLayerFrame = { backgroundColor: "#000", width: 800, height: 600, dpr: 1, zoom: 1, tiles: [] };
     expect(layer.render(sampleFrame)).toBe(true);
+    // Only this sprite frame was declined. The ground can still use WebGPU.
+    expect(layer.drawSprites!({ vertices: new Float32Array(), batches: [], quads: 0 })).toBe(false);
+    expect(layer.activeRenderer?.()).toBe("webgpu");
+    expect(gpuDestroy).not.toHaveBeenCalled();
 
     shouldFail = true;
     expect(layer.render(sampleFrame)).toBe(true);

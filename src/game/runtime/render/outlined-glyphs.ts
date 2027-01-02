@@ -1,6 +1,7 @@
 import { isGpuSpriteRecording } from "./gpu-fx-hint";
-import { textSpriteLayout } from "../../canvas";
-import { cameraZoomPreference, isCameraZooming } from "./camera-zoom-preference";
+import { textSpriteLayout } from "./text-layout";
+import { HUD_WRITER, type HudContext } from "./hud-instances";
+import { hudRasterScale } from "./hud-scale";
 import { createCanvasAtlas, type AtlasRegion } from "./canvas-atlas";
 import { frozenCopyOf } from "./frozen-canvas";
 import { canvasRenderPixelRatio } from "./render-budget";
@@ -26,7 +27,7 @@ const RUN_LIMIT = 512;
 const KNOCKOUT_ALPHA = .5;
 
 type Cell = { region: AtlasRegion; ox: number; oy: number };
-type Run = { anchorX: number; anchorY: number; middle: number; outlines: Cell[]; fills: Cell[]; x: number[]; y: number[] };
+type Run = { width: number; anchorX: number; anchorY: number; middle: number; outlines: Cell[]; fills: Cell[]; x: number[]; y: number[] };
 type Kind = "outline" | "knocked" | "fill";
 
 export function createOutlinedGlyphs(createCanvas: () => HTMLCanvasElement = () => document.createElement("canvas")) {
@@ -109,8 +110,10 @@ export function createOutlinedGlyphs(createCanvas: () => HTMLCanvasElement = () 
       const fontSize = Number.parseFloat(font.match(/([\d.]+)px/)?.[1] ?? "16");
       const { textWidth, ascent, padding, logicalHeight } = textSpriteLayout(measure.measureText(text), fontSize, strokeWidth);
       const baseline = scale * (padding + ascent), top = Math.floor(baseline), rise = baseline - top;
-      made = { anchorX: padding + textWidth / 2, anchorY: logicalHeight - padding, middle: logicalHeight / 2, outlines: [], fills: [], x: [], y: [] };
+      made = { width: textWidth, anchorX: padding + textWidth / 2, anchorY: logicalHeight - padding, middle: logicalHeight / 2, outlines: [], fills: [], x: [], y: [] };
       for (let index = 0; index < text.length && made; index += 1) {
+        // Spaces contribute to layout but have no ink in either pass.
+        if (text[index] === " ") continue;
         // Where the whole string puts this glyph, kerning and all.
         const across = scale * (padding + (index ? measure.measureText(text.slice(0, index)).width : 0));
         let left = Math.floor(across), phase = Math.round((across - left) * PHASES);
@@ -146,16 +149,22 @@ export function createOutlinedGlyphs(createCanvas: () => HTMLCanvasElement = () 
      * at the context's alpha. False when the context is not at a text sprite's one-to-one scale (or a glyph has
      * no room), and the caller draws it as before.
      */
-    draw(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, font: string, color: string, strokeWidth: number, middle = false) {
+    draw(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, font: string, color: string, strokeWidth: number, middle = false, maxWidth = Infinity) {
       if (typeof ctx.getTransform !== "function") return false;
       const m = ctx.getTransform();
       const pixelRatio = canvasRenderPixelRatio(window.devicePixelRatio || 1);
-      const plates = pixelRatio * cameraZoomPreference();
-      const scale = !isCameraZooming() && Math.abs(Math.hypot(m.a, m.b) - plates) < SCALE_MATCH ? plates : pixelRatio;
+      const scale = hudRasterScale(m.a, pixelRatio);
       if (m.b !== 0 || m.c !== 0 || Math.abs(m.a - scale) >= SCALE_MATCH || Math.abs(m.d - scale) >= SCALE_MATCH) return false;
       const glyphs = run(text, font, color, strokeWidth, scale, ctx.globalAlpha < 1);
-      if (!glyphs) return false;
+      if (!glyphs || glyphs.width > maxWidth) return false;
       const left = Math.round(m.a * (x - glyphs.anchorX) + m.e), top = Math.round(m.d * (y - (middle ? glyphs.middle : glyphs.anchorY)) + m.f);
+      const write = (ctx as HudContext)[HUD_WRITER];
+      if (write) {
+        // Paint the entire outline first so adjacent digits never cut into each other.
+        for (let i = 0; i < glyphs.x.length; i++) write(glyphs.outlines[i].region, left + glyphs.x[i], top + glyphs.y[i]);
+        for (let i = 0; i < glyphs.x.length; i++) write(glyphs.fills[i].region, left + glyphs.x[i], top + glyphs.y[i]);
+        return true;
+      }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       for (let index = 0; index < glyphs.outlines.length; index += 1) blit(ctx, glyphs.outlines[index], left + glyphs.x[index], top + glyphs.y[index]);
       for (let index = 0; index < glyphs.fills.length; index += 1) blit(ctx, glyphs.fills[index], left + glyphs.x[index], top + glyphs.y[index]);
@@ -176,7 +185,7 @@ export function beginSpriteTextFrame() { shared?.startFrame(); }
 
 /** Frequently changing HP uses the same digit images as damage numbers, centered inside the bar. */
 export function drawHealthDigits(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, stroke: number) {
-  if (!isGpuSpriteRecording() || ctx.globalAlpha < 1 || ctx.direction === "rtl") return false;
+  if (!isGpuSpriteRecording() || ctx.direction === "rtl") return false;
   const glyphs = outlinedGlyphs();
   return glyphs?.draw(ctx, text, x, y, ctx.font, color, stroke, true) ?? false;
 }

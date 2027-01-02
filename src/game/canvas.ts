@@ -1,6 +1,12 @@
 import { canvasRenderPixelRatio } from "./runtime/render/render-budget";
-import { freezeCanvas, releaseFrozen, type FrozenImage } from "./runtime/render/frozen-canvas";
-import { cameraZoomPreference, isCameraZooming } from "./runtime/render/camera-zoom-preference";
+import { freezeCanvas, frozenImageUsable, releaseFrozen, type FrozenImage } from "./runtime/render/frozen-canvas";
+import { createCanvasAtlas } from "./runtime/render/canvas-atlas";
+import { isGpuSpriteRecording } from "./runtime/render/gpu-fx-hint";
+import { HUD_WRITER, type HudContext } from "./runtime/render/hud-instances";
+import { hudRasterScale } from "./runtime/render/hud-scale";
+import { createLabelRasterizer, type PlateLabelSprite } from "./runtime/render/plate-label-sprites";
+import { paintTextRuns, textSpriteLayout, type TextSegment } from "./runtime/render/text-layout";
+
 type TextSprite = {
   /** The text's canvas, then its frozen bitmap. */
   image: FrozenImage;
@@ -14,45 +20,10 @@ type TextSprite = {
   ascent: number;
   padding: number;
   pixels: number;
+  atlasMiss: boolean;
 };
 
-/** A run of text in one colour; a label's runs sit side by side on one sprite. */
-export type TextSegment = { text: string; color: string };
-
-type TextSpriteMetrics = {
-  width: number;
-  actualBoundingBoxAscent?: number;
-  actualBoundingBoxDescent?: number;
-  fontBoundingBoxAscent?: number;
-  fontBoundingBoxDescent?: number;
-};
-
-export function textSpriteLayout(metrics: TextSpriteMetrics, fontSize: number, strokeWidth: number | null) {
-  const safeFontSize = Number.isFinite(fontSize) && fontSize > 0 ? fontSize : 16;
-  const positiveMetric = (value: number | undefined) => Number.isFinite(value) && value! > 0 ? value! : undefined;
-  const nonNegativeMetric = (value: number | undefined) => Number.isFinite(value) && value! >= 0 ? value! : undefined;
-  const measuredAscent = positiveMetric(metrics.actualBoundingBoxAscent)
-    ?? positiveMetric(metrics.fontBoundingBoxAscent)
-    ?? safeFontSize * .8;
-  // Zero descent is valid for digits. Extra raster bleed protects glyphs with
-  // unreliable descent metrics without moving centered number labels.
-  const measuredDescent = nonNegativeMetric(metrics.actualBoundingBoxDescent)
-    ?? nonNegativeMetric(metrics.fontBoundingBoxDescent)
-    ?? safeFontSize * .2;
-  const textWidth = Math.max(1, Math.ceil(Number.isFinite(metrics.width) ? metrics.width : 1));
-  const ascent = Math.max(1, Math.ceil(measuredAscent));
-  const descent = Math.max(0, Math.ceil(measuredDescent));
-  const glyphBleed = Math.max(2, Math.ceil(safeFontSize * .2));
-  const padding = Math.ceil((strokeWidth ?? 0) / 2) + glyphBleed;
-  return {
-    textWidth,
-    ascent,
-    descent,
-    padding,
-    logicalWidth: textWidth + padding * 2,
-    logicalHeight: ascent + descent + padding * 2,
-  };
-}
+export { textSpriteLayout, type TextSegment } from "./runtime/render/text-layout";
 
 /** Device pixels per text pixel within this of a sprite's own scale count as one to one. */
 const SCALE_MATCH = .01;
@@ -68,20 +39,52 @@ export function createCanvasPrimitives(ctx: CanvasRenderingContext2D) {
   const TEXT_CACHE_PIXEL_LIMIT = 4_000_000;
   const textSprites = new Map<string, TextSprite>();
   let cachedTextPixels = 0;
+  // Pages are allocated on first use. Keep the cost of a mobile upload
+  // bounded even when several players, chat lines or timers change together.
+  const atlas = createCanvasAtlas({ pageSize: 512, maxPages: 4 });
+  const buildLabel = createLabelRasterizer(atlas);
+  const packed = new Map<string, PlateLabelSprite>();
+  atlas.onReset(() => packed.clear());
 
-  function textSprite(text: string, fillColor: string, strokeWidth: number | null, scale: number, segments?: readonly TextSegment[]) {
+  /** A reusable sprite, or null when drawn directly into the frame. */
+  function textSprite(text: string, fillColor: string, strokeWidth: number | null, scale: number, x: number, y: number,
+    segments: readonly TextSegment[] | undefined, m: Matrix | null, outline = "#000") {
     const font = ctx.font;
     const direction = ctx.direction;
-    const key = `${scale}\u0000${font}\u0000${direction}\u0000${fillColor}\u0000${strokeWidth ?? "fill"}\u0000${text}`;
+    const key = `${scale}\u0000${font}\u0000${direction}\u0000${fillColor}\u0000${strokeWidth ?? "fill"}\u0000${outline}\u0000${text}`;
     const cached = textSprites.get(key);
+    const write = isGpuSpriteRecording() && (ctx as HudContext)[HUD_WRITER];
+    let atlasMiss = false;
+    if (write && m && m.b === 0 && m.c === 0 && Math.abs(m.a - scale) < SCALE_MATCH && Math.abs(m.d - scale) < SCALE_MATCH) {
+      atlas.resetIfFull();
+      let label = packed.get(key);
+      // Labels first seen during Canvas startup or a pinch can still join
+      // the GPU batch. Avoid retrying a known oversized label every frame.
+      if (!label && !cached?.atlasMiss) {
+        label = buildLabel(text, segments ?? [{ text, color: fillColor }], font, strokeWidth, direction, scale, outline) ?? undefined;
+        if (label) packed.set(key, label);
+        else atlasMiss = true;
+      }
+      if (label) {
+        const { left, top } = spriteOrigin(label, x, y);
+        write(label.region, Math.round(m.a * left + m.e), Math.round(m.d * top + m.f));
+        return null;
+      }
+    }
     if (cached) {
+      if (atlasMiss) cached.atlasMiss = true;
       textSprites.delete(key);
-      textSprites.set(key, cached);
-      return cached;
+      if (frozenImageUsable(cached.image)) {
+        textSprites.set(key, cached);
+        return cached;
+      }
+      cachedTextPixels -= cached.pixels;
+      releaseFrozen(cached.image);
     }
 
     const canvas = document.createElement("canvas");
-    const target = canvas.getContext("2d");
+    const context = canvas.getContext("2d");
+    const target = context && !context.isContextLost?.() ? context : null;
     if (target) {
       // WebKit can resolve different font metrics for a document canvas and a
       // detached canvas. Measure and render with this same context.
@@ -95,30 +98,27 @@ export function createCanvasPrimitives(ctx: CanvasRenderingContext2D) {
     const runWidth = segmentWidths?.reduce((sum, width) => sum + width, 0);
     const fontSize = Number.parseFloat(font.match(/([\d.]+)px/)?.[1] ?? "16");
     const { textWidth, ascent, padding, logicalWidth, logicalHeight } = textSpriteLayout(
-      runWidth === undefined ? metrics : { ...metrics, width: runWidth }, fontSize, strokeWidth);
+      metrics, fontSize, strokeWidth, runWidth);
     canvas.width = Math.ceil(logicalWidth * scale);
     canvas.height = Math.ceil(logicalHeight * scale);
-    if (target) {
-      target.setTransform(scale, 0, 0, scale, 0, 0);
-      target.font = font;
-      target.direction = direction;
-      target.textAlign = "left";
-      target.textBaseline = "alphabetic";
-      target.lineJoin = "round";
-      let x = padding;
-      for (const [index, run] of (segments ?? [{ text, color: fillColor }]).entries()) {
-        if (strokeWidth !== null) {
-          target.lineWidth = strokeWidth;
-          target.strokeStyle = "#000";
-          target.strokeText(run.text, x, padding + ascent);
-        }
-        target.fillStyle = run.color;
-        target.fillText(run.text, x, padding + ascent);
-        x += segmentWidths?.[index] ?? 0;
-      }
+    // Resizing for the measured text is where allocation can fail.
+    const paint = target && !target.isContextLost?.() ? target : ctx;
+    if (paint === ctx) {
+      const { left, top } = spriteOrigin({ textWidth, ascent, padding, logicalHeight }, x, y);
+      ctx.save();
+      ctx.translate(left, top);
+    } else {
+      paint.setTransform(scale, 0, 0, scale, 0, 0);
+      paint.font = font;
+      paint.direction = direction;
+    }
+    paintTextRuns(paint, segments ?? [{ text, color: fillColor }], segmentWidths, padding, padding + ascent, strokeWidth, outline);
+    if (paint === ctx) {
+      ctx.restore();
+      return null;
     }
     const sprite: TextSprite = {
-      image: canvas, scale, pixelWidth: canvas.width, pixelHeight: canvas.height,
+      image: canvas, scale, pixelWidth: canvas.width, pixelHeight: canvas.height, atlasMiss,
       logicalWidth, logicalHeight, textWidth, ascent, padding, pixels: canvas.width * canvas.height,
     };
     textSprites.set(key, sprite);
@@ -162,13 +162,6 @@ export function createCanvasPrimitives(ctx: CanvasRenderingContext2D) {
     return { left: x - anchorX, top: y - anchorY };
   }
 
-  /** The scale to rasterise at for a drawing scale: the plates' (pixel ratio times the player's zoom) when settled, else the cached pixel ratio. */
-  function rasterScale(drawScale: number, pixelRatio: number) {
-    if (isCameraZooming()) return pixelRatio;
-    const plates = pixelRatio * cameraZoomPreference();
-    return Math.abs(drawScale - plates) < SCALE_MATCH ? plates : pixelRatio;
-  }
-
   /**
    * Draws the sprite under `m`, the target's device transform. At the sprite's own scale it is copied one
    * to one onto whole device pixels; otherwise it is scaled. Leaves `target` untransformed.
@@ -189,20 +182,20 @@ export function createCanvasPrimitives(ctx: CanvasRenderingContext2D) {
     target.setTransform(1, 0, 0, 1, 0, 0);
   }
 
-  function drawText(text: string, x: number, y: number, fillColor: string, strokeWidth: number | null, segments?: readonly TextSegment[]) {
+  function drawText(text: string, x: number, y: number, fillColor: string, strokeWidth: number | null, segments?: readonly TextSegment[], outline?: string) {
     const pixelRatio = canvasRenderPixelRatio(window.devicePixelRatio || 1);
-    if (typeof ctx.getTransform !== "function") {
-      const sprite = textSprite(text, fillColor, strokeWidth, pixelRatio, segments);
-      const { left, top } = spriteOrigin(sprite, x, y);
+    const m = typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
+    const scale = m ? hudRasterScale(Math.hypot(m.a, m.b), pixelRatio) : pixelRatio;
+    const sprite = textSprite(text, fillColor, strokeWidth, scale, x, y, segments, m, outline);
+    if (!sprite) return;
+    const { left, top } = spriteOrigin(sprite, x, y);
+    if (!m) {
       const smoothing = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(sprite.image, left, top, sprite.pixelWidth / pixelRatio, sprite.pixelHeight / pixelRatio);
       ctx.imageSmoothingEnabled = smoothing;
       return;
     }
-    const m = ctx.getTransform();
-    const sprite = textSprite(text, fillColor, strokeWidth, rasterScale(Math.hypot(m.a, m.b), pixelRatio), segments);
-    const { left, top } = spriteOrigin(sprite, x, y);
     blit(ctx, m, sprite, left, top);
     ctx.setTransform(m);
   }
@@ -238,8 +231,9 @@ export function createCanvasPrimitives(ctx: CanvasRenderingContext2D) {
     y: number,
     fillColor: string,
     strokeWidth = ctx.lineWidth,
+    outline = "#000",
   ) {
-    drawText(text, x, y, fillColor, strokeWidth);
+    drawText(text, x, y, fillColor, strokeWidth, undefined, outline);
   }
 
   /** Outlined text in several colours, drawn and cached as one sprite, aligned as one piece of text. */
@@ -261,4 +255,13 @@ export function createCanvasPrimitives(ctx: CanvasRenderingContext2D) {
   }
 
   return { outlinedWorldText, outlinedWorldSegments, fillWorldText, pixelCircle, roundRect };
+}
+
+// World props and badges draw on the same context as actors. Keep one set of
+// pages per context, including when a preview uses its own canvas.
+const worldPrimitives = new WeakMap<CanvasRenderingContext2D, ReturnType<typeof createCanvasPrimitives>>();
+export function worldTextFor(ctx: CanvasRenderingContext2D) {
+  let primitives = worldPrimitives.get(ctx);
+  if (!primitives) worldPrimitives.set(ctx, primitives = createCanvasPrimitives(ctx));
+  return primitives;
 }

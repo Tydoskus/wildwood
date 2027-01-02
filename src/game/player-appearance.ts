@@ -16,7 +16,8 @@ import { galaxyFinishFrame } from "./galaxy-finish";
 import { isWebGPUSpriteRecording, withGpuGalaxyFinish } from "./runtime/render/gpu-fx-hint";
 import { PLAYER_WORLD_SCALE } from "./player-render-scale";
 import { residentDrawable } from "./runtime/render/resident-image";
-import { freezeEntry, releaseFrozen, type FrozenImage } from "./runtime/render/frozen-canvas";
+import { freezeCanvas, frozenImageUsable, releaseFrozen, type FrozenImage } from "./runtime/render/frozen-canvas";
+import { useMobileRenderBudget } from "./runtime/render/render-budget";
 
 import { PLAYER_SKIN_TONES, DEFAULT_SKIN_TONE } from "../../shared/player-skin-tones";
 export { PLAYER_SKIN_TONES, PLAYER_SKIN_TONE_NAMES, DEFAULT_SKIN_TONE } from "../../shared/player-skin-tones";
@@ -52,11 +53,13 @@ const PLAYER_BODY_WIDTH = 180;
 const PLAYER_BODY_HEIGHT = 171;
 /** Bodies kept with few players around: one look's idle and walk frames are 16. */
 const PLAYER_BODY_CACHE_MIN = 128;
-/** A crowd's ceiling, about 60 MB of 180 × 171 bodies. */
+/** A normal frame is 180 × 171. A smooth frame consumes four times as many pixels. */
 const PLAYER_BODY_CACHE_MAX = 512;
+const PLAYER_BODY_PIXEL_LIMIT = PLAYER_BODY_WIDTH * PLAYER_BODY_HEIGHT * (useMobileRenderBudget() ? 256 : PLAYER_BODY_CACHE_MAX);
 /** One idle bob cycle: every frame a standing or walking look shows comes round within it. */
 const PLAYER_BODY_WINDOW_MS = 2_000;
-type PlayerBodyCache = { bodies: Map<string, FrozenImage>; limit: number; used: Set<string>; since: number };
+type BodyFrame = { image: FrozenImage; pixels: number };
+type PlayerBodyCache = { bodies: Map<string, BodyFrame>; pixels: number; limit: number; used: Set<string>; since: number };
 const playerBodyCaches = new WeakMap<PlayerAppearanceAssets, PlayerBodyCache>();
 
 /** A layer is either loaded artwork or a canvas we tinted from it. */
@@ -73,18 +76,23 @@ function readyImage(asset: PlayerLayerAsset | undefined) {
 function playerBodyCache(assets: PlayerAppearanceAssets) {
   let cache = playerBodyCaches.get(assets);
   if (!cache) {
-    cache = { bodies: new Map(), limit: PLAYER_BODY_CACHE_MIN, used: new Set(), since: performance.now() };
+    cache = { bodies: new Map(), pixels: 0, limit: PLAYER_BODY_CACHE_MIN, used: new Set(), since: performance.now() };
     playerBodyCaches.set(assets, cache);
   }
   return cache;
 }
 
-function trimPlayerBodies(cache: PlayerBodyCache) {
-  while (cache.bodies.size > cache.limit) {
-    const oldest = cache.bodies.keys().next().value;
+function removePlayerBody(cache: PlayerBodyCache, key: string, frame: BodyFrame) {
+  cache.bodies.delete(key);
+  cache.pixels -= frame.pixels;
+  releaseFrozen(frame.image);
+}
+
+function trimPlayerBodies(cache: PlayerBodyCache, incomingPixels = 0) {
+  while (cache.bodies.size > cache.limit || cache.pixels + incomingPixels > PLAYER_BODY_PIXEL_LIMIT) {
+    const oldest = cache.bodies.entries().next().value;
     if (oldest === undefined) break;
-    releaseFrozen(cache.bodies.get(oldest));
-    cache.bodies.delete(oldest);
+    removePlayerBody(cache, oldest[0], oldest[1]);
   }
 }
 
@@ -114,23 +122,34 @@ function cachedPlayerBody(
   const { bodies } = cache;
   const existing = bodies.get(key);
   if (existing) {
-    bodies.delete(key);
-    bodies.set(key, existing);
-    return existing;
+    if (frozenImageUsable(existing.image)) {
+      bodies.delete(key);
+      bodies.set(key, existing);
+      return existing.image;
+    }
+    removePlayerBody(cache, key, existing);
   }
   if (typeof document === "undefined") return null;
+  const pixels = PLAYER_BODY_WIDTH * PLAYER_BODY_HEIGHT * resolution * resolution;
+  trimPlayerBodies(cache, pixels);
   const canvas = document.createElement("canvas");
   canvas.width = PLAYER_BODY_WIDTH * resolution;
   canvas.height = PLAYER_BODY_HEIGHT * resolution;
   const context = canvas.getContext("2d");
-  if (!context) return null;
+  if (!context || context.isContextLost?.()) return null;
   context.imageSmoothingEnabled = resolution > 1;
   context.imageSmoothingQuality = "high";
   context.scale(resolution, resolution);
   draw(context);
-  bodies.set(key, canvas);
+  const frame: BodyFrame = { image: canvas, pixels };
+  bodies.set(key, frame);
+  cache.pixels += pixels;
   // Drawn every frame for every player in view, so each finished body is frozen into a bitmap.
-  freezeEntry(bodies, key, canvas);
+  freezeCanvas(canvas, bitmap => {
+    if (bodies.get(key) !== frame) return false;
+    frame.image = bitmap;
+    return true;
+  });
   trimPlayerBodies(cache);
   return canvas;
 }
@@ -296,12 +315,12 @@ export function skinTonedLeg(leg: HTMLImageElement, tone: string): PlayerLayerAs
   if (typeof document === "undefined" || !leg.complete || !leg.naturalWidth) return leg;
   const key = `${leg.src}|${tone}`;
   const cached = tintedLegs.get(key);
-  if (cached) return cached;
+  if (cached && frozenImageUsable(cached)) return cached;
   const canvas = document.createElement("canvas");
   canvas.width = leg.naturalWidth;
   canvas.height = leg.naturalHeight;
   const context = canvas.getContext("2d");
-  if (!context) return leg;
+  if (!context || context.isContextLost?.()) return leg;
   context.drawImage(leg, 0, 0);
   // Multiplying the tone straight onto the art carried the art's own hue and
   // saturation through, so a bare leg never landed on the flat colour the body

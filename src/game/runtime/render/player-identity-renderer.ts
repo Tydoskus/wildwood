@@ -1,4 +1,5 @@
 import { drawHealthDigits } from "./outlined-glyphs";
+import { FOCUS_ZOOM, hudZoom } from "./hud-scale";
 import { replaceChildrenIfChanged } from "../../replace-children-if-changed";
 import { drawPlayerPowerLabel } from "../player-power-label";
 import { residentImage } from "./resident-image";
@@ -24,7 +25,7 @@ import type { ChatMessage } from "../../../wildstat-coop";
 import { clamp } from "../../math";
 import type { Camera } from "./camera";
 import type { ActorStatus } from "./actor-renderer";
-import { healthBarTextY } from "./health-bar-layout";
+import { HEALTH_BAR_TEXT_STROKE, healthBarFont, healthBarTextY, healthBarWidth } from "./health-bar-layout";
 import { drawScreenSpaceAt } from "./render-space";
 import { createPlayerStatusBars, paintPlayerStatusBar } from "./player-status-bar";
 import { OVERHEAD_IDENTITY_LIFT, OVERHEAD_PLATE_GAP, headArtTopOffsetY } from "./overhead-plate";
@@ -65,6 +66,7 @@ const POWER_ART = { inkTop: .027, inkBottom: .953 };
 /** Names, power and the health bar's numbers share one size (10px before plate scale). */
 const PLATE_TEXT_PX = plateSize(10);
 const PLATE_TEXT_FONT = plateFont(10);
+const FOCUS_NAME_FONT = plateFont(11);
 const INVISIBLE_PX = plateSize(11);
 const INVISIBLE_FONT = plateFont(11);
 const GUEST_LABEL = "(guest)";
@@ -75,7 +77,6 @@ const PLATE_TEXT_METRICS_LIMIT = 512;
 const PLATE_BAR_WIDTH = platePixels(80);
 /** A slim frame round the bar; a hairline does not shrink further. */
 const PLATE_FRAME_PAD = Math.max(1, platePixels(1.5));
-const HEALTH_TEXT_STROKE = plateStroke(2);
 const NAME_STROKE = plateStroke(4);
 const SUBLINE_STROKE = plateStroke(3);
 export const MAX_ACTIVE_SPEECH_BUBBLES_PER_PLAYER = 3;
@@ -316,9 +317,10 @@ export function createPlayerIdentityRenderer(options: {
    */
   function drawAbovePlate(identity: string | undefined, x: number, headTop: number, height: number, paint: (bottom: number) => void) {
     if (!identity) return;
-    const plateTop = plateTops.get(identity), bottom = plateTop === undefined ? -ABOVE_HEAD_GAP : plateTop - ABOVE_PLATE_GAP;
-    drawScreenSpaceAt(options.ctx, options.camera.zoom, x, headTop, () => paint(bottom));
-    plateTops.set(identity, bottom - height);
+    const scale = hudZoom(1), plateTop = plateTops.get(identity);
+    const bottom = plateTop === undefined ? -ABOVE_HEAD_GAP : plateTop / scale - ABOVE_PLATE_GAP;
+    drawScreenSpaceAt(options.ctx, options.camera.zoom, x, headTop, () => paint(bottom), 1);
+    plateTops.set(identity, (bottom - height) * scale);
   }
 
   /** `headTop` is the top of the head or helmet in world space (overhead-plate.ts). */
@@ -330,10 +332,11 @@ export function createPlayerIdentityRenderer(options: {
     const paddingY = 7;
     const lineHeight = 15;
     const ctx = options.ctx;
-    const visibleWidth = options.viewport().width;
-    const anchorScreenX = x * options.camera.zoom;
+    const scale = hudZoom(1);
+    const visibleWidth = options.viewport().width / scale;
+    const anchorScreenX = x * options.camera.zoom / scale;
     const y = headTop;
-    const anchorScreenY = y * options.camera.zoom;
+    const anchorScreenY = y * options.camera.zoom / scale;
     const totalHeight = stack.reduce((height, bubble) => height + bubble.height, 0)
       + SPEECH_BUBBLE_STACK_GAP * (stack.length - 1);
     drawScreenSpaceAt(ctx, options.camera.zoom, x, y, () => {
@@ -343,7 +346,7 @@ export function createPlayerIdentityRenderer(options: {
       // Just over this frame's plate; taken, so a plate hidden later does not leave its height behind.
       const plateTop = plateTops.get(identity);
       plateTops.delete(identity);
-      const lift = plateTop === undefined ? SPEECH_BUBBLE_LIFT : SPEECH_BUBBLE_GAP - plateTop;
+      const lift = plateTop === undefined ? SPEECH_BUBBLE_LIFT : SPEECH_BUBBLE_GAP - plateTop / scale;
       let bottom = Math.max(totalHeight + 4, anchorScreenY - lift) - anchorScreenY;
       for (const bubble of stack) {
         const age = speechBubbleNow - bubble.sentAtMs;
@@ -373,16 +376,19 @@ export function createPlayerIdentityRenderer(options: {
         bubble.lines.forEach((line, index) => options.fillText(line, centerX, top + paddingY + lineHeight * (index + .5)));
         bottom = top - SPEECH_BUBBLE_STACK_GAP;
       }
-    });
+    }, 1);
   }
 
   const drawStatusBar = createPlayerStatusBars();
-  function drawActorStatus({ x, y, headTop = y + BARE_HEAD_TOP, identity, name, gender, nameColor, hp, maxHp, power, fillColor, soulCombat }: ActorStatus) {
+  function drawActorStatus({ x, y, headTop = y + BARE_HEAD_TOP, identity, name, gender, nameColor, hp, maxHp, power, fillColor, soulCombat, priority }: ActorStatus) {
     const ctx = options.ctx;
     // Anchored on the head or helmet in world space, so it clears tall helmets at every camera framing.
     drawScreenSpaceAt(ctx, options.camera.zoom, x, headTop, () => {
       const centerX = 0;
-      const barW = PLATE_BAR_WIDTH;
+      // Duel plates have no power and already use the arena's own HP pool.
+      const view = power === null ? "duel" : soulCombat ? "soul" : options.showMapPower?.() === false ? "town" : "map";
+      const pool = healthPool(hp, maxHp, 0, view);
+      const barW = healthBarWidth(PLATE_BAR_WIDTH, pool.text);
       const barH = options.healthBarHeight;
       const barX = centerX - Math.floor(barW / 2);
       // A pill: the frame, the empty channel and the fill all share the same
@@ -392,24 +398,21 @@ export function createPlayerIdentityRenderer(options: {
       // outline alone made the whole bar look twice the size.
       const framePad = PLATE_FRAME_PAD;
       const barY = -OVERHEAD_PLATE_GAP - framePad - barH;
-      // Duel plates have no power and already use the arena's own HP pool.
-      const view = power === null ? "duel" : soulCombat ? "soul" : options.showMapPower?.() === false ? "town" : "map";
-      const pool = healthPool(hp, maxHp, 0, view);
       const fillWidth = pool.ratio > 0 ? Math.max(2, Math.round(barW * pool.ratio)) : 0;
-      const bar = { x: barX, y: barY, width: barW, height: barH, pad: framePad, radius: options.healthBarRadius, fillWidth, fillColor };
+      const bar = { x: barX, y: barY, width: barW, height: barH, pad: framePad, radius: options.healthBarRadius, fillWidth, fillColor, priority };
       // Copied from a bar drawn once per look (player-status-bar.ts), else drawn here.
       if (!drawStatusBar(ctx, bar)) paintPlayerStatusBar(ctx, bar);
       ctx.save();
-      ctx.font = PLATE_TEXT_FONT;
+      ctx.font = healthBarFont();
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const textY = healthBarTextY(barY, barH);
-      if (!drawHealthDigits(ctx, pool.text, centerX, textY, "#ffffff", HEALTH_TEXT_STROKE)) {
-        options.outlinedText(pool.text, centerX, textY, "#ffffff", HEALTH_TEXT_STROKE);
+      if (!drawHealthDigits(ctx, pool.text, centerX, textY, "#fff", HEALTH_BAR_TEXT_STROKE)) {
+        options.outlinedText(pool.text, centerX, textY, "#fff", HEALTH_BAR_TEXT_STROKE);
       }
       ctx.restore();
-      paintPlayerIdentity(identity, name, power, centerX, barY - framePad, nameColor, gender);
-    });
+      paintPlayerIdentity(identity, name, power, centerX, barY - framePad, nameColor, gender, priority);
+    }, priority ? FOCUS_ZOOM : 0);
   }
 
   // Ink is measured once per font and text, not every frame.
@@ -434,18 +437,21 @@ export function createPlayerIdentityRenderer(options: {
     return icons;
   }
 
-  /** Lift from the anchor to the top of each player's plate this frame, for the speech bubble drawn after it. */
+  /** Screen pixels so a badge or speech bubble may have a different zoom floor. */
   const plateTops = new Map<string, number>();
 
   /** The plate's lines stacked up from `floor`, evenly spaced by their ink (layoutPlayerPlate). */
-  function paintPlayerIdentity(identity: string | undefined, name: string, power: number | null, centerX: number, floor: number, color: string, explicitGender?: PlayerGender) {
+  function paintPlayerIdentity(identity: string | undefined, name: string, power: number | null, centerX: number, floor: number, color: string, explicitGender?: PlayerGender, priority = false) {
     const ctx = options.ctx;
     const guest = Boolean(name) && options.isGuest(identity);
     const displayName = guest ? name.replace(/\s*\(guest\)$/i, "") : name;
     const powerValue = name && power !== null ? formatPlayerPower(power, options.showMapPower?.()) : "";
     ctx.save();
+    const nameFont = priority ? FOCUS_NAME_FONT : PLATE_TEXT_FONT;
+    const namePx = priority ? plateSize(11) : PLATE_TEXT_PX;
+    ctx.font = nameFont;
+    const nameMetrics = displayName ? measurePlateText(displayName, namePx) : null;
     ctx.font = PLATE_TEXT_FONT;
-    const nameMetrics = displayName ? measurePlateText(displayName, PLATE_TEXT_PX) : null;
     const powerMetrics = powerValue ? measurePlateText(powerValue, PLATE_TEXT_PX) : null;
     const guestMetrics = guest ? measurePlateText(GUEST_LABEL, PLATE_TEXT_PX) : null;
     const iconBoxes = currentPlateIcons();
@@ -471,7 +477,7 @@ export function createPlayerIdentityRenderer(options: {
       guest: guestMetrics,
       invisible: invisibleMetrics,
     });
-    if (identity) plateTops.set(identity, layout.top);
+    if (identity) plateTops.set(identity, layout.top * hudZoom(priority ? FOCUS_ZOOM : 0));
     ctx.textBaseline = "alphabetic";
     if (nameMetrics && layout.name !== null) {
       const baseline = layout.name;
@@ -485,14 +491,16 @@ export function createPlayerIdentityRenderer(options: {
       const labelWidth = nameWidth + badgeGap + badgeWidth + genderIconGap + genderIconWidth;
       const textLeft = centerX - labelWidth / 2;
       const badgeLeft = textLeft + nameWidth + badgeGap;
+      ctx.font = nameFont;
       ctx.textAlign = "left";
       if (displayName.startsWith(DEVELOPER_BADGE)) {
-        const prefixWidth = measurePlateText(DEVELOPER_BADGE, PLATE_TEXT_PX).width;
+        const prefixWidth = measurePlateText(DEVELOPER_BADGE, namePx).width;
         options.outlinedText(DEVELOPER_BADGE, textLeft, baseline, "#ffd85b", NAME_STROKE);
         options.outlinedText(displayName.slice(DEVELOPER_BADGE.length), textLeft + prefixWidth, baseline, color, NAME_STROKE);
       } else {
         options.outlinedText(displayName, textLeft, baseline, color, NAME_STROKE);
       }
+      ctx.font = PLATE_TEXT_FONT;
       if (badge) {
         ctx.imageSmoothingEnabled = true;
         const badgeTop = baseline + iconBoxes.badge.top;

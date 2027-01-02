@@ -158,8 +158,6 @@ export function webGLSpriteBatchVertices(
   return vertices;
 }
 
-/** A sprite texture this big (512 × 512) or bigger is checked for an allocation error once uploaded. */
-const LARGE_UPLOAD_BYTES = 1024 * 1024;
 const COLOR_QUAD_FLOATS_PER_VERTEX = 6;
 const COLOR_QUAD_VERTICES = 6;
 const COLOR_QUAD_FLOATS = COLOR_QUAD_FLOATS_PER_VERTEX * COLOR_QUAD_VERTICES;
@@ -240,6 +238,7 @@ export function createWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, op
     render: (frame) => layer?.render(frame) ?? false,
     drawSprites: (recording) => layer?.drawSprites?.(recording) ?? false,
     spritePaths: () => layer?.spritePaths?.() ?? false,
+    hudInstances: () => layer?.hudInstances?.() ?? false,
     renderer: "webgl",
     recover() {
       // Only a lost context is rebuilt; a layer that turned itself off for an upload failure stays off.
@@ -706,14 +705,9 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
     if (!enabled || !spritePass || !renderedFrame || gl.isContextLost()) return false;
     try {
       const backingWidth = Math.max(1, Math.round(renderedFrame.width * renderedFrame.dpr));
-      const largestUpload = spritePass.draw(recording, backingWidth, Math.max(1, Math.round(renderedFrame.height * renderedFrame.dpr)), renderedFrame.time);
-      // getError waits for the GPU, so only a large upload (an atlas page) is checked; an error from a small one
-      // stays flagged until then, and a context that runs out of memory is lost.
-      if (largestUpload >= LARGE_UPLOAD_BYTES) {
-        const error = gl.getError();
-        if (error !== gl.NO_ERROR) throw new Error(`World sprites failed (WebGL 0x${error.toString(16)})`);
-      }
-      return true;
+      const drawn = spritePass.draw(recording, backingWidth, Math.max(1, Math.round(renderedFrame.height * renderedFrame.dpr)), renderedFrame.time);
+      if (!drawn) spritePass.clear();
+      return drawn;
     } catch (error) {
       console.warn("WildStat WebGL world sprites failed; returning to Canvas2D.", error);
       disable();
@@ -743,6 +737,7 @@ function initializeWebGLStaticWorldLayer(overlayCanvas: HTMLCanvasElement, overl
     render,
     drawSprites,
     spritePaths: () => spritePaths,
+    hudInstances: () => spritePass?.hudInstances ?? false,
     renderer: "webgl",
     lost: () => lost,
     // Hands the world back to the 2D canvas before it goes, as a failure does.

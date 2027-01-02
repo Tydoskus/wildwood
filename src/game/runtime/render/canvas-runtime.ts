@@ -1,8 +1,9 @@
 import { residentDrawable } from "./resident-image";
 import { actorShadowDimensions } from "./actor-shadow-geometry";
-import { createCanvasPrimitives } from "../../canvas";
+import { worldTextFor } from "../../canvas";
 import { requiredCanvasContext } from "../dom";
 import { canvasRenderPixelRatio } from "./render-budget";
+import { loadHealthBarFont } from "./health-bar-layout";
 import { createSwitchableContext } from "./switchable-context";
 import { worldSpritesWanted } from "./world-sprites-wanted";
 
@@ -50,7 +51,8 @@ export function createCanvasRuntime({
   const sprites = transparent && worldSpritesWanted(window.location.search, navigator);
   const worldContext = createSwitchableContext(requiredCanvasContext(canvas, { alpha: transparent }), sprites);
   const ctx = worldContext.context;
-  const primitives = createCanvasPrimitives(ctx);
+  void loadHealthBarFont();
+  const primitives = worldTextFor(ctx);
   let dpr = 1;
   let width = innerWidth;
   let height = innerHeight;

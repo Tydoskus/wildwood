@@ -11,9 +11,10 @@ import { liveRewardText, soulRewardCapped, type RewardLabelContext } from "../re
 import { ENEMY_HEALTH_BAR_HEIGHT, ENEMY_HEALTH_FILL, ENEMY_NAME_GAP, createEnemyStatusPlates, drawPillPart, fillPillPart } from "../enemies/enemy-status-plate";
 import type { EnemyState } from "../types";
 import type { Camera } from "./camera";
-import { cameraZoomPreference, isCameraZooming } from "./camera-zoom-preference";
-import { createCanvasAtlas, drawAtlasImage } from "./canvas-atlas";
-import { healthBarTextY } from "./health-bar-layout";
+import { isCameraZooming } from "./camera-zoom-preference";
+import { FOCUS_ZOOM, hudZoom } from "./hud-scale";
+import { createCanvasAtlas, drawAtlasImage, drawAtlasPixels } from "./canvas-atlas";
+import { HEALTH_BAR_TEXT_STROKE, healthBarFont, healthBarTextY, healthBarWidth } from "./health-bar-layout";
 import { plateFont, platePixels, plateSize, plateStroke } from "./nameplate-scale";
 import { createPlateLabelSprites, drawPlateLabel, type PlateLabelSprite } from "./plate-label-sprites";
 import { canvasRenderPixelRatio } from "./render-budget";
@@ -24,9 +25,7 @@ type OutlinedSegments = (segments: readonly TextSegment[], x: number, y: number,
 type Labels = { name: string; reward: readonly TextSegment[] };
 
 /** The health numbers on a bar, when Settings asks for them. */
-const ENEMY_HP_FONT = plateFont(10);
 const ENEMY_HP_BAR_HEIGHT = platePixels(11);
-const ENEMY_HP_TEXT_STROKE = plateStroke(2);
 /** Pixels between the top of an enemy's sprite and the bottom of its bar. */
 const ENEMY_BAR_GAP = plateSize(4);
 // Rewards under an enemy at full size; names over its bar at plate scale (nameplate-scale.ts).
@@ -46,6 +45,7 @@ export function createEnemyOverheadPlates(options: {
   ctx: CanvasRenderingContext2D;
   camera: Camera;
   devicePixelRatio: () => number;
+  isAttackTarget?: (enemy: EnemyState) => boolean;
   rewardMultiplier: () => number;
   rewardAmount?: (type: EnemyDefinition["reward"]["type"], amount: number) => number;
   /** What attack speed and crit enemies' labels are worked out from, so they show what a kill gives now. */
@@ -62,7 +62,9 @@ export function createEnemyOverheadPlates(options: {
   // Plates are packed onto a few shared pages instead of a canvas each (canvas-atlas.ts).
   const plateAtlas = createCanvasAtlas();
   const statusPlates = createEnemyStatusPlates({ pixelRatio: options.devicePixelRatio, atlas: plateAtlas });
-  const labelSprites = createPlateLabelSprites(plateAtlas);
+  // Focus and regular scales can alternate many times in the same frame.
+  const normalLabels = createPlateLabelSprites(plateAtlas);
+  const focusLabels = createPlateLabelSprites(plateAtlas);
   let atlasMapId: string | undefined;
   /** Text is measured on its own small canvas, before the label's room is taken. */
   let labelMeasure: CanvasRenderingContext2D | null | undefined;
@@ -188,16 +190,23 @@ export function createEnemyOverheadPlates(options: {
 
   /** `spriteTop` and `spriteBottom`: the art's extent from the enemy's point, before the camera's zoom. */
   function draw(enemy: EnemyState, x: number, y: number, spriteTop: number, spriteBottom: number, spriteSize: number, visibility: number) {
-    const rewardY = spriteBottom * camera.zoom + 13;
+    const priority = enemy.generatedBoss || options.isAttackTarget?.(enemy);
+    const plateZoom = hudZoom(priority ? FOCUS_ZOOM : 0);
+    // The anchor follows the art at world zoom. Only the label and gap scale.
+    const zoom = Number.isFinite(camera.zoom) && camera.zoom > 0 ? camera.zoom : 1;
+    const artZoom = zoom / plateZoom;
+    const rewardY = spriteBottom * artZoom + 13;
     // A long, thin pill with no numbers: one plate image at full health, one fill when wounded.
-    const barW = platePixels(Math.max(60, Math.min(100, spriteSize * 1.35)));
+    const minimumWidth = platePixels(Math.max(priority ? 84 : 60, Math.min(100, spriteSize * 1.35)));
     // Taller with the numbers on it (Settings > Enemy HP Numbers), with the same bottom edge.
     const showNumbers = enemyHpNumbersEnabled();
+    const displayedHp = enemy.remoteCombatHp ?? enemy.hp;
+    const hpText = showNumbers ? enemyHpLabel(enemy, displayedHp) : null;
+    const barW = hpText ? healthBarWidth(minimumWidth, hpText) : minimumWidth;
     const barH = showNumbers ? ENEMY_HP_BAR_HEIGHT : ENEMY_HEALTH_BAR_HEIGHT;
     const barX = -barW / 2;
     const barCenterX = barX + barW / 2;
-    const barY = spriteTop * camera.zoom - ENEMY_BAR_GAP - barH;
-    const displayedHp = enemy.remoteCombatHp ?? enemy.hp;
+    const barY = spriteTop * artZoom - ENEMY_BAR_GAP - barH;
     const hpRatio = clamp(displayedHp / enemy.maxHp, 0, 1);
     // A full atlas starts over only here, before this enemy takes anything from it; a new map lets every page go.
     const mapId = options.mapId?.();
@@ -218,8 +227,7 @@ export function createEnemyOverheadPlates(options: {
     const lossAlpha = visibility * clamp(lossTimer / ENEMY_HP_LOSS_FLASH_SECONDS, 0, 1);
 
     // Labels are sized on screen, as drawScreenSpaceAt (render-space.ts) sizes them.
-    const zoom = Number.isFinite(camera.zoom) && camera.zoom > 0 ? camera.zoom : 1;
-    const labelScale = cameraZoomPreference() / zoom;
+    const labelScale = plateZoom / zoom;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(labelScale, labelScale);
@@ -227,24 +235,26 @@ export function createEnemyOverheadPlates(options: {
       ctx.globalAlpha = visibility;
       // At the plates' own scale the bar is drawn on whole device pixels: its plate copied one to one,
       // the fill on the same edges, and the text placed from where the bar landed.
-      const scale = options.devicePixelRatio() * cameraZoomPreference();
-      const grid = isCameraZooming() ? null : transformAtScale(ctx, scale);
+      const scale = options.devicePixelRatio() * plateZoom;
+      const fixedFocus = priority && plateZoom === FOCUS_ZOOM;
+      const grid = !fixedFocus && isCameraZooming() ? null : transformAtScale(ctx, scale);
       let barTop = barY, barHeight = barH;
       if (grid) {
         const plate = statusPlates.plate(barW, barH, full, scale);
         const left = Math.round(grid.a * barX + grid.e), top = Math.round(grid.d * barY + grid.f);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        drawAtlasImage(ctx, plate, left - plate.inset, top - plate.inset, plate.pixelWidth, plate.pixelHeight);
+        drawAtlasPixels(ctx, plate, left - plate.inset, top - plate.inset);
         if (!full) drawEnemyHealthFill(left, top, plate.barPixelWidth, plate.barPixelHeight, hpRatio, lossFrom, lossAlpha, true);
         barTop = (top - grid.f) / grid.d;
         barHeight = plate.barPixelHeight / grid.d;
         // canvas.ts draws text one to one at the pixel ratio times the player's zoom; anywhere else it scales its sprites.
-        const textScale = canvasRenderPixelRatio(window.devicePixelRatio || 1) * cameraZoomPreference();
+        const textScale = canvasRenderPixelRatio(window.devicePixelRatio || 1) * plateZoom;
         const oneToOne = Math.abs(grid.a - textScale) < .01 && Math.abs(grid.d - textScale) < .01;
         const direction = oneToOne ? ctx.direction : "inherit";
+        const labelSprites = fixedFocus ? focusLabels : normalLabels;
         const name = oneToOne ? labelSprites.name(labels.name, NAME_COLOR, NAME_LABEL_FONT, NAME_STROKE, textScale, direction) : null;
         const reward = oneToOne && rewardShown ? labelSprites.segments(labels.reward, REWARD_LABEL_FONT, REWARD_STROKE, textScale, direction) : null;
-        drawLabels(grid, labels, barCenterX, barTop, barHeight, rewardY, enemy, displayedHp, showNumbers, rewardShown, name, reward);
+        drawLabels(grid, labels, barCenterX, barTop, barHeight, rewardY, hpText, rewardShown, name, reward);
         return;
       }
       const plate = statusPlates.plate(barW, barH, full);
@@ -253,7 +263,7 @@ export function createEnemyOverheadPlates(options: {
       drawAtlasImage(ctx, plate, barX + plate.left, barY + plate.top, plate.width, plate.height);
       ctx.imageSmoothingEnabled = smoothing;
       if (!full) drawEnemyHealthFill(barX, barY, barW, barH, hpRatio, lossFrom, lossAlpha, false);
-      drawLabels(null, labels, barCenterX, barTop, barHeight, rewardY, enemy, displayedHp, showNumbers, rewardShown, null, null);
+      drawLabels(null, labels, barCenterX, barTop, barHeight, rewardY, hpText, rewardShown, null, null);
     } finally {
       ctx.restore();
     }
@@ -261,7 +271,7 @@ export function createEnemyOverheadPlates(options: {
 
   /** The name, the health numbers when shown and the reward: from the pages when given, else as text under `grid`. */
   function drawLabels(grid: DOMMatrix | null, labels: Labels, centerX: number, barTop: number, barHeight: number, rewardY: number,
-    enemy: EnemyState, displayedHp: number, showNumbers: boolean, rewardShown: boolean, name: PlateLabelSprite | null, reward: PlateLabelSprite | null) {
+    hpText: string | null, rewardShown: boolean, name: PlateLabelSprite | null, reward: PlateLabelSprite | null) {
     const nameY = barTop - ENEMY_NAME_GAP - nameLift();
     if (grid && name) drawPlateLabel(ctx, grid, name, centerX, nameY);
     else {
@@ -271,14 +281,14 @@ export function createEnemyOverheadPlates(options: {
       ctx.textBaseline = "alphabetic";
       options.outlinedText(labels.name, centerX, nameY, NAME_COLOR, NAME_STROKE);
     }
-    if (showNumbers) {
+    if (hpText) {
       if (grid) ctx.setTransform(grid);
       ctx.textAlign = "center";
-      ctx.font = ENEMY_HP_FONT;
+      ctx.font = healthBarFont();
       ctx.textBaseline = "middle";
-      const text = enemyHpLabel(enemy, displayedHp), textY = healthBarTextY(barTop, barHeight);
-      if (!drawHealthDigits(ctx, text, centerX, textY, "#ffffff", ENEMY_HP_TEXT_STROKE)) {
-        options.outlinedText(text, centerX, textY, "#ffffff", ENEMY_HP_TEXT_STROKE);
+      const textY = healthBarTextY(barTop, barHeight);
+      if (!drawHealthDigits(ctx, hpText, centerX, textY, "#fff", HEALTH_BAR_TEXT_STROKE)) {
+        options.outlinedText(hpText, centerX, textY, "#fff", HEALTH_BAR_TEXT_STROKE);
       }
     }
     if (!rewardShown) return;

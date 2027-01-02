@@ -1,6 +1,7 @@
 import { isAppleMobileBrowser } from "./apple-mobile";
 import { freezeCopy, frozenCopyOf, thawCopy } from "./frozen-canvas";
-import { isGpuSpriteRecording } from "./gpu-fx-hint";
+import { isGpuSpriteRecording, spriteRecordingFrame } from "./gpu-fx-hint";
+import { HUD_WRITER, type HudContext } from "./hud-instances";
 
 /**
  * A few large shared canvases ("pages") that many small pre-drawn images are packed onto, in place of
@@ -41,6 +42,7 @@ export function createCanvasAtlas(options: { pageSize?: number; maxPages?: numbe
   const pages: Page[] = [];
   const resetListeners: (() => void)[] = [];
   let full = false;
+  let lastFrame = -1;
 
   function place(page: Page, width: number, height: number) {
     if (page.cursorX + width > pageSize) {
@@ -108,6 +110,12 @@ export function createCanvasAtlas(options: { pageSize?: number; maxPages?: numbe
 
   /** Starts over if an allocation found the atlas full: pages cleared, listeners told to drop their caches. */
   function resetIfFull() {
+    // GPU draws still refer to the page until the whole frame is submitted.
+    // Between labels in one recording, a spill must use the caller's fallback.
+    if (isGpuSpriteRecording()) {
+      if (lastFrame === spriteRecordingFrame()) return false;
+      lastFrame = spriteRecordingFrame();
+    }
     if (!full) return false;
     full = false;
     for (const page of pages) {
@@ -136,6 +144,17 @@ export function createCanvasAtlas(options: { pageSize?: number; maxPages?: numbe
   return { allocate, drawInto, resetIfFull, release, onReset: (listener: () => void) => { resetListeners.push(listener); }, pageCount: () => pages.length };
 }
 export type CanvasAtlas = ReturnType<typeof createCanvasAtlas>;
+
+/** A bar, or a horizontal slice of its fill, at whole device coordinates.
+ * Keep it in the same draw as the name, digits and reward on mobile. */
+export function drawAtlasPixels(ctx: Pick<CanvasRenderingContext2D, "drawImage">, image: AtlasImage,
+  left: number, top: number, offset = 0, width = image.sw ?? image.canvas.width) {
+  const { canvas, sx = 0, sy = 0, sh = canvas.height } = image;
+  if (!canvas.width || !sh) return;
+  const write = image.sw !== undefined && (ctx as HudContext)[HUD_WRITER];
+  if (write) return write({ canvas, x: sx + offset, y: sy, width, height: sh }, left, top);
+  ctx.drawImage(frozenCopyOf(canvas), sx + offset, sy, width, sh, left, top, width, sh);
+}
 
 /** Draws an atlas image (or a canvas of its own) at dx, dy, dw × dh. */
 export function drawAtlasImage(ctx: Pick<CanvasRenderingContext2D, "drawImage">, image: AtlasImage, dx: number, dy: number, dw: number, dh: number) {

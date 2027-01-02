@@ -24,6 +24,8 @@ import { createPlayerStatsRuntime, type PlayerStatsSource } from "./player-stats
 import { fixtureAttackCap, fixtureCardIds, fixtureCardStats, fixtureItemLevel, STAT_FIXTURES, type StatFixture } from "../../../tests/helpers/player-stats-fixture";
 import type { PlayerState } from "./types";
 import { attackIntervalWithGear } from "../../../shared/stat-rating";
+import { STARTER_WEAPON_KINDS, starterWeaponId } from "../../../shared/starter-chest";
+import { formatDamageNumber } from "../power-display";
 
 // Golden numbers for every client path that works out the player's final stats.
 // They pin today's results, so moving a path onto shared/player-stats.ts cannot change one silently.
@@ -443,6 +445,30 @@ describe("every path agrees with the world", () => {
 
 describe("profile calculations", () => {
   const [fresh, mid] = STAT_FIXTURES;
+
+  it.each(["starter_stone", ...STARTER_WEAPON_KINDS.map(starterWeaponId)])("shows the same map hit in both profile views for %s", weapon => {
+    const fixture = { ...fresh, loadout: { ...fresh.loadout, rightHand: weapon } };
+    const profile = profileOf(fixture);
+    const food = { damage: 1.2, armor: 1, maxHp: 1, regen: 1 };
+    const world = worldStats(fixture, food);
+    const hit = world.damage * weaponHitFactor(weapon);
+    const detail = `Map hit ${formatDamageNumber(hit)}` + (world.critChance ? ` · Crit ${formatDamageNumber(hit * world.critMultiplier)}` : "");
+    for (const raw of [true, false]) {
+      const damage = profileStatDisplayRows(profile, formatArmorReduction, fixtureAttackCap(fixture),
+        fixture.research, 0, null, 1, null, raw, { food, mapHit: { arrow: null } }).find(row => row.kind === "damage")!;
+      expect(damage.expandedDetail).toBe(detail);
+    }
+  });
+
+  it("shows the starting bow's regular and critical hits, including active arrows only on combat maps", () => {
+    const profile = profileOf({ ...fresh, loadout: { ...fresh.loadout, rightHand: starterWeaponId("bow") } });
+    const damage = (mapHit?: { arrow: "steel_arrow" | "star_arrow" | null }) => profileStatDisplayRows(profile,
+      formatArmorReduction, fixtureAttackCap(fresh), fresh.research, 0, null, 1, null, false, { mapHit }).find(row => row.kind === "damage")!;
+    expect(damage().expandedDetail).toBeUndefined();
+    expect(damage({ arrow: null })).toMatchObject({ total: "1.41", expandedDetail: "Map hit 3.9 · Crit 6.41" });
+    expect(damage({ arrow: "steel_arrow" }).expandedDetail).toBe("Map hit 4.29 · Crit 7.05");
+    expect(damage({ arrow: "star_arrow" }).expandedDetail).toBe("Map hit 3.9 · Crit 8.01");
+  });
 
   it("uses the inspected armor bonus once and shows how the slot and refine reached it", () => {
     const chest = "eternal_heavy_armor";
